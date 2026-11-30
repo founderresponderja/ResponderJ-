@@ -7,10 +7,10 @@
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { db } from "../db.js";
-import { socialGenerations } from "../../shared/schema.js";
+import { establishments, socialGenerations, socialProfiles } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
 import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
@@ -18,6 +18,7 @@ import {
   DEFAULT_IMAGE_MODEL, DRAFTS_SYSTEM_INSTRUCTION, buildDraftsPrompt, buildImagePrompt, buildTranslatePrompt,
   checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, socialMonthlyLimit,
   validateGenerateInput, validateImageInput, validateTranslateInput,
+  validateProfilePatch, applyProfilePatch, mergeProfiles, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
 
 const router = Router();
@@ -27,6 +28,36 @@ router.use(requireAuth, generateRateLimit);
 const AI_TIMEOUT_MS = 60_000;
 const withTimeout = <T,>(p: Promise<T>, ms = AI_TIMEOUT_MS): Promise<T> =>
   Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
+// ---- Perfil ----------------------------------------------------------------------------------
+
+async function ownedEstablishments(userId: number) {
+  return db.select({ id: establishments.id, name: establishments.name }).from(establishments)
+    .where(eq(establishments.userId, userId));
+}
+
+/** Negócio pedido, se for da conta; null = perfil base; undefined = não é da conta. */
+async function resolveEstablishment(userId: number, raw: unknown): Promise<number | null | undefined> {
+  if (raw === undefined || raw === null || raw === "" || raw === "null") return null;
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) return undefined;
+  const owned = await ownedEstablishments(userId);
+  return owned.some((e) => e.id === id) ? id : undefined;
+}
+
+async function loadFields(userId: number, establishmentId: number | null): Promise<SocialProfileFields | null> {
+  const [row] = await db.select({ fields: socialProfiles.fields }).from(socialProfiles).where(and(
+    eq(socialProfiles.userId, userId),
+    establishmentId === null ? isNull(socialProfiles.establishmentId) : eq(socialProfiles.establishmentId, establishmentId),
+  ));
+  return row ? ((row.fields || {}) as SocialProfileFields) : null;
+}
+
+async function effectiveProfile(userId: number, establishmentId: number | null): Promise<SocialProfileFields> {
+  const base = (await loadFields(userId, null)) || {};
+  if (establishmentId === null) return base;
+  return mergeProfiles(base, await loadFields(userId, establishmentId)).effective;
+}
 
 async function usage(userId: number) {
   const since = monthStartUtc();
@@ -74,12 +105,15 @@ router.get("/usage", async (req: any, res) => {
 router.post("/generate", async (req: any, res) => {
   const input = validateGenerateInput(req.body);
   if (input.ok === false) return res.status(400).json({ message: input.error });
+  const establishmentId = await resolveEstablishment(req.user.id, req.body?.establishmentId);
+  if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
   if (!(await guard(req, res))) return;
   try {
     const model = mainModel();
+    const profile = await effectiveProfile(req.user.id, establishmentId);
     const response = await withTimeout(requireGenAI().models.generateContent({
       model,
-      contents: buildDraftsPrompt(input.value),
+      contents: buildDraftsPrompt(input.value, profile),
       config: {
         systemInstruction: DRAFTS_SYSTEM_INSTRUCTION,
         responseMimeType: "application/json",
@@ -151,6 +185,50 @@ router.post("/image", async (req: any, res) => {
   } catch (error: any) {
     return aiError(res, "image", error);
   }
+});
+
+// GET /api/social/profile?establishmentId= -> perfil base, campos do negócio, efetivo e origem
+router.get("/profile", async (req: any, res) => {
+  const establishmentId = await resolveEstablishment(req.user.id, req.query.establishmentId);
+  if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
+  const base = (await loadFields(req.user.id, null)) || {};
+  const own = establishmentId === null ? null : (await loadFields(req.user.id, establishmentId)) || {};
+  const merged = mergeProfiles(base, own);
+  res.json({ establishmentId, base, own, effective: merged.effective, sources: merged.sources });
+});
+
+// PUT /api/social/profile { establishmentId?, fields } -> null num campo apaga-o (negócio: volta ao base)
+router.put("/profile", async (req: any, res) => {
+  const establishmentId = await resolveEstablishment(req.user.id, req.body?.establishmentId);
+  if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
+  const patch = validateProfilePatch(req.body?.fields);
+  if (patch.ok === false) return res.status(400).json({ message: patch.error });
+  const current = (await loadFields(req.user.id, establishmentId)) || {};
+  const next = applyProfilePatch(current, patch.value);
+  const where = and(
+    eq(socialProfiles.userId, req.user.id),
+    establishmentId === null ? isNull(socialProfiles.establishmentId) : eq(socialProfiles.establishmentId, establishmentId),
+  );
+  const [existing] = await db.select({ id: socialProfiles.id }).from(socialProfiles).where(where);
+  if (existing) await db.update(socialProfiles).set({ fields: next, updatedAt: new Date() }).where(eq(socialProfiles.id, existing.id));
+  else await db.insert(socialProfiles).values({ userId: req.user.id, establishmentId, fields: next });
+  const base = establishmentId === null ? next : (await loadFields(req.user.id, null)) || {};
+  const merged = mergeProfiles(base, establishmentId === null ? null : next);
+  res.json({ establishmentId, base, own: establishmentId === null ? null : next, effective: merged.effective, sources: merged.sources });
+});
+
+// GET /api/social/profile/overview -> para a Agência: que campos cada negócio personalizou
+router.get("/profile/overview", async (req: any, res) => {
+  const owned = await ownedEstablishments(req.user.id);
+  const rows = await db.select({ establishmentId: socialProfiles.establishmentId, fields: socialProfiles.fields })
+    .from(socialProfiles).where(eq(socialProfiles.userId, req.user.id));
+  const byId = new Map(rows.filter((r) => r.establishmentId !== null).map((r) => [r.establishmentId as number, (r.fields || {}) as SocialProfileFields]));
+  res.json({
+    businesses: owned.map((e) => {
+      const f = byId.get(e.id) || {};
+      return { id: e.id, name: e.name, own: PROFILE_FIELDS.filter((k) => !!f[k]) };
+    }),
+  });
 });
 
 router.get("/history", async (req: any, res) => {
