@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const TRANSLATED = [
   "MainApp", "UpgradeModal", "ReportIssueModal", "ComplaintsPage", "ReviewRequestsPage", "ExtensionPage",
-  "PrivacyDataPage", "Dashboard", "BillingPage", "AgencyOverviewPage",
+  "PrivacyDataPage", "Dashboard", "BillingPage", "AgencyOverviewPage", "SocialImagesPanel", "SocialPage", "SocialProfilePanel",
 ];
 // Nomes próprios que não se traduzem.
 const ALLOWED = /Livro de Reclamações|Portal da Queixa|Responder Já|Gerar resposta com Responder Já/;
