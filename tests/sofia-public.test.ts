@@ -1,0 +1,82 @@
+// Sofia da página inicial (POST /api/ai/chat, sem sessão): limites e preços.
+// Antes da correção, api/index.ts enviava qualquer mensagem à IA, sem limite de tamanho nem de
+// pedidos, e as instruções não tinham planos nem preços.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  preparePublicChat, createPublicChatLimiter, publicSystemInstruction, clientIp, PUBLIC_CHAT_LIMITS,
+} from "../server/services/sofia-public.ts";
+import { PLANS, PLAN_KEYS } from "../shared/plans.ts";
+
+test("mensagem acima do limite é recusada antes de chegar à IA (413)", () => {
+  const r = preparePublicChat({ message: "a".repeat(PUBLIC_CHAT_LIMITS.maxMessageChars + 1), language: "pt" });
+  assert.equal(r.ok, false);
+  assert.equal((r as any).status, 413);
+  assert.match((r as any).error, /demasiado longa/);
+});
+
+test("corpo do pedido demasiado grande é recusado (413)", () => {
+  const r = preparePublicChat({ tooLarge: true, language: "en" });
+  assert.equal(r.ok, false);
+  assert.equal((r as any).status, 413);
+});
+
+test("mensagem vazia é recusada (400)", () => {
+  const r = preparePublicChat({ message: "   " });
+  assert.equal(r.ok, false);
+  assert.equal((r as any).status, 400);
+});
+
+test("histórico limitado às últimas mensagens e cortado em tamanho", () => {
+  const history = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}-` + "x".repeat(5000) }));
+  const r = preparePublicChat({ message: "Olá", history });
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.ok(!r.prompt.includes("m15-"), "mensagens antigas não seguem");
+  assert.ok(r.prompt.includes("m19-"));
+  const max = PUBLIC_CHAT_LIMITS.maxHistoryItems * (PUBLIC_CHAT_LIMITS.maxHistoryItemChars + 20) + 100;
+  assert.ok(r.prompt.length < max, `prompt com ${r.prompt.length} caracteres`);
+});
+
+test("instruções têm todos os planos com o preço de shared/plans.ts", () => {
+  for (const lang of ["pt", "en", "es"] as const) {
+    const text = publicSystemInstruction(lang);
+    for (const k of PLAN_KEYS) {
+      const p = PLANS[k];
+      assert.ok(text.includes(p.label), `${lang}: falta ${p.label}`);
+      if (p.priceEur > 0) assert.ok(text.includes(p.priceEur.toFixed(2).replace(".", ",")), `${lang}: falta o preço de ${p.label}`);
+    }
+  }
+  const r = preparePublicChat({ message: "Quanto custa?", language: "pt" });
+  assert.ok(r.ok && r.systemInstruction.includes(PLANS.starter.priceEur.toFixed(2).replace(".", ",")));
+});
+
+test("limite por IP: 6 por minuto; volta a deixar depois de um minuto", () => {
+  const allow = createPublicChatLimiter();
+  const t0 = 1_000_000;
+  for (let i = 0; i < PUBLIC_CHAT_LIMITS.perIpPerMinute; i++) assert.equal(allow("1.1.1.1", t0 + i), true);
+  assert.equal(allow("1.1.1.1", t0 + 10), false);
+  assert.equal(allow("2.2.2.2", t0 + 10), true, "outro visitante não é afetado");
+  assert.equal(allow("1.1.1.1", t0 + 61_000), true);
+});
+
+test("limite por IP por hora", () => {
+  const allow = createPublicChatLimiter({ ...PUBLIC_CHAT_LIMITS, perIpPerMinute: 1000, perIpPerHour: 3 });
+  assert.equal(allow("9.9.9.9", 0), true);
+  assert.equal(allow("9.9.9.9", 1), true);
+  assert.equal(allow("9.9.9.9", 2), true);
+  assert.equal(allow("9.9.9.9", 30 * 60_000), false);
+  assert.equal(allow("9.9.9.9", 61 * 60_000), true);
+});
+
+test("teto da instância trava muitos IP diferentes", () => {
+  const allow = createPublicChatLimiter({ ...PUBLIC_CHAT_LIMITS, perInstancePerMinute: 5 });
+  for (let i = 0; i < 5; i++) assert.equal(allow(`10.0.0.${i}`, 100), true);
+  assert.equal(allow("10.0.0.99", 100), false);
+});
+
+test("IP do visitante vem do primeiro endereço de x-forwarded-for", () => {
+  assert.equal(clientIp({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" }), "203.0.113.5");
+  assert.equal(clientIp({ "x-real-ip": "198.51.100.7" }), "198.51.100.7");
+  assert.equal(clientIp({}, "127.0.0.1"), "127.0.0.1");
+});
