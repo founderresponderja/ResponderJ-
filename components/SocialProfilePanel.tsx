@@ -58,7 +58,8 @@ const SocialProfilePanel: React.FC<{
   api: (path: string, init?: RequestInit) => Promise<any>;
   establishmentId: number | null;
   isAgency: boolean;
-  onSaved?: (effective: Fields) => void;
+  /** Perfil gravado: de que negócio (null = base) e o seu efetivo. */
+  onSaved?: (saved: { establishmentId: number | null; effective: Fields }) => void;
 }> = ({ api, establishmentId, isAgency, onSaved }) => {
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [form, setForm] = useState<Fields>({});
@@ -88,7 +89,7 @@ const SocialProfilePanel: React.FC<{
       const p: ProfileResponse = await api('/api/social/profile', { method: 'PUT', body: JSON.stringify({ establishmentId, fields }) });
       setData(p);
       setForm(editingBusiness ? { ...(p.own || {}) } : { ...p.base });
-      onSaved?.(p.effective);
+      onSaved?.({ establishmentId: p.establishmentId, effective: p.effective });
       notifySuccess(editingBase ? 'Perfil base guardado e aplicado aos negócios.' : 'Perfil guardado.');
       if (editingBase) setOverview(await api('/api/social/profile/overview'));
     } catch (e: any) {
