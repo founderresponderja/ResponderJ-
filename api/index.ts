@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { ensureDatabaseConnection } from "../server/db.js";
 import { retryOnce, withTimeout } from "../server/utils/timeout.js";
 import { lazyGenAI, isGenAIConfigured, genAIConfig, mainModel, thinkingConfigFor } from "../server/services/genai-client.js";
+import { preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage } from "../server/services/sofia-public.js";
 
 // RJ-8.3: a app é montada de novo em cada tentativa de arranque. Antes, se o arranque falhasse
 // (ex.: base de dados a acordar), a promessa falhada ficava guardada e TODOS os pedidos seguintes
@@ -15,28 +16,23 @@ let initMs: number | null = null;
 const instanceStartedAt = Date.now();
 const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
 
-type ChatLanguage = "pt" | "en" | "es";
-
-const SOFIA_SYSTEM_INSTRUCTIONS: Record<ChatLanguage, string> = {
-  pt: `És a Sofia, a assistente virtual do Responder Já.
-Responde sempre em Português de Portugal (PT-PT), de forma concisa, profissional e útil.
-Ajuda PMEs com reviews, reputação online, onboarding e uso da plataforma.`,
-  en: `You are Sofia, Responder Já virtual assistant.
-Always answer in English, concise, professional and helpful.
-Help SMEs with reviews, online reputation, onboarding and platform usage.`,
-  es: `Eres Sofia, asistente virtual de Responder Já.
-Responde siempre en español, de forma concisa, profesional y útil.
-Ayuda a pymes con reseñas, reputación online, onboarding y uso de la plataforma.`,
-};
+// Sofia da página inicial: validação, limite de pedidos e preços em server/services/sofia-public.ts.
+const allowPublicChat = createPublicChatLimiter();
 
 async function readBody(req: Request): Promise<any> {
   if (req.body && typeof req.body === "object") return req.body;
   const chunks: Uint8Array[] = [];
+  let size = 0;
   await new Promise<void>((resolve, reject) => {
-    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      // Corpo acima de 32 KB: deixa de guardar (a mensagem da Sofia tem no máximo 1000 caracteres).
+      if (size <= 32 * 1024) chunks.push(chunk);
+    });
     req.on("end", () => resolve());
     req.on("error", reject);
   });
+  if (size > 32 * 1024) return { tooLarge: true };
   if (!chunks.length) return {};
   try {
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -174,26 +170,25 @@ export default async function handler(req: Request, res: Response) {
   // Fast-path chat endpoint in serverless to avoid heavy app bootstrap failures.
   if (req.method === "POST" && req.url?.startsWith("/api/ai/chat")) {
     try {
-      const { message, history, language } = await readBody(req);
-      if (!message) {
-        return res.status(400).json({ error: "Message is required" });
+      const body = await readBody(req);
+      const prepared = preparePublicChat(body);
+      if (prepared.ok === false) {
+        const refused = prepared as { status: number; error: string };
+        return res.status(refused.status).json({ error: refused.error });
+      }
+      if (!allowPublicChat(clientIp(req.headers as any, (req.socket as any)?.remoteAddress || ""))) {
+        res.setHeader("Retry-After", "60");
+        return res.status(429).json({ error: limitedMessage(normalizeLanguage(body?.language)) });
       }
       if (!isGenAIConfigured()) {
         return res.status(503).json({ error: "AI provider not configured" });
       }
 
-      const lang: ChatLanguage = (["pt", "en", "es"].includes(language) ? language : "pt") as ChatLanguage;
-      const recentHistory = Array.isArray(history) ? history.slice(-4) : [];
-      const chatContext = recentHistory
-        .map((msg: any) => `${msg.role === "user" ? "User" : "Sofia"}: ${msg.content}`)
-        .join("\n");
-
-      const prompt = `${chatContext}\nUser: ${message}\nSofia:`;
       const response = await withTimeout(ai.models.generateContent({
         model: mainModel(),
-        contents: prompt,
+        contents: prepared.prompt,
         config: {
-          systemInstruction: SOFIA_SYSTEM_INSTRUCTIONS[lang],
+          systemInstruction: prepared.systemInstruction,
           temperature: 0.7,
           // Os modelos Gemini 3 contam o "pensamento" nos tokens de saída: margem maior.
           maxOutputTokens: 1024,
