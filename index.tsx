@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
+import { clerkLocalization } from './lib/clerk-localization';
 import App from './App';
 import { SubscriptionProvider } from './hooks/useSubscription';
 import './index.css';
@@ -50,6 +51,7 @@ if (reviewPageMatch) {
     <React.StrictMode>
       <ClerkProvider
         publishableKey={clerkPublishableKey}
+        localization={clerkLocalization}
         signInUrl="/login"
         signUpUrl="/register"
         signInFallbackRedirectUrl="/"
