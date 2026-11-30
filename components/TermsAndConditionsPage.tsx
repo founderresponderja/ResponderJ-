@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, FileText, Scale, AlertCircle } from 'lucide-react';
+import { ArrowLeft, FileText, Scale } from 'lucide-react';
 
 interface TermsAndConditionsPageProps {
   onBack: () => void;
@@ -21,9 +21,9 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
             <div>
               <h1 className="text-2xl font-bold flex items-center gap-2">
                 <FileText className="w-6 h-6" />
-                Termos e Condicoes
+                Termos e Condições
               </h1>
-              <p className="text-purple-100 text-sm mt-1">Última atualização: 10 de abril de 2026 (versão 2026-04-10)</p>
+              <p className="text-purple-100 text-sm mt-1">Última atualização: 30 de novembro de 2026 (versão 2026-11-30)</p>
             </div>
           </div>
         </div>
@@ -34,107 +34,121 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
             <div className="flex items-center gap-3 mb-3">
               <Scale className="w-6 h-6 text-blue-600" />
-              <h2 className="text-lg font-semibold text-blue-900 m-0">Identificacao do prestador</h2>
+              <h2 className="text-lg font-semibold text-blue-900 m-0">Identificação do prestador</h2>
             </div>
             <div className="text-blue-800 text-sm space-y-1">
               <p><strong>Entidade:</strong> Amplia Solutions Unipessoal, Lda.</p>
-              <p><strong>Servico:</strong> Responder Ja (SaaS de apoio a resposta a avaliações)</p>
-              <p><strong>Contacto:</strong> legal@ampliasolutions.pt</p>
+              <p><strong>Serviço:</strong> Responder Já (resposta a avaliações com inteligência artificial)</p>
+              <p><strong>NIF:</strong> PT222428635 · <strong>Contacto:</strong> geral@responderja.pt</p>
             </div>
           </div>
 
           <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600">
-            <h1>Termos e Condicoes de Utilizacao</h1>
+            <h1>Termos e Condições de Utilização</h1>
 
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 not-prose mb-6">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-5 h-5 text-amber-700 mt-0.5" />
-                <p className="m-0 text-amber-800 text-sm">
-                  Este texto e uma base operacional de conformidade e deve ser validado por assessoria juridica antes de publicacao final.
-                </p>
-              </div>
-            </div>
 
-            <h2>1. Objeto e aceitacao</h2>
+            <h2>1. Objeto e aceitação</h2>
             <p>
-              Estes Termos regulam o acesso e utilizacao da plataforma Responder Ja ("Servico"), disponibilizada pela Amplia Solutions Unipessoal, Lda. ("Prestador"). Ao utilizar o Servico, o Utilizador aceita estes Termos, a Politica de Privacidade e a Politica de Cookies.
+              Estes Termos regulam o acesso e a utilização da plataforma Responder Já («Serviço»), disponibilizada pela Amplia Solutions Unipessoal, Lda. («Prestador»). Ao utilizar o Serviço, o Utilizador aceita estes Termos, a Política de Privacidade e a Política de Cookies.
             </p>
 
             <h2>2. Elegibilidade e conta</h2>
             <ul>
-              <li>O Utilizador deve ter capacidade juridica para contratar.</li>
-              <li>As credenciais de acesso sao pessoais e intransmissiveis.</li>
-              <li>O Utilizador deve notificar imediatamente uso indevido da conta.</li>
+              <li>O Serviço destina-se a empresas e profissionais. O Utilizador deve ter capacidade jurídica para contratar.</li>
+              <li>As credenciais de acesso são pessoais e intransmissíveis.</li>
+              <li>O Utilizador deve comunicar de imediato qualquer uso indevido da conta.</li>
             </ul>
 
-            <h2>3. Descricao do servico</h2>
+            <h2>3. Descrição do Serviço e uso de inteligência artificial</h2>
             <p>
-              O Servico disponibiliza funcionalidades de apoio por IA para producao e gestao de respostas em canais digitais e ferramentas de suporte operacional.
+              O Serviço usa inteligência artificial (modelos Gemini da Google) para preparar respostas a avaliações, textos para redes sociais e estatísticas sobre as avaliações.
             </p>
             <ul>
-              <li>As sugestoes geradas por IA sao apoio a decisao e exigem revisao humana.</li>
-              <li>O Utilizador e responsavel pelo conteudo final publicado e pela respetiva conformidade legal.</li>
+              <li>As respostas e os textos gerados por IA são propostas. Nenhuma resposta é publicada sem a aprovação do Utilizador, incluindo as preparadas pelas regras automáticas.</li>
+              <li>O Utilizador revê, edita quando necessário e é responsável pelo conteúdo que aprova e publica.</li>
+              <li>A IA pode cometer erros. O Utilizador não deve publicar compromissos (descontos, reembolsos, horários) que o negócio não tenha assumido.</li>
+              <li>Os dados do Utilizador e das avaliações não são usados para treinar modelos de IA.</li>
+              <li>A assistente Sofia é um sistema de IA. Para falar com a equipa, o Utilizador pode escrever para geral@responderja.pt.</li>
             </ul>
 
-            <h2>4. Planos, pagamentos e renovacao</h2>
+            <h2>4. Uso proibido das estatísticas e da análise de sentimento</h2>
+            <p>
+              As estatísticas, a análise de sentimento e os relatórios do Serviço servem para acompanhar a reputação do negócio. O Utilizador não os pode usar para avaliar o desempenho individual, aplicar sanções ou tomar decisões sobre trabalhadores identificados ou identificáveis nas avaliações.
+            </p>
+
+            <h2>5. Planos, preços, créditos e renovação</h2>
             <ul>
-              <li>Os planos, precos e limites de utilizacao constam da pagina comercial em vigor.</li>
-              <li>Salvo indicacao em contrario, a subscricao renova automaticamente.</li>
-              <li>O cancelamento produz efeitos no fim do periodo pago, salvo obrigacao legal diversa.</li>
-              <li>Em caso de incumprimento de pagamento, o acesso pode ser suspenso ate regularizacao.</li>
+              <li>Os planos, preços e limites em vigor constam da página de preços. Os preços não incluem IVA, que acresce à taxa legal em vigor.</li>
+              <li>Cada resposta aprovada gasta 1 crédito do plano. Gerar, refazer (até 3 versões por avaliação) e editar não gastam créditos.</li>
+              <li>O teste gratuito dura 7 dias, inclui 10 respostas e não pede cartão de crédito.</li>
+              <li>A subscrição é mensal e renova-se automaticamente, sem fidelização. O cancelamento produz efeitos no fim do período pago.</li>
+              <li>Em caso de falta de pagamento, o acesso pode ser suspenso até à regularização.</li>
             </ul>
 
-            <h2>5. Obrigacoes do Utilizador</h2>
+            <h2>6. Obrigações do Utilizador</h2>
             <ul>
-              <li>Utilizar o Servico de forma licita, diligente e de boa-fe.</li>
-              <li>Nao inserir conteudo ilicito, difamatorio, discriminatorio ou que viole direitos de terceiros.</li>
-              <li>Garantir base legal para tratamento de dados pessoais carregados no Servico.</li>
-              <li>Nao contornar limites tecnicos, mecanismos de seguranca ou politicas de uso.</li>
+              <li>Utilizar o Serviço de forma lícita, diligente e de boa-fé.</li>
+              <li>Não inserir conteúdo ilícito, difamatório, discriminatório ou que viole direitos de terceiros.</li>
+              <li>Garantir base legal para o tratamento dos dados pessoais que carrega no Serviço, incluindo os das avaliações dos seus clientes.</li>
+              <li>Não contornar limites técnicos, mecanismos de segurança ou políticas de utilização.</li>
+              <li>Ao publicar avaliações de clientes nas redes sociais, usar só o primeiro nome e a inicial, salvo acordo do cliente, e confirmar que a avaliação é pública.</li>
             </ul>
 
-            <h2>6. Protecao de dados e privacidade</h2>
+            <h2>7. Proteção de dados e subcontratação</h2>
             <p>
-              O tratamento de dados pessoais e efetuado em conformidade com o Regulamento (UE) 2016/679 (RGPD), Lei n. 58/2019 e demais legislacao aplicavel. Detalhes constam na Politica de Privacidade.
+              Para os dados pessoais que o Utilizador trata através do Serviço (por exemplo, nomes e textos das avaliações dos seus clientes), o Utilizador é o responsável pelo tratamento e o Prestador atua como subcontratante, nos termos do artigo 28.º do RGPD. O Prestador:
             </p>
-
-            <h2>7. Propriedade intelectual</h2>
             <ul>
-              <li>O software, marca, design e documentacao pertencem ao Prestador ou licenciantes.</li>
-              <li>E concedida licenca limitada, nao exclusiva e nao transferivel para uso do Servico durante a subscricao ativa.</li>
+              <li>trata esses dados só para prestar o Serviço e segundo as instruções do Utilizador;</li>
+              <li>garante a confidencialidade das pessoas autorizadas a tratá-los;</li>
+              <li>aplica as medidas de segurança descritas na Política de Privacidade;</li>
+              <li>recorre apenas aos subcontratantes listados na Política de Privacidade e informa o Utilizador de alterações;</li>
+              <li>apoia o Utilizador na resposta aos pedidos dos titulares e na notificação de violações de dados;</li>
+              <li>apaga os dados quando a conta é apagada, salvo obrigação legal de conservação.</li>
+            </ul>
+            <p>O restante tratamento de dados está descrito na Política de Privacidade.</p>
+
+            <h2>8. Propriedade intelectual</h2>
+            <ul>
+              <li>O software, a marca, o design e a documentação pertencem ao Prestador ou aos seus licenciantes.</li>
+              <li>É concedida uma licença limitada, não exclusiva e não transmissível para usar o Serviço durante a subscrição ativa.</li>
+              <li>Os textos aprovados pelo Utilizador pertencem-lhe.</li>
             </ul>
 
-            <h2>8. Disponibilidade, manutencao e alteracoes</h2>
+            <h2>9. Disponibilidade, manutenção e alterações</h2>
             <p>
-              O Prestador adota esforcos razoaveis para assegurar disponibilidade e seguranca do Servico, podendo realizar manutencoes programadas e alteracoes tecnicas justificadas.
+              O Prestador faz esforços razoáveis para assegurar a disponibilidade e a segurança do Serviço, podendo realizar manutenções programadas e alterações técnicas justificadas. O suporte humano responde por email em 1 dia útil; os planos Profissional e Agência têm prioridade.
             </p>
 
-            <h2>9. Suspensao e cessacao</h2>
+            <h2>10. Suspensão e cessação</h2>
             <p>
-              O Prestador pode suspender ou cessar o acesso em caso de incumprimento grave, risco de seguranca, uso abusivo ou obrigacao legal. O Utilizador pode cessar nos termos do plano contratado.
+              O Prestador pode suspender ou cessar o acesso em caso de incumprimento grave, risco de segurança, uso abusivo ou obrigação legal. O Utilizador pode cancelar a subscrição e apagar a conta a qualquer momento, na área Privacidade e dados.
             </p>
 
-            <h2>10. Garantias e limitacao de responsabilidade</h2>
+            <h2>11. Garantias e limitação de responsabilidade</h2>
             <ul>
-              <li>O Servico e prestado "como esta", sem garantias absolutas de disponibilidade continua.</li>
-              <li>Na medida permitida por lei, o Prestador nao responde por danos indiretos, perda de negocio, lucros cessantes ou perda de dados.</li>
-              <li>A responsabilidade agregada do Prestador limita-se ao montante pago pelo Utilizador nos 12 meses anteriores ao evento, salvo norma imperativa em contrario.</li>
+              <li>O Serviço é prestado tal como está, sem garantia de disponibilidade contínua.</li>
+              <li>Na medida permitida por lei, o Prestador não responde por danos indiretos, perda de negócio ou lucros cessantes.</li>
+              <li>A responsabilidade total do Prestador limita-se ao montante pago pelo Utilizador nos 12 meses anteriores ao facto, salvo norma imperativa em contrário.</li>
             </ul>
 
-            <h2>11. Lei aplicavel e foro</h2>
+            <h2>12. Lei aplicável e foro</h2>
             <p>
-              Estes Termos regem-se pela lei portuguesa e normativa europeia aplicavel. Em caso de litigio, e competente o foro legalmente aplicavel em Portugal, sem prejuizo dos direitos imperativos dos consumidores.
+              Estes Termos regem-se pela lei portuguesa e pela legislação europeia aplicável. Em caso de litígio, é competente o foro legalmente aplicável em Portugal.
             </p>
 
-            <h2>12. Resolucao alternativa de litigios (consumo)</h2>
+            <h2>13. Livro de Reclamações e resolução alternativa de litígios</h2>
             <p>
-              O Utilizador consumidor pode recorrer a entidades RAL e ao Portal do Consumidor (<a href="https://www.consumidor.gov.pt/" className="text-purple-600 hover:underline">www.consumidor.gov.pt</a>) ou plataforma ODR da UE (<a href="https://ec.europa.eu/consumers/odr" className="text-purple-600 hover:underline">ec.europa.eu/consumers/odr</a>).
+              O Utilizador pode apresentar reclamação no <a href="https://www.livroreclamacoes.pt/" className="text-purple-600 hover:underline" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico</a>. Nos litígios de consumo, pode ainda recorrer a uma entidade de resolução alternativa de litígios; a lista está no <a href="https://www.consumidor.gov.pt/" className="text-purple-600 hover:underline" target="_blank" rel="noopener noreferrer">Portal do Consumidor</a>.
             </p>
 
-            <h2>13. Contactos</h2>
+            <h2>14. Identificação do Prestador e contactos</h2>
             <ul>
-              <li><strong>Email:</strong> legal@ampliasolutions.pt</li>
-              <li><strong>Morada:</strong> Impasse da Sagrada Familia, n. 10 R/C Esq., 2735-374 Agualva-Cacem, Lisboa, Portugal</li>
+              <li><strong>Denominação:</strong> Amplia Solutions Unipessoal, Lda.</li>
               <li><strong>NIF:</strong> PT222428635</li>
+              <li><strong>Morada:</strong> Impasse da Sagrada Família, n.º 10, R/C Esq., 2735-374 Agualva-Cacém, Portugal</li>
+              <li><strong>Suporte:</strong> geral@responderja.pt</li>
+              <li><strong>Assuntos legais:</strong> legal@ampliasolutions.pt</li>
             </ul>
           </div>
         </div>

@@ -9,7 +9,7 @@ const TRANSLATED = [
   "MainApp", "UpgradeModal", "ReportIssueModal", "ComplaintsPage", "ReviewRequestsPage", "ExtensionPage",
   "PrivacyDataPage", "Dashboard", "BillingPage", "AgencyOverviewPage", "SocialImagesPanel", "SocialPage", "SocialProfilePanel", "BusinessProfilePage",
   "PlatformList", "AgencyClientsManager", "AgencyTeamManagement", "SofiaChat", "ConsentGate", "CookieManagementPage",
-  "ReviewToPostModal", "AIVisibilityPanel", "AboutPage", "InvitePage", "PublicReviewPage", "ResponseCard", "ReviewForm", "RegisterPage", "PricingPage", "LandingPage",
+  "ReviewToPostModal", "AIVisibilityPanel", "AccessibilityStatementPage", "AboutPage", "InvitePage", "PublicReviewPage", "ResponseCard", "ReviewForm", "RegisterPage", "PricingPage", "LandingPage",
 ];
 // Nomes próprios que não se traduzem.
 const ALLOWED = /Livro de Reclamações|Portal da Queixa|Responder Já|Gerar resposta com Responder Já/;

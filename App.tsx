@@ -21,6 +21,7 @@ const RegisterPage = lazy(() => import('./components/RegisterPage'));
 const MainApp = lazy(() => import('./components/MainApp'));
 const AboutPage = lazy(() => import('./components/AboutPage'));
 const CookieManagementPage = lazy(() => import('./components/CookieManagementPage'));
+const AccessibilityStatementPage = lazy(() => import('./components/AccessibilityStatementPage'));
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'));
 const TermsAndConditionsPage = lazy(() => import('./components/TermsAndConditionsPage'));
 const Backoffice = lazy(() => import('./components/Backoffice'));
@@ -28,7 +29,7 @@ const InvitePage = lazy(() => import('./components/InvitePage'));
 
 const TRIAL_LIMIT = PLANS.trial.monthlyResponses;
 
-type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog';
+type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility';
 export type Theme = 'light' | 'dark';
 
 // Loading fallback component
@@ -145,6 +146,8 @@ function App() {
       setCurrentView('terms');
     } else if (path === '/cookies') {
       setCurrentView('cookies');
+    } else if (path === '/acessibilidade') {
+      setCurrentView('accessibility');
     } else if (path === '/pricing') {
       setCurrentView('pricing');
     } else if (path === '/login') {
@@ -225,6 +228,7 @@ function App() {
         about: '/about',
         admin: '/admin',
         cookies: '/cookies',
+        accessibility: '/acessibilidade',
         invite: window.location.pathname,
         privacy: '/privacy',
         terms: '/terms',
@@ -378,6 +382,7 @@ function App() {
           {currentView === 'about' && <AboutPage onBack={handleLeafBack} theme={theme} />}
           {currentView === 'blog' && <BlogPage onBackToHome={() => handleNavigation('landing')} />}
           {currentView === 'cookies' && <CookieManagementPage onBack={handleLeafBack} />}
+          {currentView === 'accessibility' && <AccessibilityStatementPage onBack={handleLeafBack} />}
           {currentView === 'privacy' && <PrivacyPolicyPage onBack={handleLeafBack} />}
           {currentView === 'terms' && <TermsAndConditionsPage onBack={handleLeafBack} />}
           {currentView === 'admin' && isSignedIn && (

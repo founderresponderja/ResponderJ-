@@ -76,4 +76,7 @@ export function normalizePlan(plan?: string | null): PlanKey {
 }
 
 export const isUnlimited = (n: number) => n === -1;
-export const formatPriceEur = (n: number) => (n === 0 ? "Grátis" : `${n.toFixed(2).replace(".", ",")} €/mês`);
+/** «19,99 €» (vírgula decimal e € no fim, como se escreve em Portugal). */
+export const formatEur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
+/** Preço do plano para mostrar: os preços não incluem IVA (decisão de 30/11/2026: «19,99 + IVA»). */
+export const formatPriceEur = (n: number) => (n === 0 ? "Grátis" : `${formatEur(n)}/mês + IVA`);

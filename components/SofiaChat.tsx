@@ -63,10 +63,11 @@ interface SofiaChatProps {
 const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
   const i18n = {
     pt: {
-      welcome: 'Olá! Sou a Sofia, a sua assistente do Responder Já. 🤖\n\nComo posso ajudar a melhorar a sua reputação online hoje?',
-      connectionError: 'Desculpe, estou com dificuldades de conexão. Tente novamente mais tarde. 🔌',
+      // Art. 50.º(1) do Regulamento da IA: a primeira mensagem diz que é uma IA e como falar com uma pessoa.
+      welcome: 'Olá! Sou a Sofia, um assistente de inteligência artificial do Responder Já. As minhas respostas são geradas automaticamente e podem ter erros.\n\nPara falar com a equipa, escreva para geral@responderja.pt (respondemos em 1 dia útil). Em que posso ajudar?',
+      connectionError: 'Desculpe, estou com dificuldades de ligação. Tente novamente mais tarde.',
       fallback: 'Não consegui processar o pedido.',
-      askPlaceholder: 'Pergunte algo...',
+      askPlaceholder: 'Pergunte algo…',
       assistant: 'Assistente IA',
       aiHelp: 'Ajuda IA',
       caution: 'A Sofia pode cometer erros. Verifique informações importantes.',
@@ -74,10 +75,10 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       title: 'Sofia - Responder Já',
     },
     en: {
-      welcome: 'Hi! I am Sofia, your Responder Já assistant. 🤖\n\nHow can I help improve your online reputation today?',
-      connectionError: 'Sorry, I am having connection issues right now. Please try again shortly. 🔌',
+      welcome: 'Hi! I am Sofia, an artificial intelligence assistant from Responder Já. My answers are generated automatically and may contain mistakes.\n\nTo talk to our team, write to geral@responderja.pt (we reply within 1 working day). How can I help?',
+      connectionError: 'Sorry, I am having connection issues right now. Please try again shortly.',
       fallback: 'I could not process your request.',
-      askPlaceholder: 'Ask me something...',
+      askPlaceholder: 'Ask me something…',
       assistant: 'AI Assistant',
       aiHelp: 'AI Help',
       caution: 'Sofia can make mistakes. Verify important information.',
@@ -85,13 +86,13 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       title: 'Sofia - Responder Já',
     },
     es: {
-      welcome: '¡Hola! Soy Sofia, tu asistente de Responder Já. 🤖\n\n¿Cómo puedo ayudarte a mejorar tu reputación online hoy?',
-      connectionError: 'Lo siento, tengo problemas de conexión ahora mismo. Inténtalo de nuevo en breve. 🔌',
+      welcome: '¡Hola! Soy Sofia, un asistente de inteligencia artificial de Responder Já. Mis respuestas se generan automáticamente y pueden contener errores.\n\nPara hablar con el equipo, escriba a geral@responderja.pt (respondemos en 1 día laborable). ¿En qué puedo ayudarle?',
+      connectionError: 'Lo siento, tengo problemas de conexión ahora mismo. Inténtelo de nuevo en breve.',
       fallback: 'No pude procesar tu solicitud.',
-      askPlaceholder: 'Pregúntame algo...',
+      askPlaceholder: 'Pregúnteme algo…',
       assistant: 'Asistente IA',
       aiHelp: 'Ayuda IA',
-      caution: 'Sofia puede cometer errores. Verifica la información importante.',
+      caution: 'Sofia puede cometer errores. Verifique la información importante.',
       ariaOpen: 'Abrir Chat de Soporte',
       title: 'Sofia - Responder Já',
     },

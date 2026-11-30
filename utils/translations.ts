@@ -55,22 +55,12 @@ export const translations = {
       }
     },
     landing: {
-      heroTitle: "Domine a sua Reputação Online e",
-      heroHighlight: "Conquiste Mais Clientes",
-      heroDesc: "Respostas profissionais com IA para avaliações do Google, Booking, TripAdvisor e outras plataformas. Ligação direta ao Google; nas restantes, basta colar a avaliação. Melhore o seu SEO Local, poupe tempo e fidelize clientes.",
+      heroTitle: "Responda às avaliações em minutos,",
+      heroHighlight: "no tom do seu negócio",
+      heroDesc: "A IA da Google escreve a resposta às avaliações do Google, Booking, TripAdvisor e outras, na língua do cliente. Ligação direta ao Perfil da Empresa no Google; nas restantes, basta colar a avaliação. Nada é publicado sem a sua aprovação.",
       ctaPrimary: "Começar Agora - 7 Dias Grátis",
-      ctaSecondary: "Ver Demo ao Vivo",
-      poweredBy: "Impulsionado por IA Gemini 2.5 e GPT-4",
-      whyTitle: "A Solução Completa de Gestão de Avaliações",
-      whyDesc: "Software de automação de marketing essencial para restaurantes, hotéis e clínicas.",
-      features: {
-        time: { title: "Poupe 15h/semana", desc: "A nossa IA escreve respostas personalizadas e humanas. Diga adeus ao copy-paste e olá à produtividade." },
-        seo: { title: "SEO Local Explosivo", desc: "O Google favorece empresas que respondem rápido. Suba no ranking do Google Maps e apareça primeiro." },
-        insights: { title: "Análise de Sentimento", desc: "Entenda o que os clientes sentem. Painéis detalhados com análise de tendências e keywords." }
-      },
-      pricingTitle: "Investimento Inteligente",
-      pricingDesc: "Planos flexíveis que pagam o seu próprio valor com a retenção de apenas 1 cliente.",
-      footer: "Responder Já © Todos os direitos reservados. Líder em Gestão de Reputação Online."
+      pricingTitle: "Planos e preços",
+      pricingDesc: "Preços por mês, sem fidelização. Acresce IVA à taxa legal."
     },
     pricing: {
       month: "/mês",
@@ -80,7 +70,8 @@ export const translations = {
       agency: "Agência / Enterprise",
       features: {
         responses: "respostas IA inteligentes",
-        users: "utilizador(es)",
+        users: "utilizador",
+        usersPlural: "utilizadores",
         dashboard: "Painel de SEO e estatísticas",
         support: "Suporte Técnico Prioritário",
         api: "API & Integrações"
@@ -387,22 +378,12 @@ export const translations = {
       }
     },
     landing: {
-      heroTitle: "Master Your Online Reputation &",
-      heroHighlight: "Win Loyal Customers",
-      heroDesc: "Professional AI replies to reviews on Google, Booking, TripAdvisor and other platforms. Direct connection to Google; for the others, just paste the review. Boost your Local SEO, save time, and grow your business.",
+      heroTitle: "Reply to reviews in minutes,",
+      heroHighlight: "in your business's tone",
+      heroDesc: "Google's AI writes replies to reviews on Google, Booking, TripAdvisor and more, in the customer's language. Direct connection to your Google Business Profile; for the others, just paste the review. Nothing is posted without your approval.",
       ctaPrimary: "Start Free Trial",
-      ctaSecondary: "View Live Demo",
-      poweredBy: "Powered by Gemini 2.5 AI",
-      whyTitle: "Why choose Responder Já?",
-      whyDesc: "The ultimate reputation management tool for modern businesses.",
-      features: {
-        time: { title: "Save 15h/week", desc: "Stop typing manual replies. Our AI generates personalized, human-like responses instantly." },
-        seo: { title: "Skyrocket Local SEO", desc: "Google rewards active businesses. Improve your ranking on Google Maps effortlessly." },
-        insights: { title: "Sentiment Analysis", desc: "Understand your customers better with real-time sentiment tracking and keyword analysis." }
-      },
-      pricingTitle: "Smart Investment",
-      pricingDesc: "Plans that pay for themselves with just one retained customer.",
-      footer: "All rights reserved. Leading Online Reputation Management Software."
+      pricingTitle: "Plans and pricing",
+      pricingDesc: "Monthly prices, no lock-in. VAT is added at the legal rate."
     },
     pricing: {
       month: "/month",
@@ -412,7 +393,8 @@ export const translations = {
       agency: "Agency",
       features: {
         responses: "AI smart responses",
-        users: "user(s)",
+        users: "user",
+        usersPlural: "users",
         dashboard: "SEO & Analytics Dashboard",
         support: "Priority Support",
         api: "API Access"
@@ -719,22 +701,12 @@ export const translations = {
       }
     },
     landing: {
-      heroTitle: "Domina tu Reputação Online y",
-      heroHighlight: "Gana Clientes Leales",
-      heroDesc: "Respuestas profesionales con IA para reseñas de Google, Booking, TripAdvisor y otras plataformas. Conexión directa con Google; en las demás, basta con pegar la reseña. Mejora tu SEO Local, ahorra tiempo y haz crecer tu negocio.",
+      heroTitle: "Responda a las reseñas en minutos,",
+      heroHighlight: "en el tono de su negocio",
+      heroDesc: "La IA de Google escribe la respuesta a las reseñas de Google, Booking, TripAdvisor y otras, en el idioma del cliente. Conexión directa con su Perfil de Empresa en Google; en las demás, basta con pegar la reseña. Nada se publica sin su aprobación.",
       ctaPrimary: "Probar Gratis Ahora",
-      ctaSecondary: "Ver Demo",
-      poweredBy: "Impulsado por IA Gemini 2.5",
-      whyTitle: "¿Por qué usar Responder Já?",
-      whyDesc: "La herramienta definitiva para la gestión de reputación online.",
-      features: {
-        time: { title: "Ahorra 15h/semana", desc: "No pierdas tiempo escribiendo. Nuestra IA genera respuestas personalizadas al instante." },
-        seo: { title: "SEO Local Potente", desc: "Google premia a las empresas activas. Mejora tu posición en Google Maps." },
-        insights: { title: "Análisis de Sentimiento", desc: "Entiende a tus clientes con análisis de tendencias en tiempo real." }
-      },
-      pricingTitle: "Planes Inteligentes",
-      pricingDesc: "Empieza gratis y escala a medida que crece tu negocio.",
-      footer: "Todos los derechos reservados."
+      pricingTitle: "Planes y precios",
+      pricingDesc: "Precios mensuales, sin permanencia. Se añade el IVA al tipo legal."
     },
     pricing: {
       month: "/mes",
@@ -744,7 +716,8 @@ export const translations = {
       agency: "Agencia",
       features: {
         responses: "respuestas IA",
-        users: "usuario(s)",
+        users: "usuario",
+        usersPlural: "usuarios",
         dashboard: "Panel de Análisis SEO",
         support: "Soporte Prioritario",
         api: "Acceso API"
