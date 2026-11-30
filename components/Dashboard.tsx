@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import { ReviewData } from '../types';
 import { Activity, Bot, CreditCard, MessageSquare, Star } from 'lucide-react';
 
@@ -11,6 +12,8 @@ interface DashboardProps {
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRemaining, onGenerateFromReview }) => {
+  const t = useT();
+  const locale = localeOf(useLang());
   const [analytics, setAnalytics] = React.useState<{
     totalReviewsReceived: number;
     totalResponsesGenerated: number;
@@ -42,9 +45,9 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         <div className="w-24 h-24 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-6">
            <MessageSquare className="w-10 h-10 text-slate-400 dark:text-slate-500" />
         </div>
-        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Sem dados para mostrar</h3>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Sem dados para mostrar', 'No data to show', 'Sin datos para mostrar')}</h3>
         <p className="text-slate-500 dark:text-slate-400 max-w-md mb-8">
-           O seu dashboard será atualizado automaticamente assim que gerar a sua primeira resposta com a nossa IA.
+           {t('O seu painel é atualizado sozinho assim que gerar a primeira resposta com a IA.', 'Your dashboard updates automatically as soon as you generate your first reply with the AI.', 'Su panel se actualiza solo en cuanto genere la primera respuesta con la IA.')}
         </p>
       </div>
     );
@@ -63,8 +66,8 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
     <div className="space-y-8 animate-fade-in">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Painel</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Métricas reais das tuas avaliações e respostas.</p>
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Painel', 'Dashboard', 'Panel')}</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('Métricas reais das tuas avaliações e respostas.', 'Real metrics of your reviews and replies.', 'Métricas reales de tus reseñas y respuestas.')}</p>
         </div>
       </div>
 
@@ -72,7 +75,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">Total de avaliações recebidas</p>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Total de avaliações recebidas', 'Total reviews received', 'Total de reseñas recibidas')}</p>
               <p className="text-3xl font-bold text-slate-900 dark:text-white">{totalReviewsReceived}</p>
             </div>
             <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center">
@@ -84,7 +87,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">Total de respostas geradas</p>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Total de respostas geradas', 'Total replies generated', 'Total de respuestas generadas')}</p>
               <p className="text-3xl font-bold text-slate-900 dark:text-white">{totalResponsesGenerated}</p>
             </div>
             <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl flex items-center justify-center">
@@ -96,7 +99,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">Taxa de resposta</p>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Taxa de resposta', 'Response rate', 'Tasa de respuesta')}</p>
               <p className="text-3xl font-bold text-slate-900 dark:text-white">{responseRate.toFixed(1)}%</p>
             </div>
             <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 rounded-xl flex items-center justify-center">
@@ -108,7 +111,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">Respostas pendentes de aprovação</p>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Respostas pendentes de aprovação', 'Replies awaiting approval', 'Respuestas pendientes de aprobación')}</p>
               <p className="text-3xl font-bold text-slate-900 dark:text-white">{pendingApprovals}</p>
             </div>
             <div className="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-xl flex items-center justify-center">
@@ -120,7 +123,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg hover:shadow-xl transition-all">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">Créditos restantes este mês</p>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Créditos restantes este mês', 'Credits left this month', 'Créditos restantes este mes')}</p>
               <p className="text-3xl font-bold text-slate-900 dark:text-white">{creditsRemaining}</p>
             </div>
             <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center">
@@ -131,9 +134,9 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
-        <h3 className="mb-4 text-lg font-semibold text-slate-800 dark:text-white">Avaliação média por plataforma</h3>
+        <h3 className="mb-4 text-lg font-semibold text-slate-800 dark:text-white">{t('Avaliação média por plataforma', 'Average rating by platform', 'Valoración media por plataforma')}</h3>
         {Object.keys(averageRatingByPlatform).length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Sem avaliações suficientes para apresentar médias.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('Sem avaliações suficientes para apresentar médias.', 'Not enough reviews to show averages.', 'No hay suficientes reseñas para mostrar medias.')}</p>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {Object.entries(averageRatingByPlatform).map(([platform, rating]) => (
@@ -149,7 +152,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
       <div className="mt-8">
         <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
           <Activity className="w-5 h-5 text-brand-600 dark:text-brand-400" />
-          Reviews recentes
+          {t('Avaliações recentes', 'Recent reviews', 'Reseñas recientes')}
         </h3>
         <div className="space-y-4">
           {recentReviews.map((review) => (
@@ -161,13 +164,13 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
                   </span>
                   {review.responseType === 'auto_reply' && (
                     <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 px-2 py-1 rounded border border-purple-100 dark:border-purple-900">
-                      <Bot size={12} /> Auto
+                      <Bot size={12} /> {t('Automática', 'Auto', 'Automática')}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-slate-400 dark:text-slate-500">
-                    {new Date(review.createdAt).toLocaleDateString()}
+                    {new Date(review.createdAt).toLocaleDateString(locale)}
                   </span>
                 </div>
               </div>
@@ -185,13 +188,13 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
                   onClick={() => onGenerateFromReview(review)}
                   className="px-3 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg"
                 >
-                  Gerar Resposta IA
+                  {t('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')}
                 </button>
               </div>
             </div>
           ))}
           {recentReviews.length === 0 && (
-             <p className="text-slate-400 dark:text-slate-500 italic">Ainda não há histórico.</p>
+             <p className="text-slate-400 dark:text-slate-500 italic">{t('Ainda não há histórico.', 'No history yet.', 'Aún no hay historial.')}</p>
           )}
         </div>
       </div>

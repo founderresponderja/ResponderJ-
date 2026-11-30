@@ -624,8 +624,8 @@ const MainApp: React.FC<MainAppProps> = ({
               {activeTab === 'pricing' && canSeeBilling && <BillingPage lang={lang} />}
               {activeTab === 'pricing' && !canSeeBilling && (
                 <div className="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  <h2 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">Planos e pagamentos</h2>
-                  <p>Está a trabalhar na conta de <strong>{teamMember?.agencyName || 'uma agência'}</strong>. O plano, os créditos e os pagamentos são geridos pelo dono da agência.</p>
+                  <h2 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">{tr('Planos e pagamentos', 'Plans and payments', 'Planes y pagos')}</h2>
+                  <p>{tr('Está a trabalhar na conta de', 'You are working in the account of', 'Está trabajando en la cuenta de')} <strong>{teamMember?.agencyName || tr('uma agência', 'an agency', 'una agencia')}</strong>. {tr('O plano, os créditos e os pagamentos são geridos pelo dono da agência.', 'The plan, credits and payments are managed by the agency owner.', 'El plan, los créditos y los pagos los gestiona el propietario de la agencia.')}</p>
                 </div>
               )}
               {activeTab === 'privacy' && <PrivacyDataPage />}
