@@ -129,3 +129,23 @@ describe("perfil de redes sociais", () => {
     assert.equal(profilePromptLines({}), "");
   });
 });
+
+import { profileFromBusiness, withBusinessDefaults } from "../server/services/social-logic.ts";
+
+describe("perfil: valores por omissão a partir do «Perfil do negócio»", () => {
+  test("nome, logótipo (https ou imagem) e tom de marca convertido", () => {
+    assert.deepEqual(profileFromBusiness({ name: " O Lagar ", logoUrl: "https://x.pt/l.png", brandTone: "friendly" }),
+      { displayName: "O Lagar", avatar: "https://x.pt/l.png", tone: "warm" });
+    assert.equal(profileFromBusiness({ brandTone: "witty" }).tone, "humorous");
+    assert.equal(profileFromBusiness({ logoUrl: "javascript:alert(1)" }).avatar, undefined);
+    assert.deepEqual(profileFromBusiness(null), {});
+  });
+  test("só preenche o que está vazio; o perfil de redes sociais ganha sempre", () => {
+    const r = withBusinessDefaults(
+      { effective: { tone: "urgent" }, sources: { tone: "own" } },
+      { displayName: "O Lagar", tone: "warm" },
+    );
+    assert.deepEqual(r.effective, { tone: "urgent", displayName: "O Lagar" });
+    assert.deepEqual(r.sources, { tone: "own", displayName: "business" });
+  });
+});
