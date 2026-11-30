@@ -13,11 +13,12 @@ export function csvField(v: unknown): string {
 
 /** CSV do histórico: uma linha por post (ideia × rede). Separador «;» e BOM para o Excel em português. */
 export function historyCsv(items: ExportHistoryItem[]): string {
-  const header = ["Data", "Ideia", "Tom", "Língua", "Rede", "Texto"];
+  // «Gerado por IA»: marca legível por máquina (Regulamento da IA, art. 50.º, n.º 2).
+  const header = ["Data", "Ideia", "Tom", "Língua", "Rede", "Texto", "Gerado por IA"];
   const lines = [header.join(";")];
   for (const h of items) {
     for (const d of h.drafts || []) {
-      lines.push([h.createdAt?.slice(0, 10), h.idea, h.tone, h.language, d.label, d.content].map(csvField).join(";"));
+      lines.push([h.createdAt?.slice(0, 10), h.idea, h.tone, h.language, d.label, d.content, "sim"].map(csvField).join(";"));
     }
   }
   return "﻿" + lines.join("\r\n") + "\r\n";

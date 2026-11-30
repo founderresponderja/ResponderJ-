@@ -150,6 +150,8 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, theme }) => {
             <a href="/privacy" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Privacidade', 'Privacy', 'Privacidad')}</a>
             <a href="/terms" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Termos', 'Terms', 'Términos')}</a>
             <a href="mailto:geral@responderja.pt" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Contacto', 'Contact', 'Contacto')}</a>
+            <a href="/acessibilidade" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Acessibilidade', 'Accessibility', 'Accesibilidad')}</a>
+            <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}</a>
           </div>
         </div>
       </footer>

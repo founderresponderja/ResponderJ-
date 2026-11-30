@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ShieldCheck, UserCheck, Scale, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, UserCheck, Scale } from 'lucide-react';
 
 interface PrivacyPolicyPageProps {
   onBack: () => void;
@@ -21,9 +21,9 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             <div>
               <h1 className="text-2xl font-bold flex items-center gap-2">
                 <ShieldCheck className="w-6 h-6" />
-                Politica de Privacidade
+                Política de Privacidade
               </h1>
-              <p className="text-purple-100 text-sm mt-1">Última atualização: 10 de abril de 2026 (versão 2026-04-10)</p>
+              <p className="text-purple-100 text-sm mt-1">Última atualização: 30 de novembro de 2026 (versão 2026-11-30)</p>
             </div>
           </div>
         </div>
@@ -37,121 +37,133 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <h2 className="text-lg font-semibold text-blue-900 m-0">Compromisso de conformidade</h2>
             </div>
             <p className="text-blue-800 mb-0 leading-relaxed">
-              A Amplia Solutions Unipessoal, Lda. compromete-se a tratar dados pessoais de forma licita, leal, transparente e segura, nos termos do RGPD e legislacao aplicavel.
+              A Amplia Solutions Unipessoal, Lda. trata os dados pessoais de forma lícita, leal, transparente e segura, nos termos do RGPD e da legislação aplicável.
             </p>
           </div>
 
           <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600">
-            <h1>Politica de Privacidade - Responder Ja</h1>
+            <h1>Política de Privacidade — Responder Já</h1>
 
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 not-prose mb-6">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-5 h-5 text-amber-700 mt-0.5" />
-                <p className="m-0 text-amber-800 text-sm">
-                  Documento preparado para publicacao; recomenda-se revisao juridica periodica sempre que houver mudancas de negocio.
-                </p>
-              </div>
-            </div>
 
-            <h2>1. Responsavel pelo tratamento</h2>
+            <h2>1. Responsável pelo tratamento</h2>
             <ul>
               <li><strong>Entidade:</strong> Amplia Solutions Unipessoal, Lda.</li>
-              <li><strong>Email de contacto:</strong> dpo@ampliasolutions.pt</li>
-              <li><strong>Morada:</strong> Impasse da Sagrada Familia, n. 10 R/C Esq., 2735-374 Agualva-Cacem, Lisboa, Portugal</li>
+              <li><strong>Contacto para proteção de dados:</strong> dpo@ampliasolutions.pt</li>
+              <li><strong>Morada:</strong> Impasse da Sagrada Família, n.º 10, R/C Esq., 2735-374 Agualva-Cacém, Portugal</li>
               <li><strong>NIF:</strong> PT222428635</li>
             </ul>
+            <p>
+              Para os dados das contas, da faturação e do site, somos responsáveis pelo tratamento. Para os dados que os nossos clientes tratam através do Serviço (por exemplo, nomes e textos das avaliações dos clientes deles), somos subcontratantes e seguimos as instruções de cada cliente, nos termos do artigo 28.º do RGPD e dos Termos e Condições.
+            </p>
 
-            <h2>2. Ambito e legislacao aplicavel</h2>
-            <p>Esta Politica aplica-se ao tratamento de dados pessoais no contexto da plataforma Responder Ja e respetivos serviços associados.</p>
+            <h2>2. Âmbito e legislação aplicável</h2>
+            <p>Esta Política aplica-se ao tratamento de dados pessoais no site responderja.pt, na plataforma Responder Já e nas apps para telemóvel.</p>
             <ul>
               <li>Regulamento (UE) 2016/679 (RGPD).</li>
-              <li>Lei n. 58/2019 (execucao do RGPD em Portugal).</li>
-              <li>Diretiva ePrivacy e legislacao nacional sobre cookies/comunicacoes eletronicas.</li>
-              <li>Demais normas portuguesas, europeias e internacionais aplicaveis.</li>
+              <li>Lei n.º 58/2019 (execução do RGPD em Portugal).</li>
+              <li>Lei n.º 41/2004 (privacidade nas comunicações eletrónicas e cookies).</li>
+              <li>Regulamento (UE) 2024/1689 (Regulamento da Inteligência Artificial), na parte da transparência.</li>
             </ul>
 
             <h2>3. Categorias de dados pessoais</h2>
             <ul>
-              <li><strong>Conta e autenticacao:</strong> nome, email, identificadores tecnicos, credenciais e estado da conta.</li>
-              <li><strong>Dados de utilizacao:</strong> logs, enderecos IP, metadados de dispositivo/navegador, eventos de seguranca e operacao.</li>
-              <li><strong>Conteudos introduzidos:</strong> avaliações, textos de resposta, configuracoes de tom e informacoes de contexto fornecidas pelo cliente.</li>
-              <li><strong>Dados de faturacao:</strong> identificadores de cliente e informacoes de transacao processadas por prestadores de pagamento.</li>
+              <li><strong>Conta e autenticação:</strong> nome, email, identificadores técnicos e estado da conta.</li>
+              <li><strong>Dados de utilização:</strong> registos técnicos, endereços IP, dados do dispositivo e do navegador, eventos de segurança.</li>
+              <li><strong>Avaliações e respostas:</strong> nome do autor, classificação, texto e data das avaliações importadas ou coladas, e as respostas preparadas e aprovadas.</li>
+              <li><strong>Perfil do negócio:</strong> nome, tom de voz, orientações para as respostas, contactos e hashtags indicados pelo cliente.</li>
+              <li><strong>Faturação:</strong> identificadores de cliente e dados das transações, tratados pelo prestador de pagamentos.</li>
+              <li><strong>Telemóvel:</strong> identificador para notificações, se o cliente as ligar na app.</li>
             </ul>
 
             <h2>4. Finalidades e bases legais</h2>
             <ul>
-              <li><strong>Execucao de contrato</strong> (art. 6.1.b RGPD): criar e gerir conta, prestar funcionalidades do Servico, suporte tecnico e faturacao.</li>
-              <li><strong>Cumprimento de obrigacoes legais</strong> (art. 6.1.c RGPD): obrigacoes fiscais, contabilisticas e cooperacao com autoridades.</li>
-              <li><strong>Interesse legitimo</strong> (art. 6.1.f RGPD): seguranca, prevencao de fraude, melhoria de servico e estabilidade tecnica.</li>
-              <li><strong>Consentimento</strong> (art. 6.1.a RGPD): cookies nao essenciais e comunicacoes promocionais, quando exigivel.</li>
+              <li><strong>Execução do contrato</strong> (art. 6.º, n.º 1, al. b) do RGPD): criar e gerir a conta, prestar o Serviço, suporte e faturação.</li>
+              <li><strong>Obrigações legais</strong> (al. c)): obrigações fiscais e contabilísticas e cooperação com autoridades.</li>
+              <li><strong>Interesse legítimo</strong> (al. f)): segurança, prevenção de fraude e estabilidade técnica.</li>
+              <li><strong>Consentimento</strong> (al. a)): cookies não essenciais e comunicações promocionais.</li>
             </ul>
 
-            <h2>5. Conservacao dos dados</h2>
+            <h2>5. Inteligência artificial</h2>
             <ul>
-              <li><strong>Dados de conta:</strong> durante a relacao contratual e prazos legais subsequentes.</li>
-              <li><strong>Registos fiscais/contabilisticos:</strong> por periodo legalmente exigido (tipicamente ate 10 anos).</li>
-              <li><strong>Logs tecnicos e de seguranca:</strong> pelo tempo necessario para seguranca, auditoria e defesa de direitos.</li>
-              <li><strong>Marketing:</strong> ate retirada de consentimento ou oposicao valida.</li>
+              <li>Os textos das avaliações, o perfil do negócio e as perguntas à assistente Sofia são enviados aos modelos Gemini da Google (Google Cloud) para preparar respostas, textos para redes sociais e estatísticas.</li>
+              <li>A Google trata estes dados como nosso subcontratante e não os usa para treinar os seus modelos. Nós também não os usamos para treinar modelos de IA.</li>
+              <li>As respostas preparadas por IA só são publicadas depois de aprovadas por uma pessoa do negócio cliente.</li>
+              <li>A Sofia identifica-se como assistente de IA na primeira mensagem.</li>
             </ul>
 
-            <h2>6. Destinatarios e subcontratantes</h2>
-            <p>
-              Os dados podem ser tratados por subcontratantes estritamente necessarios a prestacao do Servico (infraestrutura, autenticacao, comunicacoes, pagamentos, IA), ao abrigo de contratos com clausulas de protecao de dados.
-            </p>
+            <h2>6. Prazos de conservação</h2>
             <ul>
-              <li>O acesso e limitado ao estritamente necessario.</li>
-              <li>Sao adotadas medidas tecnicas e organizativas adequadas.</li>
-              <li>Quando aplicavel, e celebrado DPA com subcontratantes.</li>
+              <li><strong>Conta, avaliações e respostas:</strong> enquanto a conta existir. Ao apagar a conta, são apagados de imediato, salvo o que a lei obriga a guardar.</li>
+              <li><strong>Contas gratuitas sem acesso há 12 meses:</strong> apagadas, com aviso por email 30 dias antes.</li>
+              <li><strong>Imagens criadas no módulo Redes sociais:</strong> 12 meses.</li>
+              <li><strong>Erros técnicos:</strong> 90 dias. <strong>Registo de emails enviados:</strong> 12 meses. <strong>Registo de ações de administração:</strong> 24 meses.</li>
+              <li><strong>Faturação:</strong> 10 anos, por obrigação fiscal.</li>
+              <li><strong>Marketing:</strong> até à retirada do consentimento.</li>
             </ul>
 
-            <h2>7. Transferencias internacionais</h2>
-            <p>
-              Quando houver transferencias para fora do EEE, sao aplicadas garantias adequadas, incluindo decisoes de adequacao da Comissao Europeia ou Clausulas Contratuais-Tipo, conforme o caso.
-            </p>
-
-            <h2>8. Seguranca da informacao</h2>
-            <p>
-              Sao implementadas medidas de seguranca proporcionais ao risco, incluindo controlo de acessos, cifragem quando aplicavel, registo de eventos, monitorizacao e procedimentos de resposta a incidentes.
-            </p>
-
-            <h2>9. Direitos dos titulares</h2>
-            <p>Nos termos do RGPD, o titular pode exercer os direitos de:</p>
+            <h2>7. Subcontratantes</h2>
+            <p>Recorremos a estes prestadores, com contratos que incluem cláusulas de proteção de dados:</p>
             <ul>
-              <li>Acesso, retificacao, apagamento e limitacao.</li>
-              <li>Portabilidade dos dados, quando aplicavel.</li>
-              <li>Oposicao a tratamentos baseados em interesse legitimo.</li>
-              <li>Retirada de consentimento, sem comprometer tratamentos anteriores licitos.</li>
+              <li><strong>Google Cloud (Google Ireland Limited):</strong> inteligência artificial (Gemini), na União Europeia; a criação de imagens usa a região global da Google.</li>
+              <li><strong>Vercel Inc.:</strong> alojamento do site e do servidor (Estados Unidos, com rede de distribuição global).</li>
+              <li><strong>Neon:</strong> base de dados (centro de dados em Londres, Reino Unido).</li>
+              <li><strong>Clerk Inc.:</strong> autenticação e gestão de sessões (Estados Unidos).</li>
+              <li><strong>Stripe Payments Europe Ltd.:</strong> pagamentos e faturação (Irlanda).</li>
+              <li><strong>Resend:</strong> envio de emails (Estados Unidos).</li>
+              <li><strong>Expo (650 Industries Inc.):</strong> notificações nas apps para telemóvel (Estados Unidos), só se o cliente as ligar.</li>
             </ul>
-            <p>Pedidos: <strong>dpo@ampliasolutions.pt</strong>.</p>
+            <p>As ligações à Google (Perfil da Empresa no Google) e à Meta (Facebook) só são feitas quando o cliente as autoriza, para ler avaliações e publicar as respostas aprovadas.</p>
 
-            <h2>10. Cookies e tecnologias semelhantes</h2>
+            <h2>8. Transferências internacionais</h2>
             <p>
-              Utilizamos cookies estritamente necessarios para funcionamento do Servico e, mediante consentimento quando exigivel, cookies de analise e funcionalidade. Para detalhe adicional, consulte a Politica de Cookies.
+              Quando os dados saem do Espaço Económico Europeu, aplicamos garantias adequadas: decisões de adequação da Comissão Europeia (incluindo o Reino Unido e o Quadro de Privacidade de Dados UE-EUA, quando o prestador o subscreve) ou cláusulas contratuais-tipo.
             </p>
 
-            <h2>11. Menores</h2>
+            <h2>9. Segurança da informação</h2>
             <p>
-              O Servico nao se destina a menores sem capacidade para contratar nos termos legais aplicaveis. Se houver tratamento indevido de dados de menores, adotaremos medidas para remocao imediata.
+              Aplicamos medidas proporcionais ao risco: acesso restrito, cifragem dos tokens de acesso às plataformas (AES-256), comunicações cifradas, cópias de segurança automáticas, registo das ações de administração e procedimento de resposta a incidentes, com notificação à CNPD em 72 horas quando aplicável.
             </p>
 
-            <h2>12. Reclamacoes</h2>
+            <h2>10. Direitos dos titulares</h2>
+            <p>Nos termos do RGPD, pode exercer os direitos de:</p>
+            <ul>
+              <li>acesso, retificação, apagamento e limitação;</li>
+              <li>portabilidade dos dados (exportação na área Privacidade e dados);</li>
+              <li>oposição a tratamentos baseados em interesse legítimo;</li>
+              <li>retirada do consentimento, sem afetar o tratamento anterior.</li>
+            </ul>
             <p>
-              O titular pode apresentar reclamacao junto da CNPD: <a href="https://www.cnpd.pt/" className="text-purple-600 hover:underline">www.cnpd.pt</a>.
+              Pedidos: <strong>dpo@ampliasolutions.pt</strong>. Quem deixou uma avaliação a um dos nossos clientes deve dirigir-se primeiro a esse negócio; ajudamos o cliente a responder.
             </p>
 
-            <h2>13. Alteracoes a esta Politica</h2>
+            <h2>11. Cookies</h2>
             <p>
-              Esta Politica pode ser atualizada por motivos legais, regulatorios ou operacionais. A versao em vigor sera sempre publicada nesta pagina com data de atualizacao.
+              Usamos cookies estritamente necessários ao funcionamento do Serviço e, com consentimento, cookies de análise e de funcionalidade. Os detalhes e as escolhas estão na Gestão de Cookies.
+            </p>
+
+            <h2>12. Menores</h2>
+            <p>
+              O Serviço destina-se a empresas e profissionais e não a menores. Se soubermos que tratámos dados de um menor sem base legal, apagamo-los.
+            </p>
+
+            <h2>13. Reclamações</h2>
+            <p>
+              Pode apresentar reclamação à Comissão Nacional de Proteção de Dados: <a href="https://www.cnpd.pt/" className="text-purple-600 hover:underline" target="_blank" rel="noopener noreferrer">www.cnpd.pt</a>.
+            </p>
+
+            <h2>14. Alterações a esta Política</h2>
+            <p>
+              Esta Política pode ser atualizada por motivos legais ou operacionais. A versão em vigor está sempre nesta página, com a data da última atualização. Alterações relevantes são comunicadas e pedimos nova aceitação ao entrar.
             </p>
           </div>
 
           <div className="mt-12 bg-blue-50 border border-blue-200 rounded-xl p-6">
             <div className="flex items-center gap-3 mb-3">
               <Scale className="w-6 h-6 text-blue-600" />
-              <h3 className="text-lg font-semibold text-blue-900 m-0">Base legal de referencia</h3>
+              <h3 className="text-lg font-semibold text-blue-900 m-0">Base legal de referência</h3>
             </div>
             <p className="text-blue-800 mb-0 text-sm">
-              Regulamento (UE) 2016/679 (RGPD), Lei n. 58/2019, regras ePrivacy aplicaveis, e demais normativa portuguesa, europeia e internacional relevante em materia de protecao de dados e comercio eletronico.
+              Regulamento (UE) 2016/679 (RGPD), Lei n.º 58/2019, Lei n.º 41/2004 e Decreto-Lei n.º 7/2004 (comércio eletrónico).
             </p>
           </div>
         </div>

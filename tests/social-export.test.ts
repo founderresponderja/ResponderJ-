@@ -12,7 +12,7 @@ test("CSV: separador ; com aspas quando é preciso, BOM para o Excel e sem fórm
   assert.equal(csvField("=HYPERLINK(1)"), "'=HYPERLINK(1)");
   const csv = historyCsv([{ id: 1, idea: "Abertura da esplanada", tone: "warm", language: "pt-PT", createdAt: "2026-11-30T10:00:00Z",
     drafts: [{ platform: "instagram", label: "Instagram", content: "Linha 1\nLinha 2" }, { platform: "twitter", label: "X", content: "Curto" }] }]);
-  assert.ok(csv.startsWith("﻿Data;Ideia;Tom;Língua;Rede;Texto\r\n"));
+  assert.ok(csv.startsWith("﻿Data;Ideia;Tom;Língua;Rede;Texto;Gerado por IA\r\n"));
   assert.equal(csv.trim().split("\r\n").length, 3, "cabeçalho + 2 posts");
   assert.match(csv, /2026-11-30;Abertura da esplanada;warm;pt-PT;Instagram;"Linha 1\nLinha 2"/);
 });

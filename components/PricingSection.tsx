@@ -2,6 +2,8 @@ import React from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { Plan, PlanId } from '../types';
 import { translations, Language } from '../utils/translations';
+import { PLANS, formatEur } from '../shared/plans';
+import { pick } from '../utils/i18n-core';
 
 interface PricingSectionProps {
   lang: Language;
@@ -10,12 +12,12 @@ interface PricingSectionProps {
   isProcessing?: boolean;
 }
 
-const plans: Plan[] = [
-  { id: 'trial', price: 0, credits: 10, users: 1, nameKey: 'trial' },
-  { id: 'starter', price: 19.99, credits: 50, users: 1, nameKey: 'regular', highlight: true },
-  { id: 'pro', price: 49.99, credits: 150, users: 1, nameKey: 'pro' },
-  { id: 'agency', price: 149.99, credits: 500, users: 5, nameKey: 'agency' },
-];
+// Preços, respostas e utilizadores vêm de shared/plans.ts (a mesma fonte do servidor e do Stripe).
+const NAME_KEY: Record<string, string> = { trial: 'trial', starter: 'regular', pro: 'pro', agency: 'agency' };
+const plans: (Plan & { analytics: boolean; prioritySupport: boolean })[] = (['trial', 'starter', 'pro', 'agency'] as const).map((id) => ({
+  id, price: PLANS[id].priceEur, credits: PLANS[id].monthlyResponses, users: PLANS[id].users, nameKey: NAME_KEY[id],
+  highlight: id === 'starter', analytics: PLANS[id].features.hasAnalytics, prioritySupport: id === 'pro' || id === 'agency',
+}));
 
 const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, currentPlanId, isProcessing }) => {
   const t = translations[lang].pricing;
@@ -54,10 +56,10 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
                 </h3>
                 <div className="flex items-baseline gap-1">
                   <span className="text-3xl font-bold text-slate-900 dark:text-white">
-                    {plan.price === 0 ? 'Grátis' : `€${plan.price}`}
+                    {plan.price === 0 ? pick(lang, 'Grátis', 'Free', 'Gratis') : formatEur(plan.price)}
                   </span>
                   {plan.price > 0 && (
-                    <span className="text-slate-500 dark:text-slate-400 text-sm">{t.month}</span>
+                    <span className="text-slate-500 dark:text-slate-400 text-sm">{t.month} + {pick(lang, 'IVA', 'VAT', 'IVA')}</span>
                   )}
                 </div>
               </div>
@@ -72,14 +74,16 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
                 <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <Check size={16} className="text-brand-500 flex-shrink-0" />
                   <span>
-                    <strong>{plan.users}</strong> {t.features.users}
+                    <strong>{plan.users}</strong> {plan.users === 1 ? t.features.users : t.features.usersPlural}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <Check size={16} className="text-brand-500 flex-shrink-0" />
-                  <span>{t.features.dashboard}</span>
-                </div>
-                {plan.price > 20 && (
+                {plan.analytics && (
+                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    <Check size={16} className="text-brand-500 flex-shrink-0" />
+                    <span>{t.features.dashboard}</span>
+                  </div>
+                )}
+                {plan.prioritySupport && (
                   <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                     <Check size={16} className="text-brand-500 flex-shrink-0" />
                     <span>{t.features.support}</span>

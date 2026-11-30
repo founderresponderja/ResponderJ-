@@ -69,8 +69,8 @@ import { knowledgeFor, plansKnowledge } from "../server/sofia/knowledge.ts";
 
 test("conhecimento: preços vêm de shared/plans.ts e o backoffice só para operadores", () => {
   const p = plansKnowledge();
-  assert.match(p, /Starter: 19,99 €\/mês; 50 respostas/);
-  assert.match(p, /Agência: 149,99 €\/mês; 500 respostas/);
+  assert.match(p, /Starter: 19,99 €\/mês \+ IVA; 50 respostas/); // preços sem IVA (decisão de 30/11/2026)
+  assert.match(p, /Agência: 149,99 €\/mês \+ IVA; 500 respostas/);
   assert.ok(!knowledgeFor("customer").includes("BACKOFFICE"));
   assert.ok(!knowledgeFor("customer").includes("AGÊNCIAS"));
   assert.ok(knowledgeFor("agency_member").includes("AGÊNCIAS"));

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { useT } from '../utils/i18n';
-import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Sun, Moon, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot, Hash } from 'lucide-react';
+import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Sun, Moon, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
@@ -37,22 +37,22 @@ const LandingPage: React.FC<LandingPageProps> = ({
   const copy = {
     pt: {
       badgePrefix: "Novo:",
-      badgeText: "Algoritmo SEO Local 2026 Ativo",
+      badgeText: "Transforme as melhores avaliações em posts para as redes",
       learnMore: "Saber Mais",
-      stats: ["Propostas de resposta por avaliação", "Línguas", "Ligação direta", "Teste grátis, sem cartão"],
-      howTitle: "Automação Inteligente",
-      howDesc: "4 passos simples para automatizar a sua comunicação digital e dominar o SEO local.",
-      featuresTitle: "Tudo o que precisa para crescer",
-      featuresDesc: "Uma suite completa de ferramentas para gerir a sua reputação online e subir nos motores de busca.",
-      benefitsTitle: "Benefícios Reais de SEO",
-      benefitsDesc: "Resultados comprovados pelos nossos clientes",
-      ctaTitle: "Pronto para revolucionar a sua comunicação?",
-      ctaDesc: "Junte-se a centenas de empresas que já transformaram a sua presença digital com o Responder Já.",
+      stats: ["versões de resposta por avaliação; só paga a que aprovar", "Línguas", "Ligação direta", "Teste grátis, sem cartão"],
+      howTitle: "Como funciona",
+      howDesc: "Do Google à resposta publicada em 4 passos. Nada é publicado sem a sua aprovação.",
+      featuresTitle: "O que o Responder Já faz",
+      featuresDesc: "Responder às avaliações, acompanhar o que os clientes dizem e transformar os elogios em posts.",
+      benefitsTitle: "Porque vale a pena responder",
+      benefitsDesc: "Responder a todas as avaliações mostra a quem pesquisa que o negócio está atento.",
+      ctaTitle: "Experimente com as suas avaliações",
+      ctaDesc: "Ligue o Google, gere a primeira resposta e veja se lhe poupa tempo. Sem cartão de crédito.",
       ctaPrimary: "Começar Teste Gratuito",
       ctaSecondary: "Ver Planos e Preços",
       freeTrial: "7 dias grátis",
       noCard: "Sem cartão de crédito",
-      support: "Suporte 24/7",
+      support: "Equipa responde em 1 dia útil",
       aboutUs: "Sobre Nós",
       privacy: "Privacidade",
       terms: "Termos",
@@ -60,22 +60,22 @@ const LandingPage: React.FC<LandingPageProps> = ({
     },
     en: {
       badgePrefix: "New:",
-      badgeText: "Local SEO Algorithm 2026 Active",
+      badgeText: "Turn your best reviews into social posts",
       learnMore: "Learn More",
-      stats: ["Reply drafts per review", "Languages", "Direct connection", "Free trial, no card"],
-      howTitle: "Smart Automation",
-      howDesc: "4 simple steps to automate your digital communication and dominate local SEO.",
-      featuresTitle: "Everything you need to grow",
-      featuresDesc: "A complete suite to manage your online reputation and rank higher in search engines.",
-      benefitsTitle: "Real SEO Benefits",
-      benefitsDesc: "Proven results from our customers",
-      ctaTitle: "Ready to transform your communication?",
-      ctaDesc: "Join hundreds of companies already improving their digital presence with Responder Já.",
+      stats: ["reply versions per review; you only pay for the one you approve", "Languages", "Direct connection", "Free trial, no card"],
+      howTitle: "How it works",
+      howDesc: "From Google to a published reply in 4 steps. Nothing is posted without your approval.",
+      featuresTitle: "What Responder Já does",
+      featuresDesc: "Reply to reviews, follow what customers say and turn praise into posts.",
+      benefitsTitle: "Why replying matters",
+      benefitsDesc: "Replying to every review shows people searching that the business cares.",
+      ctaTitle: "Try it with your own reviews",
+      ctaDesc: "Connect Google, generate your first reply and see if it saves you time. No credit card.",
       ctaPrimary: "Start Free Trial",
       ctaSecondary: "View Plans & Pricing",
       freeTrial: "7 days free",
       noCard: "No credit card",
-      support: "24/7 support",
+      support: "Our team replies within 1 working day",
       aboutUs: "About Us",
       privacy: "Privacy",
       terms: "Terms",
@@ -83,22 +83,22 @@ const LandingPage: React.FC<LandingPageProps> = ({
     },
     es: {
       badgePrefix: "Nuevo:",
-      badgeText: "Algoritmo SEO Local 2026 Activo",
+      badgeText: "Convierta sus mejores reseñas en posts para redes",
       learnMore: "Saber Más",
-      stats: ["Propuestas de respuesta por reseña", "Idiomas", "Conexión directa", "Prueba gratis, sin tarjeta"],
-      howTitle: "Automatización Inteligente",
-      howDesc: "4 pasos simples para automatizar tu comunicación digital y dominar el SEO local.",
-      featuresTitle: "Todo lo que necesitas para crecer",
-      featuresDesc: "Una suite completa para gestionar tu reputación online y subir en buscadores.",
-      benefitsTitle: "Beneficios Reales de SEO",
-      benefitsDesc: "Resultados comprobados por nuestros clientes",
-      ctaTitle: "¿Listo para revolucionar tu comunicación?",
-      ctaDesc: "Únete a cientos de empresas que ya transformaron su presencia digital con Responder Já.",
+      stats: ["versiones de respuesta por reseña; solo paga la que aprueba", "Idiomas", "Conexión directa", "Prueba gratis, sin tarjeta"],
+      howTitle: "Cómo funciona",
+      howDesc: "De Google a la respuesta publicada en 4 pasos. Nada se publica sin su aprobación.",
+      featuresTitle: "Lo que hace Responder Já",
+      featuresDesc: "Responder a las reseñas, seguir lo que dicen los clientes y convertir los elogios en posts.",
+      benefitsTitle: "Por qué vale la pena responder",
+      benefitsDesc: "Responder a todas las reseñas muestra a quien busca que el negocio está atento.",
+      ctaTitle: "Pruébelo con sus propias reseñas",
+      ctaDesc: "Conecte Google, genere la primera respuesta y vea si le ahorra tiempo. Sin tarjeta de crédito.",
       ctaPrimary: "Empezar Prueba Gratis",
       ctaSecondary: "Ver Planes y Precios",
       freeTrial: "7 días gratis",
       noCard: "Sin tarjeta de crédito",
-      support: "Soporte 24/7",
+      support: "El equipo responde en 1 día laborable",
       aboutUs: "Sobre Nosotros",
       privacy: "Privacidad",
       terms: "Términos",
@@ -106,34 +106,25 @@ const LandingPage: React.FC<LandingPageProps> = ({
     },
   }[lang];
 
-  // SEO Keywords / Hashtags for the "Tag Cloud" section
-  const seoTags = [
-    "#GestãoDeReviews", "#InteligênciaArtificial", "#GoogleMyBusiness", "#SEOLocal", 
-    "#MarketingDigital", "#Automação", "#RestaurantesPortugal", "#Hotelaria", 
-    "#AtendimentoAoCliente", "#ReputaçãoOnline", "#ResponderReviews", "#TripAdvisor", 
-    "#BookingCom", "#TheFork", "#ReviewManagement", "#AIGenerator", "#ChatGPTBusiness", 
-    "#GeminiAI", "#PMEPortugal", "#DigitalTransformation", "#CustomerExperience", 
-    "#SocialMediaManager", "#FeedbackClientes", "#SoftwareSaaS"
-  ];
 
   const featuresByLang = {
     pt: [
       {
-        title: "Inteligência Artificial Avançada",
-        description: "Sistema baseado no Google Gemini 2.5 para gerar respostas profissionais, empáticas e contextuais que o Google adora.",
-        details: ["Análise de sentimento em tempo real", "Detecção automática de idioma", "Otimização para SEO Local", "Aprendizagem contínua"],
-        badge: "IA Gemini 2.5",
+        title: "Respostas escritas pela IA da Google",
+        description: "O Gemini escreve a resposta no tom do seu negócio e na língua do cliente. Revê, edita e aprova antes de publicar.",
+        details: ["Sentimento de cada avaliação", "Deteção automática da língua", "Adapta-se ao tom do seu negócio", "Os seus dados não treinam modelos de IA"],
+        badge: "Google Gemini",
       },
       {
         title: "Google e as outras plataformas",
-        description: "Ligação direta ao Google Business Profile: as avaliações entram sozinhas. Para Booking, TripAdvisor, Facebook e outras, cole a avaliação e copie a resposta gerada.",
-        details: ["Google Business Profile: sincronização automática", "TripAdvisor e Booking: a resposta é copiada e a página abre com um clique", "Todas as avaliações num só lugar", "Facebook: ligação direta em breve"],
+        description: "Ligação direta ao Perfil da Empresa no Google: as avaliações entram sozinhas. Para Booking, TripAdvisor, Facebook e outras, cole a avaliação e copie a resposta gerada.",
+        details: ["Perfil da Empresa no Google: sincronização automática", "TripAdvisor e Booking: a resposta é copiada e a página abre com um clique", "Todas as avaliações num só lugar", "Facebook: ligação direta em breve"],
         badge: "Google ligado",
       },
       {
-        title: "Analytics e Relatórios SEO",
+        title: "Estatísticas",
         description: "Painel com as métricas das suas avaliações e respostas para acompanhar a reputação.",
-        details: ["Métricas de avaliações e respostas", "Sentimento de cada avaliação", "Palavras-chave de SEO local nas respostas", "Histórico de respostas"],
+        details: ["Métricas de avaliações e respostas", "Nota média por plataforma", "Se o Gemini recomenda o seu negócio (teste mensal)", "Histórico de respostas"],
         badge: "Painel",
       },
       {
@@ -145,10 +136,10 @@ const LandingPage: React.FC<LandingPageProps> = ({
     ],
     en: [
       {
-        title: "Advanced Artificial Intelligence",
-        description: "System powered by Google Gemini 2.5 to generate professional, empathetic and contextual replies.",
-        details: ["Real-time sentiment analysis", "Automatic language detection", "Local SEO optimization", "Continuous learning"],
-        badge: "Gemini 2.5 AI",
+        title: "Replies written by Google's AI",
+        description: "Gemini writes the reply in your business's tone and in the customer's language. You review, edit and approve before posting.",
+        details: ["Sentiment of each review", "Automatic language detection", "Adapts to your business's tone", "Your data never trains AI models"],
+        badge: "Google Gemini",
       },
       {
         title: "Google and other platforms",
@@ -157,9 +148,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
         badge: "Google connected",
       },
       {
-        title: "SEO Analytics & Reports",
+        title: "Statistics",
         description: "Dashboard with your review and reply metrics to track your reputation.",
-        details: ["Review and reply metrics", "Sentiment of each review", "Local SEO keywords in replies", "Reply history"],
+        details: ["Review and reply metrics", "Average rating by platform", "Whether Gemini recommends your business (monthly test)", "Reply history"],
         badge: "Dashboard",
       },
       {
@@ -171,10 +162,10 @@ const LandingPage: React.FC<LandingPageProps> = ({
     ],
     es: [
       {
-        title: "Inteligencia Artificial Avanzada",
-        description: "Sistema basado en Google Gemini 2.5 para generar respuestas profesionales y contextuales.",
-        details: ["Análisis de sentimiento en tiempo real", "Detección automática de idioma", "Optimización SEO Local", "Aprendizaje continuo"],
-        badge: "IA Gemini 2.5",
+        title: "Respuestas escritas por la IA de Google",
+        description: "Gemini escribe la respuesta en el tono de su negocio y en el idioma del cliente. Usted revisa, edita y aprueba antes de publicar.",
+        details: ["Sentimiento de cada reseña", "Detección automática del idioma", "Se adapta al tono de su negocio", "Sus datos no entrenan modelos de IA"],
+        badge: "Google Gemini",
       },
       {
         title: "Google y otras plataformas",
@@ -183,9 +174,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
         badge: "Google conectado",
       },
       {
-        title: "Analítica e Informes SEO",
-        description: "Panel con las métricas de tus reseñas y respuestas para seguir tu reputación.",
-        details: ["Métricas de reseñas y respuestas", "Sentimiento de cada reseña", "Palabras clave de SEO local en las respuestas", "Historial de respuestas"],
+        title: "Estadísticas",
+        description: "Panel con las métricas de sus reseñas y respuestas para seguir su reputación.",
+        details: ["Métricas de reseñas y respuestas", "Nota media por plataforma", "Si Gemini recomienda su negocio (prueba mensual)", "Historial de respuestas"],
         badge: "Panel",
       },
       {
@@ -199,22 +190,22 @@ const LandingPage: React.FC<LandingPageProps> = ({
 
   const stepsByLang = {
     pt: [
-      { step: "1", title: "Ligar o Google", desc: "Ligue o Google Business Profile em segundos. Avaliações de outras plataformas podem ser coladas." },
-      { step: "2", title: "Configurar Tom da Marca", desc: "Defina a personalidade da sua IA para respostas autênticas." },
-      { step: "3", title: "Ativar Automação", desc: "A IA deteta avaliações e sugere as melhores respostas instantaneamente." },
-      { step: "4", title: "Dominar o Ranking", desc: "Veja a sua reputação e SEO local subirem no dashboard." },
+      { step: "1", title: "Ligar o Google", desc: "Ligue o Perfil da Empresa no Google em poucos minutos. As avaliações de outras plataformas podem ser coladas." },
+      { step: "2", title: "Escolher o tom", desc: "Diga como o seu negócio fala: mais formal, mais próximo, o que nunca dizer." },
+      { step: "3", title: "Rever e aprovar", desc: "A IA prepara a resposta. Só é publicada quando a aprovar, e só a aprovada gasta crédito." },
+      { step: "4", title: "Acompanhar", desc: "Veja no painel as avaliações, as respostas e a evolução da nota." },
     ],
     en: [
-      { step: "1", title: "Connect Google", desc: "Connect Google Business Profile in seconds. Reviews from other platforms can be pasted in." },
-      { step: "2", title: "Set Your Brand Tone", desc: "Define your AI personality for authentic replies." },
-      { step: "3", title: "Enable Automation", desc: "AI detects reviews and suggests the best responses instantly." },
-      { step: "4", title: "Dominate Rankings", desc: "Track your reputation and local SEO growth on the dashboard." },
+      { step: "1", title: "Connect Google", desc: "Connect your Google Business Profile in a few minutes. Reviews from other platforms can be pasted in." },
+      { step: "2", title: "Choose the tone", desc: "Tell us how your business speaks: more formal, friendlier, what never to say." },
+      { step: "3", title: "Review and approve", desc: "The AI drafts the reply. It is only posted when you approve it, and only approved replies use credits." },
+      { step: "4", title: "Follow up", desc: "See reviews, replies and how your rating evolves on the dashboard." },
     ],
     es: [
-      { step: "1", title: "Conectar Google", desc: "Conecta Google Business Profile en segundos. Las reseñas de otras plataformas se pueden pegar." },
-      { step: "2", title: "Configurar Tono de Marca", desc: "Define la personalidad de tu IA para respuestas auténticas." },
-      { step: "3", title: "Activar Automatización", desc: "La IA detecta reseñas y sugiere mejores respuestas al instante." },
-      { step: "4", title: "Dominar el Ranking", desc: "Sigue tu reputación y SEO local en el panel." },
+      { step: "1", title: "Conectar Google", desc: "Conecte su Perfil de Empresa en Google en pocos minutos. Las reseñas de otras plataformas se pueden pegar." },
+      { step: "2", title: "Elegir el tono", desc: "Diga cómo habla su negocio: más formal, más cercano, lo que nunca decir." },
+      { step: "3", title: "Revisar y aprobar", desc: "La IA prepara la respuesta. Solo se publica cuando la aprueba, y solo la aprobada gasta crédito." },
+      { step: "4", title: "Seguir", desc: "Vea en el panel las reseñas, las respuestas y la evolución de la nota." },
     ],
   };
 
@@ -321,7 +312,8 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto border-t border-slate-200 dark:border-slate-800 pt-12 animate-fade-in-up" style={{animationDelay: '0.4s'}}>
             {[
                 // RJ-4.5: antes "15h+ poupadas", "15+ plataformas" e "4.9/5 de rating" — números sem base.
-                { val: "3", label: copy.stats[0] },
+                // 30/11/2026: «3 propostas» não era verdade: gera 1 resposta e pode refazer até 3 vezes.
+                { val: lang === "en" ? "Up to 3" : lang === "es" ? "Hasta 3" : "Até 3", label: copy.stats[0] },
                 { val: "PT · EN · ES", label: copy.stats[1] },
                 { val: "Google", label: copy.stats[2] },
                 { val: lang === "en" ? "7 days" : lang === "es" ? "7 días" : "7 dias", label: copy.stats[3] },
@@ -427,26 +419,23 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <div className="w-16 h-16 mx-auto bg-green-100 dark:bg-green-900/30 rounded-2xl flex items-center justify-center text-green-600 dark:text-green-400 mb-6">
                 <TrendingUp size={32} />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Visibilidade no Google Maps', 'Google Maps visibility', 'Visibilidad en Google Maps')}</h3>
-              <p className="text-sm font-bold text-green-600 mb-2">{tr('+40% impressões', '+40% impressions', '+40% impresiones')}</p>
-              <p className="text-slate-500 dark:text-slate-400">{tr('Negócios que respondem aparecem mais nas pesquisas locais.', 'Businesses that reply show up more in local searches.', 'Los negocios que responden aparecen más en las búsquedas locales.')}</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Quem pesquisa vê', 'People searching see it', 'Quien busca lo ve')}</h3>
+              <p className="text-slate-500 dark:text-slate-400">{tr('As respostas aparecem por baixo das avaliações no Google. Mostram como trata os clientes, também quando algo corre mal.', 'Replies appear under reviews on Google. They show how you treat customers, including when something goes wrong.', 'Las respuestas aparecen bajo las reseñas en Google. Muestran cómo trata a los clientes, también cuando algo sale mal.')}</p>
             </div>
 
             <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
               <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 mb-6">
                 <Clock size={32} />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Tempo poupado', 'Time saved', 'Tiempo ahorrado')}</h3>
-              <p className="text-3xl font-bold text-blue-600 mb-2">{tr('15 h/semana', '15 h/week', '15 h/semana')}</p>
-              <p className="text-slate-500 dark:text-slate-400">{tr('Automação inteligente liberta a sua equipa para tarefas estratégicas.', 'Smart automation frees your team for strategic work.', 'La automatización inteligente libera a su equipo para tareas estratégicas.')}</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Menos tempo ao teclado', 'Less time typing', 'Menos tiempo escribiendo')}</h3>
+              <p className="text-slate-500 dark:text-slate-400">{tr('A IA escreve o rascunho, em português, inglês ou espanhol. Só tem de rever e aprovar.', 'The AI writes the draft, in Portuguese, English or Spanish. You just review and approve.', 'La IA escribe el borrador, en portugués, inglés o español. Solo tiene que revisar y aprobar.')}</p>
             </div>
 
             <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
               <div className="w-16 h-16 mx-auto bg-purple-100 dark:bg-purple-900/30 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400 mb-6">
                 <Award size={32} />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Fidelização', 'Loyalty', 'Fidelización')}</h3>
-              <p className="text-sm font-bold text-purple-600 mb-2">{tr('Melhoria significativa', 'Significant improvement', 'Mejora significativa')}</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Clientes ouvidos', 'Customers heard', 'Clientes escuchados')}</h3>
               <p className="text-slate-500 dark:text-slate-400">{tr('Clientes sentem-se ouvidos com respostas rápidas e profissionais.', 'Customers feel heard with fast, professional replies.', 'Los clientes se sienten escuchados con respuestas rápidas y profesionales.')}</p>
             </div>
           </div>
@@ -458,30 +447,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
          <PricingSection lang={lang} onSelectPlan={onNavigateToLogin} />
       </div>
       
-      {/* SEO Topic Cloud Section */}
-      <section className="py-16 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-        <div className="max-w-7xl mx-auto px-4">
-           <div className="text-center mb-8">
-              <div className="inline-flex items-center gap-2 text-slate-400 mb-2">
-                 <Hash size={16} />
-                 <span className="text-sm font-semibold uppercase tracking-wider">{tr('Tópicos populares', 'Popular topics', 'Temas populares')}</span>
-              </div>
-              <h3 className="text-lg font-medium text-slate-700 dark:text-slate-300">{tr('Descubra as tendências de gestão de reputação', 'Discover reputation management trends', 'Descubra las tendencias de gestión de reputación')}</h3>
-           </div>
-           
-           <div className="flex flex-wrap justify-center gap-3 max-w-4xl mx-auto">
-              {seoTags.map((tag, index) => (
-                <span 
-                  key={index}
-                  className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 hover:border-brand-200 dark:hover:border-brand-800 transition-all cursor-default select-none"
-                >
-                  {tag}
-                </span>
-              ))}
-           </div>
-        </div>
-      </section>
-
       {/* CTA Bottom */}
       <section className="py-24 bg-gradient-to-br from-brand-900 via-brand-800 to-purple-900 text-white relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 animate-pulse-slow"></div>
@@ -528,9 +493,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
             <span className="text-lg font-bold text-slate-200">Responder Já</span>
           </div>
           <div className="text-sm">
-            © {new Date().getFullYear()} Amplia Solutions. Todos os direitos reservados.
+            © {new Date().getFullYear()} Responder Já · Amplia Solutions
           </div>
-          <div className="flex gap-6 text-sm">
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
              <a href="/blog" className="hover:text-white transition-colors">
                Blog
              </a>
@@ -558,6 +523,18 @@ const LandingPage: React.FC<LandingPageProps> = ({
                  {copy.cookies}
                </button>
              )}
+             {/* 30/11/2026: identificação do prestador (DL 7/2004) nos Termos, acessibilidade e Livro de Reclamações. */}
+             {onNavigateToTerms && (
+               <button onClick={onNavigateToTerms} className="hover:text-white transition-colors">
+                 {tr('Identificação legal', 'Legal information', 'Información legal')}
+               </button>
+             )}
+             <a href="/acessibilidade" className="hover:text-white transition-colors">
+               {tr('Acessibilidade', 'Accessibility', 'Accesibilidad')}
+             </a>
+             <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
+               {tr('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}
+             </a>
           </div>
         </div>
       </footer>

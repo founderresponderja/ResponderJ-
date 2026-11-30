@@ -24,6 +24,7 @@ import { translations, Language } from '../utils/translations';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError } from '../utils/notify';
+import { formatEur } from '../shared/plans';
 
 interface BillingPageProps {
   theme?: Theme;
@@ -175,7 +176,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                 <div>
                                     <CardTitle className="text-lg">{t.plan} {currentPlanName}</CardTitle>
                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                        {subscription ? `${subscription.plan.price}€${translations[lang].pricing.month}` : tr('Sem custos', 'No cost', 'Sin coste')} 
+                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month} + ${tr('IVA', 'VAT', 'IVA')}` : tr('Sem custos', 'No cost', 'Sin coste')} 
                                         {subscription && (subscription.cancelAtPeriodEnd
                                             ? ` • ${tr('Cancelada: termina a', 'Cancelled: ends on', 'Cancelada: termina el')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`
                                             : ` • ${tr('Renovação:', 'Renews:', 'Renovación:')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`)}
@@ -237,7 +238,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">{t.monthlyValue}</p>
-                                    <p className="text-3xl font-bold text-slate-900 dark:text-white">{subscription?.plan?.price || 0}€</p>
+                                    <p className="text-3xl font-bold text-slate-900 dark:text-white">{formatEur(Number(subscription?.plan?.price || 0))} <span className="text-sm font-normal text-slate-500">+ {tr('IVA', 'VAT', 'IVA')}</span></p>
                                 </div>
                                 <Euro className="w-8 h-8 text-green-600" />
                             </div>
@@ -283,8 +284,8 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                 )}
                             </div>
                             <div className="mb-6">
-                                <span className="text-3xl font-bold text-slate-900 dark:text-white">{plan.price}€</span>
-                                <span className="text-slate-500">{translations[lang].pricing.month}</span>
+                                <span className="text-3xl font-bold text-slate-900 dark:text-white">{formatEur(Number(plan.price))}</span>
+                                <span className="text-slate-500">{translations[lang].pricing.month} + {tr('IVA', 'VAT', 'IVA')}</span>
                             </div>
                             <ul className="space-y-3 mb-6">
                                 {plan.features.slice(0, 4).map((feature: string, i: number) => (
@@ -330,7 +331,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                             </div>
                                             <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-500">
                                                 <span>{tr('Data', 'Date', 'Fecha')}: {new Date(invoice.date).toLocaleDateString(locale)}</span>
-                                                <span>{tr('Valor', 'Amount', 'Importe')}: {invoice.amount}€</span>
+                                                <span>{tr('Valor', 'Amount', 'Importe')}: {formatEur(Number(invoice.amount))}</span>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2">

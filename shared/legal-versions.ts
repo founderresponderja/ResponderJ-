@@ -2,8 +2,8 @@
 // contas a aceitar de novo na entrada seguinte (o registo guarda a versão aceite).
 // Usar a data da "Última atualização" que aparece na página do documento.
 export const LEGAL_VERSIONS = {
-  terms: "2026-04-10",
-  privacy: "2026-04-10",
+  terms: "2026-11-30",
+  privacy: "2026-11-30",
   cookies: "2026-04-10",
 } as const;
 

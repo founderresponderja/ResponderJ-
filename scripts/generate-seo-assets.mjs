@@ -9,7 +9,7 @@ const blogSlugs = [
   'automatizar-gestao-reputacao-online',
 ];
 
-const publicPages = ['/', '/blog', '/about', '/privacy', '/terms', '/cookies'];
+const publicPages = ['/', '/blog', '/about', '/privacy', '/terms', '/cookies', '/acessibilidade'];
 const urls = [...publicPages, ...blogSlugs.map((slug) => `/blog/${slug}`)];
 const now = new Date().toISOString();
 
