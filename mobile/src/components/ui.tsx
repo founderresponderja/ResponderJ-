@@ -111,3 +111,32 @@ export function Cartao({ children, style }: { children: ReactNode; style?: ViewS
     </View>
   );
 }
+
+/** Opção em forma de pílula (tons, línguas): uma escolhida de cada vez. */
+export function Pilula({ rotulo, ativa, onPress }: { rotulo: string; ativa: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: ativa }}
+      onPress={onPress}
+      style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativa ? colors.marca : colors.linha, backgroundColor: ativa ? colors.marca : colors.cartao }}>
+      <Text style={{ fontSize: 14, color: ativa ? '#FFFFFF' : colors.texto }}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+/** Cabeçalho petróleo com «‹» para voltar (ecrãs abertos por cima dos separadores). */
+export function CabecalhoVoltar({ titulo, subtitulo, rotuloVoltar, onVoltar }: { titulo: string; subtitulo?: string; rotuloVoltar: string; onVoltar: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ backgroundColor: colors.marca, paddingTop: insets.top + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={rotuloVoltar} onPress={onVoltar} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 24 }}>‹</Text>
+      </Pressable>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 20 }} accessibilityRole="header" numberOfLines={1}>{titulo}</Text>
+        {subtitulo ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginTop: 2 }}>{subtitulo}</Text> : null}
+      </View>
+    </View>
+  );
+}

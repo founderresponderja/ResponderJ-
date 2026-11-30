@@ -1,0 +1,68 @@
+// Redes sociais na app (maqueta aprovada a 30/11/2026): os mesmos pedidos do site (/api/social/*).
+// Sem dependências nativas, para os testes em Node.
+import { localeAtual, t } from './i18n-core';
+
+export type Rede = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
+export type Rascunho = { platform: Rede; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean };
+export type Geracao = { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Rascunho[] };
+export type Uso = { used: number; limit: number; remaining: number; periodStart: string };
+export type ImagemGerada = { id: number; imageUrl: string; altText: string };
+
+/** Limites de caracteres de cada rede (iguais ao site). */
+export const MAX_CARACTERES: Record<Rede, number> = { linkedin: 3000, twitter: 280, instagram: 2200, facebook: 5000, tiktok: 2200 };
+export const IDEIA_MAX = 1000;
+
+/** Instagram primeiro, como no site e na maqueta. */
+export const ORDEM_REDES: Rede[] = ['instagram', 'facebook', 'linkedin', 'twitter', 'tiktok'];
+export const ordenar = (drafts: Rascunho[]) =>
+  [...drafts].sort((a, b) => ORDEM_REDES.indexOf(a.platform) - ORDEM_REDES.indexOf(b.platform));
+
+/** Os 3 primeiros aparecem logo; os outros ficam em «Mais…» (maqueta A). */
+export const tons = () => [
+  { valor: 'warm', rotulo: t('Próximo e caloroso', 'Friendly and warm', 'Cercano y cálido') },
+  { valor: 'professional', rotulo: t('Profissional', 'Professional', 'Profesional') },
+  { valor: 'humorous', rotulo: t('Divertido', 'Fun', 'Divertido') },
+  { valor: 'inspirational', rotulo: t('Inspirador', 'Inspiring', 'Inspirador') },
+  { valor: 'educational', rotulo: t('Informativo', 'Informative', 'Informativo') },
+  { valor: 'urgent', rotulo: t('Urgente', 'Urgent', 'Urgente') },
+  { valor: 'controversial', rotulo: t('Provocador', 'Provocative', 'Provocador') },
+];
+
+export const linguas = () => [
+  { valor: 'pt-PT', rotulo: 'Português (Portugal)' },
+  { valor: 'en', rotulo: 'English' },
+  { valor: 'es', rotulo: 'Español' },
+  { valor: 'pt-BR', rotulo: 'Português (Brasil)' },
+  { valor: 'fr', rotulo: 'Français' },
+  { valor: 'de', rotulo: 'Deutsch' },
+  { valor: 'it', rotulo: 'Italiano' },
+];
+
+/** Língua dos textos por omissão: a da app (pt-PT, en ou es). */
+export const linguaPorOmissao = (lingua: 'pt' | 'en' | 'es') => (lingua === 'pt' ? 'pt-PT' : lingua);
+
+/** «14 de 20 gerações este mês»; sem limite, nada. */
+export function textoUso(u: Uso | null): string | undefined {
+  if (!u || u.limit === -1) return undefined;
+  return t(`${u.used} de ${u.limit} gerações este mês`, `${u.used} of ${u.limit} generations this month`, `${u.used} de ${u.limit} generaciones este mes`);
+}
+
+export const limiteAtingido = (u: Uso | null) => !!u && u.limit !== -1 && u.used >= u.limit;
+
+/** Dia em que o contador volta ao início (1.º dia do mês seguinte, UTC, como no servidor). */
+export function proximoMes(periodStart: string): string {
+  const d = new Date(periodStart);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toLocaleDateString(localeAtual(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+/** O servidor devolve «/api/social/images/…»; a app precisa do endereço completo. */
+export function urlAbsoluta(caminho: string, apiUrl: string): string {
+  if (/^https?:\/\//i.test(caminho)) return caminho;
+  const origem = apiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
+  return `${origem}${caminho.startsWith('/') ? '' : '/'}${caminho}`;
+}
+
+/** Texto e imagem passam do ecrã de criação para o do post sem novo pedido. */
+const geracoes = new Map<number, Geracao>();
+export const guardarGeracao = (g: Geracao) => geracoes.set(g.id, g);
+export const geracaoEmCache = (id: number) => geracoes.get(id);
