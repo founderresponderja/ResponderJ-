@@ -145,8 +145,10 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, theme }) => {
           </div>
           <p className="text-slate-400 mb-8">© {new Date().getFullYear()} Amplia Solutions. Todos os direitos reservados.</p>
           <div className="flex justify-center gap-8 text-sm">
-            <a href="#" className="text-slate-400 hover:text-emerald-400 transition-colors">Privacidade</a>
-            <a href="#" className="text-slate-400 hover:text-emerald-400 transition-colors">Termos</a>
+            <a href="/privacy" className="text-slate-400 hover:text-emerald-400 transition-colors">Privacidade</a>
+            <a href="/terms" className="text-slate-400 hover:text-emerald-400 transition-colors">Termos</a>
+            {/* TODO(Luís): endereço de contacto geral por decidir; até lá a ligação não leva a lado nenhum. */}
+            {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
             <a href="#" className="text-slate-400 hover:text-emerald-400 transition-colors">Contacto</a>
           </div>
         </div>

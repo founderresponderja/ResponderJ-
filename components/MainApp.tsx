@@ -425,7 +425,7 @@ const MainApp: React.FC<MainAppProps> = ({
              </div>
 
              <div className="flex items-center justify-between gap-2">
-                <button onClick={toggleTheme} className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors">
+                <button aria-label={theme === 'light' ? 'Mudar para o modo escuro' : 'Mudar para o modo claro'} onClick={toggleTheme} className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors">
                     {theme === 'light' ? <Moon size={16}/> : <Sun size={16} />}
                 </button>
                 <div className="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 p-1 rounded-lg">
@@ -435,7 +435,7 @@ const MainApp: React.FC<MainAppProps> = ({
                         </button>
                     ))}
                 </div>
-                <button onClick={handleLogout} className="p-2 text-slate-500 hover:text-red-500 transition-colors">
+                <button aria-label="Sair da conta" onClick={handleLogout} className="p-2 text-slate-500 hover:text-red-500 transition-colors">
                     <LogOut size={16} />
                 </button>
              </div>
@@ -444,7 +444,7 @@ const MainApp: React.FC<MainAppProps> = ({
 
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
+            <button aria-label="Abrir o menu" onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
             <div className="flex items-center gap-2"><Logo size={20} /><span className="font-bold">Responder Já</span></div>
             <div className="w-10"></div>
         </header>

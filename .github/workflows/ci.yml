@@ -38,6 +38,10 @@ jobs:
       - name: Testes
         run: npm test
 
+      - name: Acessibilidade dos ecrãs (jsx-a11y)
+        # RJ-A11Y.1: rótulos ligados aos campos, botões com nome, elementos clicáveis com teclado.
+        run: npm run lint:a11y
+
       - name: Compilar a app
         # O passo de migrações só corre em produção na Vercel (VERCEL_ENV=production);
         # aqui é ignorado, por isso a CI nunca toca na base de dados.

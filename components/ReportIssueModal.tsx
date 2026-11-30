@@ -1,5 +1,6 @@
 // RJ-5.6: reportar um erro (descrição + até 2 imagens, reduzidas no navegador antes de enviar).
 import React, { useState } from 'react';
+import DialogPanel from './ui/DialogPanel';
 import { Bug, ImagePlus, Loader2, X } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
@@ -91,11 +92,11 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
   };
 
   return (
-    <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+    <div role="presentation" className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <DialogPanel onClose={onClose} labelledBy="dlg-report-issue" className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white"><Bug size={18} /> Reportar um erro</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+          <h3 id="dlg-report-issue" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white"><Bug size={18} /> Reportar um erro</h3>
+          <button aria-label="Fechar" onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
         </div>
         <div className="space-y-3">
           <input
@@ -143,7 +144,7 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
             {sending && <Loader2 size={14} className="animate-spin" />} Enviar reporte
           </button>
         </div>
-      </div>
+      </DialogPanel>
     </div>
   );
 };

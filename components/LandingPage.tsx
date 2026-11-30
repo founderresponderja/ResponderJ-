@@ -235,10 +235,10 @@ const LandingPage: React.FC<LandingPageProps> = ({
       {/* Navbar */}
       <nav className="fixed w-full z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-all duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center">
-          <div className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
+          <button type="button" aria-label="Responder Já — voltar ao início da página" className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
             <Logo className="w-8 h-8 group-hover:rotate-12 transition-transform duration-300" />
             <span className="text-xl font-bold text-slate-900 dark:text-white bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-purple-600">Responder Já</span>
-          </div>
+          </button>
           <div className="flex items-center gap-4">
             {/* Controls */}
             <div className="hidden md:flex items-center gap-2 border-r border-slate-200 dark:border-slate-800 pr-4 mr-2">

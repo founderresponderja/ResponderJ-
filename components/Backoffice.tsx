@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import DialogPanel from './ui/DialogPanel';
 import { useAuth } from '@clerk/clerk-react';
 import { Activity, BarChart3, Bot, Bug, Crown, HeartPulse, Eye, LogOut, RefreshCw, RotateCcw, Search, ShieldCheck, UserCog, Users, X } from 'lucide-react';
 import { startViewAs } from '../utils/viewAs';
@@ -308,14 +309,14 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
-      <div className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+    <div role="presentation" className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
+      <DialogPanel onClose={onClose} labelledBy="dlg-customer" className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-2xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h3 className="text-lg font-semibold">{data?.companyName || data?.name || 'Cliente'}</h3>
+            <h3 id="dlg-customer" className="text-lg font-semibold">{data?.companyName || data?.name || 'Cliente'}</h3>
             <div className="text-sm text-slate-500">{data?.email}</div>
           </div>
-          <button onClick={onClose} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button>
+          <button aria-label="Fechar" onClick={onClose} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button>
         </div>
 
         {!data ? <Loading error={error} /> : (
@@ -394,7 +395,7 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
             </div>
           </div>
         )}
-      </div>
+      </DialogPanel>
     </div>
   );
 };
@@ -540,8 +541,8 @@ const OperatorsTab = ({ api, meId }: { api: Api; meId: number }) => {
 
       <form className={`${card} flex flex-wrap items-end gap-2 p-4`} onSubmit={(e) => { e.preventDefault(); run(() => api('/operators', { email }), 'Operador adicionado. Recebe um email com as instruções.').then(() => setEmail('')); }}>
         <div className="flex-1 min-w-[240px]">
-          <label className="mb-1 block text-xs font-medium text-slate-500">Adicionar operador (email com que vai entrar)</label>
-          <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required placeholder="nome@exemplo.com"
+          <label htmlFor="backoffice-543" className="mb-1 block text-xs font-medium text-slate-500">Adicionar operador (email com que vai entrar)</label>
+          <input id="backoffice-543" value={email} onChange={(e) => setEmail(e.target.value)} type="email" required placeholder="nome@exemplo.com"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800" />
         </div>
         <button disabled={busy} className={`${btn} bg-brand-600 text-white hover:bg-brand-700`}>Adicionar</button>

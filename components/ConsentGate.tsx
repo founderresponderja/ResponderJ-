@@ -1,6 +1,7 @@
 // RJ-7.2: pede a aceitação dos Termos e da Política de Privacidade (versão em vigor)
 // antes de usar a app. Aparece no primeiro acesso e sempre que um dos documentos muda de versão.
 import React, { useEffect, useState } from 'react';
+import DialogPanel from './ui/DialogPanel';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 
@@ -61,8 +62,8 @@ const ConsentGate = ({ onOpenDocument }: { onOpenDocument: (doc: 'terms' | 'priv
 
   return (
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Antes de continuar</h2>
+      <DialogPanel labelledBy="dlg-consent" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900">
+        <h2 id="dlg-consent" className="text-lg font-bold text-slate-900 dark:text-white">Antes de continuar</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           Para usar o Responder Já precisa de aceitar a versão em vigor de:
         </p>
@@ -89,7 +90,7 @@ const ConsentGate = ({ onOpenDocument }: { onOpenDocument: (doc: 'terms' | 'priv
         >
           {saving ? 'A guardar…' : 'Aceitar e continuar'}
         </button>
-      </div>
+      </DialogPanel>
     </div>
   );
 };

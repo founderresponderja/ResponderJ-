@@ -130,8 +130,8 @@ const PrivacyDataPage: React.FC = () => {
           <CardTitle className="flex items-center gap-2"><Mail size={18} aria-hidden /> Emails</CardTitle>
         </CardHeader>
         <CardContent>
-          <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
-            <input
+          <label htmlFor="privacydat-133" className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
+            <input id="privacydat-133"
               type="checkbox"
               className="mt-1 h-4 w-4"
               checked={weeklyReport ?? true}

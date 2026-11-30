@@ -1,4 +1,5 @@
 import React from "react";
+import DialogPanel from './ui/DialogPanel';
 import { Lock, X } from "lucide-react";
 
 interface UpgradeModalProps {
@@ -20,13 +21,13 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+      <DialogPanel onClose={onClose} labelledBy="dlg-upgrade" className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900">
         <div className="mb-4 flex items-start justify-between">
           <div className="flex items-center gap-2">
             <Lock size={18} className="text-amber-500" />
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
+            <h3 id="dlg-upgrade" className="text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
           </div>
-          <button onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <button aria-label="Fechar" onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
             <X size={16} />
           </button>
         </div>
@@ -45,7 +46,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
             Ver planos
           </button>
         </div>
-      </div>
+      </DialogPanel>
     </div>
   );
 };
