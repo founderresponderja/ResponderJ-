@@ -679,7 +679,7 @@ export const extensionKeys = pgTable("extension_keys", {
 
 // Módulo Social: cada geração (textos ou imagem) fica registada. Conta para o limite mensal do
 // plano e guarda o histórico de rascunhos (migrations/20261130_01_social_generations.sql).
-// As imagens não se guardam aqui (só o pedido).
+// As imagens ficam em social_images (migrations/20261130_03_social_images.sql).
 export const socialGenerations = pgTable("social_generations", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

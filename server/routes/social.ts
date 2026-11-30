@@ -2,7 +2,8 @@
 //   GET  /api/social/usage      -> gerações usadas e limite do mês
 //   POST /api/social/generate   -> textos para as 5 redes a partir de uma ideia (1 geração)
 //   POST /api/social/translate  -> traduz um texto (não conta)
-//   POST /api/social/image      -> imagem para um post (1 geração)
+//   POST /api/social/image      -> imagem para um post (1 geração); devolve um endereço assinado e o texto alternativo
+//   GET  /api/social/images/:id -> a imagem guardada (endereço assinado; o <img> não envia a sessão)
 //   GET  /api/social/history    -> últimos rascunhos gerados
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
@@ -18,18 +19,43 @@ import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
 import {
   DEFAULT_IMAGE_MODEL, DRAFTS_SYSTEM_INSTRUCTION, buildDraftsPrompt, buildImagePrompt, buildTranslatePrompt,
-  checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, socialMonthlyLimit,
+  SOCIAL_LANGUAGES, checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, socialMonthlyLimit,
   validateGenerateInput, validateImageInput, validateTranslateInput,
   validateProfilePatch, mergeProfiles, profileFromBusiness, withBusinessDefaults, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
+import {
+  IMAGE_LINK_TTL_S, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
+  signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
+} from "../services/social-media-logic.js";
 
 const router = Router();
+
+const imageSecret = () => process.env.SOCIAL_IMAGE_SECRET || process.env.ENCRYPTION_KEY || process.env.CLERK_SECRET_KEY || "dev-social-images";
+
+// Antes do requireAuth: o <img> do ecrã não envia a sessão; a assinatura no endereço faz de chave.
+router.get("/images/:id", async (req: any, res) => {
+  const v = verifyImageLink({ id: req.params.id, u: req.query.u, e: req.query.e, s: req.query.s }, imageSecret());
+  if (v.ok === false) return res.status(404).end();
+  const ok = v as { id: number; userId: number };
+  const { rows } = await pool.query("SELECT mime, data FROM social_images WHERE id = $1 AND user_id = $2", [ok.id, ok.userId]);
+  if (!rows.length) return res.status(404).end();
+  res.setHeader("Content-Type", rows[0].mime);
+  res.setHeader("Cache-Control", "private, max-age=604800, immutable");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.send(Buffer.from(rows[0].data));
+});
+
 router.use(requireAuth, generateRateLimit);
 
-/** Tempo máximo de espera pela IA (a função da Vercel tem 300 s; o utilizador não espera tanto). */
-const AI_TIMEOUT_MS = 60_000;
-const withTimeout = <T,>(p: Promise<T>, ms = AI_TIMEOUT_MS): Promise<T> =>
-  Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+/** Corta uma chamada à IA ao fim de `ms` (o limite vem do orçamento de withAiRetry, abaixo dos 60 s da Vercel). */
+const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), Math.max(1000, ms)); })])
+    .finally(() => clearTimeout(timer)) as Promise<T>;
+};
+
+const logGeneration = (e: Parameters<typeof generationLogLine>[0]) => console.log(generationLogLine(e));
+const NO_USAGE: AiUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
 
 // ---- Perfil ----------------------------------------------------------------------------------
 
@@ -126,23 +152,34 @@ router.post("/generate", async (req: any, res) => {
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, establishmentId);
-    const response = await withTimeout(requireGenAI().models.generateContent({
-      model,
-      contents: buildDraftsPrompt(input.value, profile),
-      config: {
-        systemInstruction: DRAFTS_SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema: draftsResponseSchema() as any,
-        ...thinkingConfigFor(model),
-      },
-    }));
-    const parsed = parseDraftsResponse(response.text);
-    if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
-    const [row] = await db.insert(socialGenerations).values({
-      userId: req.user.id, kind: "drafts", idea: input.value.idea, tone: input.value.tone,
-      language: input.value.language, result: { drafts: parsed.value, model },
-    }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
-    res.json({ id: row.id, createdAt: row.createdAt, drafts: parsed.value });
+    const started = Date.now();
+    let attempts = 1;
+    try {
+      const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
+        model,
+        contents: buildDraftsPrompt(input.value, profile),
+        config: {
+          systemInstruction: DRAFTS_SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseSchema: draftsResponseSchema() as any,
+          ...thinkingConfigFor(model),
+        },
+      }), ms));
+      attempts = run.attempts;
+      const response = run.value;
+      const usage = usageFromResponse(response);
+      const parsed = parseDraftsResponse(response.text);
+      logGeneration({ kind: "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
+      if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+      const [row] = await db.insert(socialGenerations).values({
+        userId: req.user.id, kind: "drafts", idea: input.value.idea, tone: input.value.tone,
+        language: input.value.language, result: { drafts: parsed.value, model, usage, attempts },
+      }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
+      res.json({ id: row.id, createdAt: row.createdAt, drafts: parsed.value });
+    } catch (error: any) {
+      logGeneration({ kind: "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+      throw error;
+    }
   } catch (error: any) {
     return aiError(res, "generate", error);
   }
@@ -153,11 +190,14 @@ router.post("/translate", async (req: any, res) => {
   if (input.ok === false) return res.status(400).json({ message: input.error });
   try {
     const model = mainModel();
-    const response = await withTimeout(requireGenAI().models.generateContent({
+    const started = Date.now();
+    const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
       model,
       contents: buildTranslatePrompt(input.value),
       config: { ...thinkingConfigFor(model) },
-    }));
+    }), ms));
+    const response = run.value;
+    logGeneration({ kind: "translate", model, userId: req.user.id, ms: Date.now() - started, attempts: run.attempts, usage: usageFromResponse(response), ok: true });
     const text = String(response.text || "").replace(/```[a-z]*\n?/gi, "").trim();
     if (!text) return res.status(502).json({ message: "A tradução veio vazia. Tente outra vez.", code: "ai_bad_output" });
     res.json({ text });
@@ -180,24 +220,38 @@ function getImageClient(): GoogleGenAI {
 router.post("/image", async (req: any, res) => {
   const input = validateImageInput(req.body);
   if (input.ok === false) return res.status(400).json({ message: input.error });
+  const language = SOCIAL_LANGUAGES[String(req.body?.language)] ? String(req.body.language) : "pt-PT";
   if (!(await guard(req, res))) return;
+  const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
+  const started = Date.now();
+  let attempts = 1;
   try {
-    const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
-    const response: any = await withTimeout(getImageClient().models.generateContent({
+    const run = await withAiRetry((ms) => withTimeout(getImageClient().models.generateContent({
       model,
-      contents: buildImagePrompt(input.value.prompt),
-      config: { imageConfig: { aspectRatio: input.value.aspectRatio } } as any,
-    }));
-    const part = response?.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
-    if (!part) return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra descrição.", code: "ai_no_image" });
-    await db.insert(socialGenerations).values({
-      userId: req.user.id, kind: "image", result: { aspectRatio: input.value.aspectRatio, model },
-    });
-    // Por agora a imagem vai em base64 (como na app Social). Tarefa "Parar de devolver imagens em
-    // base64 no JSON": guardar no armazenamento de ficheiros e devolver só o endereço.
-    const mime = part.inlineData.mimeType || "image/png";
-    res.json({ imageUrl: `data:${mime};base64,${part.inlineData.data}` });
+      contents: buildImagePromptWithAlt(buildImagePrompt(input.value.prompt), language),
+      config: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: input.value.aspectRatio } } as any,
+    }), ms));
+    attempts = run.attempts;
+    const response: any = run.value;
+    const usage = usageFromResponse(response);
+    const parts = response?.candidates?.[0]?.content?.parts || [];
+    const image = decodeImagePart(parts.find((p: any) => p?.inlineData?.data));
+    logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: image.ok, error: image.ok === false ? image.error : undefined });
+    if (image.ok === false) return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra descrição.", code: "ai_no_image" });
+    const img = image as { mime: string; bytes: Buffer };
+    const altText = altTextFromParts(parts, input.value.prompt);
+    const [gen] = await db.insert(socialGenerations).values({
+      userId: req.user.id, kind: "image", idea: input.value.prompt, language,
+      result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, altText },
+    }).returning({ id: socialGenerations.id });
+    const { rows } = await pool.query(
+      "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+      [req.user.id, gen.id, img.mime, img.bytes, altText],
+    );
+    const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
+    res.json({ id: rows[0].id, imageUrl: signImageLink(rows[0].id, req.user.id, expiresAt, imageSecret()), altText });
   } catch (error: any) {
+    logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "image", error);
   }
 });
