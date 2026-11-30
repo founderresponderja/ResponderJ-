@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import { 
   Package, 
   Euro, 
@@ -38,6 +39,8 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
   const { getToken } = useAuth();
 
   const t = translations[lang].app.billing;
+  const tr = useT();
+  const locale = localeOf(lang);
 
   useEffect(() => {
     fetchBillingInfo();
@@ -50,9 +53,9 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
       
       if (!res.ok) {
         if (res.status === 401) {
-             throw new Error("Sessão expirada. Por favor faça login novamente.");
+             throw new Error(tr('A sessão expirou. Entre de novo na conta.', 'Your session has expired. Please sign in again.', 'La sesión ha caducado. Vuelva a iniciar sesión.'));
         }
-        throw new Error("Não foi possível carregar as informações de faturação.");
+        throw new Error(tr('Não foi possível carregar as informações de faturação.', 'Could not load the billing information.', 'No se pudo cargar la información de facturación.'));
       }
       
       const data = await res.json();
@@ -79,10 +82,10 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
       try {
           const res = await fetch(path, { method: 'POST', headers: await buildAuthHeaders({ getToken }), body: JSON.stringify(body) });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data?.url) throw new Error(data?.error || data?.message || 'Não foi possível abrir o Stripe.');
+          if (!res.ok || !data?.url) throw new Error(data?.error || data?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
           window.location.href = data.url;
       } catch (e: any) {
-          notifyError(e?.message || 'Não foi possível abrir o Stripe.');
+          notifyError(e?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
           setRedirecting(false);
       }
   };
@@ -106,13 +109,13 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
   const getStatusLabel = (status: string) => {
     // Basic mapping, could be expanded for more complex statuses or use translation if needed
     switch(status) {
-      case "paid": return "Pago";
-      case "active": return "Ativo";
-      case "pending": return "Pendente";
-      case "failed": return "Falhado";
-      case "past_due": return "Em Atraso";
-      case "cancelled": return "Cancelado";
-      default: return status || "Inativo";
+      case "paid": return tr("Pago", "Paid", "Pagado");
+      case "active": return tr("Ativo", "Active", "Activo");
+      case "pending": return tr("Pendente", "Pending", "Pendiente");
+      case "failed": return tr("Falhado", "Failed", "Fallido");
+      case "past_due": return tr("Em atraso", "Past due", "Atrasado");
+      case "cancelled": return tr("Cancelado", "Cancelled", "Cancelado");
+      default: return status || tr("Inativo", "Inactive", "Inactivo");
     }
   };
 
@@ -135,7 +138,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
   }
 
   const subscription = billingInfo?.subscription;
-  const currentPlanName = subscription?.plan?.name || billingInfo?.currentPlan || "Gratuito";
+  const currentPlanName = subscription?.plan?.name || billingInfo?.currentPlan || tr("Gratuito", "Free", "Gratuito");
   const credits = billingInfo?.credits || 0;
   const invoices = billingInfo?.invoices || [];
 
@@ -172,10 +175,10 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                 <div>
                                     <CardTitle className="text-lg">{t.plan} {currentPlanName}</CardTitle>
                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                        {subscription ? `${subscription.plan.price}€${translations[lang].pricing.month}` : 'Sem custos'} 
+                                        {subscription ? `${subscription.plan.price}€${translations[lang].pricing.month}` : tr('Sem custos', 'No cost', 'Sin coste')} 
                                         {subscription && (subscription.cancelAtPeriodEnd
-                                            ? ` • Cancelada: termina a ${new Date(subscription.currentPeriodEnd).toLocaleDateString("pt-PT")}`
-                                            : ` • Renovação: ${new Date(subscription.currentPeriodEnd).toLocaleDateString("pt-PT")}`)}
+                                            ? ` • ${tr('Cancelada: termina a', 'Cancelled: ends on', 'Cancelada: termina el')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`
+                                            : ` • ${tr('Renovação:', 'Renews:', 'Renovación:')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`)}
                                     </p>
                                 </div>
                             </div>
@@ -205,7 +208,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                         </div>
                         {subscription?.status === 'past_due' && (
                             <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                                O último pagamento falhou. O plano continua ativo enquanto o Stripe volta a tentar; atualize o cartão para evitar a interrupção.
+                                {tr('O último pagamento falhou. O plano continua ativo enquanto o Stripe volta a tentar; atualize o cartão para evitar a interrupção.', 'The last payment failed. The plan stays active while Stripe retries; update your card to avoid an interruption.', 'El último pago ha fallado. El plan sigue activo mientras Stripe vuelve a intentarlo; actualice la tarjeta para evitar la interrupción.')}
                             </div>
                         )}
                         <div className="flex gap-3 mt-6">
@@ -215,7 +218,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                     disabled={redirecting}
                                     className="border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-60"
                                 >
-                                    Gerir subscrição e pagamento
+                                    {tr('Gerir subscrição e pagamento', 'Manage subscription and payment', 'Gestionar suscripción y pago')}
                                 </button>
                             )}
                             <button 
@@ -245,7 +248,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">{t.creditsStatus}</p>
-                                    <p className="text-3xl font-bold text-slate-900 dark:text-white">{credits > 10 ? 'OK' : 'Baixo'}</p>
+                                    <p className="text-3xl font-bold text-slate-900 dark:text-white">{credits > 10 ? 'OK' : tr('Baixo', 'Low', 'Bajo')}</p>
                                 </div>
                                 <Activity className={`w-8 h-8 ${credits > 10 ? 'text-blue-600' : 'text-amber-500'}`} />
                             </div>
@@ -312,7 +315,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                     <CardContent className="p-6">
                         {invoices.length === 0 ? (
                             <div className="text-center py-8 text-slate-500">
-                                Nenhuma fatura encontrada.
+                                {tr('Nenhuma fatura encontrada.', 'No invoices found.', 'No se encontraron facturas.')}
                             </div>
                         ) : (
                             <div className="space-y-4">
@@ -326,8 +329,8 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                                 </span>
                                             </div>
                                             <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-500">
-                                                <span>Data: {new Date(invoice.date).toLocaleDateString("pt-PT")}</span>
-                                                <span>Valor: {invoice.amount}€</span>
+                                                <span>{tr('Data', 'Date', 'Fecha')}: {new Date(invoice.date).toLocaleDateString(locale)}</span>
+                                                <span>{tr('Valor', 'Amount', 'Importe')}: {invoice.amount}€</span>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2">
@@ -351,7 +354,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
             <TabsContent value="usage">
                 <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
                     <Activity className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600 mb-4" />
-                    <p className="text-slate-500 dark:text-slate-400">O histórico detalhado de utilização estará disponível em breve.</p>
+                    <p className="text-slate-500 dark:text-slate-400">{tr('O histórico detalhado de utilização estará disponível em breve.', 'Detailed usage history is coming soon.', 'El historial detallado de uso estará disponible pronto.')}</p>
                 </div>
             </TabsContent>
         </Tabs>

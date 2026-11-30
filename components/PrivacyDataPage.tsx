@@ -1,5 +1,6 @@
 // RJ-7.1: os dados pessoais do titular (RGPD): exportar tudo e apagar a conta.
 import React, { useEffect, useState } from 'react';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import { Download, Trash2, ShieldCheck, Loader2, Mail } from 'lucide-react';
 import { useAuth, useClerk, useUser } from '@clerk/clerk-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
@@ -10,6 +11,7 @@ const PrivacyDataPage: React.FC = () => {
   const { getToken } = useAuth();
   const { signOut } = useClerk();
   const { user } = useUser();
+  const t = useT();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState('');
@@ -38,10 +40,10 @@ const PrivacyDataPage: React.FC = () => {
         body: JSON.stringify({ weeklyReport: value }),
       });
       if (!res.ok) throw new Error();
-      notifySuccess(value ? 'Relatório semanal ligado.' : 'Relatório semanal desligado.');
+      notifySuccess(value ? t('Relatório semanal ligado.', 'Weekly report on.', 'Informe semanal activado.') : t('Relatório semanal desligado.', 'Weekly report off.', 'Informe semanal desactivado.'));
     } catch {
       setWeeklyReport(previous);
-      notifyError('Não foi possível guardar. Tente novamente.');
+      notifyError(t('Não foi possível guardar. Tente novamente.', 'Could not save. Please try again.', 'No se pudo guardar. Inténtelo de nuevo.'));
     }
   };
 
@@ -50,7 +52,7 @@ const PrivacyDataPage: React.FC = () => {
     try {
       const headers = await buildAuthHeaders({ getToken });
       const res = await fetch(`/api/account/export${format === 'html' ? '?format=html' : ''}`, { headers });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || 'Falha na exportação');
+      if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || t('Falha na exportação', 'Export failed', 'Error en la exportación'));
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -58,9 +60,9 @@ const PrivacyDataPage: React.FC = () => {
       a.download = `responder-ja-dados-${new Date().toISOString().slice(0, 10)}.${format}`;
       a.click();
       URL.revokeObjectURL(url);
-      notifySuccess('Os seus dados foram descarregados.');
+      notifySuccess(t('Os seus dados foram descarregados.', 'Your data has been downloaded.', 'Sus datos se han descargado.'));
     } catch (error: any) {
-      notifyError(error?.message || 'Não foi possível exportar os dados.');
+      notifyError(error?.message || t('Não foi possível exportar os dados.', 'Could not export the data.', 'No se pudieron exportar los datos.'));
     } finally {
       setExporting(false);
     }
@@ -76,12 +78,12 @@ const PrivacyDataPage: React.FC = () => {
         body: JSON.stringify({ confirmEmail }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.message || 'Não foi possível apagar a conta.');
-      notifySuccess('A sua conta e os seus dados foram apagados.');
+      if (!res.ok) throw new Error(data?.message || t('Não foi possível apagar a conta.', 'Could not delete the account.', 'No se pudo eliminar la cuenta.'));
+      notifySuccess(t('A sua conta e os seus dados foram apagados.', 'Your account and data have been deleted.', 'Su cuenta y sus datos se han eliminado.'));
       await signOut().catch(() => {});
       window.location.href = '/';
     } catch (error: any) {
-      notifyError(error?.message || 'Não foi possível apagar a conta.');
+      notifyError(error?.message || t('Não foi possível apagar a conta.', 'Could not delete the account.', 'No se pudo eliminar la cuenta.'));
       setDeleting(false);
     }
   };
@@ -92,17 +94,18 @@ const PrivacyDataPage: React.FC = () => {
     <div className="space-y-6 max-w-3xl">
       <div className="flex items-center gap-3">
         <ShieldCheck className="text-brand-600" />
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Privacidade e dados</h2>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}</h2>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Descarregar os meus dados</CardTitle>
+          <CardTitle>{t('Descarregar os meus dados', 'Download my data', 'Descargar mis datos')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Um ficheiro com todos os dados da sua conta: perfil, negócios, reviews, respostas, regras, créditos e equipa.
-            Por segurança, não inclui os acessos às plataformas ligadas.
+            {t('Um ficheiro com todos os dados da sua conta: perfil, negócios, avaliações, respostas, regras, créditos e equipa. Por segurança, não inclui os acessos às plataformas ligadas.',
+              'A file with all your account data: profile, businesses, reviews, replies, rules, credits and team. For security, it does not include access to connected platforms.',
+              'Un archivo con todos los datos de su cuenta: perfil, negocios, reseñas, respuestas, reglas, créditos y equipo. Por seguridad, no incluye los accesos a las plataformas conectadas.')}
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -111,7 +114,7 @@ const PrivacyDataPage: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
             >
               {exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-              Descarregar (fácil de ler)
+              {t('Descarregar (fácil de ler)', 'Download (easy to read)', 'Descargar (fácil de leer)')}
             </button>
             <button
               onClick={() => handleExport('json')}
@@ -119,7 +122,7 @@ const PrivacyDataPage: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Download size={16} />
-              Descarregar (JSON, para outros serviços)
+              {t('Descarregar (JSON, para outros serviços)', 'Download (JSON, for other services)', 'Descargar (JSON, para otros servicios)')}
             </button>
           </div>
         </CardContent>
@@ -139,8 +142,8 @@ const PrivacyDataPage: React.FC = () => {
               onChange={(e) => toggleWeeklyReport(e.target.checked)}
             />
             <span>
-              <strong className="font-semibold">Relatório semanal</strong>
-              <span className="block text-slate-500 dark:text-slate-400">Às segundas: avaliações da semana, o que os clientes repetem e o que mudar.</span>
+              <strong className="font-semibold">{t('Relatório semanal', 'Weekly report', 'Informe semanal')}</strong>
+              <span className="block text-slate-500 dark:text-slate-400">{t('Às segundas: avaliações da semana, o que os clientes repetem e o que mudar.', 'On Mondays: the week’s reviews, what customers keep saying and what to change.', 'Los lunes: reseñas de la semana, lo que repiten los clientes y qué cambiar.')}</span>
             </span>
           </label>
         </CardContent>
@@ -148,21 +151,22 @@ const PrivacyDataPage: React.FC = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Apagar a minha conta</CardTitle>
+          <CardTitle>{t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="text-sm text-slate-600 dark:text-slate-400 space-y-2">
-            <p>Isto apaga de forma definitiva a conta e todos os dados associados. Não é possível desfazer.</p>
+            <p>{t('Isto apaga de forma definitiva a conta e todos os dados associados. Não é possível desfazer.', 'This permanently deletes the account and all related data. It cannot be undone.', 'Esto elimina de forma definitiva la cuenta y todos los datos asociados. No se puede deshacer.')}</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>A subscrição é cancelada de imediato, sem mais cobranças. As faturas já emitidas ficam com o Stripe, que é obrigado por lei a guardá-las.</li>
-              <li>As respostas já publicadas no Google ou no Facebook continuam lá; pode apagá-las antes, na Caixa de entrada.</li>
-              <li>Se for dono de uma agência, a agência e o acesso dos membros da equipa também são apagados.</li>
+              <li>{t('A subscrição é cancelada de imediato, sem mais cobranças. As faturas já emitidas ficam com o Stripe, que é obrigado por lei a guardá-las.', 'The subscription is cancelled immediately, with no further charges. Invoices already issued stay with Stripe, which is required by law to keep them.', 'La suscripción se cancela de inmediato, sin más cobros. Las facturas ya emitidas quedan en Stripe, que está obligado por ley a guardarlas.')}</li>
+              <li>{t('As respostas já publicadas no Google ou no Facebook continuam lá; pode apagá-las antes, na Caixa de entrada.', 'Replies already published on Google or Facebook stay there; you can delete them first, in the Inbox.', 'Las respuestas ya publicadas en Google o Facebook siguen allí; puede borrarlas antes, en la Bandeja de entrada.')}</li>
+              <li>{t('Se for dono de uma agência, a agência e o acesso dos membros da equipa também são apagados.', 'If you own an agency, the agency and the team members’ access are deleted too.', 'Si es propietario de una agencia, la agencia y el acceso de los miembros del equipo también se eliminan.')}</li>
             </ul>
           </div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-            Para confirmar, escreva o email da conta ({accountEmail || '...'}):
+          <label htmlFor="privacy-confirm-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            {t('Para confirmar, escreva o email da conta', 'To confirm, type the account email', 'Para confirmar, escriba el email de la cuenta')} ({accountEmail || '...'}):
           </label>
           <input
+            id="privacy-confirm-email"
             type="email"
             value={confirmEmail}
             onChange={(e) => setConfirmEmail(e.target.value)}
@@ -175,7 +179,7 @@ const PrivacyDataPage: React.FC = () => {
             className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
             {deleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
-            Apagar definitivamente
+            {t('Apagar definitivamente', 'Delete permanently', 'Eliminar definitivamente')}
           </button>
         </CardContent>
       </Card>

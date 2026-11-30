@@ -1,5 +1,6 @@
 // RJ-16.3: pedir avaliações por QR code e WhatsApp, a todos os clientes por igual.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import { Copy, Download, ExternalLink, Loader2, MessageCircle, QrCode, Star } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import qrcode from 'qrcode-generator';
@@ -10,15 +11,17 @@ import {
   REVIEW_PLATFORMS, REVIEW_PLATFORM_LABEL, buildReviewMessage, incentiveWarning, whatsappUrl, type ReviewPlatform,
 } from '../shared/review-requests';
 
-const HELP: Record<ReviewPlatform, string> = {
-  google: 'No Perfil da Empresa no Google: "Pedir avaliações" → copiar a ligação.',
-  tripadvisor: 'No Tripadvisor Management Center: "Obter avaliações" → ligação para escrever avaliação.',
-  facebook: 'A ligação da sua página, acabada em /reviews.',
-  thefork: 'A ligação do seu restaurante no TheFork.',
-};
+const help = (t: (pt: string, en: string, es: string) => string): Record<ReviewPlatform, string> => ({
+  google: t('No Perfil da Empresa no Google: "Pedir avaliações" → copiar a ligação.', 'In your Google Business Profile: "Ask for reviews" → copy the link.', 'En su Perfil de Empresa en Google: "Pedir reseñas" → copiar el enlace.'),
+  tripadvisor: t('No Tripadvisor Management Center: "Obter avaliações" → ligação para escrever avaliação.', 'In Tripadvisor Management Center: "Get reviews" → link to write a review.', 'En Tripadvisor Management Center: "Obtener opiniones" → enlace para escribir una opinión.'),
+  facebook: t('A ligação da sua página, acabada em /reviews.', 'Your page link, ending in /reviews.', 'El enlace de su página, terminado en /reviews.'),
+  thefork: t('A ligação do seu restaurante no TheFork.', 'Your restaurant link on TheFork.', 'El enlace de su restaurante en TheFork.'),
+});
 
 const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ establishmentId }) => {
   const { getToken } = useAuth();
+  const t = useT();
+  const HELP = help(t);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [businessName, setBusinessName] = useState('');
@@ -34,13 +37,13 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
       const headers = await buildAuthHeaders({ getToken });
       const res = await fetch(`/api/review-requests${query}`, { headers });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.message || 'Não foi possível carregar.');
+      if (!res.ok) throw new Error(data?.message || t('Não foi possível carregar.', 'Could not load.', 'No se pudo cargar.'));
       setBusinessName(data.businessName);
       setPageUrl(data.pageUrl);
       setLinks(data.links || {});
       setMessage(data.message || '');
     } catch (error: any) {
-      notifyError(error?.message || 'Não foi possível carregar.');
+      notifyError(error?.message || t('Não foi possível carregar.', 'Could not load.', 'No se pudo cargar.'));
     } finally {
       setLoading(false);
     }
@@ -66,19 +69,19 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
         body: JSON.stringify({ establishmentId, links, message }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.message || 'Não foi possível guardar.');
+      if (!res.ok) throw new Error(data?.message || t('Não foi possível guardar.', 'Could not save.', 'No se pudo guardar.'));
       setLinks(data.links || {});
       setMessage(data.message || '');
-      notifySuccess('Guardado.');
+      notifySuccess(t('Guardado.', 'Saved.', 'Guardado.'));
     } catch (error: any) {
-      notifyError(error?.message || 'Não foi possível guardar.');
+      notifyError(error?.message || t('Não foi possível guardar.', 'Could not save.', 'No se pudo guardar.'));
     } finally {
       setSaving(false);
     }
   };
 
   const copy = async (text: string, msg: string) => {
-    try { await navigator.clipboard.writeText(text); notifySuccess(msg); } catch { notifyError('Não foi possível copiar.'); }
+    try { await navigator.clipboard.writeText(text); notifySuccess(msg); } catch { notifyError(t('Não foi possível copiar.', 'Could not copy.', 'No se pudo copiar.')); }
   };
 
   const downloadQr = () => {
@@ -100,15 +103,16 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2"><Star className="text-brand-600" aria-hidden /> Pedir avaliações</h2>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2"><Star className="text-brand-600" aria-hidden /> {t('Pedir avaliações', 'Request reviews', 'Pedir reseñas')}</h2>
         <p className="text-sm text-slate-500 mt-1">
-          Uma página com as ligações para avaliar {businessName}, um QR code para imprimir e uma mensagem pronta para WhatsApp.
-          Peça a todos os clientes, sem escolher só os satisfeitos e sem oferecer nada em troca: são regras do Google e da Tripadvisor.
+          {t(`Uma página com as ligações para avaliar ${businessName}, um QR code para imprimir e uma mensagem pronta para WhatsApp. Peça a todos os clientes, sem escolher só os satisfeitos e sem oferecer nada em troca: são regras do Google e da Tripadvisor.`,
+            `A page with the links to review ${businessName}, a QR code to print and a ready-made WhatsApp message. Ask every customer, without picking only the happy ones and without offering anything in return: these are Google and Tripadvisor rules.`,
+            `Una página con los enlaces para valorar ${businessName}, un código QR para imprimir y un mensaje listo para WhatsApp. Pida a todos los clientes, sin elegir solo a los satisfechos y sin ofrecer nada a cambio: son normas de Google y Tripadvisor.`)}
         </p>
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">1. Onde os clientes avaliam</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{t('1. Onde os clientes avaliam', '1. Where customers review', '1. Dónde valoran los clientes')}</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {REVIEW_PLATFORMS.map((p) => (
             <div key={p}>
@@ -129,7 +133,7 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">2. Mensagem</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{t('2. Mensagem', '2. Message', '2. Mensaje')}</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           <textarea
             value={message}
@@ -138,36 +142,36 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
             maxLength={600}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-sm"
           />
-          <p className="text-xs text-slate-500">{'{link}'} é trocado pela ligação da sua página.</p>
+          <p className="text-xs text-slate-500">{'{link}'} {t('é trocado pela ligação da sua página.', 'is replaced by your page link.', 'se sustituye por el enlace de su página.')}</p>
           {warning && <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-2">{warning}</p>}
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
-            {saving && <Loader2 size={16} className="animate-spin" />} Guardar
+            {saving && <Loader2 size={16} className="animate-spin" />} {t('Guardar', 'Save', 'Guardar')}
           </button>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">3. Partilhar</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{t('3. Partilhar', '3. Share', '3. Compartir')}</CardTitle></CardHeader>
         <CardContent className="space-y-5">
-          {!hasLinks && <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-2">Acrescente e guarde pelo menos uma ligação no passo 1: sem isso, a página fica vazia.</p>}
+          {!hasLinks && <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-2">{t('Acrescente e guarde pelo menos uma ligação no passo 1: sem isso, a página fica vazia.', 'Add and save at least one link in step 1: without it, the page is empty.', 'Añada y guarde al menos un enlace en el paso 1: sin eso, la página queda vacía.')}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <code className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm break-all">{pageUrl}</code>
-            <button onClick={() => copy(pageUrl, 'Ligação copiada.')} className="inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Copy size={14} aria-hidden /> Copiar</button>
-            <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><ExternalLink size={14} aria-hidden /> Ver a página</a>
+            <button onClick={() => copy(pageUrl, t('Ligação copiada.', 'Link copied.', 'Enlace copiado.'))} className="inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Copy size={14} aria-hidden /> {t('Copiar', 'Copy', 'Copiar')}</button>
+            <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><ExternalLink size={14} aria-hidden /> {t('Ver a página', 'View the page', 'Ver la página')}</a>
           </div>
 
           <div className="grid sm:grid-cols-[200px_minmax(0,1fr)] gap-6 items-start">
             <div>
-              <div className="w-[200px] h-[200px] bg-white rounded-lg border border-slate-200 p-1" aria-label="QR code da página de avaliações" role="img" dangerouslySetInnerHTML={{ __html: qrSvg }} />
-              <button onClick={downloadQr} className="mt-2 w-full inline-flex justify-center items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Download size={14} aria-hidden /> Descarregar QR (SVG)</button>
-              <p className="text-xs text-slate-500 mt-1 flex items-center gap-1"><QrCode size={12} aria-hidden /> Para a mesa, o balcão ou a fatura.</p>
+              <div className="w-[200px] h-[200px] bg-white rounded-lg border border-slate-200 p-1" aria-label={t('QR code da página de avaliações', 'QR code of the reviews page', 'Código QR de la página de reseñas')} role="img" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+              <button onClick={downloadQr} className="mt-2 w-full inline-flex justify-center items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Download size={14} aria-hidden /> {t('Descarregar QR (SVG)', 'Download QR (SVG)', 'Descargar QR (SVG)')}</button>
+              <p className="text-xs text-slate-500 mt-1 flex items-center gap-1"><QrCode size={12} aria-hidden /> {t('Para a mesa, o balcão ou a fatura.', 'For the table, the counter or the receipt.', 'Para la mesa, el mostrador o la factura.')}</p>
             </div>
             <div className="space-y-2">
-              <label htmlFor="wa-phone" className="block text-sm font-medium text-slate-700 dark:text-slate-300">WhatsApp do cliente (opcional)</label>
+              <label htmlFor="wa-phone" className="block text-sm font-medium text-slate-700 dark:text-slate-300">{t('WhatsApp do cliente (opcional)', 'Customer WhatsApp (optional)', 'WhatsApp del cliente (opcional)')}</label>
               <input id="wa-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="912 345 678" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 text-sm" />
-              <p className="text-xs text-slate-500">Sem número, o WhatsApp deixa escolher o contacto.</p>
-              <a href={whatsappUrl(finalMessage, phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><MessageCircle size={16} aria-hidden /> Enviar por WhatsApp</a>
-              <button onClick={() => copy(finalMessage, 'Mensagem copiada.')} className="ml-2 inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Copy size={14} aria-hidden /> Copiar mensagem</button>
+              <p className="text-xs text-slate-500">{t('Sem número, o WhatsApp deixa escolher o contacto.', 'Without a number, WhatsApp lets you pick the contact.', 'Sin número, WhatsApp le deja elegir el contacto.')}</p>
+              <a href={whatsappUrl(finalMessage, phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><MessageCircle size={16} aria-hidden /> {t('Enviar por WhatsApp', 'Send via WhatsApp', 'Enviar por WhatsApp')}</a>
+              <button onClick={() => copy(finalMessage, t('Mensagem copiada.', 'Message copied.', 'Mensaje copiado.'))} className="ml-2 inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Copy size={14} aria-hidden /> {t('Copiar mensagem', 'Copy message', 'Copiar mensaje')}</button>
               <p className="text-xs text-slate-500 whitespace-pre-wrap bg-slate-50 dark:bg-slate-800/60 rounded-lg p-2">{finalMessage}</p>
             </div>
           </div>

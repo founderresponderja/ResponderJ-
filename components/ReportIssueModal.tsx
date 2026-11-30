@@ -40,7 +40,7 @@ async function shrinkImage(file: File): Promise<Attached> {
     }
     maxSide = Math.round(maxSide * 0.75);
   }
-  throw new Error('Não foi possível reduzir a imagem para 1 MB.');
+  throw new Error('IMAGE_TOO_BIG');
 }
 
 const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
@@ -62,7 +62,7 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
       const shrunk = await Promise.all(chosen.map(shrinkImage));
       setImages((prev) => [...prev, ...shrunk].slice(0, MAX_IMAGES));
     } catch (e: any) {
-      notifyError(e?.message || t('Imagem inválida.', 'Invalid image.', 'Imagen no válida.'));
+      notifyError(e?.message === 'IMAGE_TOO_BIG' ? t('Não foi possível reduzir a imagem para 1 MB.', 'Could not shrink the image to 1 MB.', 'No se pudo reducir la imagen a 1 MB.') : e?.message || t('Imagem inválida.', 'Invalid image.', 'Imagen no válida.'));
     }
   };
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import jsPDF from 'jspdf';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import { Building2, Clock3, Download, Star, MessageSquare } from 'lucide-react';
 
 type AgencyClientOverview = {
@@ -17,16 +18,17 @@ interface AgencyOverviewPageProps {
 }
 
 const AgencyOverviewPage: React.FC<AgencyOverviewPageProps> = ({ clients }) => {
+  const t = useT();
   const exportClientReport = (client: AgencyClientOverview) => {
     const pdf = new jsPDF();
     pdf.setFontSize(18);
-    pdf.text(`Relatorio Mensal - ${client.clientName}`, 14, 18);
+    pdf.text(`${t('Relatório mensal', 'Monthly report', 'Informe mensual')} - ${client.clientName}`, 14, 18);
     pdf.setFontSize(11);
     pdf.text(`Data: ${new Date().toLocaleDateString()}`, 14, 28);
-    pdf.text(`Avaliações pendentes: ${client.pendingReviews}`, 14, 40);
-    pdf.text(`Avaliacao media: ${client.averageRating.toFixed(2)} / 5`, 14, 48);
-    pdf.text(`Respostas esta semana: ${client.responsesThisWeek}`, 14, 56);
-    pdf.text(`Plataformas ligadas: ${client.connectedPlatforms.join(', ') || 'Nenhuma'}`, 14, 64);
+    pdf.text(`${t('Avaliações pendentes', 'Pending reviews', 'Reseñas pendientes')}: ${client.pendingReviews}`, 14, 40);
+    pdf.text(`${t('Avaliação média', 'Average rating', 'Valoración media')}: ${client.averageRating.toFixed(2)} / 5`, 14, 48);
+    pdf.text(`${t('Respostas esta semana', 'Replies this week', 'Respuestas esta semana')}: ${client.responsesThisWeek}`, 14, 56);
+    pdf.text(`${t('Plataformas ligadas', 'Connected platforms', 'Plataformas conectadas')}: ${client.connectedPlatforms.join(', ') || t('Nenhuma', 'None', 'Ninguna')}`, 14, 64);
     pdf.save(`relatorio-${client.clientName.toLowerCase().replace(/\s+/g, '-')}.pdf`);
   };
 
@@ -34,8 +36,8 @@ const AgencyOverviewPage: React.FC<AgencyOverviewPageProps> = ({ clients }) => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Visão geral da agência</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Visao consolidada dos teus clientes.</p>
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Visão geral da agência', 'Agency overview', 'Resumen de la agencia')}</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('Visão consolidada dos teus clientes.', 'Consolidated view of your clients.', 'Vista consolidada de tus clientes.')}</p>
         </div>
       </div>
 
@@ -52,21 +54,21 @@ const AgencyOverviewPage: React.FC<AgencyOverviewPageProps> = ({ clients }) => {
               )}
               <div>
                 <p className="font-semibold text-slate-900 dark:text-white">{client.clientName}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{client.connectedPlatforms.join(', ') || 'Sem plataformas ligadas'}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{client.connectedPlatforms.join(', ') || t('Sem plataformas ligadas', 'No connected platforms', 'Sin plataformas conectadas')}</p>
               </div>
             </div>
 
             <div className="space-y-2 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 flex items-center gap-1"><Clock3 size={14} /> Avaliações pendentes</span>
+                <span className="text-slate-500 flex items-center gap-1"><Clock3 size={14} /> {t('Avaliações pendentes', 'Pending reviews', 'Reseñas pendientes')}</span>
                 <span className="font-semibold">{client.pendingReviews}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 flex items-center gap-1"><Star size={14} /> Avaliacao media</span>
+                <span className="text-slate-500 flex items-center gap-1"><Star size={14} /> {t('Avaliação média', 'Average rating', 'Valoración media')}</span>
                 <span className="font-semibold">{client.averageRating.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 flex items-center gap-1"><MessageSquare size={14} /> Respostas esta semana</span>
+                <span className="text-slate-500 flex items-center gap-1"><MessageSquare size={14} /> {t('Respostas esta semana', 'Replies this week', 'Respuestas esta semana')}</span>
                 <span className="font-semibold">{client.responsesThisWeek}</span>
               </div>
             </div>
@@ -75,7 +77,7 @@ const AgencyOverviewPage: React.FC<AgencyOverviewPageProps> = ({ clients }) => {
               onClick={() => exportClientReport(client)}
               className="mt-4 w-full px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold flex items-center justify-center gap-2"
             >
-              <Download size={14} /> Exportar PDF mensal
+              <Download size={14} /> {t('Exportar PDF mensal', 'Export monthly PDF', 'Exportar PDF mensual')}
             </button>
           </div>
         ))}
