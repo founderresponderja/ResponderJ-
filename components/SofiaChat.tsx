@@ -288,7 +288,11 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       <div className="fixed bottom-6 right-6 z-50 w-72 bg-white dark:bg-slate-900 rounded-t-xl shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in-up">
         <div 
           className="flex items-center justify-between p-3 bg-gradient-to-r from-brand-600 to-purple-600 rounded-t-xl cursor-pointer"
+          role="button"
+          tabIndex={0}
+          aria-label="Abrir a conversa com a Sofia"
           onClick={() => setIsMinimized(false)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsMinimized(false); } }}
         >
           <div className="flex items-center gap-2 text-white">
             <Avatar className="w-6 h-6 border border-white/30">
@@ -298,7 +302,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
             <span className="font-medium text-sm">{i18n.title}</span>
           </div>
           <div className="flex gap-2 text-white/80">
-            <button onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} className="hover:text-white">
+            <button aria-label="Fechar a Sofia" onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} className="hover:text-white">
               <X size={16} />
             </button>
           </div>
@@ -453,7 +457,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
             className="flex-1 bg-transparent border-none outline-none text-sm px-3 py-2 text-slate-800 dark:text-white placeholder:text-slate-400"
             disabled={isLoading}
           />
-          <button
+          <button aria-label="Enviar mensagem"
             type="submit"
             disabled={!inputValue.trim() || isLoading}
             className={`p-2.5 rounded-lg transition-all duration-200 ${

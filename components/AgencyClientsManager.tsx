@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import DialogPanel from './ui/DialogPanel';
 import { Building2, Plus, Pencil, Trash2, X, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_TYPES, BRAND_TONES } from '../shared/business-options';
 
@@ -163,32 +164,32 @@ const AgencyClientsManager = ({ clients, selectedId, canManage, limit, onSelect,
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+          <DialogPanel onClose={() => setEditing(null)} labelledBy="dlg-client-edit" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <h3 className="font-bold text-lg text-slate-900 dark:text-white">{editing === 'new' ? 'Adicionar negócio' : 'Editar negócio'}</h3>
+              <h3 id="dlg-client-edit" className="font-bold text-lg text-slate-900 dark:text-white">{editing === 'new' ? 'Adicionar negócio' : 'Editar negócio'}</h3>
               <button onClick={() => setEditing(null)} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"><X size={20} /></button>
             </div>
             <form onSubmit={save} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome do negócio</label>
-                <input value={form.name} maxLength={120} required onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} placeholder="Ex.: Restaurante O Pátio" />
+                <label htmlFor="agencyclie-173" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome do negócio</label>
+                <input id="agencyclie-173" value={form.name} maxLength={120} required onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} placeholder="Ex.: Restaurante O Pátio" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo</label>
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={inputClass}>
+                <label htmlFor="agencyclie-177" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo</label>
+                <select id="agencyclie-177" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={inputClass}>
                   <option value="">Selecione o tipo</option>
                   {BUSINESS_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tom de voz das respostas</label>
-                <select value={form.brandTone} onChange={(e) => setForm({ ...form, brandTone: e.target.value })} className={inputClass}>
+                <label htmlFor="agencyclie-184" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tom de voz das respostas</label>
+                <select id="agencyclie-184" value={form.brandTone} onChange={(e) => setForm({ ...form, brandTone: e.target.value })} className={inputClass}>
                   {BRAND_TONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Orientações para as respostas (opcional)</label>
-                <textarea value={form.responseGuidelines} maxLength={2000} rows={3} onChange={(e) => setForm({ ...form, responseGuidelines: e.target.value })} className={inputClass} placeholder="Ex.: tratar o cliente por você; assinar como Equipa O Pátio" />
+                <label htmlFor="agencyclie-190" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Orientações para as respostas (opcional)</label>
+                <textarea id="agencyclie-190" value={form.responseGuidelines} maxLength={2000} rows={3} onChange={(e) => setForm({ ...form, responseGuidelines: e.target.value })} className={inputClass} placeholder="Ex.: tratar o cliente por você; assinar como Equipa O Pátio" />
               </div>
               {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
               <div className="flex gap-3 pt-2">
@@ -198,17 +199,17 @@ const AgencyClientsManager = ({ clients, selectedId, canManage, limit, onSelect,
                 </button>
               </div>
             </form>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
       {removing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 space-y-4">
+          <DialogPanel onClose={() => setRemoving(null)} labelledBy="dlg-client-remove" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 space-y-4">
             <div className="flex items-start gap-3">
               <AlertTriangle className="text-red-600 shrink-0 mt-0.5" size={20} />
               <div>
-                <h3 className="font-bold text-lg text-slate-900 dark:text-white">Remover «{removing.name}»?</h3>
+                <h3 id="dlg-client-remove" className="font-bold text-lg text-slate-900 dark:text-white">Remover «{removing.name}»?</h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">As avaliações, as respostas e as ligações às plataformas deste negócio são apagadas e não podem ser recuperadas.</p>
               </div>
             </div>
@@ -219,7 +220,7 @@ const AgencyClientsManager = ({ clients, selectedId, canManage, limit, onSelect,
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />} Remover
               </button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import DialogPanel from './ui/DialogPanel';
 import { 
   Zap, 
   Plus, 
@@ -227,7 +228,7 @@ const AutomationRules: React.FC = () => {
                       checked={rule.isActive} 
                       onCheckedChange={() => handleToggleActive(rule.id, rule.isActive)} 
                     />
-                    <button 
+                    <button aria-label="Apagar regra" 
                       onClick={() => handleDeleteRule(rule.id)}
                       className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                     >
@@ -262,8 +263,8 @@ const AutomationRules: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-4 pt-6">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Plataforma</label>
-                <select 
+                <label htmlFor="automation-265" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Plataforma</label>
+                <select id="automation-265" 
                   value={testPlatform}
                   onChange={(e) => setTestPlatform(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-sm"
@@ -275,11 +276,14 @@ const AutomationRules: React.FC = () => {
               </div>
               
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Classificação</label>
-                <div className="flex gap-2">
+                <span id="rule-rating-label" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Classificação</span>
+                <div className="flex gap-2" role="group" aria-labelledby="rule-rating-label">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
+                      type="button"
+                      aria-label={`${star} ${star === 1 ? 'estrela' : 'estrelas'}`}
+                      aria-pressed={parseInt(testRating) >= star}
                       onClick={() => setTestRating(star.toString())}
                       className={`p-1 transition-colors ${parseInt(testRating) >= star ? 'text-amber-400' : 'text-slate-300'}`}
                     >
@@ -290,8 +294,8 @@ const AutomationRules: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Comentário de Teste</label>
-                <textarea 
+                <label htmlFor="automation-293" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Comentário de Teste</label>
+                <textarea id="automation-293" 
                   value={testComment}
                   onChange={(e) => setTestComment(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-sm min-h-[100px]"
@@ -343,18 +347,18 @@ const AutomationRules: React.FC = () => {
       {/* Create Rule Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+          <DialogPanel onClose={() => setIsModalOpen(false)} labelledBy="dlg-rule" className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Nova Regra de Automação</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <h3 id="dlg-rule" className="text-lg font-bold text-slate-900 dark:text-white">Nova Regra de Automação</h3>
+              <button aria-label="Fechar" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>
             
             <form onSubmit={handleCreateRule} className="p-6 space-y-4 overflow-y-auto">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome da Regra</label>
-                <input 
+                <label htmlFor="automation-356" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome da Regra</label>
+                <input id="automation-356" 
                   type="text" 
                   required
                   value={newRule.name}
@@ -366,8 +370,8 @@ const AutomationRules: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Plataforma</label>
-                  <select 
+                  <label htmlFor="automation-369" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Plataforma</label>
+                  <select id="automation-369" 
                     value={newRule.platform}
                     onChange={(e) => setNewRule({...newRule, platform: e.target.value})}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
@@ -381,8 +385,8 @@ const AutomationRules: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Gatilho</label>
-                  <select 
+                  <label htmlFor="automation-384" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Gatilho</label>
+                  <select id="automation-384" 
                     value={newRule.trigger?.type}
                     onChange={(e) => setNewRule({...newRule, trigger: { ...newRule.trigger!, type: e.target.value as any }})}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
@@ -396,8 +400,8 @@ const AutomationRules: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Condição</label>
-                  <select 
+                  <label htmlFor="automation-399" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Condição</label>
+                  <select id="automation-399" 
                     value={newRule.trigger?.condition}
                     onChange={(e) => setNewRule({...newRule, trigger: { ...newRule.trigger!, condition: e.target.value as any }})}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
@@ -409,9 +413,9 @@ const AutomationRules: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Valor</label>
+                  <label htmlFor="automation-412" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Valor</label>
                   {newRule.trigger?.type === 'sentiment' ? (
-                      <select 
+                      <select id="automation-412" 
                         value={newRule.trigger.value}
                         onChange={(e) => setNewRule({...newRule, trigger: { ...newRule.trigger!, value: e.target.value }})}
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
@@ -434,8 +438,8 @@ const AutomationRules: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Diretrizes da Resposta (Template)</label>
-                <textarea 
+                <label htmlFor="automation-437" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Diretrizes da Resposta (Template)</label>
+                <textarea id="automation-437" 
                   required
                   value={newRule.action?.template}
                   onChange={(e) => setNewRule({...newRule, action: { ...newRule.action!, template: e.target.value }})}
@@ -462,7 +466,7 @@ const AutomationRules: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
+          </DialogPanel>
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import DialogPanel from './ui/DialogPanel';
 import { 
   Users, 
   UserPlus, 
@@ -293,7 +294,7 @@ const AgencyTeamManagement: React.FC = () => {
                     </div>
                     {/* Only show edit for real members, not pending invites if no user data yet */}
                     {member.user && (
-                      <button className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                      <button aria-label="Editar membro" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <Edit size={16} />
                       </button>
                     )}
@@ -345,17 +346,17 @@ const AgencyTeamManagement: React.FC = () => {
       {/* Invite Modal */}
       {isInviteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+          <DialogPanel onClose={() => setIsInviteModalOpen(false)} labelledBy="dlg-invite" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <h3 className="font-bold text-lg text-slate-900 dark:text-white">Convidar Membro</h3>
-              <button onClick={() => setIsInviteModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <h3 id="dlg-invite" className="font-bold text-lg text-slate-900 dark:text-white">Convidar Membro</h3>
+              <button aria-label="Fechar" onClick={() => setIsInviteModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>
             <form onSubmit={handleInvite} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
-                <input 
+                <label htmlFor="agencyteam-357" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
+                <input id="agencyteam-357" 
                   type="email" 
                   required
                   value={inviteEmail}
@@ -383,24 +384,24 @@ const AgencyTeamManagement: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
       {/* Delegate Modal */}
       {isDelegateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+          <DialogPanel onClose={() => setIsDelegateModalOpen(false)} labelledBy="dlg-delegate" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <h3 className="font-bold text-lg text-slate-900 dark:text-white">Delegar Administração</h3>
-              <button onClick={() => setIsDelegateModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <h3 id="dlg-delegate" className="font-bold text-lg text-slate-900 dark:text-white">Delegar Administração</h3>
+              <button aria-label="Fechar" onClick={() => setIsDelegateModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>
             <form onSubmit={handleDelegate} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Membro</label>
-                <select 
+                <label htmlFor="agencyteam-402" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Membro</label>
+                <select id="agencyteam-402" 
                   value={delegateMemberId}
                   onChange={(e) => setDelegateMemberId(e.target.value)}
                   required
@@ -413,8 +414,8 @@ const AgencyTeamManagement: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo de Delegação</label>
-                <select 
+                <label htmlFor="agencyteam-416" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo de Delegação</label>
+                <select id="agencyteam-416" 
                   value={delegateType}
                   onChange={(e) => setDelegateType(e.target.value as any)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
@@ -425,8 +426,8 @@ const AgencyTeamManagement: React.FC = () => {
               </div>
               {delegateType === 'temporary' && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Duração (dias)</label>
-                  <input 
+                  <label htmlFor="agencyteam-428" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Duração (dias)</label>
+                  <input id="agencyteam-428" 
                     type="number" 
                     min="1" 
                     max="365"
@@ -454,7 +455,7 @@ const AgencyTeamManagement: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
+          </DialogPanel>
         </div>
       )}
     </div>

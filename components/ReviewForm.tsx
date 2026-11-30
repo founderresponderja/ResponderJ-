@@ -117,7 +117,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ onGenerate, isLoading, lang }) 
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.rating}</label>
             <div className="flex gap-2 items-center h-[42px]">
               {[1, 2, 3, 4, 5].map((star) => (
-                <button
+                <button aria-label={`${star} ${star === 1 ? 'estrela' : 'estrelas'}`} aria-pressed={star <= rating}
                   key={star}
                   type="button"
                   onClick={() => setRating(star)}
@@ -168,10 +168,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ onGenerate, isLoading, lang }) 
 
         {/* Extra Instructions */}
         <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-2">
+          <label htmlFor="reviewform-171" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-2">
             <MessageSquarePlus size={16} className="text-brand-500"/> Instruções Extra (Opcional)
           </label>
-          <input
+          <input id="reviewform-171"
             type="text"
             value={extraInstructions}
             onChange={(e) => setExtraInstructions(e.target.value)}

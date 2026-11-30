@@ -128,8 +128,8 @@ const BusinessProfilePage: React.FC = () => {
                 <CardContent className="p-6 space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Nome do Negócio *</label>
-                            <input 
+                            <label htmlFor="businesspr-131" className="text-sm font-medium text-slate-700 dark:text-slate-300">Nome do Negócio *</label>
+                            <input id="businesspr-131" 
                                 type="text" 
                                 value={profile.businessName}
                                 onChange={(e) => handleChange('businessName', e.target.value)}
@@ -139,8 +139,8 @@ const BusinessProfilePage: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Tipo de Negócio</label>
-                            <select 
+                            <label htmlFor="businesspr-142" className="text-sm font-medium text-slate-700 dark:text-slate-300">Tipo de Negócio</label>
+                            <select id="businesspr-142" 
                                 value={profile.businessType}
                                 onChange={(e) => handleChange('businessType', e.target.value)}
                                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-colors"
@@ -159,10 +159,10 @@ const BusinessProfilePage: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Website</label>
+                        <label htmlFor="businesspr-162" className="text-sm font-medium text-slate-700 dark:text-slate-300">Website</label>
                         <div className="relative">
                             <Globe className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                            <input 
+                            <input id="businesspr-162" 
                                 type="url" 
                                 value={profile.website}
                                 onChange={(e) => handleChange('website', e.target.value)}
@@ -173,8 +173,8 @@ const BusinessProfilePage: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Palavras-chave</label>
-                        <textarea 
+                        <label htmlFor="businesspr-176" className="text-sm font-medium text-slate-700 dark:text-slate-300">Palavras-chave</label>
+                        <textarea id="businesspr-176" 
                             value={profile.keywords}
                             onChange={(e) => handleChange('keywords', e.target.value)}
                             placeholder="Ex: restaurante familiar, peixe fresco, lisboa centro"
@@ -194,8 +194,8 @@ const BusinessProfilePage: React.FC = () => {
                 </CardHeader>
                 <CardContent className="p-6 space-y-6">
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Diretrizes de Resposta</label>
-                        <textarea 
+                        <label htmlFor="businesspr-197" className="text-sm font-medium text-slate-700 dark:text-slate-300">Diretrizes de Resposta</label>
+                        <textarea id="businesspr-197" 
                             value={profile.responseGuidelines}
                             onChange={(e) => handleChange('responseGuidelines', e.target.value)}
                             placeholder="Instruções específicas para a IA (ex: mencionar sempre o número de telefone para reservas, assinar como 'A Gerência', evitar certas palavras...)"
@@ -206,8 +206,8 @@ const BusinessProfilePage: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Tom Padrão</label>
-                        <select 
+                        <label htmlFor="businesspr-209" className="text-sm font-medium text-slate-700 dark:text-slate-300">Tom Padrão</label>
+                        <select id="businesspr-209" 
                             value={profile.defaultTone}
                             onChange={(e) => handleChange('defaultTone', e.target.value)}
                             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-colors"
