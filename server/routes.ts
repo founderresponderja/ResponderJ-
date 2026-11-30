@@ -3,6 +3,8 @@ import type { Express } from "express";
 import { genAIConfig, mainModel } from "./services/genai-client.js";
 import { acceptCost, buildAcceptUpdate } from "./services/billing-logic.js";
 import { storage } from "./storage.js";
+import { registerRouteGroups } from "./utils/route-registration.js";
+import { recordAppError } from "./services/error-tracking.js";
 import { setupAuth, requireAuth, requireFeature } from "./auth.js";
 import { 
   applySecurity, 
@@ -31,12 +33,8 @@ import { referralService } from "./services/referral-service.js";
 
 // Route imports
 import landingPageRoutes from "./routes/admin/landing-page.js";
-import suggestionRoutes from "./routes/suggestions.js";
 import { registerSecurityDashboardRoutes } from "./routes/security-dashboard.js";
 import { registerSystemRoutes } from "./routes/system.js";
-import { registerAdminLeadsRoutes } from "./routes/admin-leads.js";
-import { registerAdminSystemRoutes } from "./routes/admin-system.js";
-import { registerDownloadRoutes } from "./routes/downloads.js";
 import { setupEmailSequenceRoutes } from './routes/email-sequence.js';
 import { registerAnalyticsRoutes } from "./routes/analytics.js"; 
 import { registerApiKeysGuideRoutes } from "./routes/api-keys-guide.js"; 
@@ -117,19 +115,9 @@ export async function registerRoutes(app: any): Promise<void> {
   app.use("/api/social", socialRoutes); // Módulo Social (gerar textos e imagens para as redes)
   app.use("/api/extension", extensionRoutes); // RJ-13.3 (a extensão usa chave própria, não a sessão)
   
-  app.use((req: any, res: any, next: any) => {
-    if (req.path === '/api/suggestions' && req.method === 'POST') return next();
-    
-    const authPaths = ['/api/auth/login', '/api/auth/register'];
-    const testEmails = ['test@example.com', 'user@test.com', 'admin@test.com'];
-    const requestEmail = req.body?.email || req.query?.email;
-    
-    if (authPaths.includes(req.path) && requestEmail && testEmails.includes(requestEmail)) {
-      return next();
-    }
-    
-    applySecurity(req, res, next);
-  });
+  // Exceções antigas retiradas a 30/11/2026: /api/suggestions (não montada) e emails de teste
+  // em /api/auth/login|register (o login é só pelo Clerk desde a RJ-1.2).
+  app.use(applySecurity);
 
   const requireAdmin = (req: any, res: any, next: any) => {
     if (!req.user?.isAdmin) {
@@ -159,15 +147,16 @@ export async function registerRoutes(app: any): Promise<void> {
     }
   });
 
-  try {
-    const landingPageRoutes = (await import('./routes/admin/landing-page.js')).default;
-    app.use('/api/admin/landing-page', requireAuth, requireAdmin, landingPageRoutes);
-  } catch (e) { console.warn("Landing page routes not found"); }
-
-  try {
-    const adminContentRoutes = (await import("./routes/admin/content.js")).default;
-    app.use("/api/admin/content", requireAuth, requireAdmin, adminContentRoutes);
-  } catch (e) { console.warn("Admin content routes not found"); }
+  await registerRouteGroups([
+    { name: "admin/landing-page", register: async () => {
+      const landingPageRoutes = (await import('./routes/admin/landing-page.js')).default;
+      app.use('/api/admin/landing-page', requireAuth, requireAdmin, landingPageRoutes);
+    } },
+    { name: "admin/content", register: async () => {
+      const adminContentRoutes = (await import("./routes/admin/content.js")).default;
+      app.use("/api/admin/content", requireAuth, requireAdmin, adminContentRoutes);
+    } },
+  ], reportRouteFailure);
 
   // Invitation Routes
   app.get('/api/invitations/:token', async (req: any, res: any) => {
@@ -1181,38 +1170,45 @@ export async function registerRoutes(app: any): Promise<void> {
     }
   });
 
-  // Admin and Optional Routes
-  try {
-    registerSecurityDashboardRoutes(app);
-    registerSystemRoutes(app);
+  // Rotas finais: cada grupo registado à parte; uma falha já não esconde as seguintes (RJ-0.1).
+  await registerRouteGroups([
+    { name: "security-dashboard", register: () => registerSecurityDashboardRoutes(app) },
+    { name: "system", register: () => registerSystemRoutes(app) },
     // Backoffice novo (operadores). As rotas antigas admin-management (criar utilizadores com
     // password, mudar papéis sem controlo) e admin/technical (descarregar o código-fonte)
     // foram removidas: contornavam a regra de um só super administrador.
-    const backofficeRoutes = (await import("./routes/backoffice.js")).default;
-    app.use("/api/backoffice", backofficeRoutes);
-    const adminSocialMediaRoutes = (await import("./routes/admin-social-media.js")).default;
-    app.use("/api/admin/social-media", requireAuth, requireAdmin, adminSocialMediaRoutes);
-    const reportsRoutes = (await import("./routes/reports.js")).default;
-    app.use("/api/admin/reports", requireAuth, requireAdmin, reportsRoutes);
-    
-    const aiTrainingRoutes = (await import("./routes/ai-training.js")).default;
-    app.use("/api/ai-training", aiTrainingRoutes);
+    { name: "backoffice", register: async () => {
+      const backofficeRoutes = (await import("./routes/backoffice.js")).default;
+      app.use("/api/backoffice", backofficeRoutes);
+    } },
+    { name: "admin/social-media", register: async () => {
+      const adminSocialMediaRoutes = (await import("./routes/admin-social-media.js")).default;
+      app.use("/api/admin/social-media", requireAuth, requireAdmin, adminSocialMediaRoutes);
+    } },
+    { name: "admin/reports", register: async () => {
+      const reportsRoutes = (await import("./routes/reports.js")).default;
+      app.use("/api/admin/reports", requireAuth, requireAdmin, reportsRoutes);
+    } },
+    { name: "ai-training", register: async () => {
+      const aiTrainingRoutes = (await import("./routes/ai-training.js")).default;
+      app.use("/api/ai-training", aiTrainingRoutes);
+    } },
+    { name: "reviews", register: () => app.use("/api/reviews", reviewsRouter) },
+    { name: "reviews-ai", register: () => app.use("/api/reviews-ai", reviewsAiRouter) },
+    { name: "inbox", register: () => app.use("/api/inbox", inboxRouter) },
+    { name: "quality-feedback", register: () => app.use("/api/quality-feedback", qualityFeedbackRouter) },
+    { name: "errors", register: () => app.use("/api/errors", errorRoutes) },
+    { name: "analytics", register: () => registerAnalyticsRoutes(app) },
+    { name: "api-keys-guide", register: () => registerApiKeysGuideRoutes(app) },
+    { name: "automation", register: () => registerAutomationRoutes(app) },
+    { name: "billing", register: () => registerBillingRoutes(app) },
+    { name: "content", register: () => registerContentRoutes(app) },
+    { name: "corporate-social", register: () => registerCorporateSocialRoutes(app) },
+    { name: "critical-systems", register: () => registerCriticalSystemsRoutes(app) },
+  ], reportRouteFailure);
+}
 
-    app.use("/api/reviews", reviewsRouter);
-    app.use("/api/reviews-ai", reviewsAiRouter);
-    app.use("/api/inbox", inboxRouter);
-    app.use("/api/quality-feedback", qualityFeedbackRouter); // Register quality feedback route
-    app.use("/api/errors", errorRoutes);
-
-    registerAnalyticsRoutes(app);
-    registerApiKeysGuideRoutes(app);
-    registerAutomationRoutes(app);
-    registerBillingRoutes(app);
-    registerContentRoutes(app);
-    registerCorporateSocialRoutes(app);
-    registerCriticalSystemsRoutes(app);
-
-  } catch (e) {
-    console.log("Algumas rotas administrativas não foram carregadas.");
-  }
+function reportRouteFailure(f: { name: string; message: string }) {
+  console.error(`[routes] o grupo de rotas «${f.name}» não foi registado: ${f.message}`);
+  recordAppError({ source: "server", kind: "exception", message: `Rotas «${f.name}» não registadas: ${f.message}`, path: "startup" }).catch(() => undefined);
 }
