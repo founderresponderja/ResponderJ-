@@ -9,8 +9,9 @@
 import { Router } from "express";
 import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
-import { db } from "../db.js";
+import { db, pool } from "../db.js";
 import { establishments, socialGenerations, socialProfiles } from "../../shared/schema.js";
+import { saveProfilePatch } from "../services/social-profile-store.js";
 import { requireAuth } from "../auth.js";
 import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
@@ -18,7 +19,7 @@ import {
   DEFAULT_IMAGE_MODEL, DRAFTS_SYSTEM_INSTRUCTION, buildDraftsPrompt, buildImagePrompt, buildTranslatePrompt,
   checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, socialMonthlyLimit,
   validateGenerateInput, validateImageInput, validateTranslateInput,
-  validateProfilePatch, applyProfilePatch, mergeProfiles, PROFILE_FIELDS, type SocialProfileFields,
+  validateProfilePatch, mergeProfiles, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
 
 const router = Router();
@@ -203,15 +204,8 @@ router.put("/profile", async (req: any, res) => {
   if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
   const patch = validateProfilePatch(req.body?.fields);
   if (patch.ok === false) return res.status(400).json({ message: patch.error });
-  const current = (await loadFields(req.user.id, establishmentId)) || {};
-  const next = applyProfilePatch(current, patch.value);
-  const where = and(
-    eq(socialProfiles.userId, req.user.id),
-    establishmentId === null ? isNull(socialProfiles.establishmentId) : eq(socialProfiles.establishmentId, establishmentId),
-  );
-  const [existing] = await db.select({ id: socialProfiles.id }).from(socialProfiles).where(where);
-  if (existing) await db.update(socialProfiles).set({ fields: next, updatedAt: new Date() }).where(eq(socialProfiles.id, existing.id));
-  else await db.insert(socialProfiles).values({ userId: req.user.id, establishmentId, fields: next });
+  // Uma só instrução atómica: a base de dados junta o pedido ao que está gravado nesse momento.
+  const next = await saveProfilePatch((text, params) => pool.query(text, params as any[]), req.user.id, establishmentId, patch.value);
   const base = establishmentId === null ? next : (await loadFields(req.user.id, null)) || {};
   const merged = mergeProfiles(base, establishmentId === null ? null : next);
   res.json({ establishmentId, base, own: establishmentId === null ? null : next, effective: merged.effective, sources: merged.sources });
