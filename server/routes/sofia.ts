@@ -10,6 +10,7 @@ import { withTimeout, remainingMs } from "../utils/timeout.js";
 import { recordAppError } from "../services/error-tracking.js";
 import { AUDIENCE_LABEL, audienceFor, buildProposal, computeNudges, firstNameOf, isAllowedProposalPath, type SofiaProposal } from "../sofia/sofia-logic.js";
 import { knowledgeFor } from "../sofia/knowledge.js";
+import { toPlainText } from "../services/sofia-public.js";
 import { isReadTool, nudgeFacts, runReadTool, toolsFor, type SofiaContext } from "../sofia/tools.js";
 
 const router = Router();
@@ -89,7 +90,7 @@ router.post("/chat", requireAuth, async (req: any, res) => {
 
       const calls: any[] = response.functionCalls || [];
       if (!calls.length) {
-        return res.json({ response: String(response.text || "").trim() || "Não consegui responder a isso. Pode reformular?", proposals, tools: usedTools });
+        return res.json({ response: toPlainText(String(response.text || "")) || "Não consegui responder a isso. Pode reformular?", proposals, tools: usedTools });
       }
 
       // Guardar a resposta do modelo tal como veio (inclui as "assinaturas" de pensamento do Gemini 3).

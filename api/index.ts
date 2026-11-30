@@ -4,7 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { ensureDatabaseConnection } from "../server/db.js";
 import { retryOnce, withTimeout } from "../server/utils/timeout.js";
 import { lazyGenAI, isGenAIConfigured, genAIConfig, mainModel, thinkingConfigFor } from "../server/services/genai-client.js";
-import { preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage } from "../server/services/sofia-public.js";
+import { preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
 
 // RJ-8.3: a app é montada de novo em cada tentativa de arranque. Antes, se o arranque falhasse
 // (ex.: base de dados a acordar), a promessa falhada ficava guardada e TODOS os pedidos seguintes
@@ -197,7 +197,7 @@ export default async function handler(req: Request, res: Response) {
       }), 20000, "Sofia");
 
       return res.status(200).json({
-        response: response.text || "",
+        response: toPlainText(response.text || ""),
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
