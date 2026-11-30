@@ -212,7 +212,7 @@ const SocialProfilePanel: React.FC<{
         {editingBase ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
             <h3 className="text-base font-semibold">Onde o perfil base está em uso</h3>
-            <p className="text-xs text-slate-500 mb-3">Os campos personalizados num negócio não são alterados. Para editar um negócio, escolha-o no seletor do menu.</p>
+            <p className="text-xs text-slate-500 mb-3">Os campos personalizados num negócio não são alterados. Para editar um negócio, escolha-o no seletor «Negócio» e carregue em «Este negócio».</p>
             <table className="w-full text-xs">
               <thead><tr className="text-left text-slate-500 border-b border-slate-200 dark:border-slate-800"><th className="py-2 pr-2 font-semibold">Negócio</th><th className="py-2 pr-2 font-semibold">Imagem</th><th className="py-2 font-semibold">Tom</th></tr></thead>
               <tbody>

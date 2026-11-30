@@ -45,6 +45,8 @@ const nextMonthStart = (periodStart: string) => {
 
 const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number | null; isAgency?: boolean }> = ({ onGoToPlans, establishmentId = null, isAgency = false }) => {
   const [section, setSection] = useState<'create' | 'profile'>('create');
+  // Agência: no separador «Perfil e contas» escolhe-se entre o perfil base e o negócio do seletor.
+  const [profileScope, setProfileScope] = useState<'base' | 'business'>(establishmentId !== null ? 'business' : 'base');
   const { getToken } = useAuth();
   const [idea, setIdea] = useState('');
   const [tone, setTone] = useState('warm');
@@ -189,8 +191,25 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
         ))}
       </div>
 
+      {section === 'profile' && isAgency && (
+        <div role="radiogroup" aria-label="Que perfil editar" className="inline-flex rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 gap-1">
+          {([['base', 'Perfil base da Agência'], ['business', 'Este negócio']] as const).map(([key, label]) => {
+            const disabled = key === 'business' && establishmentId === null;
+            return (
+              <button key={key} type="button" role="radio" aria-checked={profileScope === key} disabled={disabled}
+                onClick={() => setProfileScope(key)}
+                title={disabled ? 'Escolha um negócio no seletor «Negócio»' : undefined}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${profileScope === key ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'} disabled:opacity-40 disabled:cursor-not-allowed`}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {section === 'profile' && (
-        <SocialProfilePanel api={api} establishmentId={establishmentId} isAgency={isAgency}
+        <SocialProfilePanel key={`${profileScope}-${establishmentId ?? 'none'}`} api={api}
+          establishmentId={isAgency && profileScope === 'base' ? null : establishmentId} isAgency={isAgency}
           onSaved={(eff) => { if (eff.tone) setTone(eff.tone); if (eff.language) setLanguage(eff.language); }} />
       )}
 
