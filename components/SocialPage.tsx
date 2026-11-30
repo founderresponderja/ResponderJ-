@@ -1,11 +1,14 @@
 // Módulo Social: textos (e imagens) para LinkedIn, X, Instagram, Facebook e TikTok a partir de uma
 // ideia. Maqueta aprovada a 30/11/2026 (Responder-Ja-Social-maqueta.png). Servidor: server/routes/social.ts.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Copy, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
+import { Copy, Download, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
 import SocialProfilePanel from './SocialProfilePanel';
+import SocialImagesPanel from './SocialImagesPanel';
+import { downloadBlob, fetchBytes, makeZip, type ZipEntry } from '../utils/zip';
+import { extensionFor, postTextFiles, safeName } from '../shared/social-export';
 import { defaultsAfterProfileSave } from '../shared/social-defaults';
 
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
@@ -45,7 +48,7 @@ const nextMonthStart = (periodStart: string) => {
 };
 
 const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number | null; isAgency?: boolean }> = ({ onGoToPlans, establishmentId = null, isAgency = false }) => {
-  const [section, setSection] = useState<'create' | 'profile'>('create');
+  const [section, setSection] = useState<'create' | 'images' | 'profile'>('create');
   // Agência: no separador «Perfil e contas» escolhe-se entre o perfil base e o negócio do seletor.
   const [profileScope, setProfileScope] = useState<'base' | 'business'>(establishmentId !== null ? 'business' : 'base');
   const { getToken } = useAuth();
@@ -59,7 +62,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Record<string, string>>({});
   const [imageAlts, setImageAlts] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | null>(null);
+  const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | 'export' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [translateTo, setTranslateTo] = useState('en');
 
@@ -160,11 +163,37 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
     }
   };
 
+  // Exportação (maqueta aprovada a 30/11/2026).
+  const downloadImage = async () => {
+    if (!draft || !images[tab]) return;
+    try {
+      const { bytes, mime } = await fetchBytes(images[tab]);
+      downloadBlob(new Blob([bytes], { type: mime }), `${safeName(current?.idea || 'post', 30)}-${safeName(draft.label, 12)}.${extensionFor(mime)}`);
+    } catch (e: any) { notifyError(e?.message || 'Não foi possível descarregar a imagem.'); }
+  };
+
+  const exportAll = async () => {
+    if (!current) return;
+    setBusy('export');
+    try {
+      const entries: ZipEntry[] = postTextFiles(current.idea, current.drafts, texts).map((f) => ({ name: f.name, text: f.text }));
+      for (const d of current.drafts) {
+        const url = images[d.platform];
+        if (!url) continue;
+        const { bytes, mime } = await fetchBytes(url);
+        const base = `${safeName(current.idea, 30)}-${safeName(d.label, 12)}`;
+        entries.push({ name: `${base}.${extensionFor(mime)}`, bytes });
+        if (imageAlts[d.platform]) entries.push({ name: `${base}-texto-alternativo.txt`, text: imageAlts[d.platform] });
+      }
+      downloadBlob(makeZip(entries), `${safeName(current.idea, 30)}-posts.zip`);
+    } catch (e: any) { notifyError(e?.message || 'Não foi possível criar o ZIP.'); } finally { setBusy(null); }
+  };
+
   const makeImage = async () => {
     if (!draft) return;
     setBusy('image');
     try {
-      const data = await api('/api/social/image', { method: 'POST', body: JSON.stringify({ prompt: draft.imagePrompt, aspectRatio: draft.aspectRatio, language }) });
+      const data = await api('/api/social/image', { method: 'POST', body: JSON.stringify({ prompt: draft.imagePrompt, aspectRatio: draft.aspectRatio, language, network: draft.label }) });
       setImages((i) => ({ ...i, [tab]: data.imageUrl }));
       setImageAlts((a) => ({ ...a, [tab]: data.altText || '' }));
       await loadMeta();
@@ -203,7 +232,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       </div>
 
       <div role="tablist" aria-label="Secções" className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
-        {([['create', 'Criar posts'], ['profile', 'Perfil e contas']] as const).map(([key, label]) => (
+        {([['create', 'Criar posts'], ['images', 'Imagens'], ['profile', 'Perfil e contas']] as const).map(([key, label]) => (
           <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)}
             className={`px-3.5 py-2 text-sm -mb-px border-b-2 ${section === key ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
             {label}
@@ -226,6 +255,8 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
           })}
         </div>
       )}
+
+      {section === 'images' && <SocialImagesPanel api={api} />}
 
       {section === 'profile' && (
         <SocialProfilePanel key={`${profileScope}-${establishmentId ?? 'none'}`} api={api}
@@ -321,6 +352,12 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                     </p>
                     <div className="flex flex-wrap gap-2 mt-3 items-center">
                       <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"><Copy size={14} aria-hidden /> Copiar texto</button>
+                      {images[tab] && (
+                        <button type="button" onClick={downloadImage} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50"><Download size={14} aria-hidden /> Descarregar imagem</button>
+                      )}
+                      <button type="button" onClick={exportAll} disabled={busy !== null} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50 disabled:opacity-50">
+                        {busy === 'export' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} Exportar os 5 posts (ZIP)
+                      </button>
                       <span className="inline-flex items-center gap-1">
                         <label htmlFor="social-translate" className="sr-only">Traduzir para</label>
                         <select id="social-translate" value={translateTo} onChange={(e) => setTranslateTo(e.target.value)} className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs">

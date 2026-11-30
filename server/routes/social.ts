@@ -4,6 +4,7 @@
 //   POST /api/social/translate  -> traduz um texto (não conta)
 //   POST /api/social/image      -> imagem para um post (1 geração); devolve um endereço assinado e o texto alternativo
 //   GET  /api/social/images/:id -> a imagem guardada (endereço assinado; o <img> não envia a sessão)
+//   GET  /api/social/images     -> biblioteca: as imagens do utilizador (12 meses), com o texto alternativo
 //   GET  /api/social/history    -> últimos rascunhos gerados
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
@@ -24,7 +25,7 @@ import {
   validateProfilePatch, mergeProfiles, profileFromBusiness, withBusinessDefaults, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
 import {
-  IMAGE_LINK_TTL_S, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
+  IMAGE_LINK_TTL_S, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
   signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
 
@@ -221,6 +222,7 @@ router.post("/image", async (req: any, res) => {
   const input = validateImageInput(req.body);
   if (input.ok === false) return res.status(400).json({ message: input.error });
   const language = SOCIAL_LANGUAGES[String(req.body?.language)] ? String(req.body.language) : "pt-PT";
+  const network = networkLabel(req.body?.network);
   if (!(await guard(req, res))) return;
   const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
   const started = Date.now();
@@ -242,7 +244,7 @@ router.post("/image", async (req: any, res) => {
     const altText = altTextFromParts(parts, input.value.prompt);
     const [gen] = await db.insert(socialGenerations).values({
       userId: req.user.id, kind: "image", idea: input.value.prompt, language,
-      result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, altText },
+      result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, altText, network },
     }).returning({ id: socialGenerations.id });
     const { rows } = await pool.query(
       "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
@@ -254,6 +256,20 @@ router.post("/image", async (req: any, res) => {
     logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "image", error);
   }
+});
+
+// Biblioteca «Imagens» (maqueta aprovada a 30/11/2026): as imagens do utilizador, mais recentes primeiro.
+router.get("/images", async (req: any, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 60, 1), 200);
+  const { rows } = await pool.query(
+    `SELECT i.id, i.mime, i.alt_text AS "altText", i.created_at AS "createdAt",
+            g.result->>'aspectRatio' AS "aspectRatio", g.result->>'network' AS network
+       FROM social_images i LEFT JOIN social_generations g ON g.id = i.generation_id
+      WHERE i.user_id = $1 ORDER BY i.created_at DESC, i.id DESC LIMIT $2`,
+    [req.user.id, limit],
+  );
+  const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
+  res.json({ images: rows.map((r: any) => ({ ...r, url: signImageLink(r.id, req.user.id, expiresAt, imageSecret()) })) });
 });
 
 // GET /api/social/profile?establishmentId= -> perfil base, campos do negócio, efetivo e origem

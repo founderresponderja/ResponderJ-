@@ -21,6 +21,7 @@ Proposta de 24/11/2026, aceite por Luís Pereira para implementar. **Rever com o
 | Reportes de erros resolvidos (com anexos) | 12 meses depois de resolvidos | Limpeza diária automática | Suporte e repetição do mesmo problema |
 | Registo de emails enviados | 12 meses | Limpeza diária automática | Prova de envio e suporte |
 | Registo de ações de administração e do agendamento | 24 meses | Limpeza diária automática | Auditoria e segurança |
+| Imagens geradas no módulo Social | 12 meses | Limpeza diária automática | Biblioteca «Imagens»; quem quiser guardar descarrega-as |
 | Contas gratuitas sem acesso há 12 meses | 12 meses sem acesso | Aviso por email 30 dias antes; se a pessoa não voltar a entrar, a conta e os dados são apagados como no botão "Apagar a minha conta". Nunca se apaga sem aviso enviado há pelo menos 30 dias | Minimização: contas abandonadas não ficam guardadas para sempre (decidido por Luís a 24/11/2026) |
 | Registos da Vercel | 1 hora | Plano Hobby | Fornecedor |
 | Cópias de recuperação da base de dados (Neon) | 6 horas | Configuração do projeto | Fornecedor |
