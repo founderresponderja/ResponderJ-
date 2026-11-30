@@ -1,3 +1,4 @@
+import { PLACEHOLDER_BUSINESS_NAME } from "../shared/business-name.js";
 
 import { 
   users, leads, automationRules, responses, establishments, creditTransactions, 
@@ -189,7 +190,7 @@ export class DatabaseStorage implements IStorage {
     const user = await this.getUser(userId);
     const [created] = await db.insert(establishments).values({
       userId,
-      name: user?.companyName?.trim() || "O meu negócio",
+      name: user?.companyName?.trim() || PLACEHOLDER_BUSINESS_NAME,
       brandTone: "profissional",
     }).returning();
     return created;

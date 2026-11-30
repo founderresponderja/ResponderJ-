@@ -3,6 +3,7 @@ import type { Express } from "express";
 import { genAIConfig, mainModel } from "./services/genai-client.js";
 import { acceptCost, buildAcceptUpdate } from "./services/billing-logic.js";
 import { storage } from "./storage.js";
+import { realBusinessName } from "../shared/business-name.js";
 import { registerRouteGroups } from "./utils/route-registration.js";
 import { recordAppError } from "./services/error-tracking.js";
 import { setupAuth, requireAuth, requireFeature } from "./auth.js";
@@ -702,7 +703,7 @@ export async function registerRoutes(app: any): Promise<void> {
       const { aiResponseService } = await import("./services/ai-response-service.js");
 
       const businessContext = {
-        businessName: businessProfile?.name,
+        businessName: realBusinessName(businessProfile?.name),
         businessType: businessProfile?.type,
         businessDescription: businessProfile?.responseGuidelines,
       };
@@ -970,7 +971,7 @@ export async function registerRoutes(app: any): Promise<void> {
         tone: response.tone || 'profissional',
         extraInstructions: '',
         businessContext: {
-          businessName: businessProfile?.name,
+          businessName: realBusinessName(businessProfile?.name),
           businessType: businessProfile?.type,
           businessDescription: businessProfile?.responseGuidelines,
         },

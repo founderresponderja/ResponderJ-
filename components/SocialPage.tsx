@@ -12,7 +12,7 @@ import { extensionFor, postTextFiles, safeName } from '../shared/social-export';
 import { defaultsAfterProfileSave } from '../shared/social-defaults';
 
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
-interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; aspectRatio: string; truncated: boolean }
+interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean }
 interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[] }
 interface Usage { used: number; limit: number; remaining: number; periodStart: string }
 
@@ -385,7 +385,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                         </button>
                       </div>
                     )}
-                    {draft.imagePrompt && <p className="text-[11px] text-slate-500 mt-2 leading-snug"><strong>Descrição da imagem:</strong> {draft.imagePrompt}</p>}
+                    {(draft.imageDescription || draft.imagePrompt) && <p className="text-[11px] text-slate-500 mt-2 leading-snug"><strong>Descrição da imagem:</strong> {draft.imageDescription || draft.imagePrompt}</p>}
                   </div>
                 </div>
               )}

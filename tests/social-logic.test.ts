@@ -126,7 +126,8 @@ describe("perfil de redes sociais", () => {
     const lines = profilePromptLines({ displayName: "O Lagar", contact: "Reservas: 219", hashtags: "#Sintra", avatar: "data:image/jpeg;base64,AA" });
     assert.match(lines, /O Lagar/); assert.match(lines, /Reservas: 219/); assert.match(lines, /#Sintra/);
     assert.doesNotMatch(lines, /base64/);
-    assert.equal(profilePromptLines({}), "");
+    // 30/11/2026: sem nome, o pedido diz para não inventar um (o modelo escrevia «O meu negócio»).
+    assert.match(profilePromptLines({}), /never invent one/);
   });
 });
 
