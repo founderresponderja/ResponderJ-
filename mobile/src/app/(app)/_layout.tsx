@@ -28,6 +28,10 @@ export default function AppLayout() {
         <NativeTabs.Trigger.Label>{t('Caixa de entrada', 'Inbox', 'Bandeja')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="tray.fill" md="inbox" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="social">
+        <NativeTabs.Trigger.Label>{t('Redes sociais', 'Social', 'Redes')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="sparkles" md="auto_awesome" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="platforms">
         <NativeTabs.Trigger.Label>{t('Plataformas', 'Platforms', 'Plataformas')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="link" md="link" />

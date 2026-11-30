@@ -20,7 +20,14 @@
         "backgroundColor": "#0F5F66",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -48,6 +55,15 @@
         {
           "color": "#0F5F66"
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "O Responder Já guarda na sua galeria as imagens que criar para as redes sociais.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": []
+        }
       ]
     ],
     "experiments": {
@@ -57,6 +73,11 @@
       "eas": {
         "projectId": "375bccf6-2f97-47c5-98ee-c3062e3c37e3"
       }
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "es": "./locales/es.json",
+      "pt": "./locales/pt.json"
     }
   }
 }
