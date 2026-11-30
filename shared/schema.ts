@@ -691,6 +691,16 @@ export const socialGenerations = pgTable("social_generations", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Módulo Social: perfil de redes sociais (migrations/20261130_02_social_profiles.sql).
+// establishmentId null = perfil base da conta; com negócio = campos personalizados desse negócio.
+export const socialProfiles = pgTable("social_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  establishmentId: integer("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  fields: jsonb("fields").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // RJ-13.1 / RJ-13.2: reclamações recebidas por email reencaminhado (Livro de Reclamações, Portal da Queixa).
 export const complaints = pgTable("complaints", {
   id: serial("id").primaryKey(),

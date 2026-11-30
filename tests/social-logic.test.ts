@@ -91,3 +91,41 @@ describe("resposta da IA", () => {
     assert.match(p, /European Portuguese/);
   });
 });
+
+import { validateProfilePatch, normalizeHashtags, applyProfilePatch, mergeProfiles, profilePromptLines } from "../server/services/social-logic.ts";
+
+describe("perfil de redes sociais", () => {
+  test("hashtags normalizadas, sem repetidos", () => {
+    assert.equal(normalizeHashtags("natal, #Sintra  #sintra ##Lagar"), "#natal #Sintra #Lagar");
+  });
+  test("validação: campos desconhecidos ignorados, null apaga, valores inválidos recusados", () => {
+    const r = validateProfilePatch({ displayName: " O Lagar ", tone: null, foo: "x" });
+    assert.equal(r.ok, true);
+    if (r.ok) assert.deepEqual(r.value, { displayName: "O Lagar", tone: null });
+    assert.equal(validateProfilePatch({ tone: "rude" }).ok, false);
+    assert.equal(validateProfilePatch({ avatar: "http://exemplo.pt/a.png" }).ok, false);
+    assert.equal(validateProfilePatch({ avatar: "data:image/jpeg;base64,AAAA" }).ok, true);
+  });
+  test("aplicar alterações: null volta ao da Agência", () => {
+    assert.deepEqual(applyProfilePatch({ tone: "warm", contact: "x" }, { tone: null, hashtags: "#a" }), { contact: "x", hashtags: "#a" });
+  });
+  test("negócio herda o base, sobrepõe o que personalizou e soma as hashtags", () => {
+    const { effective, sources } = mergeProfiles(
+      { tone: "professional", language: "pt-PT", hashtags: "#Agencia", avatar: "data:image/jpeg;base64,AA" },
+      { tone: "warm", displayName: "Casa da Praia", hashtags: "#Ericeira #agencia" },
+    );
+    assert.equal(effective.tone, "warm");
+    assert.equal(effective.language, "pt-PT");
+    assert.equal(effective.hashtags, "#Agencia #Ericeira");
+    assert.deepEqual(sources, { tone: "own", language: "base", hashtags: "both", avatar: "base", displayName: "own" });
+  });
+  test("sem perfil de negócio: o efetivo é o base", () => {
+    assert.deepEqual(mergeProfiles({ tone: "warm" }, null).effective, { tone: "warm" });
+  });
+  test("o perfil entra no pedido à IA (nome, contacto, hashtags), nunca a imagem", () => {
+    const lines = profilePromptLines({ displayName: "O Lagar", contact: "Reservas: 219", hashtags: "#Sintra", avatar: "data:image/jpeg;base64,AA" });
+    assert.match(lines, /O Lagar/); assert.match(lines, /Reservas: 219/); assert.match(lines, /#Sintra/);
+    assert.doesNotMatch(lines, /base64/);
+    assert.equal(profilePromptLines({}), "");
+  });
+});

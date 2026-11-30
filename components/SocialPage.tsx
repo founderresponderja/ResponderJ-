@@ -5,6 +5,7 @@ import { Copy, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } f
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
+import SocialProfilePanel from './SocialProfilePanel';
 
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
 interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; aspectRatio: string; truncated: boolean }
@@ -42,7 +43,8 @@ const nextMonthStart = (periodStart: string) => {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 };
 
-const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => {
+const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number | null; isAgency?: boolean }> = ({ onGoToPlans, establishmentId = null, isAgency = false }) => {
+  const [section, setSection] = useState<'create' | 'profile'>('create');
   const { getToken } = useAuth();
   const [idea, setIdea] = useState('');
   const [tone, setTone] = useState('warm');
@@ -71,13 +73,16 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => 
 
   const loadMeta = useCallback(async () => {
     try {
-      const [u, h] = await Promise.all([api('/api/social/usage'), api('/api/social/history?limit=10')]);
+      const q = establishmentId !== null ? `?establishmentId=${establishmentId}` : '';
+      const [u, h, p] = await Promise.all([api('/api/social/usage'), api('/api/social/history?limit=10'), api(`/api/social/profile${q}`)]);
       setUsage(u);
       setHistory(h);
+      if (p?.effective?.tone) setTone(p.effective.tone);
+      if (p?.effective?.language) setLanguage(p.effective.language);
     } catch (e: any) {
       notifyError(e?.message || 'Não foi possível carregar o módulo.');
     }
-  }, [api]);
+  }, [api, establishmentId]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
@@ -94,7 +99,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => 
     setBusy('generate');
     setError(null);
     try {
-      const data = await api('/api/social/generate', { method: 'POST', body: JSON.stringify({ idea, tone, language }) });
+      const data = await api('/api/social/generate', { method: 'POST', body: JSON.stringify({ idea, tone, language, establishmentId }) });
       const item: HistoryItem = { id: data.id, idea, tone, language, createdAt: data.createdAt, drafts: data.drafts };
       openItem(item);
       setHistory((h) => [item, ...h].slice(0, 10));
@@ -175,7 +180,21 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => 
         )}
       </div>
 
-      {limitReached && usage && (
+      <div role="tablist" aria-label="Secções" className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
+        {([['create', 'Criar posts'], ['profile', 'Perfil e contas']] as const).map(([key, label]) => (
+          <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)}
+            className={`px-3.5 py-2 text-sm -mb-px border-b-2 ${section === key ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section === 'profile' && (
+        <SocialProfilePanel api={api} establishmentId={establishmentId} isAgency={isAgency}
+          onSaved={(eff) => { if (eff.tone) setTone(eff.tone); if (eff.language) setLanguage(eff.language); }} />
+      )}
+
+      {section === 'create' && limitReached && usage && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-4 py-3 text-sm" role="status">
           <p className="font-semibold">Chegou às {usage.limit} gerações do seu plano este mês.</p>
           <p>Volta a ter {usage.limit} a {nextMonthStart(usage.periodStart)}. Os textos já gerados continuam em «Gerações anteriores».</p>
@@ -185,6 +204,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => 
         </div>
       )}
 
+      {section === 'create' && (
       <div className="grid lg:grid-cols-[1fr_250px] gap-5">
         <div className="space-y-4">
           {!current && (
@@ -243,7 +263,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => 
                 <button type="button" onClick={() => { setCurrent(null); setError(null); }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><Plus size={14} aria-hidden /> Nova ideia</button>
               </div>
-              <div role="tablist" aria-label="Redes sociais" className="flex gap-1 border-b border-slate-200 dark:border-slate-800 mt-4 overflow-x-auto">
+              <div role="tablist" aria-label="Redes sociais" className="flex gap-1 border-b border-slate-200 dark:border-slate-800 mt-4 overflow-x-auto scrollbar-hide">
                 {current.drafts.map((d) => (
                   <button key={d.platform} role="tab" type="button" aria-selected={tab === d.platform} onClick={() => setTab(d.platform)}
                     className={`px-3.5 py-2 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === d.platform ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
@@ -313,6 +333,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void }> = ({ onGoToPlans }) => 
           </ul>
         </aside>
       </div>
+      )}
     </div>
   );
 };

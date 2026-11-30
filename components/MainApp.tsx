@@ -606,7 +606,7 @@ const MainApp: React.FC<MainAppProps> = ({
               {activeTab === 'privacy' && <PrivacyDataPage />}
               {activeTab === 'complaints' && <ComplaintsPage establishmentId={selectedClientId} />}
               {activeTab === 'review-requests' && <ReviewRequestsPage establishmentId={selectedClientId} />}
-              {activeTab === 'social' && <SocialPage onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />}
+              {activeTab === 'social' && <SocialPage key={`social-${selectedClientId ?? 'base'}`} establishmentId={isAgencyPlan ? selectedClientId : null} isAgency={isAgencyPlan} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />}
               {activeTab === 'extension' && <ExtensionPage />}
             </div>
           </Suspense>
