@@ -59,3 +59,12 @@ Barra de baixo com 3 separadores: Caixa de entrada, Plataformas e Definições. 
 5. RJ-11.5: regras das lojas (apagar conta, fichas de privacidade, sem pagamentos na app).
 6. RJ-10.4 + RJ-12.1: teste fechado do Google (12 testers, 14 dias) e TestFlight da Apple.
 7. RJ-12.2: fichas das lojas (imagens e textos PT/EN), submissão e revisão.
+
+## Estado a 30/11/2026 (RJ-11.3, 11.5 e 11.6)
+- **Caixa de entrada:** avaliações de todos os negócios da conta, filtros (Por responder, Todas, Respondidas), puxar para atualizar, mais avaliações ao chegar ao fim.
+- **Avaliação** (`src/app/review/[id].tsx`): gerar com IA, editar, refazer, aprovar (gasta 1 resposta, com confirmação) e publicar no Google/Facebook; TripAdvisor, Booking e manuais em modo assistido (copiar, abrir a plataforma, «Já publiquei»). Mesmas regras do site (`mobile/src/lib/inbox.ts`, testadas contra `shared/publish-modes.ts`).
+- **Plataformas:** estado de cada ligação; ligar o Google e o Facebook numa janela do navegador do sistema; o estado atualiza ao voltar à app.
+- **Definições:** plano e respostas do mês (só consulta, sem pagamentos), terminar sessão e **apagar a conta** dentro da app (`POST /api/account/delete`, com o email como confirmação).
+- **Acessibilidade:** rótulos para o leitor de ecrã (estrelas ditas «4 de 5 estrelas»), papéis de botão/separador/cabeçalho, avisos anunciados, alvos de toque de 44–48 pt, texto que acompanha o tamanho de letra do sistema.
+- Nova dependência: `expo-clipboard` (copiar a resposta no modo assistido). Precisa de nova compilação de teste (EAS).
+- **Falta:** guardar avaliações no telemóvel para abrir sem rede; notificações (RJ-11.4); «Iniciar sessão com a Apple» (precisa da conta Apple Developer).

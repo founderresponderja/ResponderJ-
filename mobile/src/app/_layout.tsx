@@ -1,7 +1,7 @@
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { useFonts } from 'expo-font';
-import { Slot } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -35,7 +35,8 @@ export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <StatusBar style="light" />
-      <Slot />
+      {/* Pilha: separadores, entrada e o ecrã de cada avaliação por cima (RJ-11.3). */}
+      <Stack screenOptions={{ headerShown: false }} />
     </ClerkProvider>
   );
 }
