@@ -11,7 +11,7 @@ Até a Meta aprovar a app, só funciona para as contas com papel na app da Meta 
 
 Os nomes dos ecrãs da Meta ficam em inglês, como aparecem no site. A Meta muda estes ecrãs com frequência; se algum nome não bater certo, procure o equivalente.
 
-## 1. Criar a app na Meta (pode ser feito já, sem NIPC)
+## 1. Criar a app na Meta (pode ser feito já)
 
 1. Entre em https://developers.facebook.com com a sua conta pessoal do Facebook e abra **My Apps → Create App**.
 2. Escolha o caso de uso de gestão de páginas ou empresa (**Business**), dê o nome "Responder Já" e crie a app.
@@ -51,12 +51,17 @@ Depois de gravar as variáveis, faça **Redeploy**.
 ## 4. Aprovação da Meta (quando o Claude avisar)
 
 Só se pede a aprovação quando estas três condições estiverem cumpridas:
-- empresa constituída, com NIPC;
+- atividade aberta nas Finanças como empresário em nome individual (GATE-2). **Não é preciso empresa constituída nem NIPC**: a Meta aceita o tipo de negócio «Sole proprietorship» (empresário em nome individual), identificado pelo NIF;
 - política de privacidade e termos publicados (GATE-3), incluindo o tratamento dos dados do Facebook;
 - teste do passo 3 feito com sucesso.
 
 Passos:
-1. **Business Verification** da empresa no Meta Business Manager.
+1. **Business Verification** no Meta Business Manager (Business settings → Security Centre → Start verification):
+   - **Business type**: Sole proprietorship.
+   - **Legal business name** e **morada**: exatamente como aparecem nos documentos oficiais (nome completo do empresário; pode juntar «Amplia Solutions» como nome comercial em *Alternative business name*).
+   - **Documentos**: oficiais e atuais, com o nome e a morada. Exemplos: declaração de início de atividade ou certidão de situação fiscal emitidas pelas Finanças, extrato bancário da conta usada na atividade. A Meta não aceita faturas, documentos preenchidos pelo próprio, impressões do site nem declarações de IRS entregues pelo próprio. A lista oficial por país está em https://www.facebook.com/business/help/159334372093366 — confirmar lá antes de enviar.
+   - **Contacto**: o email de verificação tem de ser do mesmo domínio do site (ex.: `geral@responderja.pt`, não Gmail). Em alternativa, verificar o domínio `responderja.pt` no Business Manager (registo DNS ou ficheiro).
+   - Costuma demorar de 2 a vários dias; o estado vê-se no Security Centre.
 2. **App Review → Permissions and Features**: pedir **Advanced Access** para `pages_show_list`, `pages_read_engagement`, `pages_read_user_content` e `pages_manage_engagement`.
 3. Para cada permissão, gravar um vídeo do fluxo: ligar o Facebook, sincronizar, gerar a resposta e publicá-la. Explicar que a permissão serve para responder às reviews da própria página.
 4. Depois de aprovada, pôr a app em **Live** e criar `FACEBOOK_REVIEWS_ENABLED=true` na Vercel, seguido de Redeploy.
