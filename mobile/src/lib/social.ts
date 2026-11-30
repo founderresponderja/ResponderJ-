@@ -2,18 +2,21 @@
 // Sem dependências nativas, para os testes em Node.
 import { localeAtual, t } from './i18n-core';
 
-export type Rede = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
+/** google_business: Perfil da Empresa no Google (só nos posts feitos a partir de avaliações, RJ-16.1). */
+export type Rede = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok' | 'google_business';
 export type Rascunho = { platform: Rede; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean };
-export type Geracao = { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Rascunho[] };
+/** Cartão da avaliação (RJ-16.1): estrelas, frase e assinatura; desenhado na app, sem custo de IA. */
+export type Cartao = { rating: number; quote: string; signature: string };
+export type Geracao = { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Rascunho[]; cartao?: Cartao };
 export type Uso = { used: number; limit: number; remaining: number; periodStart: string };
 export type ImagemGerada = { id: number; imageUrl: string; altText: string };
 
 /** Limites de caracteres de cada rede (iguais ao site). */
-export const MAX_CARACTERES: Record<Rede, number> = { linkedin: 3000, twitter: 280, instagram: 2200, facebook: 5000, tiktok: 2200 };
+export const MAX_CARACTERES: Record<Rede, number> = { linkedin: 3000, twitter: 280, instagram: 2200, facebook: 5000, tiktok: 2200, google_business: 1500 };
 export const IDEIA_MAX = 1000;
 
 /** Instagram primeiro, como no site e na maqueta. */
-export const ORDEM_REDES: Rede[] = ['instagram', 'facebook', 'linkedin', 'twitter', 'tiktok'];
+export const ORDEM_REDES: Rede[] = ['instagram', 'facebook', 'google_business', 'linkedin', 'twitter', 'tiktok'];
 export const ordenar = (drafts: Rascunho[]) =>
   [...drafts].sort((a, b) => ORDEM_REDES.indexOf(a.platform) - ORDEM_REDES.indexOf(b.platform));
 

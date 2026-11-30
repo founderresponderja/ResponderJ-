@@ -4,10 +4,11 @@ import { Image } from 'expo-image';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
+import { captureRef } from 'react-native-view-shot';
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
-import { Botao, CabecalhoVoltar, Text } from '@/components/ui';
+import { Botao, CabecalhoVoltar, CartaoAvaliacao, Text } from '@/components/ui';
 import { API_URL, useApi } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { geracaoEmCache, MAX_CARACTERES, urlAbsoluta, type ImagemGerada, type Rede } from '@/lib/social';
@@ -26,6 +27,7 @@ export default function Post() {
   const [ocupado, setOcupado] = useState<null | 'imagem' | 'partilhar' | 'galeria'>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
+  const cartaoRef = useRef<ComponentRef<typeof View>>(null);
   const anunciar = (msg: string) => { setAviso(msg); AccessibilityInfo.announceForAccessibility(msg); };
   const voltar = () => router.back();
   const rotuloVoltar = t('Voltar', 'Back', 'Volver');
@@ -65,10 +67,17 @@ export default function Post() {
     return f.uri;
   };
 
+  /** Cartão da avaliação (RJ-16.1) como imagem PNG no telemóvel. */
+  const ficheiroCartao = () => captureRef(cartaoRef, { format: 'png', quality: 1, width: 1080, height: 1080 });
+
   const partilhar = async () => {
     setOcupado('partilhar'); setAviso(null);
     try {
-      if (imagem && (await Sharing.isAvailableAsync())) {
+      if (geracao.cartao && (await Sharing.isAvailableAsync())) {
+        await Clipboard.setStringAsync(texto);
+        anunciar(t('Texto copiado: cole-o na legenda.', 'Text copied: paste it into the caption.', 'Texto copiado: péguelo en el pie de foto.'));
+        await Sharing.shareAsync(await ficheiroCartao(), { mimeType: 'image/png', dialogTitle: rascunho.label });
+      } else if (imagem && (await Sharing.isAvailableAsync())) {
         // O Instagram e o Facebook não aceitam texto vindo de outra app: fica copiado para colar na legenda.
         await Clipboard.setStringAsync(texto);
         anunciar(t('Texto copiado: cole-o na legenda.', 'Text copied: paste it into the caption.', 'Texto copiado: péguelo en el pie de foto.'));
@@ -97,7 +106,7 @@ export default function Post() {
   };
 
   const guardarNaGaleria = async () => {
-    if (!imagem) return;
+    if (!imagem && !geracao.cartao) return;
     setOcupado('galeria'); setAviso(null);
     try {
       const perm = await requestPermissionsAsync(true);
@@ -105,7 +114,7 @@ export default function Post() {
         anunciar(t('Sem autorização para guardar fotografias. Pode dá-la nas definições do telemóvel.', 'No permission to save photos. You can allow it in the phone settings.', 'Sin permiso para guardar fotos. Puede darlo en los ajustes del móvil.'));
         return;
       }
-      await Asset.create(await ficheiroLocal(imagem));
+      await Asset.create(geracao.cartao ? await ficheiroCartao() : await ficheiroLocal(imagem!));
       anunciar(t('Imagem guardada na galeria.', 'Image saved to the gallery.', 'Imagen guardada en la galería.'));
     } catch (e) {
       anunciar(e instanceof Error && e.message ? e.message : t('Não foi possível guardar a imagem.', 'Could not save the image.', 'No se pudo guardar la imagen.'));
@@ -144,7 +153,17 @@ export default function Post() {
           <Botao titulo={t('Partilhar…', 'Share…', 'Compartir…')} variante="contorno" onPress={partilhar} aCarregar={ocupado === 'partilhar'} style={{ flex: 1 }} />
         </View>
 
-        {imagem ? (
+        {geracao.cartao ? (
+          <View style={{ flexDirection: 'row', gap: espaco.md }}>
+            <CartaoAvaliacao ref={cartaoRef} largura={150} {...geracao.cartao} />
+            <View style={{ flex: 1, gap: espaco.sm }}>
+              <Text style={{ fontSize: 12, color: colors.textoSecundario }}>
+                {t('Imagem com as estrelas e a frase da avaliação, sem custo.', 'Image with the stars and the review quote, at no cost.', 'Imagen con las estrellas y la frase de la reseña, sin coste.')}
+              </Text>
+              <Botao titulo={t('Guardar na galeria', 'Save to gallery', 'Guardar en la galería')} variante="contorno" onPress={guardarNaGaleria} aCarregar={ocupado === 'galeria'} />
+            </View>
+          </View>
+        ) : !rascunho.imagePrompt ? null : imagem ? (
           <View style={{ flexDirection: 'row', gap: espaco.md }}>
             <Image
               source={{ uri: imagem.local || urlAbsoluta(imagem.imageUrl, API_URL) }}
