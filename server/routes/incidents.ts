@@ -11,6 +11,7 @@ import { requireAuth } from "../auth.js";
 import { createIncident, findUserIdByEmail } from "../services/incident-service.js";
 import { storeInboundComplaint } from "../services/complaint-service.js";
 import { complaintsTokenFromRecipients } from "../services/complaint-logic.js";
+import { buildForward, contactRecipient, forwardTarget } from "../services/contact-forward-logic.js";
 import {
   ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, validateAttachments, verifySvixSignature,
 } from "../services/incident-logic.js";
@@ -109,6 +110,39 @@ router.post("/inbound-email", async (req: any, res) => {
       console.error("[complaints] inbound failed:", error?.message);
       // 500 faz o Resend tentar outra vez mais tarde.
       return res.status(500).json({ error: "Não foi possível guardar a reclamação." });
+    }
+  }
+
+  // Email de contacto geral (geral@responderja.pt e outros do domínio principal): reencaminhar.
+  const contactTo = contactRecipient(event.data?.to);
+  if (contactTo) {
+    try {
+      const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
+      const list = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}/attachments`).catch(() => ({ data: [] }));
+      const body = buildForward({
+        emailId, recipient: contactTo, from: String(email?.from || event.data?.from || ""),
+        subject: String(event.data?.subject || email?.subject || ""),
+        text: String(email?.text || "").trim() || stripHtml(String(email?.html || "")),
+        html: String(email?.html || ""),
+        attachments: (list?.data || []) as any[],
+      }, process.env.EMAIL_FROM || "Responder Já <nao-responder@responderja.pt>", forwardTarget(process.env));
+      const sent = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+          // O Resend pode repetir o aviso: o mesmo email só é reencaminhado uma vez.
+          "Idempotency-Key": `contact-forward-${emailId}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const data: any = await sent.json().catch(() => ({}));
+      if (!sent.ok) throw new Error(`Resend ${sent.status}: ${data?.message || "erro"}`);
+      return res.json({ forwarded: true, id: data?.id });
+    } catch (error: any) {
+      console.error("[contact] forward failed:", error?.message);
+      return res.status(500).json({ error: "Não foi possível reencaminhar." });
     }
   }
 
