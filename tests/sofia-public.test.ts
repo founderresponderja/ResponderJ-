@@ -84,7 +84,7 @@ test("IP do visitante vem do primeiro endereço de x-forwarded-for", () => {
 // Resposta errada vista a 30/11 («Aceda ao website… clique em **Registo**… escolha o plano»).
 test("instruções têm os passos reais do registo, com os nomes dos botões do site", () => {
   const pt = publicSystemInstruction("pt");
-  for (const t of ["Testar Grátis", "Continue with Google", "Entrar na Conta", "Plataformas", "Planos & Faturação", "sem cartão", "não lhe digas para ir ao site"]) {
+  for (const t of ["Testar Grátis", "Continuar com Google", "Entrar na Conta", "Plataformas", "Planos & Faturação", "sem cartão", "não lhe digas para ir ao site"]) {
     assert.ok(pt.includes(t), `pt: falta «${t}»`);
   }
   assert.ok(/Não se escolhe plano no registo/.test(pt));
