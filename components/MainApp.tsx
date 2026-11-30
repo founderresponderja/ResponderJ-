@@ -192,7 +192,7 @@ const MainApp: React.FC<MainAppProps> = ({
 
   // RJ-5.7: a Sofia pode abrir separadores (só os que este perfil vê).
   useEffect(() => {
-    const allowed = new Set(['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'privacy']);
+    const allowed = new Set(['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'privacy', 'social']);
     const onNav = (e: any) => {
       const d = e?.detail || {};
       if (d.view !== 'app') return;

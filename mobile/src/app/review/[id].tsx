@@ -6,14 +6,16 @@ import { useState } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Cartao, Text } from '@/components/ui';
+import { Botao, Cartao, CartaoAvaliacao, Pilula, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
   atualizarItem, dataCurta, estadoDe, estrelas, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
   type InboxItem,
 } from '@/lib/inbox';
 import { colors, espaco, fonte, raio } from '@/theme';
-import { t } from '@/lib/i18n';
+import { linguaAtual, t } from '@/lib/i18n';
+import { canTurnIntoPost, cardSignature, customerDisplayName, REVIEW_POST_DEFAULT_NETWORKS, reviewQuote, type NameMode } from '@/lib/review-post';
+import { guardarGeracao, linguaPorOmissao, ordenar, type Geracao } from '@/lib/social';
 
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
 
@@ -28,6 +30,9 @@ export default function Avaliacao() {
   const [texto, setTexto] = useState(item?.response_text || '');
   const [ocupado, setOcupado] = useState<null | 'gerar' | 'refazer' | 'aprovar' | 'publicar'>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [post, setPost] = useState(false);
+  const [modoNome, setModoNome] = useState<NameMode>('initial');
+  const [aCriarPost, setACriarPost] = useState(false);
 
   if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
 
@@ -110,6 +115,23 @@ export default function Avaliacao() {
     } catch (err) { falhou(err, t('Não foi possível publicar.', 'Could not post.', 'No se pudo publicar.')); } finally { setOcupado(null); }
   };
 
+  const criarPost = async () => {
+    setACriarPost(true); setAviso(null);
+    try {
+      const r = await api<Geracao>('/social/from-review', {
+        method: 'POST',
+        body: JSON.stringify({ reviewId: item.id, nameMode: modoNome, networks: REVIEW_POST_DEFAULT_NETWORKS, language: linguaPorOmissao(linguaAtual()) }),
+      });
+      const nome = customerDisplayName(item.author_name, modoNome);
+      guardarGeracao({
+        ...r, drafts: ordenar(r.drafts),
+        cartao: { rating: Number(item.rating) || 5, quote: reviewQuote(item.review_text), signature: cardSignature({ name: nome, platform: item.platform, business: item.establishment_name, lang: linguaAtual() }) },
+      });
+      setPost(false);
+      router.push(`/social/${r.id}`);
+    } catch (err) { falhou(err, t('Não foi possível criar o post.', 'Could not create the post.', 'No se pudo crear el post.')); } finally { setACriarPost(false); }
+  };
+
   const copiarEAbrir = async () => {
     await Clipboard.setStringAsync(item.response_text || texto);
     anunciar(t('Resposta copiada. Cole-a na plataforma e volte para marcar como publicada.', 'Reply copied. Paste it on the platform and come back to mark it as posted.', 'Respuesta copiada. Péguela en la plataforma y vuelva para marcarla como publicada.'));
@@ -123,6 +145,34 @@ export default function Avaliacao() {
         <Text>{item.review_text || t('Avaliação sem texto.', 'Review with no text.', 'Reseña sin texto.')}</Text>
         {item.establishment_name ? <Text style={{ fontSize: 12, color: colors.textoSecundario }}>{item.establishment_name}</Text> : null}
       </Cartao>
+
+      {/* RJ-16.1 (maqueta C, aprovada a 30/11/2026): avaliação de 4 ou 5 estrelas -> post. */}
+      {canTurnIntoPost(item.rating, item.review_text) ? (
+        !post ? (
+          <Botao titulo={`✦ ${t('Transformar em post', 'Turn into a post', 'Convertir en post')}`} variante="destaque" onPress={() => setPost(true)} />
+        ) : (
+          <View style={{ gap: espaco.md }}>
+            <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Nome do cliente no post', 'Customer name in the post', 'Nombre del cliente en el post')}</Text>
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+              {(['initial', 'none', 'full'] as const).map((m) => (
+                <Pilula key={m} ativa={modoNome === m} onPress={() => setModoNome(m)}
+                  rotulo={m === 'initial' ? (customerDisplayName(item.author_name, 'initial') || t('Nome e inicial', 'Name and initial', 'Nombre e inicial')) : m === 'none' ? t('Sem nome', 'No name', 'Sin nombre') : t('Nome completo', 'Full name', 'Nombre completo')} />
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: espaco.md }}>
+              <CartaoAvaliacao largura={160} rating={Number(item.rating) || 5} quote={reviewQuote(item.review_text)}
+                signature={cardSignature({ name: customerDisplayName(item.author_name, modoNome), platform: item.platform, business: item.establishment_name, lang: linguaAtual() })} />
+              <Text style={{ flex: 1, fontSize: 12, color: colors.textoSecundario }}>
+                {t('Imagem com as estrelas e a frase, sem gastar gerações. O texto do post é escrito no tom do perfil (1 geração).', 'Image with the stars and the quote, at no generation cost. The post text uses the profile tone (1 generation).', 'Imagen con las estrellas y la frase, sin gastar generaciones. El texto del post usa el tono del perfil (1 generación).')}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 12, color: colors.perigo }}>
+              {t('Use só o primeiro nome e a inicial, a não ser que o cliente concorde. Confirme que a avaliação é pública.', 'Use only the first name and initial unless the customer agrees. Make sure the review is public.', 'Use solo el nombre y la inicial salvo que el cliente esté de acuerdo. Confirme que la reseña es pública.')}
+            </Text>
+            <Botao titulo={t('Criar o post · 1 geração', 'Create the post · 1 generation', 'Crear el post · 1 generación')} onPress={criarPost} aCarregar={aCriarPost} />
+          </View>
+        )
+      ) : null}
 
       <Text style={{ fontSize: 13, color: colors.textoSecundario }} accessibilityRole="header">{t('Resposta', 'Reply', 'Respuesta')} · {rotuloEstado(estado)}</Text>
 

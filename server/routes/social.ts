@@ -6,13 +6,16 @@
 //   GET  /api/social/images/:id -> a imagem guardada (endereço assinado; o <img> não envia a sessão)
 //   GET  /api/social/images     -> biblioteca: as imagens do utilizador (12 meses), com o texto alternativo
 //   GET  /api/social/history    -> últimos rascunhos gerados
+//   POST /api/social/from-review -> RJ-16.1: avaliação de 4-5 estrelas -> textos para as redes escolhidas (1 geração)
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
 import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { db, pool } from "../db.js";
-import { establishments, socialGenerations, socialProfiles } from "../../shared/schema.js";
+import { establishments, reviews, socialGenerations, socialProfiles } from "../../shared/schema.js";
+import { canTurnIntoPost, customerDisplayName } from "../../shared/review-post.js";
+import { buildReviewPostPrompt, parseReviewPostResponse, reviewPostResponseSchema, validateFromReviewInput } from "../services/review-post-logic.js";
 import { saveProfilePatch } from "../services/social-profile-store.js";
 import { requireAuth } from "../auth.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
@@ -183,6 +186,52 @@ router.post("/generate", async (req: any, res) => {
     }
   } catch (error: any) {
     return aiError(res, "generate", error);
+  }
+});
+
+// RJ-16.1 «Transformar em post»: só avaliações de 4 ou 5 estrelas dos negócios da conta.
+router.post("/from-review", async (req: any, res) => {
+  const input = validateFromReviewInput(req.body);
+  if (input.ok === false) return res.status(400).json({ message: input.error });
+  const owned = await ownedEstablishments(req.user.id);
+  const [review] = await db.select().from(reviews).where(eq(reviews.id, input.value.reviewId));
+  if (!review || !owned.some((e) => e.id === review.establishmentId)) return res.status(404).json({ message: "Avaliação não encontrada." });
+  if (!canTurnIntoPost(review.rating, review.reviewText)) {
+    return res.status(400).json({ message: "Só avaliações de 4 ou 5 estrelas, com texto, podem passar a post.", code: "review_not_eligible" });
+  }
+  if (!(await guard(req, res))) return;
+  try {
+    const model = mainModel();
+    const profile = await effectiveProfile(req.user, review.establishmentId);
+    const customer = customerDisplayName(review.authorName, input.value.nameMode);
+    const tone = input.value.tone || (profile.tone as any) || "warm";
+    const started = Date.now();
+    const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
+      model,
+      contents: buildReviewPostPrompt({
+        reviewText: String(review.reviewText), rating: Number(review.rating), customer, platform: review.platform,
+        networks: input.value.networks, language: input.value.language, tone,
+      }, profile),
+      config: {
+        systemInstruction: DRAFTS_SYSTEM_INSTRUCTION,
+        responseMimeType: "application/json",
+        responseSchema: reviewPostResponseSchema(input.value.networks) as any,
+        ...thinkingConfigFor(model),
+      },
+    }), ms));
+    const usage = usageFromResponse(run.value);
+    const parsed = parseReviewPostResponse(run.value.text, input.value.networks);
+    logGeneration({ kind: "review_post", model, userId: req.user.id, ms: Date.now() - started, attempts: run.attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
+    if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+    // Fica nas «Gerações anteriores» como as outras (kind drafts), com a origem guardada.
+    const idea = `${customer ? `${customer}: ` : ""}«${String(review.reviewText).slice(0, 300)}»`;
+    const [row] = await db.insert(socialGenerations).values({
+      userId: req.user.id, kind: "drafts", idea, tone, language: input.value.language,
+      result: { drafts: parsed.value, model, usage, attempts: run.attempts, source: { reviewId: review.id, nameMode: input.value.nameMode } },
+    }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
+    res.json({ id: row.id, createdAt: row.createdAt, idea, tone, language: input.value.language, drafts: parsed.value });
+  } catch (error: any) {
+    return aiError(res, "from-review", error);
   }
 });
 

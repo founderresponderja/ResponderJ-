@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alturaControlo, colors, espaco, fonte, raio } from '@/theme';
+import { alturaControlo, colors, espaco, fonte, petroleo, raio } from '@/theme';
 
 export function Text({ style, ...props }: TextProps) {
   return <RNText {...props} style={[{ fontFamily: fonte, color: colors.texto, fontSize: 16 }, style]} />;
@@ -138,5 +138,19 @@ export function CabecalhoVoltar({ titulo, subtitulo, rotuloVoltar, onVoltar }: {
         {subtitulo ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginTop: 2 }}>{subtitulo}</Text> : null}
       </View>
     </View>
+  );
+}
+
+/** RJ-16.1: cartão da avaliação (estrelas, frase e assinatura), igual ao do site. */
+export function CartaoAvaliacao({ rating, quote, signature, largura = 220, ref }: { rating: number; quote: string; signature: string; largura?: number; ref?: Ref<ComponentRef<typeof View>> }) {
+  const n = Math.max(0, Math.min(5, Math.round(rating)));
+    const k = largura / 220;
+    return (
+      <View ref={ref} collapsable={false} accessible accessibilityLabel={`${'★'.repeat(n)} “${quote}” ${signature}`}
+        style={{ width: largura, aspectRatio: 1, backgroundColor: petroleo[700], borderRadius: 14 * k, padding: 18 * k, justifyContent: 'space-between' }}>
+        <Text style={{ color: colors.destaque, fontSize: 18 * k }}>{'★'.repeat(n)}</Text>
+        <Text style={{ color: '#FFFFFF', fontSize: 15 * k, lineHeight: 21 * k }} numberOfLines={7}>“{quote}”</Text>
+        <Text style={{ color: '#C9D6D7', fontSize: 10 * k }} numberOfLines={2}>{signature}</Text>
+      </View>
   );
 }

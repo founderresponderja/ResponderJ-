@@ -2,6 +2,7 @@
 // ideia. Maqueta aprovada a 30/11/2026 (Responder-Ja-Social-maqueta.png). Servidor: server/routes/social.ts.
 import React, { useCallback, useEffect, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
+import { SOCIAL_OPEN_KEY } from './ReviewToPostModal';
 import { Copy, Download, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
@@ -98,6 +99,18 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   }, [api, establishmentId]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
+
+  // RJ-16.1: vindo de «Transformar em post» na Caixa de entrada, abre logo os textos criados.
+  useEffect(() => {
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(SOCIAL_OPEN_KEY); sessionStorage.removeItem(SOCIAL_OPEN_KEY); } catch { /* sem armazenamento */ }
+    if (!raw) return;
+    try {
+      const item = JSON.parse(raw) as HistoryItem;
+      if (item?.drafts?.length) { setSection('create'); openItem(item); }
+    } catch { /* ignorado */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Depois de gravar um perfil: os posts usam o perfil efetivo do negócio da criação, que pode
   // não ser o gravado (ex.: a Agência gravou o perfil base e o negócio tem tom próprio).
@@ -380,7 +393,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('Imagem', 'Image', 'Imagen')} ({draft.aspectRatio})</p>
-                    {images[tab] ? (
+                    {!draft.imagePrompt && !images[tab] ? (
+                      <p className="text-xs text-slate-500">{t('Post feito a partir de uma avaliação: use a imagem com as estrelas, descarregada quando o criou.', 'Post made from a review: use the image with the stars, downloaded when you created it.', 'Post creado a partir de una reseña: use la imagen con las estrellas, descargada al crearlo.')}</p>
+                    ) : images[tab] ? (
                       <img src={images[tab]} alt={imageAlts[tab] || t(`Imagem gerada para o post do ${draft.label}`, `Generated image for the ${draft.label} post`, `Imagen generada para el post de ${draft.label}`)} className={`w-full rounded-xl object-cover ${ASPECT_CLASS[draft.aspectRatio] || ''}`} />
                     ) : (
                       <div className={`w-full rounded-xl border border-dashed border-slate-300 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-center gap-3 p-3 text-xs text-slate-500 ${ASPECT_CLASS[draft.aspectRatio] || 'aspect-square'}`}>

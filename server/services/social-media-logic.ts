@@ -60,7 +60,7 @@ export function usageFromResponse(response: any): AiUsage {
 
 /** Linha de registo estruturada (JSON) por geração, para os registos da Vercel. */
 export function generationLogLine(e: {
-  kind: "drafts" | "image" | "translate"; model: string; userId: number; ms: number; attempts: number; usage: AiUsage; ok: boolean; error?: string;
+  kind: "drafts" | "image" | "translate" | "review_post"; model: string; userId: number; ms: number; attempts: number; usage: AiUsage; ok: boolean; error?: string;
 }): string {
   return JSON.stringify({ evt: "social_generation", ...e, error: e.error ? e.error.slice(0, 200) : undefined });
 }

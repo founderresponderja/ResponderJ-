@@ -14,12 +14,12 @@ test("tons e línguas da app são os que o servidor aceita", () => {
   for (const x of tons()) assert.ok((SOCIAL_TONES as readonly string[]).includes(x.valor), x.valor);
   assert.equal(tons().length, 7);
   for (const l of linguas()) assert.ok(SOCIAL_LANGUAGES[l.valor], l.valor);
-  assert.deepEqual(Object.keys(MAX_CARACTERES).sort(), [...SOCIAL_PLATFORMS].sort());
+  assert.deepEqual(Object.keys(MAX_CARACTERES).filter((k) => k !== "google_business").sort(), [...SOCIAL_PLATFORMS].sort());
 });
 
 test("limites de caracteres iguais aos do site", () => {
   const web = readFileSync(new URL("../components/SocialPage.tsx", import.meta.url), "utf8");
-  for (const [rede, max] of Object.entries(MAX_CARACTERES)) assert.match(web, new RegExp(`${rede}: ${max}\\b`), rede);
+  for (const [rede, max] of Object.entries(MAX_CARACTERES).filter(([k]) => k !== "google_business")) assert.match(web, new RegExp(`${rede}: ${max}\\b`), rede);
 });
 
 test("endereço da imagem fica completo (o servidor devolve /api/...)", () => {

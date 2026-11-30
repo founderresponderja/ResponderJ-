@@ -11,6 +11,9 @@ import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess, toast } from '../utils/notify';
 import { publishModeFor, assistedUrlFor } from '../shared/publish-modes';
 import { useGenerateResponse } from '../services/geminiService';
+import ReviewToPostModal from './ReviewToPostModal';
+import { canTurnIntoPost } from '../shared/review-post';
+import { pick } from '../utils/i18n-core';
 
 interface InboxProps {
   lang: Language;
@@ -47,6 +50,7 @@ interface InboxItem {
   attempts_count?: number | null;
   response_tone: string | null;
   response_language: string | null;
+  establishment_name?: string | null;
 }
 
 interface InboxResponse {
@@ -119,6 +123,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
   const [filters, setFilters] = useState<InboxFilters>({});
   const [page, setPage] = useState(1);
   const [selectedReviewId, setSelectedReviewId] = useState<number | null>(null);
+  const [postFrom, setPostFrom] = useState<InboxItem | null>(null);
 
   const { getToken } = useAuth();
   const { user } = useUser();
@@ -710,6 +715,14 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
                 <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
                   {selectedItem.review_text ?? ''}
                 </p>
+                {/* RJ-16.1: avaliações de 4 ou 5 estrelas passam a post para as redes. */}
+                {canTurnIntoPost(selectedItem.rating, selectedItem.review_text) && (
+                  <button type="button" onClick={() => setPostFrom(selectedItem)}
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-400">
+                    <Sparkles size={14} /> {pick(lang, 'Transformar em post', 'Turn into a post', 'Convertir en post')}
+                    <span className="rounded-full bg-white/80 px-1.5 text-[10px] font-bold uppercase">{pick(lang, 'Novo', 'New', 'Nuevo')}</span>
+                  </button>
+                )}
               </div>
 
               {/* Separador */}
@@ -1042,6 +1055,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
           </div>
         </div>
       )}
+      {postFrom && <ReviewToPostModal review={postFrom} onClose={() => setPostFrom(null)} />}
     </div>
   );
 };
