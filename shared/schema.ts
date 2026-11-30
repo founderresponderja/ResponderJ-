@@ -677,6 +677,20 @@ export const extensionKeys = pgTable("extension_keys", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
 
+// Módulo Social: cada geração (textos ou imagem) fica registada. Conta para o limite mensal do
+// plano e guarda o histórico de rascunhos (migrations/20261130_01_social_generations.sql).
+// As imagens não se guardam aqui (só o pedido).
+export const socialGenerations = pgTable("social_generations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // "drafts" | "image"
+  idea: text("idea"),
+  tone: text("tone"),
+  language: text("language"),
+  result: jsonb("result"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // RJ-13.1 / RJ-13.2: reclamações recebidas por email reencaminhado (Livro de Reclamações, Portal da Queixa).
 export const complaints = pgTable("complaints", {
   id: serial("id").primaryKey(),
