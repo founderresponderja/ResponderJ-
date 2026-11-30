@@ -1,11 +1,12 @@
 import { useClerk, useUser } from '@clerk/expo';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 
 import { Botao, Cabecalho, Campo, Cartao, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { nomePlano } from '@/lib/plans';
+import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
 import { colors, espaco } from '@/theme';
 
 type Conta = { planId: string; status: string; creditsRemaining: number; creditsTotal: number };
@@ -39,6 +40,29 @@ export default function Definicoes() {
   const [aApagar, setAApagar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const email = user?.primaryEmailAddress?.emailAddress || '';
+  const [notificacoes, setNotificacoes] = useState(false);
+  const [aMudarNotif, setAMudarNotif] = useState(false);
+  const [erroNotif, setErroNotif] = useState<string | null>(null);
+
+  useEffect(() => { tokenGuardado().then((t) => setNotificacoes(!!t)).catch(() => undefined); }, []);
+
+  const mudarNotificacoes = async (ligar: boolean) => {
+    setAMudarNotif(true); setErroNotif(null);
+    try {
+      if (ligar) {
+        const erroLigar = await ligarNotificacoes(api);
+        if (erroLigar) setErroNotif(erroLigar); else setNotificacoes(true);
+      } else {
+        await desligarNotificacoes(api);
+        setNotificacoes(false);
+      }
+    } catch (e) {
+      setErroNotif(e instanceof Error ? e.message : 'Não foi possível mudar as notificações.');
+    } finally { setAMudarNotif(false); }
+  };
+
+  // Ao sair, este telemóvel deixa de receber as notificações desta conta.
+  const sair = async () => { await desligarNotificacoes(api); await signOut(); };
 
   useFocusEffect(useCallback(() => {
     api<Conta>('/billing/me').then(setConta).catch(() => setConta(null));
@@ -55,6 +79,7 @@ export default function Definicoes() {
           setAApagar(true); setErro(null);
           try {
             await api('/account/delete', { method: 'POST', body: JSON.stringify({ confirmEmail: confirmacao.trim() }) });
+            await desligarNotificacoes(api).catch(() => undefined);
             await signOut();
           } catch (e) {
             setErro(e instanceof Error ? e.message : 'Não foi possível apagar a conta.');
@@ -75,9 +100,25 @@ export default function Definicoes() {
           Os planos escolhem-se e mudam-se no site responderja.pt, no computador. A app não faz pagamentos.
         </Text>
 
+        <Seccao titulo="Notificações" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderBottomWidth: 1, borderColor: colors.linha }}>
+          <Text style={{ flex: 1 }}>Novas avaliações</Text>
+          <Switch
+            accessibilityLabel="Notificações de novas avaliações"
+            value={notificacoes}
+            disabled={aMudarNotif}
+            onValueChange={mudarNotificacoes}
+            trackColor={{ true: colors.marca, false: colors.linha }}
+          />
+        </View>
+        <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
+          Uma notificação por dia, depois da sincronização, quando chegam avaliações por responder.
+        </Text>
+        {erroNotif ? <Text style={{ color: colors.perigo, marginTop: espaco.sm }} accessibilityRole="alert">{erroNotif}</Text> : null}
+
         <Seccao titulo="Conta" />
         <Linha titulo="Email" valor={email} />
-        <Linha titulo="Terminar sessão" onPress={() => signOut()} />
+        <Linha titulo="Terminar sessão" onPress={sair} />
 
         <Seccao titulo="Privacidade e dados" />
         {!apagar ? (
