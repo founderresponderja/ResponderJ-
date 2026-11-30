@@ -67,4 +67,6 @@ Barra de baixo com 3 separadores: Caixa de entrada, Plataformas e Definições. 
 - **Definições:** plano e respostas do mês (só consulta, sem pagamentos), terminar sessão e **apagar a conta** dentro da app (`POST /api/account/delete`, com o email como confirmação).
 - **Acessibilidade:** rótulos para o leitor de ecrã (estrelas ditas «4 de 5 estrelas»), papéis de botão/separador/cabeçalho, avisos anunciados, alvos de toque de 44–48 pt, texto que acompanha o tamanho de letra do sistema.
 - Nova dependência: `expo-clipboard` (copiar a resposta no modo assistido). Precisa de nova compilação de teste (EAS).
-- **Falta:** guardar avaliações no telemóvel para abrir sem rede; notificações (RJ-11.4); «Iniciar sessão com a Apple» (precisa da conta Apple Developer).
+- **Notificações (RJ-11.4):** interruptor em Definições → Notificações. O servidor envia uma notificação por conta depois da sincronização diária (03:00 UTC) quando chegam avaliações por responder (as respondidas pelas regras automáticas não contam). Tocar abre a Caixa de entrada. Tabela `push_tokens`; envio pelo serviço Expo Push (`server/services/push-service.ts`).
+  - Para funcionar no telemóvel: Android precisa das credenciais FCM (Firebase) carregadas no EAS; iPhone precisa da chave APNs, que o EAS cria com a conta Apple Developer (RJ-10.2).
+- **Falta:** guardar avaliações no telemóvel para abrir sem rede; «Iniciar sessão com a Apple» (precisa da conta Apple Developer).

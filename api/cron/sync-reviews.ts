@@ -73,6 +73,17 @@ export default async function handler(req: Request, res: Response) {
     console.error("[cron] automation failed:", automation.error);
   }
 
+  // RJ-11.4: notificação no telemóvel das avaliações novas desta execução que ficaram por responder
+  // (as respondidas pelas regras automáticas não contam).
+  let push: any = null;
+  try {
+    const { notifyNewReviews } = await import("../../server/services/push-service.js");
+    push = await notifyNewReviews(new Date(started));
+  } catch (err: any) {
+    push = { error: err?.message || "push failed" };
+    console.error("[cron] push failed:", push.error);
+  }
+
   // RJ-3.3: emails de ciclo de vida (teste a acabar/acabado, poucos créditos).
   // RJ-13.2: avisos de prazo das reclamações (15 dias úteis).
   let complaintDeadlines: any = null;
@@ -109,7 +120,7 @@ export default async function handler(req: Request, res: Response) {
     await db.insert(adminAuditLog).values({
       actorUserId: null,
       action: "cron_sync",
-      details: { ok: !error, imported: result?.total ?? 0, error, automation, lifecycle, retention, inactiveAccounts, complaintDeadlines, weeklyReports, durationMs: Date.now() - started },
+      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, weeklyReports, durationMs: Date.now() - started },
     });
   } catch (logErr: any) {
     console.error("[cron] could not record run:", logErr?.message);

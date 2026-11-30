@@ -41,6 +41,12 @@
           "image": "./assets/images/adaptive-icon.png",
           "imageWidth": 200
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F5F66"
+        }
       ]
     ],
     "experiments": {
