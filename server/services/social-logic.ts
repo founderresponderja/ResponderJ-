@@ -20,7 +20,7 @@ export const PLATFORM_RULES: Record<SocialPlatform, { label: string; aspectRatio
 };
 
 export const SOCIAL_TONES = [
-  "professional", "witty", "urgent", "inspirational", "educational", "humorous", "controversial",
+  "professional", "warm", "witty", "urgent", "inspirational", "educational", "humorous", "controversial",
 ] as const;
 export type SocialTone = (typeof SOCIAL_TONES)[number];
 
@@ -103,6 +103,7 @@ export function checkSocialQuota(input: { limit: number; usedThisMonth: number; 
 
 const TONE_GUIDE: Record<SocialTone, string> = {
   professional: "Polished, authoritative, clear.",
+  warm: "Warm, friendly and close, like talking to a regular customer; welcoming and personal.",
   witty: "Quick-minded, slightly comedic, smart commentary.",
   urgent: "Creates FOMO, high action, immediate relevance, active verbs.",
   inspirational: "Uplifting, motivational, vision-focused.",

@@ -27,6 +27,7 @@ import {
   MessageSquareWarning,
   QrCode,
   Puzzle,
+  Megaphone,
 } from 'lucide-react';
 
 import InboxPage from './Inbox';
@@ -51,6 +52,7 @@ const BillingPage = lazy(() => import('./BillingPage'));
 const BusinessProfilePage = lazy(() => import('./BusinessProfilePage'));
 const PrivacyDataPage = lazy(() => import('./PrivacyDataPage'));
 const ComplaintsPage = lazy(() => import('./ComplaintsPage'));
+const SocialPage = lazy(() => import('./SocialPage'));
 const ReviewRequestsPage = lazy(() => import('./ReviewRequestsPage'));
 const ExtensionPage = lazy(() => import('./ExtensionPage'));
 const ReportIssueModal = lazy(() => import('./ReportIssueModal'));
@@ -115,7 +117,7 @@ const MainApp: React.FC<MainAppProps> = ({
   const { signOut } = useClerk();
   const { getToken } = useAuth();
   const generateResponse = useGenerateResponse();
-  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'generate' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'generate' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
   const [reportOpen, setReportOpen] = useState(false); // RJ-5.6
   const [currentReview, setCurrentReview] = useState<ReviewData | null>(null);
   const [history, setHistory] = useState<ReviewData[]>([]);
@@ -347,7 +349,7 @@ const MainApp: React.FC<MainAppProps> = ({
     setShowUpgradeModal(true);
   };
 
-  const NavButton = ({ tab, icon: Icon, label, onClick, locked = false }: { tab?: typeof activeTab, icon: any, label: string, onClick?: () => void, locked?: boolean }) => (
+  const NavButton = ({ tab, icon: Icon, label, onClick, locked = false, badge }: { tab?: typeof activeTab, icon: any, label: string, onClick?: () => void, locked?: boolean, badge?: string }) => (
     <button
       onClick={() => {
         if (locked) {
@@ -369,6 +371,7 @@ const MainApp: React.FC<MainAppProps> = ({
       )}
       <Icon size={18} className={`${activeTab === tab ? 'scale-110 text-brand-600' : 'group-hover:scale-105'}`} />
       {label}
+      {badge && !locked && <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">{badge}</span>}
       {locked && <Lock size={14} className="ml-auto text-amber-500" />}
     </button>
   );
@@ -396,6 +399,7 @@ const MainApp: React.FC<MainAppProps> = ({
           <NavButton tab="inbox" icon={InboxIcon} label={nav.menu.inbox} />
           <NavButton tab="complaints" icon={MessageSquareWarning} label="Reclamações" />
           <NavButton tab="review-requests" icon={QrCode} label="Pedir avaliações" />
+          <NavButton tab="social" icon={Megaphone} label="Redes sociais" badge="Novo" />
           {/* TODO: remove after Inbox proves stable */}
           {/* <NavButton tab="generate" icon={MessageSquareText} label={nav.menu.generate} /> */}
           <NavButton tab="analytics" icon={Activity} label={nav.menu.dashboard} locked={!planCapabilities.hasAnalytics} />
@@ -602,6 +606,7 @@ const MainApp: React.FC<MainAppProps> = ({
               {activeTab === 'privacy' && <PrivacyDataPage />}
               {activeTab === 'complaints' && <ComplaintsPage establishmentId={selectedClientId} />}
               {activeTab === 'review-requests' && <ReviewRequestsPage establishmentId={selectedClientId} />}
+              {activeTab === 'social' && <SocialPage onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />}
               {activeTab === 'extension' && <ExtensionPage />}
             </div>
           </Suspense>

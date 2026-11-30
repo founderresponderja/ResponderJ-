@@ -24,6 +24,7 @@ describe("validação dos pedidos", () => {
     assert.equal(validateGenerateInput({ idea: "abc", tone: "rude" }).ok, false);
     assert.equal(validateGenerateInput({ idea: "abc", language: "klingon" }).ok, false);
     assert.equal(validateGenerateInput({ idea: "abc", tone: "witty", language: "en" }).ok, true);
+    assert.equal(validateGenerateInput({ idea: "abc", tone: "warm" }).ok, true);
   });
   test("a chave da IA do browser é ignorada (não faz parte do pedido aceite)", () => {
     const r = validateGenerateInput({ idea: "abc", customApiKey: "AIza-qualquer" });
