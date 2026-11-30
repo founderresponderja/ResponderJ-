@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  preparePublicChat, createPublicChatLimiter, publicSystemInstruction, clientIp, PUBLIC_CHAT_LIMITS,
+  preparePublicChat, createPublicChatLimiter, publicSystemInstruction, clientIp, toPlainText, PUBLIC_CHAT_LIMITS,
 } from "../server/services/sofia-public.ts";
 import { PLANS, PLAN_KEYS } from "../shared/plans.ts";
 
@@ -79,4 +79,24 @@ test("IP do visitante vem do primeiro endereço de x-forwarded-for", () => {
   assert.equal(clientIp({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" }), "203.0.113.5");
   assert.equal(clientIp({ "x-real-ip": "198.51.100.7" }), "198.51.100.7");
   assert.equal(clientIp({}, "127.0.0.1"), "127.0.0.1");
+});
+
+// Resposta errada vista a 30/11 («Aceda ao website… clique em **Registo**… escolha o plano»).
+test("instruções têm os passos reais do registo, com os nomes dos botões do site", () => {
+  const pt = publicSystemInstruction("pt");
+  for (const t of ["Testar Grátis", "Continue with Google", "Entrar na Conta", "Plataformas", "Planos & Faturação", "sem cartão", "não lhe digas para ir ao site"]) {
+    assert.ok(pt.includes(t), `pt: falta «${t}»`);
+  }
+  assert.ok(/Não se escolhe plano no registo/.test(pt));
+  assert.ok(publicSystemInstruction("en").includes("Start Free Trial"));
+  assert.ok(publicSystemInstruction("es").includes("Prueba Gratis"));
+  for (const lang of ["pt", "en", "es"] as const) assert.match(publicSystemInstruction(lang), /markdown/);
+});
+
+test("respostas sem marcação markdown (o chat mostra texto simples)", () => {
+  assert.equal(toPlainText("2. Clique no botão de **Registo** ou **Criar Conta**."), "2. Clique no botão de Registo ou Criar Conta.");
+  assert.equal(toPlainText("## Planos\n* Experimental\n* Starter"), "Planos\n- Experimental\n- Starter");
+  assert.equal(toPlainText("o plano *Profissional* custa"), "o plano Profissional custa");
+  assert.equal(toPlainText("1. Abra `Plataformas`"), "1. Abra Plataformas");
+  assert.equal(toPlainText("10 * 2 = 20"), "10 * 2 = 20", "asterisco isolado fica");
 });
