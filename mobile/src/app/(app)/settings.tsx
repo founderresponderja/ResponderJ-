@@ -8,6 +8,7 @@ import { useApi } from '@/lib/api';
 import { nomePlano } from '@/lib/plans';
 import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
 import { colors, espaco } from '@/theme';
+import { t } from '@/lib/i18n';
 
 type Conta = { planId: string; status: string; creditsRemaining: number; creditsTotal: number };
 
@@ -44,7 +45,7 @@ export default function Definicoes() {
   const [aMudarNotif, setAMudarNotif] = useState(false);
   const [erroNotif, setErroNotif] = useState<string | null>(null);
 
-  useEffect(() => { tokenGuardado().then((t) => setNotificacoes(!!t)).catch(() => undefined); }, []);
+  useEffect(() => { tokenGuardado().then((tok) => setNotificacoes(!!tok)).catch(() => undefined); }, []);
 
   const mudarNotificacoes = async (ligar: boolean) => {
     setAMudarNotif(true); setErroNotif(null);
@@ -57,7 +58,7 @@ export default function Definicoes() {
         setNotificacoes(false);
       }
     } catch (e) {
-      setErroNotif(e instanceof Error ? e.message : 'Não foi possível mudar as notificações.');
+      setErroNotif(e instanceof Error ? e.message : t('Não foi possível mudar as notificações.', 'Could not change notifications.', 'No se pudieron cambiar las notificaciones.'));
     } finally { setAMudarNotif(false); }
   };
 
@@ -68,13 +69,13 @@ export default function Definicoes() {
     api<Conta>('/billing/me').then(setConta).catch(() => setConta(null));
   }, [api]));
 
-  const respostas = conta ? (conta.creditsTotal === -1 ? 'ilimitadas' : `${conta.creditsRemaining} de ${conta.creditsTotal}`) : '—';
+  const respostas = conta ? (conta.creditsTotal === -1 ? t('ilimitadas', 'unlimited', 'ilimitadas') : `${conta.creditsRemaining} ${t('de', 'of', 'de')} ${conta.creditsTotal}`) : '—';
 
   const confirmarApagar = () => {
-    Alert.alert('Apagar a conta?', 'A conta, as avaliações e as respostas são apagadas e não podem ser recuperadas. Uma subscrição ativa é cancelada.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('Apagar a conta?', 'Delete the account?', '¿Eliminar la cuenta?'), t('A conta, as avaliações e as respostas são apagadas e não podem ser recuperadas. Uma subscrição ativa é cancelada.', 'The account, reviews and replies are deleted and cannot be recovered. An active subscription is cancelled.', 'La cuenta, las reseñas y las respuestas se eliminan y no se pueden recuperar. Una suscripción activa se cancela.'), [
+      { text: t('Cancelar', 'Cancel', 'Cancelar'), style: 'cancel' },
       {
-        text: 'Apagar', style: 'destructive',
+        text: t('Apagar', 'Delete', 'Eliminar'), style: 'destructive',
         onPress: async () => {
           setAApagar(true); setErro(null);
           try {
@@ -82,7 +83,7 @@ export default function Definicoes() {
             await desligarNotificacoes(api).catch(() => undefined);
             await signOut();
           } catch (e) {
-            setErro(e instanceof Error ? e.message : 'Não foi possível apagar a conta.');
+            setErro(e instanceof Error ? e.message : t('Não foi possível apagar a conta.', 'Could not delete the account.', 'No se pudo eliminar la cuenta.'));
           } finally { setAApagar(false); }
         },
       },
@@ -91,20 +92,20 @@ export default function Definicoes() {
 
   return (
     <>
-      <Cabecalho titulo="Definições" subtitulo={email} />
+      <Cabecalho titulo={t('Definições', 'Settings', 'Ajustes')} subtitulo={email} />
       <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ paddingHorizontal: espaco.lg, paddingBottom: espaco.xl }} keyboardShouldPersistTaps="handled">
-        <Seccao titulo="Plano" />
-        <Linha titulo="Plano atual" valor={conta ? nomePlano(conta.planId) : '—'} />
-        <Linha titulo="Respostas este mês" valor={respostas} />
+        <Seccao titulo={t('Plano', 'Plan', 'Plan')} />
+        <Linha titulo={t('Plano atual', 'Current plan', 'Plan actual')} valor={conta ? nomePlano(conta.planId) : '—'} />
+        <Linha titulo={t('Respostas este mês', 'Replies this month', 'Respuestas este mes')} valor={respostas} />
         <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
-          Os planos escolhem-se e mudam-se no site responderja.pt, no computador. A app não faz pagamentos.
+          {t('Os planos escolhem-se e mudam-se no site responderja.pt, no computador. A app não faz pagamentos.', 'Plans are chosen and changed on responderja.pt, on a computer. The app does not take payments.', 'Los planes se eligen y cambian en responderja.pt, en el ordenador. La app no hace pagos.')}
         </Text>
 
-        <Seccao titulo="Notificações" />
+        <Seccao titulo={t('Notificações', 'Notifications', 'Notificaciones')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderBottomWidth: 1, borderColor: colors.linha }}>
-          <Text style={{ flex: 1 }}>Novas avaliações</Text>
+          <Text style={{ flex: 1 }}>{t('Novas avaliações', 'New reviews', 'Nuevas reseñas')}</Text>
           <Switch
-            accessibilityLabel="Notificações de novas avaliações"
+            accessibilityLabel={t('Notificações de novas avaliações', 'New review notifications', 'Notificaciones de nuevas reseñas')}
             value={notificacoes}
             disabled={aMudarNotif}
             onValueChange={mudarNotificacoes}
@@ -112,25 +113,25 @@ export default function Definicoes() {
           />
         </View>
         <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
-          Uma notificação por dia, depois da sincronização, quando chegam avaliações por responder.
+          {t('Uma notificação por dia, depois da sincronização, quando chegam avaliações por responder.', 'One notification a day, after syncing, when reviews awaiting a reply arrive.', 'Una notificación al día, tras la sincronización, cuando llegan reseñas por responder.')}
         </Text>
         {erroNotif ? <Text style={{ color: colors.perigo, marginTop: espaco.sm }} accessibilityRole="alert">{erroNotif}</Text> : null}
 
-        <Seccao titulo="Conta" />
+        <Seccao titulo={t('Conta', 'Account', 'Cuenta')} />
         <Linha titulo="Email" valor={email} />
-        <Linha titulo="Terminar sessão" onPress={sair} />
+        <Linha titulo={t('Terminar sessão', 'Sign out', 'Cerrar sesión')} onPress={sair} />
 
-        <Seccao titulo="Privacidade e dados" />
+        <Seccao titulo={t('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')} />
         {!apagar ? (
-          <Linha titulo="Apagar a minha conta" perigo onPress={() => setApagar(true)} />
+          <Linha titulo={t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')} perigo onPress={() => setApagar(true)} />
         ) : (
           <Cartao style={{ gap: espaco.md, marginTop: espaco.sm }}>
-            <Text>Para confirmar, escreva o email da conta.</Text>
-            <Campo rotulo="Email da conta" value={confirmacao} onChangeText={setConfirmacao} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={email} />
+            <Text>{t('Para confirmar, escreva o email da conta.', 'To confirm, type the account email.', 'Para confirmar, escriba el email de la cuenta.')}</Text>
+            <Campo rotulo={t('Email da conta', 'Account email', 'Email de la cuenta')} value={confirmacao} onChangeText={setConfirmacao} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={email} />
             {erro ? <Text style={{ color: colors.perigo }} accessibilityRole="alert">{erro}</Text> : null}
             <View style={{ gap: espaco.sm }}>
-              <Botao titulo="Apagar a conta" onPress={confirmarApagar} aCarregar={aApagar} style={{ backgroundColor: colors.perigo }} />
-              <Botao titulo="Cancelar" variante="contorno" onPress={() => { setApagar(false); setConfirmacao(''); setErro(null); }} />
+              <Botao titulo={t('Apagar a conta', 'Delete account', 'Eliminar la cuenta')} onPress={confirmarApagar} aCarregar={aApagar} style={{ backgroundColor: colors.perigo }} />
+              <Botao titulo={t('Cancelar', 'Cancel', 'Cancelar')} variante="contorno" onPress={() => { setApagar(false); setConfirmacao(''); setErro(null); }} />
             </View>
           </Cartao>
         )}

@@ -9,10 +9,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Botao, Cartao, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
-  atualizarItem, dataCurta, estadoDe, estrelas, itemEmCache, modoPublicacao, nomePlataforma, ROTULO_ESTADO, urlAssistido,
+  atualizarItem, dataCurta, estadoDe, estrelas, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
   type InboxItem,
 } from '@/lib/inbox';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { t } from '@/lib/i18n';
 
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
 
@@ -40,9 +41,9 @@ export default function Avaliacao() {
 
   if (!item) {
     return (
-      <Ecra topo={insets.top} titulo="Avaliação">
-        <Text>Abra a avaliação a partir da Caixa de entrada.</Text>
-        <Botao titulo="Voltar" variante="contorno" onPress={() => router.back()} />
+      <Ecra topo={insets.top} titulo={t('Avaliação', 'Review', 'Reseña')}>
+        <Text>{t('Abra a avaliação a partir da Caixa de entrada.', 'Open the review from the Inbox.', 'Abra la reseña desde la Bandeja de entrada.')}</Text>
+        <Botao titulo={t('Voltar', 'Back', 'Volver')} variante="contorno" onPress={() => router.back()} />
       </Ecra>
     );
   }
@@ -62,11 +63,11 @@ export default function Avaliacao() {
           customerName: item.author_name || 'Cliente', reviewId: item.id,
         }),
       });
-      const t = r.responseText || r.generatedResponse || '';
-      setTexto(t);
-      mudar({ response_id: r.id, response_text: t, approval_status: r.approvalStatus || 'pending', attempts_count: r.attemptsCount ?? 1 });
-      anunciar('Resposta gerada. Reveja o texto antes de aprovar.');
-    } catch (err) { falhou(err, 'Não foi possível gerar a resposta.'); } finally { setOcupado(null); }
+      const gerado = r.responseText || r.generatedResponse || '';
+      setTexto(gerado);
+      mudar({ response_id: r.id, response_text: gerado, approval_status: r.approvalStatus || 'pending', attempts_count: r.attemptsCount ?? 1 });
+      anunciar(t('Resposta gerada. Reveja o texto antes de aprovar.', 'Reply generated. Review the text before approving.', 'Respuesta generada. Revise el texto antes de aprobar.'));
+    } catch (err) { falhou(err, t('Não foi possível gerar a resposta.', 'Could not generate the reply.', 'No se pudo generar la respuesta.')); } finally { setOcupado(null); }
   };
 
   const refazer = async () => {
@@ -74,26 +75,26 @@ export default function Avaliacao() {
     setOcupado('refazer'); setAviso(null);
     try {
       const r = await api<Resposta>(`/responses/${item.response_id}/regenerate`, { method: 'POST' });
-      const t = r.responseText || '';
-      setTexto(t);
-      mudar({ response_text: t, attempts_count: r.attemptsCount ?? item.attempts_count });
-      anunciar('Nova versão da resposta.');
-    } catch (err) { falhou(err, 'Não foi possível refazer a resposta.'); } finally { setOcupado(null); }
+      const novo = r.responseText || '';
+      setTexto(novo);
+      mudar({ response_text: novo, attempts_count: r.attemptsCount ?? item.attempts_count });
+      anunciar(t('Nova versão da resposta.', 'New version of the reply.', 'Nueva versión de la respuesta.'));
+    } catch (err) { falhou(err, t('Não foi possível refazer a resposta.', 'Could not redo the reply.', 'No se pudo rehacer la respuesta.')); } finally { setOcupado(null); }
   };
 
   const aprovar = () => {
     if (!item.response_id || !texto.trim()) return;
-    Alert.alert('Aprovar a resposta?', 'Gasta 1 resposta do seu plano.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('Aprovar a resposta?', 'Approve the reply?', '¿Aprobar la respuesta?'), t('Gasta 1 resposta do seu plano.', 'Uses 1 reply from your plan.', 'Gasta 1 respuesta de su plan.'), [
+      { text: t('Cancelar', 'Cancel', 'Cancelar'), style: 'cancel' },
       {
-        text: 'Aprovar',
+        text: t('Aprovar', 'Approve', 'Aprobar'),
         onPress: async () => {
           setOcupado('aprovar'); setAviso(null);
           try {
             const r = await api<Resposta>(`/responses/${item.response_id}/accept`, { method: 'POST', body: JSON.stringify({ responseText: texto.trim() }) });
             mudar({ approval_status: r.approvalStatus || 'approved', response_text: texto.trim() });
-            anunciar(modo === 'assisted' ? 'Aprovada. Copie a resposta e publique-a na plataforma.' : 'Aprovada. Pode publicar.');
-          } catch (err) { falhou(err, 'Não foi possível aprovar.'); } finally { setOcupado(null); }
+            anunciar(modo === 'assisted' ? t('Aprovada. Copie a resposta e publique-a na plataforma.', 'Approved. Copy the reply and post it on the platform.', 'Aprobada. Copie la respuesta y publíquela en la plataforma.') : t('Aprovada. Pode publicar.', 'Approved. You can post it.', 'Aprobada. Puede publicarla.'));
+          } catch (err) { falhou(err, t('Não foi possível aprovar.', 'Could not approve.', 'No se pudo aprobar.')); } finally { setOcupado(null); }
         },
       },
     ]);
@@ -105,34 +106,34 @@ export default function Avaliacao() {
     try {
       await api(`/inbox/${item.id}/publish`, { method: 'POST', body: JSON.stringify({ responseId: item.response_id, ...(manual ? { manual: true } : {}) }) });
       mudar({ is_published: true });
-      anunciar(manual ? 'Marcada como publicada.' : `Publicada no ${nomePlataforma(item.platform)}.`);
-    } catch (err) { falhou(err, 'Não foi possível publicar.'); } finally { setOcupado(null); }
+      anunciar(manual ? t('Marcada como publicada.', 'Marked as posted.', 'Marcada como publicada.') : t(`Publicada no ${nomePlataforma(item.platform)}.`, `Posted on ${nomePlataforma(item.platform)}.`, `Publicada en ${nomePlataforma(item.platform)}.`));
+    } catch (err) { falhou(err, t('Não foi possível publicar.', 'Could not post.', 'No se pudo publicar.')); } finally { setOcupado(null); }
   };
 
   const copiarEAbrir = async () => {
     await Clipboard.setStringAsync(item.response_text || texto);
-    anunciar('Resposta copiada. Cole-a na plataforma e volte para marcar como publicada.');
+    anunciar(t('Resposta copiada. Cole-a na plataforma e volte para marcar como publicada.', 'Reply copied. Paste it on the platform and come back to mark it as posted.', 'Respuesta copiada. Péguela en la plataforma y vuelva para marcarla como publicada.'));
     await WebBrowser.openBrowserAsync(urlAssistido(item.platform));
   };
 
   return (
-    <Ecra topo={insets.top} titulo={item.author_name || 'Cliente'} subtitulo={`${nomePlataforma(item.platform)}${item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}`}>
+    <Ecra topo={insets.top} titulo={item.author_name || t('Cliente', 'Customer', 'Cliente')} subtitulo={`${nomePlataforma(item.platform)}${item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}`}>
       <Cartao style={{ gap: 6 }}>
         <Text style={{ color: colors.destaque, fontSize: 18 }} accessibilityLabel={e.falado}>{e.visivel}</Text>
-        <Text>{item.review_text || 'Avaliação sem texto.'}</Text>
+        <Text>{item.review_text || t('Avaliação sem texto.', 'Review with no text.', 'Reseña sin texto.')}</Text>
         {item.establishment_name ? <Text style={{ fontSize: 12, color: colors.textoSecundario }}>{item.establishment_name}</Text> : null}
       </Cartao>
 
-      <Text style={{ fontSize: 13, color: colors.textoSecundario }} accessibilityRole="header">Resposta · {ROTULO_ESTADO[estado]}</Text>
+      <Text style={{ fontSize: 13, color: colors.textoSecundario }} accessibilityRole="header">{t('Resposta', 'Reply', 'Respuesta')} · {rotuloEstado(estado)}</Text>
 
       {item.external_response_text && !item.response_id ? (
         <Cartao><Text>{item.external_response_text}</Text></Cartao>
       ) : estado === 'por-responder' ? (
-        <Botao titulo="Gerar resposta com IA" onPress={gerar} aCarregar={ocupado === 'gerar'} />
+        <Botao titulo={t('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')} onPress={gerar} aCarregar={ocupado === 'gerar'} />
       ) : (
         <>
           <TextInput
-            accessibilityLabel="Texto da resposta"
+            accessibilityLabel={t('Texto da resposta', 'Reply text', 'Texto de la respuesta')}
             editable={editavel && !ocupado}
             multiline
             value={texto}
@@ -141,20 +142,20 @@ export default function Avaliacao() {
           />
           {estado === 'rascunho' ? (
             <View style={{ gap: espaco.sm }}>
-              <Botao titulo="Aprovar resposta" onPress={aprovar} aCarregar={ocupado === 'aprovar'} />
-              <Botao titulo="Refazer" variante="contorno" onPress={refazer} aCarregar={ocupado === 'refazer'} />
+              <Botao titulo={t('Aprovar resposta', 'Approve reply', 'Aprobar respuesta')} onPress={aprovar} aCarregar={ocupado === 'aprovar'} />
+              <Botao titulo={t('Refazer', 'Redo', 'Rehacer')} variante="contorno" onPress={refazer} aCarregar={ocupado === 'refazer'} />
             </View>
           ) : null}
           {estado === 'aprovada' && modo !== 'assisted' ? (
-            <Botao titulo={`Publicar no ${nomePlataforma(item.platform)}`} onPress={() => publicar(false)} aCarregar={ocupado === 'publicar'} />
+            <Botao titulo={t(`Publicar no ${nomePlataforma(item.platform)}`, `Post on ${nomePlataforma(item.platform)}`, `Publicar en ${nomePlataforma(item.platform)}`)} onPress={() => publicar(false)} aCarregar={ocupado === 'publicar'} />
           ) : null}
           {estado === 'aprovada' && modo === 'assisted' ? (
             <View style={{ gap: espaco.sm }}>
               <Text style={{ fontSize: 13, color: colors.textoSecundario }}>
-                {nomePlataforma(item.platform)} não deixa publicar pela app: copie a resposta, cole-a na plataforma e depois marque como publicada.
+                {t(`${nomePlataforma(item.platform)} não deixa publicar pela app: copie a resposta, cole-a na plataforma e depois marque como publicada.`, `${nomePlataforma(item.platform)} does not allow posting from the app: copy the reply, paste it on the platform, then mark it as posted.`, `${nomePlataforma(item.platform)} no permite publicar desde la app: copie la respuesta, péguela en la plataforma y luego márquela como publicada.`)}
               </Text>
-              <Botao titulo={`Copiar resposta e abrir ${nomePlataforma(item.platform)}`} onPress={copiarEAbrir} />
-              <Botao titulo="Já publiquei" variante="contorno" onPress={() => publicar(true)} aCarregar={ocupado === 'publicar'} />
+              <Botao titulo={t(`Copiar resposta e abrir ${nomePlataforma(item.platform)}`, `Copy reply and open ${nomePlataforma(item.platform)}`, `Copiar respuesta y abrir ${nomePlataforma(item.platform)}`)} onPress={copiarEAbrir} />
+              <Botao titulo={t('Já publiquei', 'I have posted it', 'Ya la publiqué')} variante="contorno" onPress={() => publicar(true)} aCarregar={ocupado === 'publicar'} />
             </View>
           ) : null}
         </>
@@ -169,7 +170,7 @@ function Ecra({ topo, titulo, subtitulo, children }: { topo: number; titulo: str
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.fundo }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ backgroundColor: colors.marca, paddingTop: topo + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={() => router.back()} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Voltar', 'Back', 'Volver')} onPress={() => router.back()} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: '#FFFFFF', fontSize: 24 }}>‹</Text>
         </Pressable>
         <View style={{ flex: 1 }}>

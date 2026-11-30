@@ -6,6 +6,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { t } from './i18n-core';
 
 const CHAVE = 'rj.push.token';
 
@@ -19,16 +20,16 @@ export const tokenGuardado = () => SecureStore.getItemAsync(CHAVE);
 
 /** Liga as notificações neste telemóvel. Devolve uma mensagem de erro para mostrar, ou null. */
 export async function ligarNotificacoes(api: Api): Promise<string | null> {
-  if (!Device.isDevice) return 'As notificações só funcionam num telemóvel real.';
+  if (!Device.isDevice) return t('As notificações só funcionam num telemóvel real.', 'Notifications only work on a real phone.', 'Las notificaciones solo funcionan en un móvil real.');
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('avaliacoes', {
-      name: 'Novas avaliações',
+      name: t('Novas avaliações', 'New reviews', 'Nuevas reseñas'),
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-  if (status !== 'granted') return 'Sem autorização para notificações. Pode ligá-las nas definições do telemóvel.';
+  if (status !== 'granted') return t('Sem autorização para notificações. Pode ligá-las nas definições do telemóvel.', 'Notifications are not allowed. You can turn them on in the phone settings.', 'Sin permiso para notificaciones. Puede activarlas en los ajustes del móvil.');
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
   const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
   await api('/push/token', { method: 'POST', body: JSON.stringify({ token, platform: Platform.OS }) });

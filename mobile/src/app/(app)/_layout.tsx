@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { colors } from '@/theme';
+import { t } from '@/lib/i18n';
 
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -24,15 +25,15 @@ export default function AppLayout() {
   return (
     <NativeTabs tintColor={colors.marca} backgroundColor="#FFFFFF">
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Caixa de entrada</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Caixa de entrada', 'Inbox', 'Bandeja')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="tray.fill" md="inbox" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="platforms">
-        <NativeTabs.Trigger.Label>Plataformas</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Plataformas', 'Platforms', 'Plataformas')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="link" md="link" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Label>Definições</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Definições', 'Settings', 'Ajustes')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />
       </NativeTabs.Trigger>
     </NativeTabs>
