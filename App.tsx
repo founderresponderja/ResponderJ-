@@ -11,6 +11,7 @@ import { useSubscription } from './hooks/useSubscription';
 import { PlanId } from './types';
 import { getViewAs, stopViewAs } from './utils/viewAs';
 import ConsentGate from './components/ConsentGate';
+import { LangProvider, useT } from './utils/i18n';
 import { PLANS } from './shared/plans';
 import BlogPage, { blogArticles } from './components/BlogPage';
 
@@ -31,12 +32,15 @@ type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' 
 export type Theme = 'light' | 'dark';
 
 // Loading fallback component
-const PageLoader = () => (
+const PageLoader = () => {
+  const t = useT();
+  return (
   <div className="fixed inset-0 flex flex-col items-center justify-center bg-white dark:bg-slate-950 z-[9999]">
     <div className="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin mb-4"></div>
-    <p className="text-slate-500 font-medium animate-pulse">A carregar módulo...</p>
+    <p className="text-slate-500 font-medium animate-pulse">{t('A carregar…', 'Loading…', 'Cargando…')}</p>
   </div>
-);
+  );
+};
 
 function App() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
@@ -46,6 +50,7 @@ function App() {
   const [currentView, setCurrentView] = useState<ViewState>('landing');
   const [returnView, setReturnView] = useState<ViewState>('landing');
   const [currentLang, setCurrentLang] = useState<Language>('pt');
+  const tr = (pt: string, en: string, es: string) => (currentLang === 'en' ? en : currentLang === 'es' ? es : pt);
   const [theme, setTheme] = useState<Theme>('light');
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -284,6 +289,7 @@ function App() {
   };
 
   return (
+    <LangProvider lang={currentLang}>
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'} transition-colors duration-200 relative`}>
       <Suspense fallback={<PageLoader />}>
         <div className={`transition-opacity duration-200 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
@@ -350,16 +356,16 @@ function App() {
                 {subscription.status === 'expired' && (
                   <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4">
                     <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
-                      <h3 className="text-xl font-bold mb-2">O teu trial terminou</h3>
+                      <h3 className="text-xl font-bold mb-2">{tr('O seu período gratuito terminou', 'Your free trial has ended', 'Su periodo de prueba ha terminado')}</h3>
                       <p className="text-slate-600 dark:text-slate-300 mb-5">
-                        O período gratuito de 7 dias terminou. Para continuar, faz upgrade para o plano Starter.
+                        {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Starter.', 'The 7-day free trial has ended. To continue, upgrade to the Starter plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Starter.')}
                       </p>
                       <div className="flex gap-3 justify-end">
                         <button
                           onClick={() => handleSelectPlan('starter')}
                           className="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg"
                         >
-                          Upgrade para Starter
+                          {tr('Mudar para Starter', 'Upgrade to Starter', 'Cambiar a Starter')}
                         </button>
                       </div>
                     </div>
@@ -377,7 +383,7 @@ function App() {
           {currentView === 'admin' && isSignedIn && (
             subscription.isInitialLoading ? <PageLoader /> :
             subscription.role !== 'customer' ? <Backoffice onLogout={async () => { await signOut(); handleNavigation('landing'); }} /> :
-            <div className="min-h-screen flex items-center justify-center p-6 text-center"><p className="text-slate-600">Esta área é reservada a operadores da plataforma.</p></div>
+            <div className="min-h-screen flex items-center justify-center p-6 text-center"><p className="text-slate-600">{tr('Esta área é reservada a operadores da plataforma.', 'This area is reserved for platform operators.', 'Esta área está reservada a los operadores de la plataforma.')}</p></div>
           )}
 
           {currentView === 'invite' && inviteToken && (
@@ -398,7 +404,7 @@ function App() {
       <SofiaChat lang={currentLang} />
       {!getViewAs() && subscription.teamMember && (
         <div className="fixed inset-x-0 bottom-0 z-[10000] flex items-center justify-center gap-2 bg-brand-900 px-4 py-1.5 text-xs font-medium text-white shadow">
-          <span>Equipa de <strong>{subscription.teamMember.agencyName || 'agência'}</strong>: está a trabalhar na conta da agência com os créditos do plano dela. Pagamentos ficam com o dono da agência.</span>
+          <span>{tr('Equipa de', 'Team of', 'Equipo de')} <strong>{subscription.teamMember.agencyName || tr('agência', 'agency', 'agencia')}</strong>: {tr('está a trabalhar na conta da agência com os créditos do plano dela. Pagamentos ficam com o dono da agência.', 'you are working in the agency account with its plan credits. Payments stay with the agency owner.', 'está trabajando en la cuenta de la agencia con los créditos de su plan. Los pagos quedan a cargo del dueño de la agencia.')}</span>
         </div>
       )}
       {getViewAs() && (
@@ -409,6 +415,7 @@ function App() {
       )}
       <Toaster position="top-right" richColors closeButton />
     </div>
+    </LangProvider>
   );
 }
 

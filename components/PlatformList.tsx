@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform } from '../types';
+import { useT } from '../utils/i18n';
 import { ExternalLink, CircleCheckBig, RefreshCw, MessageSquareText } from 'lucide-react';
 import { translations, Language } from '../utils/translations';
 import { useAuth, useUser } from '@clerk/clerk-react';
@@ -24,6 +25,7 @@ interface PlatformListProps {
 
 const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, planId = "free" }) => {
   const t = translations[lang].app;
+  const tr = useT();
   const { getToken } = useAuth();
   const { user } = useUser();
   const [connections, setConnections] = React.useState<Record<string, PlatformConnection>>({});
@@ -56,10 +58,10 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     const query = new URLSearchParams(window.location.search);
     if (query.get('platformConnect') !== 'facebook') return;
     const status = query.get('status');
-    if (status === 'connected') notifySuccess('Página de Facebook ligada.');
-    else if (status === 'choose_page') notifySuccess('Escolha qual das suas páginas de Facebook quer ligar.');
-    else if (status === 'no_pages') notifyError('Esta conta do Facebook não gere nenhuma página.');
-    else if (status) notifyError('Não foi possível ligar o Facebook. Tente novamente.');
+    if (status === 'connected') notifySuccess(tr('Página de Facebook ligada.', 'Facebook page connected.', 'Página de Facebook conectada.'));
+    else if (status === 'choose_page') notifySuccess(tr('Escolha qual das suas páginas de Facebook quer ligar.', 'Choose which of your Facebook pages to connect.', 'Elija cuál de sus páginas de Facebook quiere conectar.'));
+    else if (status === 'no_pages') notifyError(tr('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
+    else if (status) notifyError(tr('Não foi possível ligar o Facebook. Tente novamente.', 'Could not connect Facebook. Please try again.', 'No se pudo conectar Facebook. Inténtelo de nuevo.'));
     query.delete('platformConnect');
     query.delete('status');
     const rest = query.toString();
@@ -76,8 +78,8 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
         body: JSON.stringify({ pageId, establishmentId }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) notifyError(data?.error || 'Não foi possível ligar a página.');
-      else notifySuccess(`Página ${data.pageName} ligada.`);
+      if (!response.ok) notifyError(data?.error || tr('Não foi possível ligar a página.', 'Could not connect the page.', 'No se pudo conectar la página.'));
+      else notifySuccess(tr(`Página ${data.pageName} ligada.`, `Page ${data.pageName} connected.`, `Página ${data.pageName} conectada.`));
       await loadStatus();
     } finally {
       setLoadingPlatform(null);
@@ -121,12 +123,12 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       if (response.status === 402) {
         const payload = await response.json().catch(() => ({}));
         const allowed = payload?.allowed === "unlimited" ? "ilimitado" : payload?.allowed ?? 1;
-        notifyError(`Atingiste o limite de plataformas do teu plano (${allowed}). Faz upgrade para continuares.`);
+        notifyError(tr(`Atingiu o limite de plataformas do seu plano (${allowed}). Mude de plano para continuar.`, `You have reached your plan's platform limit (${allowed}). Upgrade to continue.`, `Ha alcanzado el límite de plataformas de su plan (${allowed}). Cambie de plan para continuar.`));
         return;
       }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        notifyError(data?.error || 'Não foi possível ligar esta plataforma.');
+        notifyError(data?.error || tr('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.'));
         return;
       }
       if (data?.oauthUrl) {
@@ -163,7 +165,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
   const handleSyncGoogle = async () => {
     if (!clerkUserId) return;
     if (!connections.google?.connected) {
-      notifyError('Conecta o Google My Business para sincronizar avaliações reais');
+      notifyError(tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.'));
       return;
     }
     setSyncingGoogle(true);
@@ -172,11 +174,11 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       const response = await fetch(`/api/platforms/sync/google?establishmentId=${establishmentId ?? ''}`, { headers });
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({}));
-        notifyError(errorPayload?.error || 'Falha ao sincronizar Google.');
+        notifyError(errorPayload?.error || tr('Falha ao sincronizar o Google.', 'Google sync failed.', 'Error al sincronizar Google.'));
         return;
       }
       await loadPending();
-      notifySuccess('Sincronização Google concluída.');
+      notifySuccess(tr('Sincronização do Google concluída.', 'Google sync complete.', 'Sincronización de Google completada.'));
     } finally {
       setSyncingGoogle(false);
     }
@@ -203,7 +205,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        notifyError(payload?.message || 'Falha ao gerar resposta IA.');
+        notifyError(payload?.message || tr('Falha ao gerar a resposta com IA.', 'Failed to generate the AI reply.', 'Error al generar la respuesta con IA.'));
         return;
       }
       await loadPending();
@@ -217,7 +219,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     {
       name: Platform.GOOGLE,
       key: 'google',
-      description: "Essencial para SEO local e visibilidade. O motor de busca mais usado.",
+      description: tr('Essencial para SEO local e visibilidade. O motor de busca mais usado.', 'Essential for local SEO and visibility. The most used search engine.', 'Esencial para el SEO local y la visibilidad. El buscador más usado.'),
       url: "https://www.google.com/business/",
       color: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900"
     },
@@ -225,7 +227,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.THE_FORK,
       key: 'thefork',
       comingSoon: true,
-      description: "Crucial para restaurantes na Europa. Aumenta reservas diretas.",
+      description: tr('Crucial para restaurantes na Europa. Aumenta reservas diretas.', 'Crucial for restaurants in Europe. Increases direct bookings.', 'Clave para restaurantes en Europa. Aumenta las reservas directas.'),
       url: "https://www.theforkmanager.com/",
       color: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900"
     },
@@ -234,7 +236,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       key: 'booking',
       comingSoon: true,
       assisted: true,
-      description: "Líder em hospitalidade e avaliações detalhadas de hóspedes verificados.",
+      description: tr('Líder em hospitalidade e avaliações detalhadas de hóspedes verificados.', 'Leader in hospitality and detailed reviews from verified guests.', 'Líder en hostelería y reseñas detalladas de huéspedes verificados.'),
       url: "https://admin.booking.com/",
       color: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900"
     },
@@ -243,7 +245,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       key: 'tripadvisor',
       comingSoon: true,
       assisted: true,
-      description: "Forte impacto na reputação turística global e rankings de viagem.",
+      description: tr('Forte impacto na reputação turística global e rankings de viagem.', 'Strong impact on global tourism reputation and travel rankings.', 'Fuerte impacto en la reputación turística global y los rankings de viaje.'),
       url: "https://www.tripadvisor.com/Owners",
       color: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900"
     },
@@ -251,7 +253,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.AIRBNB,
       key: 'airbnb',
       comingSoon: true,
-      description: "Focado na experiência pessoal do hóspede e Superhost status.",
+      description: tr('Focado na experiência pessoal do hóspede e Superhost status.', 'Focused on the personal guest experience and Superhost status.', 'Centrado en la experiencia personal del huésped y el estatus Superhost.'),
       url: "https://www.airbnb.com/hosting",
       color: "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900"
     },
@@ -260,7 +262,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       key: 'facebook',
       // RJ-4.7: ligação pronta; abre conta a conta até a Meta aprovar a app.
       comingSoon: !connections.facebook?.available,
-      description: "Fundamental para comunidade e interação social direta com a marca.",
+      description: tr('Fundamental para comunidade e interação social direta com a marca.', 'Key for community and direct social interaction with the brand.', 'Fundamental para la comunidad y la interacción social directa con la marca.'),
       url: "https://business.facebook.com/",
       color: "bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900"
     },
@@ -268,7 +270,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.YELP,
       key: 'yelp',
       comingSoon: true,
-      description: "Muito popular para serviços locais e descoberta de restaurantes.",
+      description: tr('Muito popular para serviços locais e descoberta de restaurantes.', 'Very popular for local services and restaurant discovery.', 'Muy popular para servicios locales y descubrir restaurantes.'),
       url: "https://biz.yelp.com/",
       color: "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900"
     },
@@ -276,7 +278,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.UBER_EATS,
       key: 'uber_eats',
       comingSoon: true,
-      description: "Essencial para delivery. A reputação afeta diretamente as vendas.",
+      description: tr('Essencial para delivery. A reputação afeta diretamente as vendas.', 'Essential for delivery. Reputation directly affects sales.', 'Esencial para delivery. La reputación afecta directamente a las ventas.'),
       url: "https://merchants.ubereats.com/",
       color: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900"
     },
@@ -284,7 +286,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.EXPEDIA,
       key: 'expedia',
       comingSoon: true,
-      description: "Rede gigante de viagens. Importante para hotéis e alojamento.",
+      description: tr('Rede gigante de viagens. Importante para hotéis e alojamento.', 'Huge travel network. Important for hotels and lodging.', 'Gran red de viajes. Importante para hoteles y alojamientos.'),
       url: "https://apps.expediapartnercentral.com/",
       color: "bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300 border-yellow-200 dark:border-yellow-900"
     }
@@ -304,7 +306,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
           <div key={p.name} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all p-6 flex flex-col h-full animate-fade-in">
             {/* RJ-4.5: só o Google tem ligação real; as outras mostram "Em breve" em vez de "Integração Ativa". */}
             <div className={`w-fit px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border mb-4 ${p.comingSoon ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700' : p.color}`}>
-              {(p as any).assisted ? 'Modo assistido' : p.comingSoon ? 'Em breve' : t.supported}
+              {(p as any).assisted ? tr('Modo assistido', 'Assisted mode', 'Modo asistido') : p.comingSoon ? tr('Em breve', 'Coming soon', 'Próximamente') : t.supported}
             </div>
             <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">{p.name}</h3>
             <p className="text-slate-600 dark:text-slate-400 mb-6 flex-grow text-sm leading-relaxed">
@@ -323,10 +325,10 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
               {p.key && (
                 <div className="flex items-center justify-between gap-3">
                   <span className={`text-xs font-semibold ${connections[p.key]?.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                    {(p as any).assisted ? 'Adicione a avaliação na Caixa de entrada; a resposta é copiada e esta plataforma abre para a colar.'
-                      : p.comingSoon ? 'Adicione as avaliações à mão na Caixa de entrada'
-                      : connections[p.key]?.connected ? (connections[p.key]?.pageName ? `Conectado: ${connections[p.key]?.pageName}` : 'Conectado')
-                      : connections[p.key]?.status === 'pending_page' ? 'Escolha a página' : 'Não conectado'}
+                    {(p as any).assisted ? tr('Adicione a avaliação na Caixa de entrada; a resposta é copiada e esta plataforma abre para a colar.', 'Add the review in the Inbox; the reply is copied and this platform opens so you can paste it.', 'Añada la reseña en la Bandeja de entrada; la respuesta se copia y esta plataforma se abre para pegarla.')
+                      : p.comingSoon ? tr('Adicione as avaliações à mão na Caixa de entrada', 'Add reviews manually in the Inbox', 'Añada las reseñas a mano en la Bandeja de entrada')
+                      : connections[p.key]?.connected ? (connections[p.key]?.pageName ? `${tr('Ligado', 'Connected', 'Conectado')}: ${connections[p.key]?.pageName}` : tr('Ligado', 'Connected', 'Conectado'))
+                      : connections[p.key]?.status === 'pending_page' ? tr('Escolha a página', 'Choose the page', 'Elija la página') : tr('Não ligado', 'Not connected', 'No conectado')}
                   </span>
                   {!p.comingSoon && connections[p.key]?.status === 'pending_page' && connections[p.key]?.pages?.length ? (
                     <select
@@ -335,14 +337,14 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                       onChange={(e) => e.target.value && handleSelectFacebookPage(e.target.value)}
                       className="max-w-[10rem] rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
                     >
-                      <option value="" disabled>Página…</option>
+                      <option value="" disabled>{tr('Página…', 'Page…', 'Página…')}</option>
                       {connections[p.key]!.pages!.map((page) => (
                         <option key={page.id} value={page.id}>{page.name}</option>
                       ))}
                     </select>
                   ) : p.comingSoon && !(p as any).assisted ? (
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      Em breve
+                      {tr('Em breve', 'Coming soon', 'Próximamente')}
                     </span>
                   ) : (p as any).assisted ? null : connections[p.key]?.connected ? (
                     <button
@@ -350,7 +352,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                       disabled={loadingPlatform === p.key}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
                     >
-                      {loadingPlatform === p.key ? 'A desligar...' : 'Desconectar'}
+                      {loadingPlatform === p.key ? tr('A desligar…', 'Disconnecting…', 'Desconectando…') : tr('Desligar', 'Disconnect', 'Desconectar')}
                     </button>
                   ) : (
                     <button
@@ -358,7 +360,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                       disabled={loadingPlatform === p.key || !clerkUserId}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60"
                     >
-                      {loadingPlatform === p.key ? 'A conectar...' : 'Conectar'}
+                      {loadingPlatform === p.key ? tr('A ligar…', 'Connecting…', 'Conectando…') : tr('Ligar', 'Connect', 'Conectar')}
                     </button>
                   )}
                 </div>
@@ -370,27 +372,27 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
 
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-slate-800 dark:text-white">Avaliações pendentes</h3>
+          <h3 className="text-lg font-bold text-slate-800 dark:text-white">{tr('Avaliações pendentes', 'Pending reviews', 'Reseñas pendientes')}</h3>
           <button
             onClick={handleSyncGoogle}
             disabled={syncingGoogle}
-            title={connections.google?.connected ? 'Sincronizar avaliações do Google' : 'Conecta o Google My Business para sincronizar avaliações reais'}
+            title={connections.google?.connected ? tr('Sincronizar avaliações do Google', 'Sync Google reviews', 'Sincronizar reseñas de Google') : tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.')}
             className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw size={14} className={syncingGoogle ? 'animate-spin' : ''} />
-            {syncingGoogle ? 'A sincronizar...' : 'Sincronizar Google'}
+            {syncingGoogle ? tr('A sincronizar…', 'Syncing…', 'Sincronizando…') : tr('Sincronizar Google', 'Sync Google', 'Sincronizar Google')}
           </button>
         </div>
         {!connections.google?.connected && (
           <p className="mb-3 text-xs text-amber-600 dark:text-amber-400">
-            Conecta o Google My Business para sincronizar avaliações reais.
+            {tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.')}
           </p>
         )}
         {pendingItems.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {hasAnyConnection
-              ? 'Sem avaliações pendentes de resposta.'
-              : 'Liga uma plataforma para começar a receber avaliações.'}
+              ? tr('Sem avaliações por responder.', 'No reviews waiting for a reply.', 'No hay reseñas pendientes de respuesta.')
+              : tr('Ligue uma plataforma para começar a receber avaliações.', 'Connect a platform to start receiving reviews.', 'Conecte una plataforma para empezar a recibir reseñas.')}
           </p>
         ) : (
           <div className="space-y-3">
@@ -398,7 +400,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
               <div key={item.responseId || item.reviewId} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <span className="text-xs font-semibold uppercase tracking-wide text-brand-600">{item.platform || 'google'}</span>
-                  <span className="text-xs text-slate-500">{item.customerName || 'Cliente'}</span>
+                  <span className="text-xs text-slate-500">{item.customerName || tr('Cliente', 'Customer', 'Cliente')}</span>
                 </div>
                 <p className="mb-3 text-sm text-slate-700 dark:text-slate-300">{item.reviewText || item.responseText || ''}</p>
                 <button
@@ -407,7 +409,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                   className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   <MessageSquareText size={14} />
-                  {generatingFor === (item.responseId || item.reviewId) ? 'A gerar...' : 'Gerar Resposta IA'}
+                  {generatingFor === (item.responseId || item.reviewId) ? tr('A gerar…', 'Generating…', 'Generando…') : tr('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')}
                 </button>
               </div>
             ))}

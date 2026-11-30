@@ -38,12 +38,18 @@ export function sofiaNavigate(view: 'app' | 'backoffice', tab: string) {
   window.dispatchEvent(new CustomEvent('sofia:navigate', { detail: { view, tab } }));
 }
 
-const QUICK_PROMPTS: Record<string, string[]> = {
-  customer: ['Que avaliações tenho por responder?', 'Quantos créditos me restam?', 'Como ligo o Google?'],
-  agency_owner: ['Que avaliações tenho por responder?', 'Quantos créditos restam à agência?', 'Como convido alguém para a equipa?'],
-  agency_member: ['Que avaliações tenho por responder?', 'O que posso fazer como membro da equipa?'],
-  operator: ['Que erros estão fora do prazo?', 'Mostra os erros críticos por resolver', 'Há erros técnicos novos?'],
-  super_admin: ['Que erros estão fora do prazo?', 'Mostra os erros críticos por resolver', 'Há erros técnicos novos?'],
+type T = (pt: string, en: string, es: string) => string;
+const quickPrompts = (t: T): Record<string, string[]> => {
+  const pending = t('Que avaliações tenho por responder?', 'Which reviews do I still need to reply to?', '¿Qué reseñas tengo pendientes de responder?');
+  // Backoffice: só a equipa do Responder Já o usa, fica em português.
+  const backoffice = ['Que erros estão fora do prazo?', 'Mostra os erros críticos por resolver', 'Há erros técnicos novos?'];
+  return {
+    customer: [pending, t('Quantos créditos me restam?', 'How many credits do I have left?', '¿Cuántos créditos me quedan?'), t('Como ligo o Google?', 'How do I connect Google?', '¿Cómo conecto Google?')],
+    agency_owner: [pending, t('Quantos créditos restam à agência?', 'How many credits does the agency have left?', '¿Cuántos créditos le quedan a la agencia?'), t('Como convido alguém para a equipa?', 'How do I invite someone to the team?', '¿Cómo invito a alguien al equipo?')],
+    agency_member: [pending, t('O que posso fazer como membro da equipa?', 'What can I do as a team member?', '¿Qué puedo hacer como miembro del equipo?')],
+    operator: backoffice,
+    super_admin: backoffice,
+  };
 };
 
 const DISMISS_KEY = `sofia-nudges-dismissed-${new Date().toISOString().slice(0, 10)}`;
@@ -91,6 +97,8 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
     },
   }[lang];
 
+  const t = (pt: string, en: string, es: string) => (lang === 'en' ? en : lang === 'es' ? es : pt);
+  const QUICK_PROMPTS = quickPrompts(t);
   const { isSignedIn, getToken } = useAuth();
   const [audience, setAudience] = useState<string | null>(null);
   const [nudges, setNudges] = useState<Nudge[]>([]);
@@ -162,7 +170,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
   const runProposal = async (key: string, p: Proposal) => {
     if (p.kind === 'navigate') {
       sofiaNavigate(p.view || navView, p.tab || '');
-      setProposalState((s) => ({ ...s, [key]: { status: 'done', message: 'Aberto.' } }));
+      setProposalState((s) => ({ ...s, [key]: { status: 'done', message: t('Aberto.', 'Opened.', 'Abierto.') } }));
       return;
     }
     setProposalState((s) => ({ ...s, [key]: { status: 'running' } }));
@@ -170,11 +178,11 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       const headers = await buildAuthHeaders({ getToken });
       const res = await fetch(p.path || '', { method: p.method || 'POST', headers, body: JSON.stringify(p.body || {}) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || data.error || `Erro ${res.status}`);
-      setProposalState((s) => ({ ...s, [key]: { status: 'done', message: 'Feito.' } }));
+      if (!res.ok) throw new Error(data.message || data.error || `${t('Erro', 'Error', 'Error')} ${res.status}`);
+      setProposalState((s) => ({ ...s, [key]: { status: 'done', message: t('Feito.', 'Done.', 'Hecho.') } }));
       window.dispatchEvent(new CustomEvent('sofia:changed', { detail: { path: p.path } }));
     } catch (error: any) {
-      setProposalState((s) => ({ ...s, [key]: { status: 'error', message: error?.message || 'Não foi possível.' } }));
+      setProposalState((s) => ({ ...s, [key]: { status: 'error', message: error?.message || t('Não foi possível.', 'It was not possible.', 'No fue posible.') } }));
     }
   };
 
@@ -255,7 +263,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       <>
       {top && !teaserClosed && (
         <div className="fixed bottom-24 right-6 z-50 max-w-[300px] rounded-2xl border border-slate-200 bg-white p-3 pr-8 text-sm text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 animate-fade-in">
-          <button onClick={() => setTeaserClosed(true)} className="absolute right-2 top-2 text-slate-400 hover:text-slate-600" aria-label="Fechar aviso"><X size={14} /></button>
+          <button onClick={() => setTeaserClosed(true)} className="absolute right-2 top-2 text-slate-400 hover:text-slate-600" aria-label={t('Fechar aviso', 'Close notice', 'Cerrar aviso')}><X size={14} /></button>
           <button className="text-left" onClick={() => { setIsOpen(true); setIsMinimized(false); }}>
             <span className="font-semibold">Sofia:</span> {top.text}
             {visibleNudges.length > 1 && <span className="mt-1 block text-xs text-slate-500">+{visibleNudges.length - 1} {visibleNudges.length === 2 ? 'aviso' : 'avisos'}</span>}
@@ -290,7 +298,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
           className="flex items-center justify-between p-3 bg-gradient-to-r from-brand-600 to-purple-600 rounded-t-xl cursor-pointer"
           role="button"
           tabIndex={0}
-          aria-label="Abrir a conversa com a Sofia"
+          aria-label={t('Abrir a conversa com a Sofia', 'Open the chat with Sofia', 'Abrir la conversación con Sofia')}
           onClick={() => setIsMinimized(false)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsMinimized(false); } }}
         >
@@ -302,7 +310,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
             <span className="font-medium text-sm">{i18n.title}</span>
           </div>
           <div className="flex gap-2 text-white/80">
-            <button aria-label="Fechar a Sofia" onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} className="hover:text-white">
+            <button aria-label={t('Fechar a Sofia', 'Close Sofia', 'Cerrar Sofia')} onClick={(e) => { e.stopPropagation(); setIsOpen(false); }} className="hover:text-white">
               <X size={16} />
             </button>
           </div>
@@ -334,14 +342,14 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
           <button 
             onClick={() => setIsMinimized(true)}
             className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-white/90"
-            title="Minimizar"
+            title={t('Minimizar', 'Minimise', 'Minimizar')}
           >
             <Minus size={18} />
           </button>
           <button 
             onClick={() => setIsOpen(false)}
             className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-white/90"
-            title="Fechar"
+            title={t('Fechar', 'Close', 'Cerrar')}
           >
             <X size={18} />
           </button>
@@ -359,7 +367,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
                   <p>{n.text}</p>
                   <button onClick={() => sofiaNavigate(navView, n.destination)} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline">Ver <ArrowRight size={12} /></button>
                 </div>
-                <button onClick={() => dismissNudge(n.id)} className="opacity-60 hover:opacity-100" aria-label="Dispensar aviso"><X size={14} /></button>
+                <button onClick={() => dismissNudge(n.id)} className="opacity-60 hover:opacity-100" aria-label={t('Dispensar aviso', 'Dismiss notice', 'Descartar aviso')}><X size={14} /></button>
               </div>
             ))}
           </div>
@@ -408,7 +416,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
                             <button onClick={() => runProposal(key, p)} disabled={st.status === 'running'}
                               className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
                               {st.status === 'running' ? <Loader2 size={12} className="animate-spin" /> : p.kind === 'navigate' ? <ArrowRight size={12} /> : <CheckCircle2 size={12} />}
-                              {p.kind === 'navigate' ? 'Abrir' : 'Confirmar'}
+                              {p.kind === 'navigate' ? t('Abrir', 'Open', 'Abrir') : t('Confirmar', 'Confirm', 'Confirmar')}
                             </button>
                             {p.kind === 'api' && st.status !== 'running' && (
                               <button onClick={() => setProposalState((s) => ({ ...s, [key]: { status: 'cancelled' } }))}
@@ -457,7 +465,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
             className="flex-1 bg-transparent border-none outline-none text-sm px-3 py-2 text-slate-800 dark:text-white placeholder:text-slate-400"
             disabled={isLoading}
           />
-          <button aria-label="Enviar mensagem"
+          <button aria-label={t('Enviar mensagem', 'Send message', 'Enviar mensaje')}
             type="submit"
             disabled={!inputValue.trim() || isLoading}
             className={`p-2.5 rounded-lg transition-all duration-200 ${

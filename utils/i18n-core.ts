@@ -15,3 +15,16 @@ export function greetingName(firstName?: string | null, fullName?: string | null
   const local = String(email || '').split('@')[0].replace(/[._+-]+/g, ' ').trim();
   return local ? local.charAt(0).toUpperCase() + local.slice(1) : '';
 }
+
+/**
+ * Língua a partir das línguas do navegador (navigator.languages): pt, en ou es.
+ * Usado nas páginas públicas abertas por clientes do negócio, que não escolhem língua.
+ * Qualquer outra língua (francês, alemão…) fica em inglês, que entendem mais do que o português.
+ */
+export function langFromLocales(locales: readonly string[] | undefined | null): Language {
+  for (const raw of locales || []) {
+    const base = String(raw || '').toLowerCase().split(/[-_]/)[0];
+    if (base === 'pt' || base === 'en' || base === 'es') return base;
+  }
+  return locales && locales.length ? 'en' : 'pt';
+}

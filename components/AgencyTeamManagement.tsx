@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import DialogPanel from './ui/DialogPanel';
 import { 
   Users, 
@@ -50,6 +51,8 @@ interface AdminDelegation {
 }
 
 const AgencyTeamManagement: React.FC = () => {
+  const t = useT();
+  const locale = localeOf(useLang());
   const [members, setMembers] = useState<AgencyMember[]>([]);
   const [delegations, setDelegations] = useState<AdminDelegation[]>([]);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -90,7 +93,7 @@ const AgencyTeamManagement: React.FC = () => {
       }
     } catch (e) {
       console.error(e);
-      setError("Erro ao carregar dados da agência");
+      setError(t('Erro ao carregar os dados da agência.', 'Error loading the agency data.', 'Error al cargar los datos de la agencia.'));
     } finally {
       setLoading(false);
     }
@@ -118,7 +121,7 @@ const AgencyTeamManagement: React.FC = () => {
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.message || "Erro ao convidar membro");
+        throw new Error(data.message || t('Erro ao convidar o membro.', 'Error inviting the member.', 'Error al invitar al miembro.'));
       }
 
       await fetchAgencyData();
@@ -150,7 +153,7 @@ const AgencyTeamManagement: React.FC = () => {
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.message || "Erro ao delegar admin");
+        throw new Error(data.message || t('Erro ao delegar a administração.', 'Error delegating administration.', 'Error al delegar la administración.'));
       }
 
       await fetchAgencyData();
@@ -175,7 +178,7 @@ const AgencyTeamManagement: React.FC = () => {
       <div className="flex flex-col items-center justify-center h-64 text-red-500">
         <AlertTriangle className="w-8 h-8 mb-2" />
         <p>{error}</p>
-        <button onClick={fetchAgencyData} className="mt-4 text-brand-600 hover:underline">Tentar novamente</button>
+        <button onClick={fetchAgencyData} className="mt-4 text-brand-600 hover:underline">{t('Tentar novamente', 'Try again', 'Intentar de nuevo')}</button>
       </div>
     );
   }
@@ -188,8 +191,8 @@ const AgencyTeamManagement: React.FC = () => {
             <Users className="w-6 h-6 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Gestão de Equipas</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Gerir membros e administração da agência (Máximo: 5 utilizadores)</p>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{t('Gestão de Equipas', 'Team management', 'Gestión de equipos')}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t('Gerir membros e administração da agência (máximo: 5 utilizadores)', 'Manage agency members and administration (maximum: 5 users)', 'Gestionar miembros y administración de la agencia (máximo: 5 usuarios)')}</p>
           </div>
         </div>
         <div className="flex gap-3">
@@ -197,14 +200,14 @@ const AgencyTeamManagement: React.FC = () => {
             onClick={() => setIsDelegateModalOpen(true)}
             className="flex items-center gap-2 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
-            <Shield className="w-4 h-4" /> Delegar Admin
+            <Shield className="w-4 h-4" /> {t('Delegar administração', 'Delegate admin', 'Delegar administración')}
           </button>
           <button 
             onClick={() => setIsInviteModalOpen(true)}
             className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
             disabled={members.length >= 5}
           >
-            <UserPlus className="w-4 h-4" /> Convidar Membro
+            <UserPlus className="w-4 h-4" /> {t('Convidar membro', 'Invite member', 'Invitar miembro')}
           </button>
         </div>
       </div>
@@ -217,7 +220,7 @@ const AgencyTeamManagement: React.FC = () => {
               <Users className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Membros Activos</p>
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t('Membros ativos', 'Active members', 'Miembros activos')}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{stats.activeMembers}</p>
             </div>
           </CardContent>
@@ -228,7 +231,7 @@ const AgencyTeamManagement: React.FC = () => {
               <Clock className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Convites Pendentes</p>
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t('Convites pendentes', 'Pending invites', 'Invitaciones pendientes')}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{stats.pendingInvites}</p>
             </div>
           </CardContent>
@@ -239,7 +242,7 @@ const AgencyTeamManagement: React.FC = () => {
               <Shield className="w-6 h-6 text-green-600 dark:text-green-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Delegações Activas</p>
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t('Delegações ativas', 'Active delegations', 'Delegaciones activas')}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{stats.activeDelegations}</p>
             </div>
           </CardContent>
@@ -249,12 +252,12 @@ const AgencyTeamManagement: React.FC = () => {
       {/* Members List */}
       <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
         <CardHeader>
-          <CardTitle className="text-lg">Membros da Agência</CardTitle>
+          <CardTitle className="text-lg">{t('Membros da Agência', 'Agency members', 'Miembros de la Agencia')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             {members.length === 0 ? (
-              <p className="text-center text-slate-500 py-4">Ainda não tem membros na sua equipa.</p>
+              <p className="text-center text-slate-500 py-4">{t('Ainda não tem membros na sua equipa.', 'Your team has no members yet.', 'Aún no tiene miembros en su equipo.')}</p>
             ) : (
               members.map(member => (
                 <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
@@ -273,8 +276,8 @@ const AgencyTeamManagement: React.FC = () => {
                         </>
                       ) : (
                         <>
-                          <p className="font-medium text-slate-900 dark:text-white">Convidado</p>
-                          <p className="text-sm text-slate-500 dark:text-slate-400">{member.email || 'Email pendente'}</p>
+                          <p className="font-medium text-slate-900 dark:text-white">{t('Convidado', 'Invited', 'Invitado')}</p>
+                          <p className="text-sm text-slate-500 dark:text-slate-400">{member.email || t('Email pendente', 'Email pending', 'Email pendiente')}</p>
                         </>
                       )}
                     </div>
@@ -286,15 +289,15 @@ const AgencyTeamManagement: React.FC = () => {
                         member.status === 'pending' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' :
                         'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                       }`}>
-                        {member.status === 'active' ? 'Activo' : member.status === 'pending' ? 'Pendente' : 'Suspenso'}
+                        {member.status === 'active' ? t('Ativo', 'Active', 'Activo') : member.status === 'pending' ? t('Pendente', 'Pending', 'Pendiente') : t('Suspenso', 'Suspended', 'Suspendido')}
                       </span>
                       <span className="px-2 py-1 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        {member.role === 'admin' ? 'Administrador' : 'Membro'}
+                        {member.role === 'admin' ? t('Administrador', 'Administrator', 'Administrador') : t('Membro', 'Member', 'Miembro')}
                       </span>
                     </div>
                     {/* Only show edit for real members, not pending invites if no user data yet */}
                     {member.user && (
-                      <button aria-label="Editar membro" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                      <button aria-label={t('Editar membro', 'Edit member', 'Editar miembro')} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <Edit size={16} />
                       </button>
                     )}
@@ -310,7 +313,7 @@ const AgencyTeamManagement: React.FC = () => {
       {delegations.length > 0 && (
         <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <CardHeader>
-            <CardTitle className="text-lg">Delegações de Administração</CardTitle>
+            <CardTitle className="text-lg">{t('Delegações de Administração', 'Admin delegations', 'Delegaciones de administración')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -322,11 +325,11 @@ const AgencyTeamManagement: React.FC = () => {
                     </div>
                     <div>
                       <p className="font-medium text-slate-900 dark:text-white">
-                        {delegation.user ? `${delegation.user.firstName} ${delegation.user.lastName}` : 'Utilizador'}
+                        {delegation.user ? `${delegation.user.firstName} ${delegation.user.lastName}` : t('Utilizador', 'User', 'Usuario')}
                       </p>
                       <p className="text-sm text-slate-500 dark:text-slate-400">
-                        {delegation.type === 'permanent' ? 'Definitiva' : 'Temporária'} 
-                        {delegation.endDate && ` • Até ${new Date(delegation.endDate).toLocaleDateString()}`}
+                        {delegation.type === 'permanent' ? t('Definitiva', 'Permanent', 'Definitiva') : t('Temporária', 'Temporary', 'Temporal')}
+                        {delegation.endDate && ` • ${t('Até', 'Until', 'Hasta')} ${new Date(delegation.endDate).toLocaleDateString(locale)}`}
                       </p>
                     </div>
                   </div>
@@ -334,7 +337,7 @@ const AgencyTeamManagement: React.FC = () => {
                     delegation.status === 'active' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' :
                     'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}>
-                    {delegation.status === 'active' ? 'Ativa' : 'Expirada'}
+                    {delegation.status === 'active' ? t('Ativa', 'Active', 'Activa') : t('Expirada', 'Expired', 'Caducada')}
                   </span>
                 </div>
               ))}
@@ -348,8 +351,8 @@ const AgencyTeamManagement: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
           <DialogPanel onClose={() => setIsInviteModalOpen(false)} labelledBy="dlg-invite" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <h3 id="dlg-invite" className="font-bold text-lg text-slate-900 dark:text-white">Convidar Membro</h3>
-              <button aria-label="Fechar" onClick={() => setIsInviteModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <h3 id="dlg-invite" className="font-bold text-lg text-slate-900 dark:text-white">{t('Convidar membro', 'Invite member', 'Invitar miembro')}</h3>
+              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setIsInviteModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>
@@ -362,9 +365,9 @@ const AgencyTeamManagement: React.FC = () => {
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
-                  placeholder="membro@exemplo.com"
+                  placeholder={t('membro@exemplo.pt', 'member@example.com', 'miembro@ejemplo.es')}
                 />
-                <p className="text-xs text-slate-500 mt-1">O novo membro receberá um convite por email.</p>
+                <p className="text-xs text-slate-500 mt-1">{t('O novo membro receberá um convite por email.', 'The new member will get an email invite.', 'El nuevo miembro recibirá una invitación por email.')}</p>
               </div>
               <div className="flex gap-3 pt-2">
                 <button 
@@ -372,7 +375,7 @@ const AgencyTeamManagement: React.FC = () => {
                   onClick={() => setIsInviteModalOpen(false)}
                   className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
                 >
-                  Cancelar
+                  {t('Cancelar', 'Cancel', 'Cancelar')}
                 </button>
                 <button 
                   type="submit"
@@ -380,7 +383,7 @@ const AgencyTeamManagement: React.FC = () => {
                   className="flex-1 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail size={16} />} 
-                  Enviar Convite
+                  {t('Enviar convite', 'Send invite', 'Enviar invitación')}
                 </button>
               </div>
             </form>
@@ -393,40 +396,40 @@ const AgencyTeamManagement: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
           <DialogPanel onClose={() => setIsDelegateModalOpen(false)} labelledBy="dlg-delegate" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
-              <h3 id="dlg-delegate" className="font-bold text-lg text-slate-900 dark:text-white">Delegar Administração</h3>
-              <button aria-label="Fechar" onClick={() => setIsDelegateModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <h3 id="dlg-delegate" className="font-bold text-lg text-slate-900 dark:text-white">{t('Delegar administração', 'Delegate administration', 'Delegar administración')}</h3>
+              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setIsDelegateModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>
             <form onSubmit={handleDelegate} className="p-6 space-y-4">
               <div>
-                <label htmlFor="agencyteam-402" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Membro</label>
+                <label htmlFor="agencyteam-402" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Membro', 'Member', 'Miembro')}</label>
                 <select id="agencyteam-402" 
                   value={delegateMemberId}
                   onChange={(e) => setDelegateMemberId(e.target.value)}
                   required
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 >
-                  <option value="">Seleccionar membro</option>
+                  <option value="">{t('Selecionar membro', 'Select member', 'Seleccionar miembro')}</option>
                   {members.filter(m => m.status === 'active' && m.user).map(m => (
                     <option key={m.id} value={m.userId}>{m.user?.firstName} {m.user?.lastName} ({m.user?.email})</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label htmlFor="agencyteam-416" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo de Delegação</label>
+                <label htmlFor="agencyteam-416" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Tipo de delegação', 'Delegation type', 'Tipo de delegación')}</label>
                 <select id="agencyteam-416" 
                   value={delegateType}
                   onChange={(e) => setDelegateType(e.target.value as any)}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 >
-                  <option value="temporary">Temporária</option>
-                  <option value="permanent">Definitiva</option>
+                  <option value="temporary">{t('Temporária', 'Temporary', 'Temporal')}</option>
+                  <option value="permanent">{t('Definitiva', 'Permanent', 'Definitiva')}</option>
                 </select>
               </div>
               {delegateType === 'temporary' && (
                 <div>
-                  <label htmlFor="agencyteam-428" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Duração (dias)</label>
+                  <label htmlFor="agencyteam-428" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Duração (dias)', 'Duration (days)', 'Duración (días)')}</label>
                   <input id="agencyteam-428" 
                     type="number" 
                     min="1" 
@@ -443,7 +446,7 @@ const AgencyTeamManagement: React.FC = () => {
                   onClick={() => setIsDelegateModalOpen(false)}
                   className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
                 >
-                  Cancelar
+                  {t('Cancelar', 'Cancel', 'Cancelar')}
                 </button>
                 <button 
                   type="submit"
@@ -451,7 +454,7 @@ const AgencyTeamManagement: React.FC = () => {
                   className="flex-1 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />} 
-                  Delegar
+                  {t('Delegar', 'Delegate', 'Delegar')}
                 </button>
               </div>
             </form>

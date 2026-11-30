@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useT } from '../utils/i18n';
 import { ArrowLeft } from 'lucide-react';
 import { SignUp, useAuth } from '@clerk/clerk-react';
 import { Language } from '../utils/translations';
@@ -15,6 +16,7 @@ interface RegisterPageProps {
 }
 
 const RegisterPage: React.FC<RegisterPageProps> = ({ onRegisterSuccess, onLoginClick, onBack, lang, theme }) => {
+  const tr = useT();
   const { isSignedIn } = useAuth();
 
   React.useEffect(() => {
@@ -31,7 +33,7 @@ const RegisterPage: React.FC<RegisterPageProps> = ({ onRegisterSuccess, onLoginC
             onClick={onBack}
             className="flex items-center gap-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-sm mb-6 transition-colors"
           >
-            <ArrowLeft size={16} /> Voltar
+            <ArrowLeft size={16} /> {tr('Voltar', 'Back', 'Volver')}
           </button>
 
           <div className="flex justify-center mb-6">
@@ -40,8 +42,8 @@ const RegisterPage: React.FC<RegisterPageProps> = ({ onRegisterSuccess, onLoginC
             </div>
           </div>
           
-          <h2 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-2">Criar Conta</h2>
-          <p className="text-center text-slate-500 dark:text-slate-400 mb-8">Junte-se ao Responder Já</p>
+          <h2 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-2">{tr('Criar conta', 'Create account', 'Crear cuenta')}</h2>
+          <p className="text-center text-slate-500 dark:text-slate-400 mb-8">{tr('Junte-se ao Responder Já', 'Join Responder Já', 'Únase a Responder Já')}</p>
 
           <div className="flex justify-center">
             <SignUp
@@ -61,7 +63,7 @@ const RegisterPage: React.FC<RegisterPageProps> = ({ onRegisterSuccess, onLoginC
           </div>
 
           <div className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            Já tem conta? <button onClick={onLoginClick} className="text-brand-600 dark:text-brand-400 font-bold hover:underline">Entrar</button>
+            {tr('Já tem conta?', 'Already have an account?', '¿Ya tiene cuenta?')} <button onClick={onLoginClick} className="text-brand-600 dark:text-brand-400 font-bold hover:underline">{tr('Entrar', 'Sign in', 'Entrar')}</button>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { useT } from '../utils/i18n';
 import { Platform, Tone, Language as AppLanguage, ReviewData } from '../types';
 import { Star, Send, Loader2, RefreshCw, Briefcase, Smile, Heart, HeartHandshake, MessageSquarePlus, Laugh } from 'lucide-react';
 import { translations, Language } from '../utils/translations';
@@ -11,6 +12,7 @@ interface ReviewFormProps {
 }
 
 const ReviewForm: React.FC<ReviewFormProps> = ({ onGenerate, isLoading, lang }) => {
+  const tr = useT();
   const [customerName, setCustomerName] = useState('');
   const [platform, setPlatform] = useState<Platform>(Platform.GOOGLE);
   const [rating, setRating] = useState(5);
@@ -169,13 +171,13 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ onGenerate, isLoading, lang }) 
         {/* Extra Instructions */}
         <div>
           <label htmlFor="reviewform-171" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-2">
-            <MessageSquarePlus size={16} className="text-brand-500"/> Instruções Extra (Opcional)
+            <MessageSquarePlus size={16} className="text-brand-500"/> {tr('Instruções extra (opcional)', 'Extra instructions (optional)', 'Instrucciones extra (opcional)')}
           </label>
           <input id="reviewform-171"
             type="text"
             value={extraInstructions}
             onChange={(e) => setExtraInstructions(e.target.value)}
-            placeholder="Ex: Mencionar a promoção de Natal, ser breve..."
+            placeholder={tr('Ex.: mencionar a promoção de Natal, ser breve…', 'E.g.: mention the Christmas offer, keep it short…', 'Ej.: mencionar la promoción de Navidad, ser breve…')}
             className="w-full rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 border p-2.5 text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition"
           />
         </div>

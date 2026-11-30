@@ -2,6 +2,7 @@
 // descarregar uma ou várias (ZIP) e o histórico de textos em CSV.
 // Maqueta aprovada a 30/11/2026 (Responder-Ja-Social-exportar-imagens-maqueta.png).
 import React, { useCallback, useEffect, useState } from 'react';
+import { useT, useLang, localeOf } from '../utils/i18n';
 import { Copy, Download, Loader2 } from 'lucide-react';
 import { notifyError, notifySuccess } from '../utils/notify';
 import { downloadBlob, fetchBytes, makeZip } from '../utils/zip';
@@ -10,12 +11,14 @@ import { extensionFor, historyCsv, safeName, type ExportHistoryItem } from '../s
 interface LibraryImage { id: number; url: string; mime: string; altText: string | null; aspectRatio: string | null; network: string | null; createdAt: string }
 
 const ASPECT_CLASS: Record<string, string> = { '1:1': 'aspect-square', '4:3': 'aspect-[4/3]', '16:9': 'aspect-video', '9:16': 'aspect-[9/16]' };
-const day = (iso: string) => new Date(iso).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' });
 const fileFor = (img: LibraryImage) => `${safeName(img.network || 'imagem', 12)}-${img.createdAt.slice(0, 10)}-${img.id}.${extensionFor(img.mime)}`;
 
 const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-brand-50 disabled:opacity-50';
 
 export default function SocialImagesPanel({ api }: { api: (path: string, init?: RequestInit) => Promise<any> }) {
+  const t = useT();
+  const locale = localeOf(useLang());
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
   const [images, setImages] = useState<LibraryImage[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState<null | 'zip' | 'csv' | number>(null);
@@ -26,7 +29,7 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
       setImages(data.images || []);
     } catch (e: any) {
       setImages([]);
-      notifyError(e?.message || 'Não foi possível carregar as imagens.');
+      notifyError(e?.message || t('Não foi possível carregar as imagens.', 'Could not load the images.', 'No se pudieron cargar las imágenes.'));
     }
   }, [api]);
   useEffect(() => { load(); }, [load]);
@@ -38,12 +41,12 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
     try {
       const { bytes, mime } = await fetchBytes(img.url);
       downloadBlob(new Blob([bytes], { type: mime }), fileFor(img));
-    } catch (e: any) { notifyError(e?.message || 'Não foi possível descarregar.'); } finally { setBusy(null); }
+    } catch (e: any) { notifyError(e?.message || t('Não foi possível descarregar.', 'Could not download.', 'No se pudo descargar.')); } finally { setBusy(null); }
   };
 
   const copyAlt = async (img: LibraryImage) => {
-    try { await navigator.clipboard.writeText(img.altText || ''); notifySuccess('Texto alternativo copiado.'); }
-    catch { notifyError('Não foi possível copiar.'); }
+    try { await navigator.clipboard.writeText(img.altText || ''); notifySuccess(t('Texto alternativo copiado.', 'Alt text copied.', 'Texto alternativo copiado.')); }
+    catch { notifyError(t('Não foi possível copiar.', 'Could not copy.', 'No se pudo copiar.')); }
   };
 
   const downloadZip = async () => {
@@ -58,7 +61,7 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
         if (img.altText) entries.push({ name: fileFor(img).replace(/\.[^.]+$/, '-texto-alternativo.txt'), text: img.altText });
       }
       downloadBlob(makeZip(entries), `responder-ja-imagens-${new Date().toISOString().slice(0, 10)}.zip`);
-    } catch (e: any) { notifyError(e?.message || 'Não foi possível criar o ZIP.'); } finally { setBusy(null); }
+    } catch (e: any) { notifyError(e?.message || t('Não foi possível criar o ZIP.', 'Could not create the ZIP.', 'No se pudo crear el ZIP.')); } finally { setBusy(null); }
   };
 
   const downloadCsv = async () => {
@@ -67,29 +70,29 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
       const history: ExportHistoryItem[] = await api('/api/social/history?limit=50');
       const blob = new Blob([historyCsv(history)], { type: 'text/csv;charset=utf-8' });
       downloadBlob(blob, `responder-ja-textos-${new Date().toISOString().slice(0, 10)}.csv`);
-    } catch (e: any) { notifyError(e?.message || 'Não foi possível criar o CSV.'); } finally { setBusy(null); }
+    } catch (e: any) { notifyError(e?.message || t('Não foi possível criar o CSV.', 'Could not create the CSV.', 'No se pudo crear el CSV.')); } finally { setBusy(null); }
   };
 
   return (
-    <section aria-label="Imagens" className="space-y-4">
+    <section aria-label={t('Imagens', 'Images', 'Imágenes')} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-slate-500">
-          {images ? `${images.length} ${images.length === 1 ? 'imagem' : 'imagens'}` : 'A carregar…'} · guardadas durante 12 meses · só as vê quem as gerou
+          {images ? `${images.length} ${images.length === 1 ? t('imagem', 'image', 'imagen') : t('imagens', 'images', 'imágenes')}` : t('A carregar…', 'Loading…', 'Cargando…')} · {t('guardadas durante 12 meses · só as vê quem as gerou', 'kept for 12 months · only visible to whoever generated them', 'guardadas durante 12 meses · solo las ve quien las generó')}
         </p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btn} onClick={downloadZip} disabled={!selected.size || busy !== null}>
             {busy === 'zip' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />}
-            Descarregar selecionadas (ZIP){selected.size ? ` · ${selected.size}` : ''}
+            {t('Descarregar selecionadas (ZIP)', 'Download selected (ZIP)', 'Descargar seleccionadas (ZIP)')}{selected.size ? ` · ${selected.size}` : ''}
           </button>
           <button type="button" className={btn} onClick={downloadCsv} disabled={busy !== null}>
             {busy === 'csv' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />}
-            Histórico de textos (CSV)
+            {t('Histórico de textos (CSV)', 'Text history (CSV)', 'Historial de textos (CSV)')}
           </button>
         </div>
       </div>
 
       {images && images.length === 0 && (
-        <p className="text-sm text-slate-500">Ainda não há imagens. Gere uma em «Criar posts».</p>
+        <p className="text-sm text-slate-500">{t('Ainda não há imagens. Gere uma em «Criar posts».', 'No images yet. Generate one in «Create posts».', 'Aún no hay imágenes. Genere una en «Crear posts».')}</p>
       )}
 
       <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -97,18 +100,18 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
           <li key={img.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
             <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 mb-2">
               <input type="checkbox" checked={selected.has(img.id)} onChange={() => toggle(img.id)} className="h-4 w-4" />
-              Selecionar
+              {t('Selecionar', 'Select', 'Seleccionar')}
             </label>
-            <img src={img.url} alt={img.altText || 'Imagem gerada'} loading="lazy"
+            <img src={img.url} alt={img.altText || t('Imagem gerada', 'Generated image', 'Imagen generada')} loading="lazy"
               className={`w-full rounded-lg object-cover bg-slate-100 ${ASPECT_CLASS[img.aspectRatio || ''] || 'aspect-square'}`} />
-            <p className="text-xs text-slate-500 my-2 min-h-[2rem]"><span className="font-semibold">Texto alternativo:</span> {img.altText || '—'}</p>
+            <p className="text-xs text-slate-500 my-2 min-h-[2rem]"><span className="font-semibold">{t('Texto alternativo:', 'Alt text:', 'Texto alternativo:')}</span> {img.altText || '—'}</p>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" className={btn} onClick={() => downloadOne(img)} disabled={busy !== null}
-                aria-label={`Descarregar a imagem de ${day(img.createdAt)}`}>
-                {busy === img.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} Descarregar
+                aria-label={t(`Descarregar a imagem de ${day(img.createdAt)}`, `Download the image from ${day(img.createdAt)}`, `Descargar la imagen del ${day(img.createdAt)}`)}>
+                {busy === img.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} {t('Descarregar', 'Download', 'Descargar')}
               </button>
               <button type="button" className={btn} onClick={() => copyAlt(img)} disabled={!img.altText}>
-                <Copy size={14} aria-hidden /> Copiar texto alt.
+                <Copy size={14} aria-hidden /> {t('Copiar texto alt.', 'Copy alt text', 'Copiar texto alt.')}
               </button>
             </div>
             <p className="text-[11px] text-slate-400 mt-1.5">{[img.network, img.aspectRatio, day(img.createdAt)].filter(Boolean).join(' · ')}</p>
