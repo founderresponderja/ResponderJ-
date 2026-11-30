@@ -9,6 +9,7 @@ export const RETENTION_DAYS = {
   incidents: 365,           // reportes de erros resolvidos (com anexos e histórico)
   emailLog: 365,            // registo de emails enviados
   auditLog: 730,            // registo de ações de administração e do agendamento diário
+  socialImages: 365,        // imagens geradas no módulo Social (biblioteca «Imagens»)
   inactiveFreeAccounts: 365, // contas gratuitas sem acesso há 12 meses: apagadas, com aviso 30 dias antes
 } as const;
 

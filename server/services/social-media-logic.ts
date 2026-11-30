@@ -126,3 +126,12 @@ export function altTextFromParts(parts: any[], fallbackPrompt: string): string {
   const text = fromModel || `Imagem: ${String(fallbackPrompt || "").replace(/\s+/g, " ").trim()}`;
   return text.length > ALT_TEXT_MAX ? `${text.slice(0, ALT_TEXT_MAX - 1).trimEnd()}…` : text;
 }
+
+// ---- Biblioteca e exportação (maqueta aprovada a 30/11/2026) ---------------------------------
+
+const NETWORKS = ["LinkedIn", "X", "Instagram", "Facebook", "TikTok"];
+/** Rede da imagem (só os nomes conhecidos; o resto fica vazio). */
+export function networkLabel(v: unknown): string | null {
+  const s = String(v ?? "").trim();
+  return NETWORKS.find((n) => n.toLowerCase() === s.toLowerCase()) || null;
+}
