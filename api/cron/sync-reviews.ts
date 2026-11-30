@@ -104,6 +104,16 @@ export default async function handler(req: Request, res: Response) {
     console.error("[cron] lifecycle emails failed:", lifecycle.error);
   }
 
+  // RJ-16.4: teste mensal da Visibilidade na IA (só os negócios ainda sem teste neste mês; o resto fica para a noite seguinte).
+  let aiVisibility: any = null;
+  try {
+    const { runDueVisibilityTests } = await import("../../server/services/ai-visibility-service.js");
+    aiVisibility = await runDueVisibilityTests({ deadline: started + 170000, now: new Date(started) });
+  } catch (err: any) {
+    aiVisibility = { error: err?.message || "ai visibility failed" };
+    console.error("[cron] ai visibility failed:", aiVisibility.error);
+  }
+
   // RJ-13.5: relatório semanal (segunda, com repescagem à terça). Fica no fim: é o que pode demorar mais (IA).
   let weeklyReports: any = null;
   try {
@@ -120,7 +130,7 @@ export default async function handler(req: Request, res: Response) {
     await db.insert(adminAuditLog).values({
       actorUserId: null,
       action: "cron_sync",
-      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, weeklyReports, durationMs: Date.now() - started },
+      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, aiVisibility, weeklyReports, durationMs: Date.now() - started },
     });
   } catch (logErr: any) {
     console.error("[cron] could not record run:", logErr?.message);
