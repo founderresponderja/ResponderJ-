@@ -58,6 +58,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const [tab, setTab] = useState<Platform>('instagram');
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Record<string, string>>({});
+  const [imageAlts, setImageAlts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [translateTo, setTranslateTo] = useState('en');
@@ -163,8 +164,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
     if (!draft) return;
     setBusy('image');
     try {
-      const data = await api('/api/social/image', { method: 'POST', body: JSON.stringify({ prompt: draft.imagePrompt, aspectRatio: draft.aspectRatio }) });
+      const data = await api('/api/social/image', { method: 'POST', body: JSON.stringify({ prompt: draft.imagePrompt, aspectRatio: draft.aspectRatio, language }) });
       setImages((i) => ({ ...i, [tab]: data.imageUrl }));
+      setImageAlts((a) => ({ ...a, [tab]: data.altText || '' }));
       await loadMeta();
     } catch (e: any) {
       if (e?.code === 'social_monthly_limit') await loadMeta();
@@ -336,7 +338,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                   <div>
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Imagem ({draft.aspectRatio})</p>
                     {images[tab] ? (
-                      <img src={images[tab]} alt={`Imagem gerada para o post do ${draft.label}`} className={`w-full rounded-xl object-cover ${ASPECT_CLASS[draft.aspectRatio] || ''}`} />
+                      <img src={images[tab]} alt={imageAlts[tab] || `Imagem gerada para o post do ${draft.label}`} className={`w-full rounded-xl object-cover ${ASPECT_CLASS[draft.aspectRatio] || ''}`} />
                     ) : (
                       <div className={`w-full rounded-xl border border-dashed border-slate-300 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-center gap-3 p-3 text-xs text-slate-500 ${ASPECT_CLASS[draft.aspectRatio] || 'aspect-square'}`}>
                         <span>Imagem por IA para este post</span>
