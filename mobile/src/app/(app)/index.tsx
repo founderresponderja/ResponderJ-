@@ -1,3 +1,4 @@
+import { useUser } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
@@ -5,21 +6,24 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 're
 import { Cabecalho, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
-  dataCurta, estadoDe, estrelas, guardarItens, nomePlataforma, ROTULO_ESTADO,
+  dataCurta, estadoDe, estrelas, guardarItens, nomePlataforma, rotuloEstado,
   type Filtro, type InboxItem, type InboxPage,
 } from '@/lib/inbox';
 import { colors, espaco, ouro, raio } from '@/theme';
+import { nomeSaudacao, t } from '@/lib/i18n';
 
 const POR_PAGINA = 25;
-const FILTROS: { valor: Filtro; rotulo: string }[] = [
-  { valor: 'pending', rotulo: 'Por responder' },
-  { valor: '', rotulo: 'Todas' },
-  { valor: 'responded', rotulo: 'Respondidas' },
+const filtros = (): { valor: Filtro; rotulo: string }[] => [
+  { valor: 'pending', rotulo: t('Por responder', 'Awaiting reply', 'Por responder') },
+  { valor: '', rotulo: t('Todas', 'All', 'Todas') },
+  { valor: 'responded', rotulo: t('Respondidas', 'Replied', 'Respondidas') },
 ];
 
 // Maqueta 2 (aprovada a 25/11/2026): lista de avaliações, filtros, puxar para atualizar.
 export default function CaixaDeEntrada() {
   const api = useApi();
+  const { user } = useUser();
+  const nome = nomeSaudacao(user?.firstName, user?.fullName, user?.primaryEmailAddress?.emailAddress);
   const [filtro, setFiltro] = useState<Filtro>('pending');
   const [itens, setItens] = useState<InboxItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -42,7 +46,7 @@ export default function CaixaDeEntrada() {
       setTotal(data.total);
       setPagina(p);
     } catch (e) {
-      if (meu === pedido.current) setErro(e instanceof Error ? e.message : 'Sem ligação ao servidor.');
+      if (meu === pedido.current) setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'));
     } finally {
       if (meu === pedido.current) { setAAtualizar(false); setACarregarMais(false); }
     }
@@ -56,9 +60,13 @@ export default function CaixaDeEntrada() {
 
   return (
     <>
-      <Cabecalho titulo="Caixa de entrada" subtitulo={total ? `${total} ${total === 1 ? 'avaliação' : 'avaliações'}` : undefined} />
+      <Cabecalho
+        saudacao={nome ? t(`Olá, ${nome}`, `Hello, ${nome}`, `Hola, ${nome}`) : undefined}
+        titulo={t('Caixa de entrada', 'Inbox', 'Bandeja de entrada')}
+        subtitulo={total ? `${total} ${total === 1 ? t('avaliação', 'review', 'reseña') : t('avaliações', 'reviews', 'reseñas')}` : undefined}
+      />
       <View style={{ flexDirection: 'row', gap: espaco.sm, padding: espaco.lg, paddingBottom: espaco.sm, backgroundColor: colors.fundo }} accessibilityRole="tablist">
-        {FILTROS.map((f) => {
+        {filtros().map((f) => {
           const ativo = f.valor === filtro;
           return (
             <Pressable
@@ -83,10 +91,10 @@ export default function CaixaDeEntrada() {
         ListHeaderComponent={erro ? <Text style={{ color: colors.perigo }} accessibilityRole="alert">{erro}</Text> : undefined}
         ListEmptyComponent={aAtualizar ? undefined : (
           <Text style={{ color: colors.textoSecundario, textAlign: 'center', marginTop: espaco.xl }}>
-            {filtro === 'pending' ? 'Não há avaliações por responder.' : 'Ainda não há avaliações.'}
+            {filtro === 'pending' ? t('Não há avaliações por responder.', 'No reviews awaiting a reply.', 'No hay reseñas por responder.') : t('Ainda não há avaliações.', 'No reviews yet.', 'Aún no hay reseñas.')}
           </Text>
         )}
-        ListFooterComponent={aCarregarMais ? <ActivityIndicator color={colors.marca} accessibilityLabel="A carregar mais avaliações" /> : undefined}
+        ListFooterComponent={aCarregarMais ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar mais avaliações', 'Loading more reviews', 'Cargando más reseñas')} /> : undefined}
         renderItem={({ item }) => <Cartao item={item} />}
       />
     </>
@@ -96,12 +104,12 @@ export default function CaixaDeEntrada() {
 function Cartao({ item }: { item: InboxItem }) {
   const e = estrelas(item.rating);
   const estado = estadoDe(item);
-  const autor = item.author_name || 'Cliente';
+  const autor = item.author_name || t('Cliente', 'Customer', 'Cliente');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${autor}, ${e.falado}, ${nomePlataforma(item.platform)}. ${ROTULO_ESTADO[estado]}. ${item.review_text || 'Sem texto.'}`}
-      accessibilityHint="Abre a avaliação para gerar e publicar a resposta"
+      accessibilityLabel={`${autor}, ${e.falado}, ${nomePlataforma(item.platform)}. ${rotuloEstado(estado)}. ${item.review_text || t('Sem texto.', 'No text.', 'Sin texto.')}`}
+      accessibilityHint={t('Abre a avaliação para gerar e publicar a resposta', 'Opens the review to generate and post the reply', 'Abre la reseña para generar y publicar la respuesta')}
       onPress={() => router.push(`/review/${item.id}`)}
       style={({ pressed }) => ({ backgroundColor: colors.cartao, borderRadius: raio.cartao, borderWidth: 1, borderColor: colors.linha, padding: 14, gap: 6, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -113,7 +121,7 @@ function Cartao({ item }: { item: InboxItem }) {
       </Text>
       {item.review_text ? <Text style={{ fontSize: 14 }} numberOfLines={3}>{item.review_text}</Text> : null}
       <Text style={{ fontSize: 12, color: estado === 'publicada' ? colors.sucesso : estado === 'por-responder' ? ouro[700] : colors.marca }}>
-        {ROTULO_ESTADO[estado]}
+        {rotuloEstado(estado)}
       </Text>
     </Pressable>
   );

@@ -7,6 +7,7 @@ import { Botao, Cabecalho, Cartao, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { dataCurta } from '@/lib/inbox';
 import { colors, espaco } from '@/theme';
+import { t } from '@/lib/i18n';
 
 type Ligacao = { connected: boolean; status: string; lastSyncAt?: string | null; pageName?: string | null; available?: boolean };
 type Estado = { google: Ligacao; facebook: Ligacao; tripadvisor: Ligacao; booking: Ligacao };
@@ -23,7 +24,7 @@ export default function Plataformas() {
   const carregar = useCallback(async () => {
     setAAtualizar(true); setErro(null);
     try { setEstado(await api<Estado>('/platforms/status')); }
-    catch (e) { setErro(e instanceof Error ? e.message : 'Sem ligação ao servidor.'); }
+    catch (e) { setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.')); }
     finally { setAAtualizar(false); }
   }, [api]);
 
@@ -41,13 +42,13 @@ export default function Plataformas() {
       await WebBrowser.openBrowserAsync(oauthUrl);
       await carregar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível abrir a ligação.');
+      setErro(e instanceof Error ? e.message : t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.'));
     } finally { setALigar(null); }
   };
 
   return (
     <>
-      <Cabecalho titulo="Plataformas" />
+      <Cabecalho titulo={t('Plataformas', 'Platforms', 'Plataformas')} />
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.fundo }}
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md }}
@@ -56,30 +57,32 @@ export default function Plataformas() {
         <Plataforma
           nome="Google"
           ligacao={estado?.google}
-          detalhe="As avaliações sincronizam sozinhas e as respostas publicam-se pela app."
-          acao={estado && !estado.google.connected ? <Botao titulo="Ligar o Google" onPress={() => ligar('google')} aCarregar={aLigar === 'google'} /> : null}
+          detalhe={t('As avaliações sincronizam sozinhas e as respostas publicam-se pela app.', 'Reviews sync on their own and replies are posted from the app.', 'Las reseñas se sincronizan solas y las respuestas se publican desde la app.')}
+          acao={estado && !estado.google.connected ? <Botao titulo={t('Ligar o Google', 'Connect Google', 'Conectar Google')} onPress={() => ligar('google')} aCarregar={aLigar === 'google'} /> : null}
         />
         {estado?.facebook.available ? (
           <Plataforma
             nome="Facebook"
             ligacao={estado.facebook}
-            detalhe={estado.facebook.pageName ? `Página: ${estado.facebook.pageName}` : 'Recomendações da sua página.'}
-            acao={!estado.facebook.connected ? <Botao titulo="Ligar o Facebook" variante="contorno" onPress={() => ligar('facebook')} aCarregar={aLigar === 'facebook'} /> : null}
+            detalhe={estado.facebook.pageName ? `${t('Página', 'Page', 'Página')}: ${estado.facebook.pageName}` : t('Recomendações da sua página.', 'Recommendations for your page.', 'Recomendaciones de su página.')}
+            acao={!estado.facebook.connected ? <Botao titulo={t('Ligar o Facebook', 'Connect Facebook', 'Conectar Facebook')} variante="contorno" onPress={() => ligar('facebook')} aCarregar={aLigar === 'facebook'} /> : null}
           />
         ) : null}
-        <Plataforma nome="TripAdvisor" assistido detalhe="Modo assistido: a app copia a resposta e abre a plataforma para a colar." />
-        <Plataforma nome="Booking" assistido detalhe="Modo assistido: a app copia a resposta e abre a plataforma para a colar." />
+        <Plataforma nome="TripAdvisor" assistido detalhe={assistidoTexto()} />
+        <Plataforma nome="Booking" assistido detalhe={assistidoTexto()} />
         <Text style={{ fontSize: 13, color: colors.textoSecundario }}>
-          Para desligar uma plataforma ou escolher outra página do Facebook, use o site responderja.pt no computador.
+          {t('Para desligar uma plataforma ou escolher outra página do Facebook, use o site responderja.pt no computador.', 'To disconnect a platform or choose another Facebook page, use responderja.pt on a computer.', 'Para desconectar una plataforma o elegir otra página de Facebook, use responderja.pt en el ordenador.')}
         </Text>
       </ScrollView>
     </>
   );
 }
 
+const assistidoTexto = () => t('Modo assistido: a app copia a resposta e abre a plataforma para a colar.', 'Assisted mode: the app copies the reply and opens the platform so you can paste it.', 'Modo asistido: la app copia la respuesta y abre la plataforma para pegarla.');
+
 function Plataforma({ nome, ligacao, detalhe, acao, assistido }: { nome: string; ligacao?: Ligacao; detalhe: string; acao?: React.ReactNode; assistido?: boolean }) {
   const ligada = !!ligacao?.connected;
-  const estado = assistido ? 'Modo assistido' : ligada ? 'Ligada' : ligacao?.status === 'expired' ? 'Ligação expirada' : ligacao ? 'Não ligada' : 'A verificar…';
+  const estado = assistido ? t('Modo assistido', 'Assisted mode', 'Modo asistido') : ligada ? t('Ligada', 'Connected', 'Conectada') : ligacao?.status === 'expired' ? t('Ligação expirada', 'Connection expired', 'Conexión caducada') : ligacao ? t('Não ligada', 'Not connected', 'No conectada') : t('A verificar…', 'Checking…', 'Comprobando…');
   const cor = assistido ? colors.marca : ligada ? colors.sucesso : ligacao?.status === 'expired' ? colors.perigo : colors.textoSecundario;
   return (
     <Cartao style={{ gap: espaco.sm }}>
@@ -89,7 +92,7 @@ function Plataforma({ nome, ligacao, detalhe, acao, assistido }: { nome: string;
           <Text style={{ fontSize: 13, color: cor }}>{estado}</Text>
         </View>
         <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{detalhe}</Text>
-        {ligada && ligacao?.lastSyncAt ? <Text style={{ fontSize: 12, color: colors.textoSecundario }}>Última sincronização: {dataCurta(ligacao.lastSyncAt)}</Text> : null}
+        {ligada && ligacao?.lastSyncAt ? <Text style={{ fontSize: 12, color: colors.textoSecundario }}>{t('Última sincronização', 'Last sync', 'Última sincronización')}: {dataCurta(ligacao.lastSyncAt)}</Text> : null}
       </View>
       {acao}
     </Cartao>

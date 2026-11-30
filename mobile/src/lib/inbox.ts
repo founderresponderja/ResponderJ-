@@ -1,5 +1,7 @@
 // Caixa de entrada: tipos e regras partilhadas pelos ecrãs (RJ-11.3).
 // As regras de publicação são as mesmas do site (shared/publish-modes.ts).
+import { localeAtual, t } from './i18n-core';
+
 
 export type InboxItem = {
   id: number;
@@ -26,7 +28,7 @@ export const NOMES_PLATAFORMA: Record<string, string> = {
   google: 'Google', facebook: 'Facebook', tripadvisor: 'TripAdvisor', booking: 'Booking', instagram: 'Instagram',
 };
 
-export const nomePlataforma = (p?: string | null) => NOMES_PLATAFORMA[String(p || '').toLowerCase()] || 'Manual';
+export const nomePlataforma = (p?: string | null) => NOMES_PLATAFORMA[String(p || '').toLowerCase()] || t('Manual', 'Manual', 'Manual');
 
 const URL_ASSISTIDO: Record<string, string> = {
   tripadvisor: 'https://www.tripadvisor.com/Owners',
@@ -56,24 +58,24 @@ export function estadoDe(item: Pick<InboxItem, 'is_published' | 'external_respon
   return 'rascunho';
 }
 
-export const ROTULO_ESTADO: Record<Estado, string> = {
-  'por-responder': 'Por responder',
-  rascunho: 'Resposta por aprovar',
-  aprovada: 'Aprovada, por publicar',
-  publicada: 'Respondida',
-};
+export const rotuloEstado = (e: Estado): string => ({
+  'por-responder': t('Por responder', 'Awaiting reply', 'Por responder'),
+  rascunho: t('Resposta por aprovar', 'Reply awaiting approval', 'Respuesta por aprobar'),
+  aprovada: t('Aprovada, por publicar', 'Approved, not yet posted', 'Aprobada, por publicar'),
+  publicada: t('Respondida', 'Replied', 'Respondida'),
+})[e];
 
 /** «4 de 5 estrelas» para o leitor de ecrã; «★★★★☆» para o ecrã. */
 export function estrelas(rating?: number | null): { visivel: string; falado: string } {
   const n = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
-  return { visivel: '★'.repeat(n) + '☆'.repeat(5 - n), falado: n ? `${n} de 5 estrelas` : 'sem classificação' };
+  return { visivel: '★'.repeat(n) + '☆'.repeat(5 - n), falado: n ? t(`${n} de 5 estrelas`, `${n} out of 5 stars`, `${n} de 5 estrellas`) : t('sem classificação', 'no rating', 'sin valoración') };
 }
 
 export function dataCurta(iso?: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(localeAtual(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Guarda a última lista para o ecrã da avaliação abrir sem novo pedido. */

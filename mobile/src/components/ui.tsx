@@ -89,10 +89,11 @@ export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotu
 }
 
 /** Cabeçalho petróleo com título e subtítulo, como nas maquetas aprovadas. */
-export function Cabecalho({ titulo, subtitulo }: { titulo: string; subtitulo?: string }) {
+export function Cabecalho({ titulo, subtitulo, saudacao }: { titulo: string; subtitulo?: string; saudacao?: string }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: colors.marca, paddingTop: insets.top + espaco.md, paddingBottom: 14, paddingHorizontal: espaco.lg }}>
+      {saudacao ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginBottom: 2 }}>{saudacao}</Text> : null}
       <Text style={{ color: '#FFFFFF', fontSize: 20 }}>{titulo}</Text>
       {subtitulo ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginTop: 2 }}>{subtitulo}</Text> : null}
     </View>
