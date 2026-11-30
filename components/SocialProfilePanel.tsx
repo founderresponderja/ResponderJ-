@@ -1,7 +1,7 @@
 // Separador «Perfil e contas» do módulo Social (maqueta aprovada a 30/11/2026).
 // Opção 3: perfil base da conta (Agência ou negócio único) + campos personalizados por negócio.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useT, useLang, localeOf } from '../utils/i18n';
+import { useT } from '../utils/i18n';
 import { Loader2, Upload } from 'lucide-react';
 import { notifyError, notifySuccess } from '../utils/notify';
 
