@@ -54,6 +54,7 @@ const BusinessProfilePage = lazy(() => import('./BusinessProfilePage'));
 const PrivacyDataPage = lazy(() => import('./PrivacyDataPage'));
 const ComplaintsPage = lazy(() => import('./ComplaintsPage'));
 const SocialPage = lazy(() => import('./SocialPage'));
+const AIVisibilityPanel = lazy(() => import('./AIVisibilityPanel'));
 const ReviewRequestsPage = lazy(() => import('./ReviewRequestsPage'));
 const ExtensionPage = lazy(() => import('./ExtensionPage'));
 const ReportIssueModal = lazy(() => import('./ReportIssueModal'));
@@ -121,6 +122,7 @@ const MainApp: React.FC<MainAppProps> = ({
   const helloName = greetingName(clerkUser?.firstName, clerkUser?.fullName, accountEmail);
   const { getToken } = useAuth();
   const generateResponse = useGenerateResponse();
+  const [statsTab, setStatsTab] = useState<'reviews' | 'ai'>('reviews');
   const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'generate' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
   const [reportOpen, setReportOpen] = useState(false); // RJ-5.6
   const [currentReview, setCurrentReview] = useState<ReviewData | null>(null);
@@ -598,12 +600,28 @@ const MainApp: React.FC<MainAppProps> = ({
               )}
 
               {activeTab === 'analytics' && (
-                <Dashboard
-                  history={history}
-                  currentPlan={subscription.planId}
-                  responsesRemaining={Math.max(0, creditLimit - subscription.creditsUsedThisPeriod)}
-                  onGenerateFromReview={handleGenerateFromReview}
-                />
+                <div className="space-y-5">
+                  {/* RJ-16.4: separador «Visibilidade na IA» (maqueta aprovada a 30/11/2026). */}
+                  <div role="tablist" aria-label={tr('Estatísticas', 'Statistics', 'Estadísticas')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
+                    {([['reviews', tr('Avaliações', 'Reviews', 'Reseñas')], ['ai', tr('Visibilidade na IA', 'AI visibility', 'Visibilidad en IA')]] as const).map(([key, label]) => (
+                      <button key={key} type="button" role="tab" aria-selected={statsTab === key} onClick={() => setStatsTab(key)}
+                        className={`px-3.5 py-2 text-sm -mb-px border-b-2 inline-flex items-center gap-2 ${statsTab === key ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
+                        {label}
+                        {key === 'ai' && <span className="rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-bold uppercase text-amber-800">{tr('Novo', 'New', 'Nuevo')}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  {statsTab === 'reviews' ? (
+                    <Dashboard
+                      history={history}
+                      currentPlan={subscription.planId}
+                      responsesRemaining={Math.max(0, creditLimit - subscription.creditsUsedThisPeriod)}
+                      onGenerateFromReview={handleGenerateFromReview}
+                    />
+                  ) : (
+                    <AIVisibilityPanel establishmentId={isAgencyPlan ? selectedClientId : null} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />
+                  )}
+                </div>
               )}
               {activeTab === 'team' && isAgencyPlan && canManageTeam && <AgencyTeamManagement />}
               {activeTab === 'platforms' && <PlatformList lang={lang} establishmentId={selectedClientId} planId={subscription.planId} />}

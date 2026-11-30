@@ -1,0 +1,96 @@
+// RJ-16.4 «Visibilidade na IA» (maqueta aprovada a 30/11/2026, só Gemini).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import {
+  DUE_TESTS_SQL, buildVisibilityPrompt, countAppears, findMention, mentions, nextRunDate, periodOf, suggestedQuestions, validateSettings,
+} from "../server/services/ai-visibility-logic.ts";
+
+test("encontra o negócio e a posição na lista", () => {
+  const answer = `Aqui ficam algumas sugestões:
+1. **Marisqueira do Lis** – famosa pelo arroz de marisco.
+2. **O Pátio** – elogiado pelo arroz de marisco e pela esplanada.
+3. Tasca do Zé – boa relação qualidade-preço.`;
+  const r = findMention(answer, "O Pátio");
+  assert.equal(r.appears, true);
+  assert.equal(r.position, 2);
+  assert.match(r.excerpt, /^O Pátio – elogiado/);
+  assert.equal(findMention(answer, "Restaurante Lagar").appears, false);
+});
+
+test("não confunde nomes genéricos (só «Restaurante» não chega)", () => {
+  assert.equal(mentions("O melhor restaurante de Leiria é a Tasca.", "Restaurante O Pátio"), false);
+  assert.equal(mentions("Recomendo o Pátio, em Leiria.", "Restaurante O Pátio"), true);
+  assert.equal(mentions("Café Central e Bar Azul", "Café Central"), true);
+  assert.equal(mentions("Patio Lounge", "O Pátio Grande"), false);
+});
+
+test("sem lista numerada: aparece mas sem posição", () => {
+  const r = findMention("Em Leiria vale a pena O Pátio, pelo marisco.", "O Pátio");
+  assert.deepEqual([r.appears, r.position], [true, null]);
+});
+
+test("perguntas: até 3, sem repetidas, com tamanho razoável", () => {
+  assert.equal(validateSettings({ questions: [] }).ok, false);
+  assert.equal(validateSettings({ questions: ["a", "b", "c", "d"] }).ok, false);
+  assert.equal(validateSettings({ questions: ["x".repeat(121)] }).ok, false);
+  const ok = validateSettings({ city: " Leiria ", questions: ["melhor marisco em Leiria", "melhor marisco em Leiria", " "] });
+  assert.ok(ok.ok);
+  if (ok.ok) assert.deepEqual(ok.value, { city: "Leiria", questions: ["melhor marisco em Leiria"] });
+});
+
+test("sugestões a partir do tipo e da cidade", () => {
+  assert.deepEqual(suggestedQuestions("restaurant", "Leiria"), ["melhor restaurante em Leiria", "restaurante recomendado em Leiria", "onde ir em Leiria ao fim de semana"]);
+  assert.equal(suggestedQuestions("restaurant", "", "pt").length, 0);
+  assert.match(suggestedQuestions("hotel", "Porto", "en")[0], /^best place to stay in Porto$/);
+});
+
+test("pedido à IA: lista numerada e mesma língua da pergunta", () => {
+  const p = buildVisibilityPrompt('melhor "marisco" em Leiria');
+  assert.match(p, /numbered list/);
+  assert.match(p, /same language as the question/);
+  assert.doesNotMatch(p, /"marisco"/);
+});
+
+test("mês do teste e próximo teste", () => {
+  assert.equal(periodOf(new Date("2026-11-30T23:00:00Z")), "2026-11-01");
+  assert.equal(nextRunDate(new Date("2026-11-30T10:00:00Z")), "2026-12-01");
+  assert.equal(nextRunDate(new Date("2026-12-15T10:00:00Z")), "2027-01-01");
+  assert.equal(countAppears([{ question: "a", appears: true, position: 1, excerpt: "" }, { question: "b", appears: false, position: null, excerpt: "" }]), 1);
+});
+
+test("base de dados: um teste por mês e por negócio; a tarefa diária só apanha os que faltam", async () => {
+  const pg = new PGlite();
+  await pg.exec(`
+    CREATE TABLE users (id serial PRIMARY KEY, subscription_plan text, selected_plan text);
+    CREATE TABLE establishments (id serial PRIMARY KEY, user_id integer NOT NULL REFERENCES users (id), name text NOT NULL);
+    INSERT INTO users (subscription_plan) VALUES ('starter'), ('trial');
+    INSERT INTO establishments (user_id, name) VALUES (1, 'O Pátio'), (1, 'Sem perguntas'), (2, 'Teste');
+  `);
+  await pg.exec(readFileSync(new URL("../migrations/20261130_05_ai_visibility.sql", import.meta.url), "utf8"));
+  await pg.exec(`
+    INSERT INTO ai_visibility_settings (establishment_id, city, questions) VALUES
+      (1, 'Leiria', '["melhor marisco em Leiria"]'), (2, null, '[]'), (3, 'Porto', '["melhor café no Porto"]');
+  `);
+  const due = await pg.query<any>(DUE_TESTS_SQL, ["2026-11-01"]);
+  assert.deepEqual(due.rows.map((r) => [r.id, r.plan]), [[1, "starter"], [3, "trial"]]);
+  await pg.query("INSERT INTO ai_visibility_runs (establishment_id, period, results) VALUES (1, '2026-11-01', '[]')");
+  await assert.rejects(pg.query("INSERT INTO ai_visibility_runs (establishment_id, period, results) VALUES (1, '2026-11-01', '[]')"));
+  const after = await pg.query<any>(DUE_TESTS_SQL, ["2026-11-01"]);
+  assert.deepEqual(after.rows.map((r) => r.id), [3]);
+  assert.equal((await pg.query<any>(DUE_TESTS_SQL, ["2026-12-01"])).rows.length, 2);
+  await pg.exec("DELETE FROM establishments WHERE id = 1");
+  assert.equal((await pg.query<any>("SELECT count(*)::int AS n FROM ai_visibility_runs")).rows[0].n, 0);
+});
+
+test("rota: o plano é confirmado antes de guardar e de gastar o teste; tarefa diária liga o passo", () => {
+  const rota = readFileSync(new URL("../server/routes/ai-visibility.ts", import.meta.url), "utf8");
+  const put = rota.slice(rota.indexOf('router.put("/"'));
+  assert.ok(put.indexOf("planAllowsVisibility") < put.indexOf("INSERT INTO ai_visibility_settings"));
+  const cron = readFileSync(new URL("../api/cron/sync-reviews.ts", import.meta.url), "utf8");
+  assert.match(cron, /runDueVisibilityTests\(\{ deadline: started \+ 170000/);
+  const svc = readFileSync(new URL("../server/services/ai-visibility-service.ts", import.meta.url), "utf8");
+  assert.match(svc, /tools: \[\{ googleSearch: \{\} \}\]/);
+  assert.doesNotMatch(svc, /openai|chatgpt/i);
+});
