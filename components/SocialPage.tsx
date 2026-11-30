@@ -6,6 +6,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
 import SocialProfilePanel from './SocialProfilePanel';
+import { defaultsAfterProfileSave } from '../shared/social-defaults';
 
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
 interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; aspectRatio: string; truncated: boolean }
@@ -87,6 +88,23 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   }, [api, establishmentId]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
+
+  // Depois de gravar um perfil: os posts usam o perfil efetivo do negócio da criação, que pode
+  // não ser o gravado (ex.: a Agência gravou o perfil base e o negócio tem tom próprio).
+  const applySavedProfile = useCallback(async (saved: { establishmentId: number | null; effective: { tone?: string; language?: string } }) => {
+    const decision = defaultsAfterProfileSave(establishmentId, saved);
+    let defaults = decision.kind === 'apply' ? decision.defaults : null;
+    if (decision.kind === 'refetch') {
+      try {
+        const q = decision.establishmentId !== null ? `?establishmentId=${decision.establishmentId}` : '';
+        defaults = (await api(`/api/social/profile${q}`))?.effective || {};
+      } catch {
+        return;
+      }
+    }
+    if (defaults?.tone) setTone(defaults.tone);
+    if (defaults?.language) setLanguage(defaults.language);
+  }, [api, establishmentId]);
 
   const limitReached = !!usage && usage.limit !== -1 && usage.used >= usage.limit;
 
@@ -210,7 +228,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       {section === 'profile' && (
         <SocialProfilePanel key={`${profileScope}-${establishmentId ?? 'none'}`} api={api}
           establishmentId={isAgency && profileScope === 'base' ? null : establishmentId} isAgency={isAgency}
-          onSaved={(eff) => { if (eff.tone) setTone(eff.tone); if (eff.language) setLanguage(eff.language); }} />
+          onSaved={applySavedProfile} />
       )}
 
       {section === 'create' && limitReached && usage && (
