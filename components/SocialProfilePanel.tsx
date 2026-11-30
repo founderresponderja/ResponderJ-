@@ -6,7 +6,8 @@ import { notifyError, notifySuccess } from '../utils/notify';
 
 type Field = 'avatar' | 'displayName' | 'tone' | 'language' | 'contact' | 'hashtags';
 type Fields = Partial<Record<Field, string>>;
-interface ProfileResponse { establishmentId: number | null; base: Fields; own: Fields | null; effective: Fields; sources: Partial<Record<Field, 'base' | 'own' | 'both'>> }
+type Source = 'base' | 'own' | 'both' | 'business';
+interface ProfileResponse { establishmentId: number | null; base: Fields; own: Fields | null; business?: Fields; effective: Fields; sources: Partial<Record<Field, Source>> }
 interface Overview { businesses: { id: number; name: string; own: Field[] }[] }
 
 export const PROFILE_TONES = [
@@ -47,7 +48,8 @@ async function resizeAvatar(file: File): Promise<string> {
 
 const initials = (name?: string) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-const Tag: React.FC<{ kind: 'base' | 'own' | 'both' | undefined; agency: boolean }> = ({ kind, agency }) => {
+const Tag: React.FC<{ kind: Source | undefined; agency: boolean }> = ({ kind, agency }) => {
+  if (kind === 'business') return <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Do Perfil do negócio</span>;
   if (!agency || !kind) return null;
   if (kind === 'own') return <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Deste negócio</span>;
   if (kind === 'both') return <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-100">Da Agência + deste negócio</span>;
@@ -120,14 +122,18 @@ const SocialProfilePanel: React.FC<{
 
   const src = data.sources;
   const shown = (k: Field) => (editingBusiness ? (form[k] ?? '') : (form[k] ?? ''));
-  const inheritedPlaceholder = (k: Field) => (editingBusiness && data.base[k] ? `Da Agência: ${data.base[k]}` : '');
+  const inheritedPlaceholder = (k: Field) => {
+    if (editingBusiness && data.base[k]) return `Da Agência: ${data.base[k]}`;
+    if (data.business?.[k]) return `Do Perfil do negócio: ${data.business[k]}`;
+    return '';
+  };
   const avatar = data.effective.avatar;
   const name = data.effective.displayName;
 
   const fieldHeader = (label: string, k: Field, htmlFor?: string) => (
     <div className="flex items-center gap-2 mb-1.5 mt-3">
       <label htmlFor={htmlFor} className="text-xs font-semibold text-slate-700 dark:text-slate-300">{label}</label>
-      <Tag kind={src[k]} agency={editingBusiness} />
+      <Tag kind={src[k] === 'business' && form[k] ? undefined : src[k]} agency={editingBusiness} />
       {editingBusiness && data.own?.[k] && data.base[k] && (
         <button type="button" onClick={() => save({ [k]: null })} className="ml-auto text-[11.5px] text-brand-600 underline">Repor o da Agência</button>
       )}
@@ -173,7 +179,7 @@ const SocialProfilePanel: React.FC<{
           {fieldHeader('Tom por omissão', 'tone')}
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tom por omissão">
             {PROFILE_TONES.map((t) => {
-              const active = (form.tone || (editingBusiness ? data.base.tone : '')) === t.value;
+              const active = (form.tone || (editingBusiness ? data.base.tone : '') || data.business?.tone || '') === t.value;
               return (
                 <button key={t.value} type="button" role="radio" aria-checked={active} onClick={() => setForm((f) => ({ ...f, tone: t.value }))}
                   className={`px-3 py-1.5 rounded-full text-xs border ${active ? (form.tone ? 'bg-brand-600 border-brand-600 text-white' : 'bg-brand-50 border-brand-300 text-brand-700') : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'}`}>

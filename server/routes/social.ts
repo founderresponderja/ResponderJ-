@@ -13,13 +13,14 @@ import { db, pool } from "../db.js";
 import { establishments, socialGenerations, socialProfiles } from "../../shared/schema.js";
 import { saveProfilePatch } from "../services/social-profile-store.js";
 import { requireAuth } from "../auth.js";
+import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
 import {
   DEFAULT_IMAGE_MODEL, DRAFTS_SYSTEM_INSTRUCTION, buildDraftsPrompt, buildImagePrompt, buildTranslatePrompt,
   checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, socialMonthlyLimit,
   validateGenerateInput, validateImageInput, validateTranslateInput,
-  validateProfilePatch, mergeProfiles, PROFILE_FIELDS, type SocialProfileFields,
+  validateProfilePatch, mergeProfiles, profileFromBusiness, withBusinessDefaults, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
 
 const router = Router();
@@ -33,8 +34,21 @@ const withTimeout = <T,>(p: Promise<T>, ms = AI_TIMEOUT_MS): Promise<T> =>
 // ---- Perfil ----------------------------------------------------------------------------------
 
 async function ownedEstablishments(userId: number) {
-  return db.select({ id: establishments.id, name: establishments.name }).from(establishments)
-    .where(eq(establishments.userId, userId));
+  return db.select({ id: establishments.id, name: establishments.name, logoUrl: establishments.logoUrl, brandTone: establishments.brandTone })
+    .from(establishments).where(eq(establishments.userId, userId)).orderBy(establishments.id);
+}
+
+const isAgencyUser = (user: any) => PLANS[normalizePlan(user?.subscriptionPlan || user?.selectedPlan)].features.hasClientManagement;
+
+/**
+ * Camada do «Perfil do negócio»: o negócio pedido; numa conta sem Agência, o perfil da conta usa o
+ * (primeiro) negócio da conta; o perfil base da Agência não tem camada de negócio.
+ */
+async function businessLayer(user: any, establishmentId: number | null) {
+  if (establishmentId === null && isAgencyUser(user)) return {};
+  const owned = await ownedEstablishments(user.id);
+  const est = establishmentId === null ? owned[0] : owned.find((e) => e.id === establishmentId);
+  return profileFromBusiness(est);
 }
 
 /** Negócio pedido, se for da conta; null = perfil base; undefined = não é da conta. */
@@ -54,10 +68,10 @@ async function loadFields(userId: number, establishmentId: number | null): Promi
   return row ? ((row.fields || {}) as SocialProfileFields) : null;
 }
 
-async function effectiveProfile(userId: number, establishmentId: number | null): Promise<SocialProfileFields> {
-  const base = (await loadFields(userId, null)) || {};
-  if (establishmentId === null) return base;
-  return mergeProfiles(base, await loadFields(userId, establishmentId)).effective;
+async function effectiveProfile(user: any, establishmentId: number | null): Promise<SocialProfileFields> {
+  const base = (await loadFields(user.id, null)) || {};
+  const merged = mergeProfiles(base, establishmentId === null ? null : await loadFields(user.id, establishmentId));
+  return withBusinessDefaults(merged, await businessLayer(user, establishmentId)).effective;
 }
 
 async function usage(userId: number) {
@@ -111,7 +125,7 @@ router.post("/generate", async (req: any, res) => {
   if (!(await guard(req, res))) return;
   try {
     const model = mainModel();
-    const profile = await effectiveProfile(req.user.id, establishmentId);
+    const profile = await effectiveProfile(req.user, establishmentId);
     const response = await withTimeout(requireGenAI().models.generateContent({
       model,
       contents: buildDraftsPrompt(input.value, profile),
@@ -194,8 +208,9 @@ router.get("/profile", async (req: any, res) => {
   if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
   const base = (await loadFields(req.user.id, null)) || {};
   const own = establishmentId === null ? null : (await loadFields(req.user.id, establishmentId)) || {};
-  const merged = mergeProfiles(base, own);
-  res.json({ establishmentId, base, own, effective: merged.effective, sources: merged.sources });
+  const business = await businessLayer(req.user, establishmentId);
+  const merged = withBusinessDefaults(mergeProfiles(base, own), business);
+  res.json({ establishmentId, base, own, business, effective: merged.effective, sources: merged.sources });
 });
 
 // PUT /api/social/profile { establishmentId?, fields } -> null num campo apaga-o (negócio: volta ao base)
@@ -207,8 +222,9 @@ router.put("/profile", async (req: any, res) => {
   // Uma só instrução atómica: a base de dados junta o pedido ao que está gravado nesse momento.
   const next = await saveProfilePatch((text, params) => pool.query(text, params as any[]), req.user.id, establishmentId, patch.value);
   const base = establishmentId === null ? next : (await loadFields(req.user.id, null)) || {};
-  const merged = mergeProfiles(base, establishmentId === null ? null : next);
-  res.json({ establishmentId, base, own: establishmentId === null ? null : next, effective: merged.effective, sources: merged.sources });
+  const business = await businessLayer(req.user, establishmentId);
+  const merged = withBusinessDefaults(mergeProfiles(base, establishmentId === null ? null : next), business);
+  res.json({ establishmentId, base, own: establishmentId === null ? null : next, business, effective: merged.effective, sources: merged.sources });
 });
 
 // GET /api/social/profile/overview -> para a Agência: que campos cada negócio personalizou
