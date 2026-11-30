@@ -59,6 +59,7 @@ import incidentRoutes from "./routes/incidents.js";
 import complaintRoutes from "./routes/complaints.js";
 import reviewRequestRoutes from "./routes/review-requests.js";
 import extensionRoutes from "./routes/extension.js";
+import socialRoutes from "./routes/social.js";
 
 import { db } from "./db.js";
 import { users, establishments, reviews, responses, socialPlatformConnections, agencyMembers, agencies } from "../shared/schema.js";
@@ -113,6 +114,7 @@ export async function registerRoutes(app: any): Promise<void> {
   app.use("/api/incidents", incidentRoutes);
   app.use("/api/complaints", complaintRoutes); // RJ-13.1
   app.use("/api/review-requests", reviewRequestRoutes); // RJ-16.3 (inclui a página pública, sem sessão)
+  app.use("/api/social", socialRoutes); // Módulo Social (gerar textos e imagens para as redes)
   app.use("/api/extension", extensionRoutes); // RJ-13.3 (a extensão usa chave própria, não a sessão)
   
   app.use((req: any, res: any, next: any) => {
