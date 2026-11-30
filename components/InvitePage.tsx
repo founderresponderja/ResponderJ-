@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useT } from '../utils/i18n';
 import { Logo } from './Logo';
 import { Loader2, CheckCircle, AlertTriangle, ArrowRight, Mail, Building } from 'lucide-react';
 import { Theme } from '../App';
@@ -21,6 +22,7 @@ interface InviteDetails {
 }
 
 const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuccess, theme }) => {
+  const t = useT();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [invite, setInvite] = useState<InviteDetails | null>(null);
@@ -42,7 +44,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
       const response = await fetch(`/api/invitations/${token}`);
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.message || 'Convite inválido');
+        throw new Error(data.message || t('Convite inválido', 'Invalid invite', 'Invitación no válida'));
       }
       const data = await response.json();
       setInvite(data);
@@ -57,7 +59,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
           // Auto accept if email matches
           acceptInvite();
         } else {
-          setError(`Está autenticado como ${user.email}, mas este convite é para ${data.email}.`);
+          setError(t(`Está autenticado como ${user.email}, mas este convite é para ${data.email}.`, `You are signed in as ${user.email}, but this invite is for ${data.email}.`, `Ha iniciado sesión como ${user.email}, pero esta invitación es para ${data.email}.`));
         }
       }
     } catch (err: any) {
@@ -96,7 +98,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="text-center">
           <Loader2 className="w-10 h-10 animate-spin text-brand-600 mx-auto mb-4" />
-          <p className="text-slate-600 dark:text-slate-400">A validar convite...</p>
+          <p className="text-slate-600 dark:text-slate-400">{t('A validar convite...', 'Checking the invite…', 'Validando la invitación…')}</p>
         </div>
       </div>
     );
@@ -109,10 +111,10 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
           <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-6">
             <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-400" />
           </div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Convite Inválido</h2>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Convite Inválido', 'Invalid invite', 'Invitación no válida')}</h2>
           <p className="text-slate-600 dark:text-slate-400 mb-6">{error}</p>
           <button onClick={onNavigateToLogin} className="text-brand-600 font-medium hover:underline">
-            Voltar ao Início
+            {t('Voltar ao Início', 'Back to home', 'Volver al inicio')}
           </button>
         </div>
       </div>
@@ -128,9 +130,9 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
           </div>
 
           <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Convite para Agência</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">{t('Convite para Agência', 'Agency invite', 'Invitación a la Agencia')}</h1>
             <p className="text-slate-600 dark:text-slate-400">
-              {invite?.inviterName} convidou-o para se juntar à agência <strong>{invite?.agencyName}</strong>
+              {t(`${invite?.inviterName ?? ''} convidou-o para se juntar à agência`, `${invite?.inviterName ?? ''} invited you to join the agency`, `${invite?.inviterName ?? ''} le ha invitado a unirse a la agencia`)} <strong>{invite?.agencyName}</strong>
             </p>
           </div>
 
@@ -149,7 +151,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
                 </div>
                 <div className="flex items-center gap-3">
                   <Building className="w-5 h-5 text-slate-400" />
-                  <span className="text-sm text-slate-600 dark:text-slate-300">{invite?.role === 'admin' ? 'Administrador' : 'Membro da Equipa'}</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-300">{invite?.role === 'admin' ? t('Administrador', 'Administrator', 'Administrador') : t('Membro da Equipa', 'Team member', 'Miembro del equipo')}</span>
                 </div>
               </div>
 
@@ -158,7 +160,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
                 disabled={isSubmitting}
                 className="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg"
               >
-                Aceitar Convite <ArrowRight size={18} />
+                {t('Aceitar convite', 'Accept invite', 'Aceptar invitación')} <ArrowRight size={18} />
               </button>
               
               <div className="text-center text-sm">
@@ -167,7 +169,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
                     onClick={() => openSignIn({ forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl })}
                     className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
                   >
-                    Já tenho conta, fazer login
+                    {t('Já tenho conta, fazer login', 'I already have an account, sign in', 'Ya tengo cuenta, iniciar sesión')}
                   </button>
                 )}
               </div>

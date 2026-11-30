@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { greetingName, pick, localeOf } from "../utils/i18n-core.ts";
+import { greetingName, pick, localeOf, langFromLocales } from "../utils/i18n-core.ts";
 
 const main = readFileSync(new URL("../components/MainApp.tsx", import.meta.url), "utf8");
 
@@ -30,4 +30,22 @@ test("textos do menu em português, inglês e espanhol", () => {
   for (const s of ['label="Reclamações"', 'label="Agency"', 'label="Equipa"', 'label="Extensão de Chrome"', "Ver planos →\n"]) {
     assert.ok(!main.includes(s), `ainda só em português: ${s}`);
   }
+});
+
+test("página pública de avaliação: língua do navegador do cliente", () => {
+  assert.equal(langFromLocales(["pt-PT", "en"]), "pt");
+  assert.equal(langFromLocales(["pt-BR"]), "pt");
+  assert.equal(langFromLocales(["es-ES", "pt"]), "es");
+  assert.equal(langFromLocales(["fr-FR", "es"]), "es");
+  assert.equal(langFromLocales(["de-DE"]), "en"); // turista alemão: inglês, não português
+  assert.equal(langFromLocales(["en_GB"]), "en");
+  assert.equal(langFromLocales([]), "pt");
+  assert.equal(langFromLocales(undefined), "pt");
+});
+
+test("página pública de avaliação: textos nas três línguas", () => {
+  const src = readFileSync(new URL("../components/PublicReviewPage.tsx", import.meta.url), "utf8");
+  assert.match(src, /langFromLocales\(/);
+  assert.match(src, /Where would you like to leave your review\?/);
+  assert.match(src, /¿Dónde prefiere dejar su reseña\?/);
 });

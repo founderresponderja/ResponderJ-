@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useT } from '../utils/i18n';
 import { ReviewData } from '../types';
 import { Copy, Check, MessageSquare, CircleAlert, Heart, SquarePen, Save, X, RefreshCw, Smile, Meh, Frown, ThumbsUp, Trash2, ShieldCheck } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
@@ -23,6 +24,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
   onRegenerate,
   isWorking = false,
 }) => {
+  const tr = useT();
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedText, setEditedText] = useState(review.generatedResponse || '');
@@ -82,19 +84,19 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
       case 'Positive':
         return (
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">
-            <Smile size={14} /> Positivo
+            <Smile size={14} /> {tr('Positivo', 'Positive', 'Positivo')}
           </span>
         );
       case 'Negative':
         return (
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
-            <Frown size={14} /> Negativo
+            <Frown size={14} /> {tr('Negativo', 'Negative', 'Negativo')}
           </span>
         );
       default:
         return (
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            <Meh size={14} /> Neutro
+            <Meh size={14} /> {tr('Neutro', 'Neutral', 'Neutro')}
           </span>
         );
     }
@@ -108,7 +110,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
             <MessageSquare size={20} />
           </div>
           <div>
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">Sugestão da Sofia</h3>
+            <h3 className="font-semibold text-slate-800 dark:text-slate-100">{tr('Sugestão da Sofia', 'Sofia’s suggestion', 'Sugerencia de Sofia')}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">{review.tone}</p>
           </div>
         </div>
@@ -121,7 +123,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
                   ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-500 border-rose-200 dark:border-rose-800'
                   : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-400 hover:text-rose-500'
               }`}
-              title="Guardar nos favoritos"
+              title={tr('Guardar nos favoritos', 'Save to favourites', 'Guardar en favoritos')}
             >
               <Heart size={16} fill={review.isFavorite ? 'currentColor' : 'none'} />
             </button>
@@ -136,7 +138,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
                 ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
                 : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
             }`}
-            title={!isApproved ? 'Aceita a resposta primeiro para poder copiar' : 'Copiar texto'}
+            title={!isApproved ? tr('Aceite a resposta primeiro para a poder copiar', 'Accept the reply first to copy it', 'Acepte la respuesta primero para poder copiarla') : tr('Copiar texto', 'Copy text', 'Copiar texto')}
           >
             {copied ? <Check size={16} /> : <Copy size={16} />}
             {copied ? (t.copied || 'Copiado') : (t.copy || 'Copiar')}
@@ -175,14 +177,14 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
                 disabled={isWorking}
                 className="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
               >
-                <X size={14} /> Cancelar
+                <X size={14} /> {tr('Cancelar', 'Cancel', 'Cancelar')}
               </button>
               <button
                 onClick={handleSaveEdit}
                 disabled={isWorking || editedText.trim().length === 0}
                 className="flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-lg transition-colors shadow-sm disabled:opacity-50"
               >
-                <Save size={14} /> Aceitar editado
+                <Save size={14} /> {tr('Aceitar editado', 'Accept edited', 'Aceptar editado')}
               </button>
             </div>
           </div>
@@ -200,7 +202,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
                 {status === 'edited' ? 'Resposta editada e aceite' : 'Resposta aceite'}
               </p>
               <p className="text-xs text-green-700 dark:text-green-300">
-                Foi descontado 1 crédito. Já podes copiar o texto.
+                {tr('Foi descontado 1 crédito. Já pode copiar o texto.', '1 credit was used. You can now copy the text.', 'Se ha descontado 1 crédito. Ya puede copiar el texto.')}
               </p>
             </div>
           </div>
@@ -209,7 +211,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
         {!isEditing && isDiscarded && (
           <div className="mt-4 p-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-3">
             <Trash2 size={18} className="text-slate-500 flex-shrink-0" />
-            <p className="text-sm text-slate-600 dark:text-slate-300">Resposta descartada. Sem custo.</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{tr('Resposta descartada. Sem custo.', 'Reply discarded. No charge.', 'Respuesta descartada. Sin coste.')}</p>
           </div>
         )}
 
@@ -220,29 +222,29 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
               disabled={isWorking}
               className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm disabled:opacity-50 transition-colors"
             >
-              <ThumbsUp size={14} /> Aceitar
+              <ThumbsUp size={14} /> {tr('Aceitar', 'Accept', 'Aceptar')}
             </button>
             <button
               onClick={onRegenerate}
               disabled={isWorking || !canRegenerate}
               className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
-              title={!canRegenerate ? 'Limite de 3 tentativas atingido' : 'Refazer'}
+              title={!canRegenerate ? tr('Limite de 3 tentativas atingido', 'Limit of 3 attempts reached', 'Límite de 3 intentos alcanzado') : tr('Refazer', 'Redo', 'Rehacer')}
             >
-              <RefreshCw size={14} className={isWorking ? 'animate-spin' : ''} /> Refazer ({attempts}/3)
+              <RefreshCw size={14} className={isWorking ? 'animate-spin' : ''} /> {tr('Refazer', 'Redo', 'Rehacer')} ({attempts}/3)
             </button>
             <button
               onClick={() => setIsEditing(true)}
               disabled={isWorking}
               className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
             >
-              <SquarePen size={14} /> Editar
+              <SquarePen size={14} /> {tr('Editar', 'Edit', 'Editar')}
             </button>
             <button
               onClick={onDiscard}
               disabled={isWorking}
               className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-slate-800 text-red-600 dark:text-red-400 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition-colors"
             >
-              <Trash2 size={14} /> Descartar
+              <Trash2 size={14} /> {tr('Descartar', 'Discard', 'Descartar')}
             </button>
           </div>
         )}
@@ -250,7 +252,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
         <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-start gap-3">
           <CircleAlert size={18} className="text-amber-500 flex-shrink-0 mt-0.5" />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            <strong>Dica da Sofia:</strong> Os créditos só descontam quando aceitas a resposta. Refazer e editar são grátis.
+            <strong>{tr('Dica da Sofia:', 'Sofia’s tip:', 'Consejo de Sofia:')}</strong> {tr('Os créditos só descontam quando aceita a resposta. Refazer e editar são grátis.', 'Credits are only used when you accept the reply. Redoing and editing are free.', 'Los créditos solo se descuentan cuando acepta la respuesta. Rehacer y editar es gratis.')}
           </p>
         </div>
       </div>

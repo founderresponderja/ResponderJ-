@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useT } from '../utils/i18n';
 import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Sun, Moon, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot, Hash } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
@@ -31,6 +32,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
   toggleTheme 
 }) => {
   const t = translations[lang].landing;
+  const tr = useT();
   const tn = translations[lang].nav;
   const copy = {
     pt: {
@@ -235,7 +237,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
       {/* Navbar */}
       <nav className="fixed w-full z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-all duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center">
-          <button type="button" aria-label="Responder Já — voltar ao início da página" className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
+          <button type="button" aria-label={tr('Responder Já — voltar ao início da página', 'Responder Já — back to the top of the page', 'Responder Já — volver al inicio de la página')} className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
             <Logo className="w-8 h-8 group-hover:rotate-12 transition-transform duration-300" />
             <span className="text-xl font-bold text-slate-900 dark:text-white bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-purple-600">Responder Já</span>
           </button>
@@ -245,7 +247,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <button 
                   onClick={toggleTheme}
                   className="p-2 text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  aria-label="Alternar Tema"
+                  aria-label={tr('Alternar tema', 'Toggle theme', 'Cambiar tema')}
               >
                   {theme === 'light' ? <Moon size={18}/> : <Sun size={18} />}
               </button>
@@ -370,7 +372,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 text-sm font-medium mb-4">
-              <Zap size={14} /> Funcionalidades de SEO
+              <Zap size={14} /> {tr('Funcionalidades de SEO', 'SEO features', 'Funciones de SEO')}
             </div>
             <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4">{copy.featuresTitle}</h2>
             <p className="text-lg text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">
@@ -425,27 +427,27 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <div className="w-16 h-16 mx-auto bg-green-100 dark:bg-green-900/30 rounded-2xl flex items-center justify-center text-green-600 dark:text-green-400 mb-6">
                 <TrendingUp size={32} />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Visibilidade Google Maps</h3>
-              <p className="text-sm font-bold text-green-600 mb-2">+40% Impressões</p>
-              <p className="text-slate-500 dark:text-slate-400">Negócios que respondem aparecem mais nas pesquisas locais.</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Visibilidade no Google Maps', 'Google Maps visibility', 'Visibilidad en Google Maps')}</h3>
+              <p className="text-sm font-bold text-green-600 mb-2">{tr('+40% impressões', '+40% impressions', '+40% impresiones')}</p>
+              <p className="text-slate-500 dark:text-slate-400">{tr('Negócios que respondem aparecem mais nas pesquisas locais.', 'Businesses that reply show up more in local searches.', 'Los negocios que responden aparecen más en las búsquedas locales.')}</p>
             </div>
 
             <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
               <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 mb-6">
                 <Clock size={32} />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Tempo Poupado</h3>
-              <p className="text-3xl font-bold text-blue-600 mb-2">15h/sem</p>
-              <p className="text-slate-500 dark:text-slate-400">Automação inteligente liberta a sua equipa para tarefas estratégicas.</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Tempo poupado', 'Time saved', 'Tiempo ahorrado')}</h3>
+              <p className="text-3xl font-bold text-blue-600 mb-2">{tr('15 h/semana', '15 h/week', '15 h/semana')}</p>
+              <p className="text-slate-500 dark:text-slate-400">{tr('Automação inteligente liberta a sua equipa para tarefas estratégicas.', 'Smart automation frees your team for strategic work.', 'La automatización inteligente libera a su equipo para tareas estratégicas.')}</p>
             </div>
 
             <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
               <div className="w-16 h-16 mx-auto bg-purple-100 dark:bg-purple-900/30 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400 mb-6">
                 <Award size={32} />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Fidelização</h3>
-              <p className="text-sm font-bold text-purple-600 mb-2">Melhoria Significativa</p>
-              <p className="text-slate-500 dark:text-slate-400">Clientes sentem-se ouvidos com respostas rápidas e profissionais.</p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Fidelização', 'Loyalty', 'Fidelización')}</h3>
+              <p className="text-sm font-bold text-purple-600 mb-2">{tr('Melhoria significativa', 'Significant improvement', 'Mejora significativa')}</p>
+              <p className="text-slate-500 dark:text-slate-400">{tr('Clientes sentem-se ouvidos com respostas rápidas e profissionais.', 'Customers feel heard with fast, professional replies.', 'Los clientes se sienten escuchados con respuestas rápidas y profesionales.')}</p>
             </div>
           </div>
         </div>
@@ -462,9 +464,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
            <div className="text-center mb-8">
               <div className="inline-flex items-center gap-2 text-slate-400 mb-2">
                  <Hash size={16} />
-                 <span className="text-sm font-semibold uppercase tracking-wider">Tópicos Populares</span>
+                 <span className="text-sm font-semibold uppercase tracking-wider">{tr('Tópicos populares', 'Popular topics', 'Temas populares')}</span>
               </div>
-              <h3 className="text-lg font-medium text-slate-700 dark:text-slate-300">Descubra as tendências de gestão de reputação</h3>
+              <h3 className="text-lg font-medium text-slate-700 dark:text-slate-300">{tr('Descubra as tendências de gestão de reputação', 'Discover reputation management trends', 'Descubra las tendencias de gestión de reputación')}</h3>
            </div>
            
            <div className="flex flex-wrap justify-center gap-3 max-w-4xl mx-auto">
