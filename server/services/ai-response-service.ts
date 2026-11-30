@@ -1,5 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
+import { realBusinessName } from "../../shared/business-name.js";
 import { REVIEW_LANGUAGES, REVIEW_LANGUAGE_PROMPT, detectReviewLanguage, toReviewLanguage, type ReviewLanguage } from "../../shared/review-languages.js";
 import { db } from "../db.js";
 import { and, desc, eq } from "drizzle-orm";
@@ -349,7 +350,7 @@ export const aiResponseService = {
     const seoKeywords = this.buildLocalSeoKeywords({
       platform,
       location: establishmentContext?.location,
-      establishmentName: establishmentContext?.name,
+      establishmentName: realBusinessName(establishmentContext?.name),
       establishmentType: establishmentContext?.type,
       provided: localSeoKeywords,
     });
