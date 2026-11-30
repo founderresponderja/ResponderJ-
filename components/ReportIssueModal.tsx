@@ -1,5 +1,6 @@
 // RJ-5.6: reportar um erro (descrição + até 2 imagens, reduzidas no navegador antes de enviar).
 import React, { useState } from 'react';
+import { useT } from '../utils/i18n';
 import DialogPanel from './ui/DialogPanel';
 import { Bug, ImagePlus, Loader2, X } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
@@ -48,6 +49,7 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<Attached[]>([]);
   const [sending, setSending] = useState(false);
+  const t = useT();
 
   if (!open) return null;
 
@@ -55,17 +57,17 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
     if (!files) return;
     const room = MAX_IMAGES - images.length;
     const chosen = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, room);
-    if (files.length > room) notifyError(`No máximo ${MAX_IMAGES} imagens.`);
+    if (files.length > room) notifyError(t(`No máximo ${MAX_IMAGES} imagens.`, `At most ${MAX_IMAGES} images.`, `Como máximo ${MAX_IMAGES} imágenes.`));
     try {
       const shrunk = await Promise.all(chosen.map(shrinkImage));
       setImages((prev) => [...prev, ...shrunk].slice(0, MAX_IMAGES));
     } catch (e: any) {
-      notifyError(e?.message || 'Imagem inválida.');
+      notifyError(e?.message || t('Imagem inválida.', 'Invalid image.', 'Imagen no válida.'));
     }
   };
 
   const submit = async () => {
-    if (description.trim().length < 10) return notifyError('Descreva o erro (pelo menos 10 caracteres).');
+    if (description.trim().length < 10) return notifyError(t('Descreva o erro (pelo menos 10 caracteres).', 'Describe the problem (at least 10 characters).', 'Describa el error (al menos 10 caracteres).'));
     setSending(true);
     try {
       const headers = await buildAuthHeaders({ getToken });
@@ -81,11 +83,11 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || 'Não foi possível enviar o reporte.');
-      notifySuccess(`Reporte #${data.id} recebido. Enviámos-lhe um email com o prazo estimado.`);
+      notifySuccess(t(`Reporte #${data.id} recebido. Enviámos-lhe um email com o prazo estimado.`, `Report #${data.id} received. We have emailed you the estimated time.`, `Informe #${data.id} recibido. Le hemos enviado un email con el plazo estimado.`));
       setSubject(''); setDescription(''); setImages([]);
       onClose();
     } catch (e: any) {
-      notifyError(e?.message || 'Não foi possível enviar o reporte.');
+      notifyError(e?.message || t('Não foi possível enviar o reporte.', 'Could not send the report.', 'No se pudo enviar el informe.'));
     } finally {
       setSending(false);
     }
@@ -95,15 +97,16 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
     <div role="presentation" className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <DialogPanel onClose={onClose} labelledBy="dlg-report-issue" className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
-          <h3 id="dlg-report-issue" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white"><Bug size={18} /> Reportar um erro</h3>
-          <button aria-label="Fechar" onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+          <h3 id="dlg-report-issue" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white"><Bug size={18} /> {t('Reportar um erro', 'Report a problem', 'Informar de un error')}</h3>
+          <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
         </div>
         <div className="space-y-3">
           <input
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             maxLength={200}
-            placeholder="Assunto (opcional)"
+            placeholder={t('Assunto (opcional)', 'Subject (optional)', 'Asunto (opcional)')}
+            aria-label={t('Assunto', 'Subject', 'Asunto')}
             className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-800"
           />
           <textarea
@@ -111,7 +114,8 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
             onChange={(e) => setDescription(e.target.value)}
             maxLength={5000}
             rows={6}
-            placeholder="O que aconteceu? O que estava a fazer quando o erro apareceu?"
+            placeholder={t('O que aconteceu? O que estava a fazer quando o erro apareceu?', 'What happened? What were you doing when the problem appeared?', '¿Qué ha pasado? ¿Qué estaba haciendo cuando apareció el error?')}
+            aria-label={t('Descrição do erro', 'Problem description', 'Descripción del error')}
             className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-800"
           />
           <div className="flex flex-wrap items-center gap-3">
@@ -121,27 +125,27 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
                 <button
                   onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
                   className="absolute -right-2 -top-2 rounded-full bg-slate-800 p-0.5 text-white"
-                  aria-label="Remover imagem"
+                  aria-label={t('Remover imagem', 'Remove image', 'Quitar imagen')}
                 ><X size={12} /></button>
               </div>
             ))}
             {images.length < MAX_IMAGES && (
               <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-                <ImagePlus size={14} /> Anexar imagem ({images.length}/{MAX_IMAGES})
+                <ImagePlus size={14} /> {t('Anexar imagem', 'Attach image', 'Adjuntar imagen')} ({images.length}/{MAX_IMAGES})
                 <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
               </label>
             )}
           </div>
-          <p className="text-xs text-slate-500">Também pode reportar por email para o endereço de suporte. Responderemos com o prazo estimado.</p>
+          <p className="text-xs text-slate-500">{t('Também pode reportar por email para o endereço de suporte. Responderemos com o prazo estimado.', 'You can also report by email to the support address. We will reply with an estimated time.', 'También puede informar por email a la dirección de soporte. Responderemos con el plazo estimado.')}</p>
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Cancelar</button>
+          <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">{t('Cancelar', 'Cancel', 'Cancelar')}</button>
           <button
             onClick={submit}
             disabled={sending}
             className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
           >
-            {sending && <Loader2 size={14} className="animate-spin" />} Enviar reporte
+            {sending && <Loader2 size={14} className="animate-spin" />} {t('Enviar reporte', 'Send report', 'Enviar informe')}
           </button>
         </div>
       </DialogPanel>

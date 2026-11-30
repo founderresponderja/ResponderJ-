@@ -1,6 +1,7 @@
 
-import React, { useState, useEffect, Suspense, lazy, useMemo, useCallback } from 'react';
-import { useClerk, useAuth } from '@clerk/clerk-react';
+import React, { useState, useEffect, Suspense, lazy, useMemo, useCallback, useRef } from 'react';
+import { useClerk, useAuth, useUser } from '@clerk/clerk-react';
+import { LangProvider, greetingName, pick } from '../utils/i18n';
 import { PLANS } from '../shared/plans';
 import { 
   MessageSquareText,
@@ -115,6 +116,9 @@ const MainApp: React.FC<MainAppProps> = ({
   onTrialResponseUsed
 }) => {
   const { signOut } = useClerk();
+  const { user: clerkUser } = useUser();
+  const accountEmail = clerkUser?.primaryEmailAddress?.emailAddress || '';
+  const helloName = greetingName(clerkUser?.firstName, clerkUser?.fullName, accountEmail);
   const { getToken } = useAuth();
   const generateResponse = useGenerateResponse();
   const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'generate' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
@@ -349,11 +353,24 @@ const MainApp: React.FC<MainAppProps> = ({
     setShowUpgradeModal(true);
   };
 
-  const NavButton = ({ tab, icon: Icon, label, onClick, locked = false, badge }: { tab?: typeof activeTab, icon: any, label: string, onClick?: () => void, locked?: boolean, badge?: string }) => (
+  const tr = (pt: string, en: string, es: string) => pick(lang, pt, en, es);
+
+  // O menu lateral perdia a posição: o NavButton era um componente novo em cada render, por isso
+  // todos os botões eram desmontados e voltavam a ser montados, e a lista fazia scroll para o topo.
+  // Agora o componente é sempre o mesmo e lê o estado atual por uma referência.
+  const navState = useRef({ activeTab, setActiveTab, openUpgradeModal: (_: string) => {}, setIsMobileMenuOpen, lockedMessage: '' });
+  navState.current = {
+    activeTab, setActiveTab, openUpgradeModal: (m: string) => openUpgradeModal(m), setIsMobileMenuOpen,
+    lockedMessage: tr('O teu plano atual não inclui esta funcionalidade.', 'Your current plan does not include this feature.', 'Tu plan actual no incluye esta función.'),
+  };
+  const NavButton = useMemo(() => function NavButton({ tab, icon: Icon, label, onClick, locked = false, badge }: { tab?: typeof activeTab, icon: any, label: string, onClick?: () => void, locked?: boolean, badge?: string }) {
+    const { activeTab, setActiveTab, openUpgradeModal, setIsMobileMenuOpen, lockedMessage } = navState.current;
+    return (
     <button
+      aria-current={activeTab === tab && !onClick && !locked ? 'page' : undefined}
       onClick={() => {
         if (locked) {
-          openUpgradeModal("O teu plano atual não inclui esta funcionalidade.");
+          openUpgradeModal(lockedMessage);
           return;
         }
         if (onClick) onClick();
@@ -374,7 +391,8 @@ const MainApp: React.FC<MainAppProps> = ({
       {badge && !locked && <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">{badge}</span>}
       {locked && <Lock size={14} className="ml-auto text-amber-500" />}
     </button>
-  );
+    );
+  }, []);
 
   const handleLogout = async () => {
     await signOut();
@@ -382,6 +400,7 @@ const MainApp: React.FC<MainAppProps> = ({
   };
 
   return (
+    <LangProvider lang={lang}>
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex overflow-hidden">
       
       {/* Sidebar optimized for repaint */}
@@ -391,26 +410,33 @@ const MainApp: React.FC<MainAppProps> = ({
             <Logo className="w-8 h-8 text-brand-600" />
             <h1 className="text-xl font-bold tracking-tight">Responder Já</h1>
           </div>
-          <p className="text-[10px] text-slate-400 font-medium pl-10 uppercase tracking-widest">Centro de comando da IA</p>
+          <p className="text-[10px] text-slate-400 font-medium pl-10 uppercase tracking-widest">{tr('Centro de comando da IA', 'AI command centre', 'Centro de mando de la IA')}</p>
+          {/* Pedido do Luís a 30/11/2026: mostrar sempre com que conta se está a trabalhar. */}
+          <div className="mt-4 rounded-lg bg-brand-50 dark:bg-brand-900/30 px-3 py-2" aria-label={tr('Conta em uso', 'Account in use', 'Cuenta en uso')}>
+            <p className="text-sm font-semibold text-brand-800 dark:text-brand-200 truncate">
+              {helloName ? tr(`Olá, ${helloName}`, `Hello, ${helloName}`, `Hola, ${helloName}`) : tr('Olá', 'Hello', 'Hola')}
+            </p>
+            {accountEmail && <p className="text-xs text-slate-600 dark:text-slate-400 truncate" title={accountEmail}>{accountEmail}</p>}
+          </div>
         </div>
 
         <div className="flex-1 py-4 px-3 space-y-1 overflow-y-auto scrollbar-hide">
           <NavButton tab="overview" icon={LayoutDashboard} label={nav.menu.overview} />
           <NavButton tab="inbox" icon={InboxIcon} label={nav.menu.inbox} />
-          <NavButton tab="complaints" icon={MessageSquareWarning} label="Reclamações" />
-          <NavButton tab="review-requests" icon={QrCode} label="Pedir avaliações" />
-          <NavButton tab="social" icon={Megaphone} label="Redes sociais" badge="Novo" />
+          <NavButton tab="complaints" icon={MessageSquareWarning} label={tr('Reclamações', 'Complaints', 'Reclamaciones')} />
+          <NavButton tab="review-requests" icon={QrCode} label={tr('Pedir avaliações', 'Request reviews', 'Pedir reseñas')} />
+          <NavButton tab="social" icon={Megaphone} label={tr('Redes sociais', 'Social media', 'Redes sociales')} badge={tr('Novo', 'New', 'Nuevo')} />
           {/* TODO: remove after Inbox proves stable */}
           {/* <NavButton tab="generate" icon={MessageSquareText} label={nav.menu.generate} /> */}
           <NavButton tab="analytics" icon={Activity} label={nav.menu.dashboard} locked={!planCapabilities.hasAnalytics} />
           <NavButton tab="business-profile" icon={Store} label={nav.menu.profile} />
           <NavButton tab="platforms" icon={List} label={nav.menu.platforms} />
-          {isAgencyPlan && <NavButton tab="agency" icon={Building2} label="Agency" />}
-          {isAgencyPlan && canManageTeam && <NavButton tab="team" icon={Users} label="Equipa" />}
+          {isAgencyPlan && <NavButton tab="agency" icon={Building2} label={tr('Agência', 'Agency', 'Agencia')} />}
+          {isAgencyPlan && canManageTeam && <NavButton tab="team" icon={Users} label={tr('Equipa', 'Team', 'Equipo')} />}
           {canSeeBilling && <NavButton tab="pricing" icon={CreditCard} label={nav.menu.plans} />}
-          <NavButton tab="extension" icon={Puzzle} label="Extensão de Chrome" />
-          <NavButton tab="privacy" icon={ShieldCheck} label="Privacidade e dados" />
-          <NavButton icon={Bug} label="Reportar um erro" onClick={() => setReportOpen(true)} />
+          <NavButton tab="extension" icon={Puzzle} label={tr('Extensão de Chrome', 'Chrome extension', 'Extensión de Chrome')} />
+          <NavButton tab="privacy" icon={ShieldCheck} label={tr('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')} />
+          <NavButton icon={Bug} label={tr('Reportar um erro', 'Report a problem', 'Informar de un error')} onClick={() => setReportOpen(true)} />
         </div>
 
         <div className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800">
@@ -425,7 +451,7 @@ const MainApp: React.FC<MainAppProps> = ({
              </div>
 
              <div className="flex items-center justify-between gap-2">
-                <button aria-label={theme === 'light' ? 'Mudar para o modo escuro' : 'Mudar para o modo claro'} onClick={toggleTheme} className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors">
+                <button aria-label={theme === 'light' ? tr('Mudar para o modo escuro', 'Switch to dark mode', 'Cambiar al modo oscuro') : tr('Mudar para o modo claro', 'Switch to light mode', 'Cambiar al modo claro')} onClick={toggleTheme} className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors">
                     {theme === 'light' ? <Moon size={16}/> : <Sun size={16} />}
                 </button>
                 <div className="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 p-1 rounded-lg">
@@ -435,7 +461,7 @@ const MainApp: React.FC<MainAppProps> = ({
                         </button>
                     ))}
                 </div>
-                <button aria-label="Sair da conta" onClick={handleLogout} className="p-2 text-slate-500 hover:text-red-500 transition-colors">
+                <button aria-label={tr('Sair da conta', 'Sign out', 'Cerrar sesión')} onClick={handleLogout} className="p-2 text-slate-500 hover:text-red-500 transition-colors">
                     <LogOut size={16} />
                 </button>
              </div>
@@ -444,7 +470,7 @@ const MainApp: React.FC<MainAppProps> = ({
 
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
-            <button aria-label="Abrir o menu" onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
+            <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
             <div className="flex items-center gap-2"><Logo size={20} /><span className="font-bold">Responder Já</span></div>
             <div className="w-10"></div>
         </header>
@@ -461,12 +487,12 @@ const MainApp: React.FC<MainAppProps> = ({
                   <span className="text-xl shrink-0" aria-hidden="true">🎯</span>
                   <div className="text-sm leading-snug">
                     <strong className="font-semibold">
-                      Já usaste todas as {subscription.creditsTotal} respostas do trial.
+                      {tr(`Já usaste todas as ${subscription.creditsTotal} respostas do período experimental.`, `You have used all ${subscription.creditsTotal} replies of the trial.`, `Has usado las ${subscription.creditsTotal} respuestas del periodo de prueba.`)}
                     </strong>
                     <span className="block opacity-90">
                       {subscription.daysUntilPeriodEnd && subscription.daysUntilPeriodEnd > 0
-                        ? `Tens ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'dia' : 'dias'} para experimentar o resto da app.`
-                        : 'O período de trial está prestes a terminar.'}
+                        ? tr(`Tens ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'dia' : 'dias'} para experimentar o resto da app.`, `You have ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'day' : 'days'} to try the rest of the app.`, `Tienes ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'día' : 'días'} para probar el resto de la app.`)
+                        : tr('O período experimental está prestes a terminar.', 'The trial is about to end.', 'El periodo de prueba está a punto de terminar.')}
                     </span>
                   </div>
                 </div>
@@ -474,7 +500,7 @@ const MainApp: React.FC<MainAppProps> = ({
                   onClick={() => setActiveTab('pricing')}
                   className="self-start sm:self-auto bg-white text-brand-700 hover:bg-brand-50 transition-colors px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap shadow-sm"
                 >
-                  Ver planos →
+                  {tr('Ver planos →', 'See plans →', 'Ver planes →')}
                 </button>
               </div>
             </div>
@@ -482,7 +508,7 @@ const MainApp: React.FC<MainAppProps> = ({
           {isAgencyPlan && (
             <div className="mb-4 flex items-center justify-end">
               <div className="flex items-center gap-2 text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Negócio:</span>
+                <span className="text-slate-500 dark:text-slate-400">{tr('Negócio:', 'Business:', 'Negocio:')}</span>
                 <select
                   value={selectedClientId || ''}
                   onChange={(e) => setSelectedClientId(e.target.value ? Number(e.target.value) : null)}
@@ -496,7 +522,7 @@ const MainApp: React.FC<MainAppProps> = ({
                   onClick={() => setActiveTab('agency')}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  {canManageTeam ? 'Gerir negócios' : 'Ver negócios'}
+                  {canManageTeam ? tr('Gerir negócios', 'Manage businesses', 'Gestionar negocios') : tr('Ver negócios', 'View businesses', 'Ver negocios')}
                 </button>
               </div>
             </div>
@@ -506,8 +532,7 @@ const MainApp: React.FC<MainAppProps> = ({
               {isTrialActive && (
                 <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3">
                   <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-                    {trialDaysRemaining} dias restantes do teu trial
-                    {" "}({trialResponsesUsed}/{trialLimit} respostas usadas)
+                    {tr(`${trialDaysRemaining} dias restantes do período experimental (${trialResponsesUsed}/${trialLimit} respostas usadas)`, `${trialDaysRemaining} days left in your trial (${trialResponsesUsed}/${trialLimit} replies used)`, `${trialDaysRemaining} días restantes del periodo de prueba (${trialResponsesUsed}/${trialLimit} respuestas usadas)`)}
                   </p>
                 </div>
               )}
@@ -627,6 +652,7 @@ const MainApp: React.FC<MainAppProps> = ({
         </Suspense>
       )}
     </div>
+    </LangProvider>
   );
 }
 
