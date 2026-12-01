@@ -28,18 +28,21 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
 
   // Logótipo: imagem de perfil do módulo Social deste negócio (sem imagem, o cartão sai sem logótipo).
+  // A promessa fica guardada: «Criar o post» espera por ela, para o cartão não sair sem logótipo.
+  const logoReady = useRef<Promise<HTMLImageElement | null>>(Promise.resolve(null));
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    logoReady.current = (async () => {
       try {
         const q = review.establishment_id ? `?establishmentId=${review.establishment_id}` : '';
         const res = await fetch(`/api/social/profile${q}`, { headers: await buildAuthHeaders({ getToken }) });
         const src = cardLogo((await res.json().catch(() => ({})))?.effective?.avatar);
-        if (!res.ok || !src) return;
+        if (!res.ok || !src) return null;
         const img = new Image();
-        img.onload = () => { if (!cancelled) setLogo(img); };
-        img.src = src;
-      } catch { /* sem logótipo */ }
+        await new Promise<void>((ok, fail) => { img.onload = () => ok(); img.onerror = () => fail(new Error('logo')); img.src = src; });
+        if (!cancelled) setLogo(img);
+        return img;
+      } catch { return null; /* sem logótipo */ }
     })();
     return () => { cancelled = true; };
   }, [review.establishment_id, getToken]);
@@ -80,6 +83,9 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || t('Não foi possível criar o post.', 'Could not create the post.', 'No se pudo crear el post.'));
       try { sessionStorage.setItem(SOCIAL_OPEN_KEY, JSON.stringify(data)); } catch { /* sem armazenamento: abre a lista */ }
+      // Desenha o cartão com o logótipo já carregado antes de o descarregar.
+      const readyLogo = await logoReady.current;
+      if (canvas.current) drawReviewCard(canvas.current, { rating: Number(review.rating) || 5, quote, signature, logo: readyLogo }, getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif');
       download();
       notifySuccess(t('Imagem descarregada. Os textos abriram em Redes sociais.', 'Image downloaded. The texts opened in Social media.', 'Imagen descargada. Los textos se abrieron en Redes sociales.'));
       onClose();

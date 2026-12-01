@@ -110,9 +110,12 @@ test("logótipo do cartão: só a imagem de perfil guardada no Responder Já (da
   const { readFileSync } = await import("node:fs");
   const web = readFileSync(new URL("../components/ReviewToPostModal.tsx", import.meta.url), "utf8");
   assert.match(web, /cardLogo\(/);
+  assert.match(web, /const readyLogo = await logoReady\.current;[\s\S]{0,300}logo: readyLogo[\s\S]{0,200}download\(\);/, "no site, criar o post espera pelo logótipo");
   assert.match(web, /drawReviewCard\(canvas\.current, \{[^}]*logo \}/);
   const app = readFileSync(new URL("../mobile/src/app/review/[id].tsx", import.meta.url), "utf8");
   assert.match(app, /logo=\{logo\}/);
-  assert.match(app, /lang: linguaAtual\(\) \}\), logo \}/, "o cartão guardado para o ecrã do post leva o logótipo");
+  assert.match(app, /const logoDoCartao = await carregarLogo\(\);/, "«Criar o post» espera pelo logótipo se ainda não chegou");
+  assert.match(app, /lang: linguaAtual\(\) \}\), logo: logoDoCartao \}/, "o cartão guardado para o ecrã do post leva o logótipo");
+  assert.match(app, /if \(!pedidoLogo\.current\)/, "um só pedido ao perfil");
   assert.match(readFileSync(new URL("../mobile/src/app/social/[id].tsx", import.meta.url), "utf8"), /\{\.\.\.geracao\.cartao\}/);
 });

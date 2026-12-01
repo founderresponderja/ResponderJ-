@@ -2,7 +2,7 @@ import { useAuth } from '@clerk/expo';
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,12 +34,24 @@ export default function Avaliacao() {
   const [modoNome, setModoNome] = useState<NameMode>('initial');
   const [aCriarPost, setACriarPost] = useState(false);
   const [logo, setLogo] = useState<string | null>(null);
+  // Pedido do logótipo em curso: «Criar o post» espera por ele, para o cartão não sair sem logótipo
+  // quando a pessoa carrega no botão antes de o perfil chegar.
+  const pedidoLogo = useRef<Promise<string | null> | null>(null);
+  const carregarLogo = () => {
+    if (!item) return Promise.resolve(null);
+    if (!pedidoLogo.current) {
+      const q = item.establishment_id ? `?establishmentId=${item.establishment_id}` : '';
+      pedidoLogo.current = api<{ effective?: { avatar?: unknown } }>(`/social/profile${q}`)
+        .then((p) => { const l = cardLogo(p?.effective?.avatar); setLogo(l); return l; })
+        .catch(() => null);
+    }
+    return pedidoLogo.current;
+  };
 
   // Logótipo do cartão: imagem de perfil do módulo Social deste negócio (carregada ao abrir «Transformar em post»).
   useEffect(() => {
-    if (!post || !item) return;
-    const q = item.establishment_id ? `?establishmentId=${item.establishment_id}` : '';
-    api<{ effective?: { avatar?: unknown } }>(`/social/profile${q}`).then((p) => setLogo(cardLogo(p?.effective?.avatar))).catch(() => undefined);
+    pedidoLogo.current = null;
+    if (post && item) void carregarLogo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post, item?.establishment_id]);
 
@@ -132,9 +144,10 @@ export default function Avaliacao() {
         body: JSON.stringify({ reviewId: item.id, nameMode: modoNome, networks: REVIEW_POST_DEFAULT_NETWORKS, language: linguaPorOmissao(linguaAtual()) }),
       });
       const nome = customerDisplayName(item.author_name, modoNome);
+      const logoDoCartao = await carregarLogo();
       guardarGeracao({
         ...r, drafts: ordenar(r.drafts),
-        cartao: { rating: Number(item.rating) || 5, quote: reviewQuote(item.review_text), signature: cardSignature({ name: nome, platform: item.platform, business: item.establishment_name, lang: linguaAtual() }), logo },
+        cartao: { rating: Number(item.rating) || 5, quote: reviewQuote(item.review_text), signature: cardSignature({ name: nome, platform: item.platform, business: item.establishment_name, lang: linguaAtual() }), logo: logoDoCartao },
       });
       setPost(false);
       router.push(`/social/${r.id}`);
