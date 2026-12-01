@@ -38,7 +38,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
     monthlyResponses: 10, maxPlatforms: 1, maxEstablishments: 1, users: 1, trialDays: 7,
     monthlySocialGenerations: 5,
     features: { hasAnalytics: false, hasAdvancedAnalytics: false, hasAgentTraining: false, hasAutoResponse: false, hasClientManagement: false, hasWhiteLabel: false },
-    marketing: { subtitle: "7 dias, sem cartão", bullets: ["7 dias de teste", "10 respostas IA", "Sem cartão de crédito"] },
+    marketing: { subtitle: "7 dias, sem cartão", bullets: ["7 dias de teste", "10 respostas IA", "5 gerações para redes sociais", "Livro de Reclamações", "Sem cartão de crédito"] },
   },
   starter: {
     key: "starter", label: "Starter", priceEur: 19.99,
@@ -46,7 +46,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
     monthlySocialGenerations: 20,
     stripePriceEnv: ["STRIPE_PRICE_ID_STARTER", "STRIPE_STARTER_PRICE_ID"],
     features: { hasAnalytics: true, hasAdvancedAnalytics: false, hasAgentTraining: false, hasAutoResponse: false, hasClientManagement: false, hasWhiteLabel: false },
-    marketing: { subtitle: "50 respostas IA, 1 utilizador", bullets: ["50 respostas IA/mês", "1 estabelecimento ligado ao Google", "1 utilizador"], highlight: true },
+    marketing: { subtitle: "50 respostas IA, 1 utilizador", bullets: ["50 respostas IA/mês", "20 gerações para redes sociais/mês", "Livro de Reclamações", "1 estabelecimento ligado ao Google", "1 utilizador"], highlight: true },
   },
   pro: {
     key: "pro", label: "Profissional", priceEur: 49.99,
@@ -54,7 +54,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
     monthlySocialGenerations: 60,
     stripePriceEnv: ["STRIPE_PRICE_ID_PRO", "STRIPE_PRO_PRICE_ID"],
     features: { hasAnalytics: true, hasAdvancedAnalytics: true, hasAgentTraining: true, hasAutoResponse: true, hasClientManagement: false, hasWhiteLabel: false },
-    marketing: { subtitle: "150 respostas IA, suporte prioritário", bullets: ["150 respostas IA/mês", "1 estabelecimento ligado ao Google", "1 utilizador", "Suporte prioritário"] },
+    marketing: { subtitle: "150 respostas IA, suporte prioritário", bullets: ["150 respostas IA/mês", "60 gerações para redes sociais/mês", "Livro de Reclamações", "1 estabelecimento ligado ao Google", "1 utilizador", "Suporte prioritário"] },
   },
   agency: {
     key: "agency", label: "Agência", priceEur: 149.99,
@@ -62,7 +62,7 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
     monthlySocialGenerations: 200,
     stripePriceEnv: ["STRIPE_PRICE_ID_AGENCY", "STRIPE_AGENCY_PRICE_ID"],
     features: { hasAnalytics: true, hasAdvancedAnalytics: true, hasAgentTraining: true, hasAutoResponse: true, hasClientManagement: true, hasWhiteLabel: true },
-    marketing: { subtitle: "500 respostas IA, 5 utilizadores", bullets: ["500 respostas IA/mês", "Até 5 clientes geridos", "5 utilizadores", "Suporte prioritário"] },
+    marketing: { subtitle: "500 respostas IA, 5 utilizadores", bullets: ["500 respostas IA/mês", "200 gerações para redes sociais/mês", "Livro de Reclamações", "Até 5 clientes geridos", "5 utilizadores", "Suporte prioritário"] },
   },
 };
 

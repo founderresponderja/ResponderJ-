@@ -1,3 +1,4 @@
+import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 import React from 'react';
 import { ArrowLeft, ShieldCheck, UserCheck, Scale } from 'lucide-react';
 
@@ -7,27 +8,8 @@ interface PrivacyPolicyPageProps {
 
 const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-green-50 text-slate-900 font-sans animate-fade-in">
-      <header className="bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-lg border-b border-purple-800 sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 py-6">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onBack}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-purple-800 transition-colors text-sm font-medium text-white/90 hover:text-white"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Voltar
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <ShieldCheck className="w-6 h-6" />
-                Política de Privacidade
-              </h1>
-              <p className="text-purple-100 text-sm mt-1">Última atualização: 30 de novembro de 2026 (versão 2026-11-30)</p>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 30 de novembro de 2026 (versão 2026-11-30)" />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -42,7 +24,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
           </div>
 
           <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600">
-            <h1>Política de Privacidade — Responder Já</h1>
+            <h2>Política de Privacidade — Responder Já</h2>
 
 
             <h2>1. Responsável pelo tratamento</h2>

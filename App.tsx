@@ -395,8 +395,8 @@ function App() {
             )
           )}
 
-          {currentView === 'about' && <AboutPage onBack={handleLeafBack} theme={theme} />}
-          {currentView === 'blog' && <BlogPage onBackToHome={() => handleNavigation('landing')} />}
+          {currentView === 'about' && <AboutPage onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
+          {currentView === 'blog' && <BlogPage onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
           {currentView === 'cookies' && <CookieManagementPage onBack={handleLeafBack} />}
           {currentView === 'accessibility' && <AccessibilityStatementPage onBack={handleLeafBack} />}
           {currentView === 'privacy' && <PrivacyPolicyPage onBack={handleLeafBack} />}

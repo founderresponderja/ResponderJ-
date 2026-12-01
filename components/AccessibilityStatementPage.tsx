@@ -1,3 +1,4 @@
+import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 // Declaração de Acessibilidade do Responder Já (decisão do Luís a 30/11/2026: publicar, para dar o exemplo,
 // mesmo estando a Amplia isenta como microempresa). Referência: WCAG 2.1 nível AA / EN 301 549.
 // Ao mudar o conteúdo, atualizar a data «Última revisão».
@@ -8,18 +9,8 @@ import { useT } from '../utils/i18n';
 const AccessibilityStatementPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const t = useT();
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="bg-brand-700 text-white">
-        <div className="max-w-3xl mx-auto px-4 py-6 flex items-center gap-4">
-          <button type="button" onClick={onBack} className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-brand-800 text-sm font-medium">
-            <ArrowLeft className="w-4 h-4" aria-hidden /> {t('Voltar', 'Back', 'Volver')}
-          </button>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><Accessibility className="w-6 h-6" aria-hidden /> {t('Declaração de Acessibilidade', 'Accessibility Statement', 'Declaración de Accesibilidad')}</h1>
-            <p className="text-sm text-white/80 mt-1">{t('Última revisão: 30 de novembro de 2026', 'Last reviewed: 30 November 2026', 'Última revisión: 30 de noviembre de 2026')}</p>
-          </div>
-        </div>
-      </header>
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero onBack={onBack} icon={Accessibility} width="max-w-3xl" title={t('Declaração de Acessibilidade', 'Accessibility Statement', 'Declaración de Accesibilidad')} subtitle={t('Última revisão: 30 de novembro de 2026', 'Last reviewed: 30 November 2026', 'Última revisión: 30 de noviembre de 2026')} />
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 md:p-10 space-y-6 leading-relaxed">

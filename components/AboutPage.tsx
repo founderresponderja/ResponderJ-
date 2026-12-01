@@ -1,160 +1,95 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Sparkles, ReceiptText, Target, Building2 } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { ArrowLeft, Rocket, Code, Lightbulb, CircleCheckBig, Building2 } from 'lucide-react';
-import { Theme } from '../App';
+import { PageHero, FOOTER_PAGE_BG, type PublicTarget } from './PublicChrome';
 
 interface AboutPageProps {
   onBack: () => void;
-  theme: Theme;
+  onNavigate: (v: PublicTarget) => void;
 }
 
-const AboutPage: React.FC<AboutPageProps> = ({ onBack, theme }) => {
+// «Sobre nós»: quem faz o Responder Já. Textos alinhados com ampliasolutions.pt (dezembro de 2026).
+const AboutPage: React.FC<AboutPageProps> = ({ onBack, onNavigate }) => {
   const t = useT();
+  const points = [
+    { icon: Sparkles, title: t('IA integrada', 'Built-in AI', 'IA integrada'), text: t('Usamos inteligência artificial para desenvolver mais depressa e para pôr IA útil dentro das apps que entregamos.', 'We use AI to build faster and to put useful AI inside the apps we deliver.', 'Usamos inteligencia artificial para desarrollar más rápido y para poner IA útil dentro de las apps que entregamos.') },
+    { icon: ReceiptText, title: t('Preço fechado', 'Fixed price', 'Precio cerrado'), text: t('Âmbito escrito, preço fechado e prazos claros. Sem faturas inesperadas.', 'Written scope, fixed price and clear deadlines. No surprise invoices.', 'Alcance por escrito, precio cerrado y plazos claros. Sin facturas inesperadas.') },
+    { icon: Target, title: t('Foco no negócio', 'Business first', 'Foco en el negocio'), text: t('Começamos pelo problema do seu negócio, não pela tecnologia.', 'We start from your business problem, not from the technology.', 'Empezamos por el problema de su negocio, no por la tecnología.') },
+  ];
+  const products = [
+    { name: 'Responder Já', text: t('gestão de avaliações online', 'online review management', 'gestión de reseñas online') },
+    { name: 'Lia', text: t('agente de carreira', 'career agent', 'agente de carrera') },
+    { name: 'Home Studio', text: t('decoração com IA', 'AI home decoration', 'decoración con IA') },
+    { name: 'Avrio', text: t('acessibilidade de sites', 'website accessibility', 'accesibilidad de sitios web') },
+    { name: 'Subly', text: t('subscrições e newsletters (em breve)', 'subscriptions and newsletters (coming soon)', 'suscripciones y newsletters (próximamente)') },
+    { name: 'Relvo', text: t('relatório de sustentabilidade (em breve)', 'sustainability report (coming soon)', 'informe de sostenibilidad (próximamente)') },
+  ];
+
   return (
-    <div className={`min-h-screen ${theme === 'dark' ? 'bg-slate-950' : 'bg-gradient-to-br from-slate-50 to-emerald-50'} transition-colors duration-300`}>
-      {/* Header */}
-      <header className="border-b border-emerald-100 dark:border-emerald-900/30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
-            <button 
-              onClick={onBack}
-              className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              {t('Voltar ao Início', 'Back to home', 'Volver al inicio')}
-            </button>
-            <div className="flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <span className="font-bold text-slate-800 dark:text-white">Amplia Solutions</span>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero onBack={onBack} icon={Building2} title={t('Sobre nós', 'About us', 'Sobre nosotros')} subtitle="Amplia Solutions" />
 
-      {/* Hero Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 mb-6 bg-gradient-to-r from-emerald-400 to-green-500 rounded-2xl shadow-lg shadow-emerald-500/20">
-            <Rocket className="w-8 h-8 text-white" />
-          </div>
-          <div className="mb-6 inline-block px-4 py-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-full text-sm font-semibold tracking-wide">
-            Amplia Solutions
-          </div>
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-400 dark:to-green-400 bg-clip-text text-transparent leading-tight">
-            Startup Portuguesa de <br/> {t('Soluções SaaS com IA', 'AI-powered SaaS solutions', 'Soluciones SaaS con IA')}
-          </h1>
-          <p className="text-xl text-slate-600 dark:text-slate-300 max-w-3xl mx-auto leading-relaxed">
-            {t('Criamos soluções multiplataforma inteligentes, rápidas e acessíveis, desenvolvidas à medida das necessidades de cada cliente.', 'We build smart, fast and affordable cross-platform solutions, tailored to each client’s needs.', 'Creamos soluciones multiplataforma inteligentes, rápidas y accesibles, desarrolladas a medida de cada cliente.')}
-          </p>
+      <section className="py-16">
+        <div className="max-w-3xl mx-auto px-4 text-center">
+          <img src="/brand/amplia-symbol.png" alt="Amplia Solutions" width={72} height={72} className="mx-auto mb-6 w-[72px] h-[72px] rounded-2xl" />
+          <h2 className="text-3xl md:text-4xl font-bold mb-6">{t('O Responder Já é feito pela Amplia Solutions', 'Responder Já is made by Amplia Solutions', 'Responder Já está hecho por Amplia Solutions')}</h2>
+          <p className="text-lg text-slate-600 dark:text-slate-300">{t('Um estúdio português que cria aplicações web e móveis para pequenas empresas, com inteligência artificial integrada.', 'A Portuguese studio that builds web and mobile apps for small businesses, with built-in AI.', 'Un estudio portugués que crea aplicaciones web y móviles para pequeñas empresas, con inteligencia artificial integrada.')}</p>
         </div>
       </section>
 
-      {/* Vision Section */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-12 items-center mb-20">
-            <div>
-              <h2 className="text-3xl font-bold mb-6 text-slate-900 dark:text-white">{t('A Nossa Visão', 'Our vision', 'Nuestra visión')}</h2>
-              <p className="text-lg text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
-                {t('A Amplia Solutions nasceu da convicção de que a tecnologia deve ser acessível e transformadora para empresas de todos os tamanhos. Especializamo-nos no desenvolvimento de soluções SaaS que integram inteligência artificial de forma prática e eficiente.', 'Amplia Solutions was born from the belief that technology should be accessible and transformative for businesses of every size. We specialise in SaaS solutions that bring artificial intelligence in a practical, efficient way.', 'Amplia Solutions nació de la convicción de que la tecnología debe ser accesible y transformadora para empresas de todos los tamaños. Nos especializamos en soluciones SaaS que integran la inteligencia artificial de forma práctica y eficiente.')}
-              </p>
-              <p className="text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
-                {t('Como startup portuguesa, estamos comprometidos em oferecer soluções multiplataforma inovadoras que se adaptam às necessidades específicas de cada cliente, sempre com foco na rapidez de implementação e custo-benefício.', 'As a Portuguese startup, we are committed to innovative cross-platform solutions that adapt to each client’s specific needs, always focused on fast rollout and value for money.', 'Como startup portuguesa, nos comprometemos a ofrecer soluciones multiplataforma innovadoras que se adaptan a las necesidades de cada cliente, siempre centradas en la rapidez de implantación y la relación calidad-precio.')}
-              </p>
-            </div>
-            <div className="flex justify-center">
-              <div className="relative w-full max-w-md">
-                <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-green-500 rounded-2xl blur-2xl opacity-20 animate-pulse"></div>
-                <div className="relative p-8 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-emerald-100 dark:border-emerald-900/50">
-                  <Lightbulb className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-                  <h3 className="text-xl font-semibold text-center text-slate-900 dark:text-white">{t('Soluções à Medida', 'Tailored solutions', 'Soluciones a medida')}</h3>
-                  <div className="mt-6 space-y-3">
-                    <div className="flex items-center gap-3">
-                        <CircleCheckBig className="text-emerald-500 w-5 h-5" />
-                        <span className="text-slate-600 dark:text-slate-300">{t('Software Inteligente', 'Smart software', 'Software inteligente')}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <CircleCheckBig className="text-emerald-500 w-5 h-5" />
-                        <span className="text-slate-600 dark:text-slate-300">{t('Adaptação Rápida', 'Fast adaptation', 'Adaptación rápida')}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <CircleCheckBig className="text-emerald-500 w-5 h-5" />
-                        <span className="text-slate-600 dark:text-slate-300">{t('Foco no Cliente', 'Customer focus', 'Enfoque en el cliente')}</span>
-                    </div>
-                  </div>
+      <section className="py-16">
+        <div className="max-w-3xl mx-auto px-4 space-y-5 text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
+          <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">{t('Quem somos', 'Who we are', 'Quiénes somos')}</h2>
+          <p>{t('A Amplia é um estúdio de desenvolvimento fundado por Luís Pedrosa. Trabalhamos com desenvolvimento assistido por inteligência artificial e reaproveitamos componentes já testados nos nossos próprios produtos, o que nos permite entregar mais depressa e a preço fechado.', 'Amplia is a development studio founded by Luís Pedrosa. We work with AI-assisted development and reuse components already tested in our own products, which lets us deliver faster and at a fixed price.', 'Amplia es un estudio de desarrollo fundado por Luís Pedrosa. Trabajamos con desarrollo asistido por inteligencia artificial y reutilizamos componentes ya probados en nuestros propios productos, lo que nos permite entregar más rápido y a precio cerrado.')}</p>
+          <p>{t('Acreditamos que a tecnologia deve trabalhar para as pessoas, não o contrário. Dizemos o que custa e quanto demora, e cumprimos.', 'We believe technology should work for people, not the other way round. We say what it costs and how long it takes, and we deliver.', 'Creemos que la tecnología debe trabajar para las personas, no al revés. Decimos lo que cuesta y cuánto tarda, y cumplimos.')}</p>
+        </div>
+      </section>
+
+      <section className="py-16 bg-white/60 dark:bg-slate-900/50">
+        <div className="max-w-6xl mx-auto px-4">
+          <h2 className="text-3xl font-bold text-center mb-12">{t('O que nos torna diferentes', 'What makes us different', 'Qué nos hace diferentes')}</h2>
+          <div className="grid md:grid-cols-3 gap-8">
+            {points.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+                <div className="w-16 h-16 mx-auto bg-brand-100 dark:bg-brand-900/30 rounded-2xl flex items-center justify-center text-brand-600 dark:text-brand-400 mb-6">
+                  <Icon className="w-8 h-8" aria-hidden />
                 </div>
+                <h3 className="text-xl font-bold mb-2">{title}</h3>
+                <p className="text-slate-600 dark:text-slate-300">{text}</p>
               </div>
-            </div>
-          </div>
-
-          <div className="mb-20">
-            <h2 className="text-3xl font-bold text-center mb-12 text-slate-900 dark:text-white">{t('O Que Nos Define', 'What defines us', 'Lo que nos define')}</h2>
-            <div className="grid md:grid-cols-3 gap-8">
-              {[
-                {
-                  icon: <Rocket className="w-6 h-6 text-white" />,
-                  title: t('Velocidade de Implementação', 'Speed of delivery', 'Velocidad de implantación'),
-                  desc: t('Desenvolvemos e implementamos soluções rapidamente, permitindo que os nossos clientes vejam resultados em pouco tempo.', 'We build and roll out solutions quickly, so our clients see results fast.', 'Desarrollamos e implantamos soluciones rápidamente, para que nuestros clientes vean resultados en poco tiempo.')
-                },
-                {
-                  icon: <Code className="w-6 h-6 text-white" />,
-                  title: t('Multiplataforma', 'Cross-platform', 'Multiplataforma'),
-                  desc: t('As nossas soluções funcionam em web, mobile e desktop, garantindo acessibilidade total aos utilizadores.', 'Our solutions work on web, mobile and desktop, so users can reach them anywhere.', 'Nuestras soluciones funcionan en web, móvil y escritorio, con plena accesibilidad para los usuarios.')
-                },
-                {
-                  icon: <Lightbulb className="w-6 h-6 text-white" />,
-                  title: t('IA Integrada', 'Built-in AI', 'IA integrada'),
-                  desc: t('Incorporamos inteligência artificial de forma intuitiva, automatizando processos e melhorando a eficiência operacional.', 'We build in artificial intelligence intuitively, automating processes and improving efficiency.', 'Incorporamos la inteligencia artificial de forma intuitiva, automatizando procesos y mejorando la eficiencia.')
-                }
-              ].map((item, index) => (
-                <div key={index} className="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-sm border border-emerald-100 dark:border-emerald-900/50 hover:shadow-md transition-all text-center group">
-                  <div className="w-12 h-12 bg-gradient-to-r from-emerald-400 to-green-500 rounded-xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
-                    {item.icon}
-                  </div>
-                  <h3 className="text-xl font-bold text-emerald-900 dark:text-emerald-400 mb-3">{item.title}</h3>
-                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{item.desc}</p>
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-800 dark:to-green-900 text-white relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
-        <div className="max-w-4xl mx-auto text-center relative z-10">
-          <h2 className="text-3xl font-bold mb-6">{t('Descubra o Que Podemos Criar Juntos', 'Discover what we can build together', 'Descubra lo que podemos crear juntos')}</h2>
-          <p className="text-xl mb-8 text-emerald-50">
-            {t('Experimente o Responder Já, a nossa primeira solução SaaS com IA, e descubra como podemos transformar a comunicação digital da sua empresa.', 'Try Responder Já, our first AI SaaS solution, and see how we can transform your company’s digital communication.', 'Pruebe Responder Já, nuestra primera solución SaaS con IA, y descubra cómo podemos transformar la comunicación digital de su empresa.')}
+      <section className="py-16">
+        <div className="max-w-3xl mx-auto px-4">
+          <h2 className="text-3xl font-bold mb-8 text-center">{t('Produtos da Amplia', 'Amplia products', 'Productos de Amplia')}</h2>
+          <ul className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+            {products.map((p) => (
+              <li key={p.name} className="py-4 flex flex-wrap justify-between gap-2">
+                <span className="font-bold text-slate-900 dark:text-white">{p.name}</span>
+                <span className="text-slate-600 dark:text-slate-300">{p.text}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-center text-slate-600 dark:text-slate-300">
+            {t('Também fazemos apps à medida para empresas:', 'We also build custom apps for businesses:', 'También hacemos apps a medida para empresas:')}{' '}
+            <a href="https://www.ampliasolutions.pt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">ampliasolutions.pt</a>
           </p>
-          <button 
-            onClick={onBack}
-            className="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-4 rounded-xl text-lg font-bold shadow-lg hover:shadow-xl transition-all flex items-center gap-2 mx-auto"
-          >
-            <Rocket className="w-5 h-5" />
-            {t('Começar Gratuitamente', 'Start for free', 'Empezar gratis')}
+        </div>
+      </section>
+
+      <section className="py-20 bg-gradient-to-br from-brand-900 via-brand-800 to-brand-900 text-white">
+        <div className="max-w-3xl mx-auto px-4 text-center">
+          <h2 className="text-3xl md:text-4xl font-bold mb-4">{t('Experimente o Responder Já', 'Try Responder Já', 'Pruebe Responder Já')}</h2>
+          <p className="text-lg text-brand-100 mb-8">{t('7 dias grátis, sem cartão.', '7 days free, no card.', '7 días gratis, sin tarjeta.')}</p>
+          <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-white text-brand-700 px-8 py-4 font-bold hover:shadow-lg">
+            {t('Testar grátis', 'Try for free', 'Probar gratis')}
           </button>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-slate-900 text-white py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="flex justify-center items-center gap-2 mb-6">
-             <Building2 className="w-6 h-6 text-emerald-500" aria-hidden />
-             <span className="text-xl font-bold">Amplia Solutions</span>
-          </div>
-          <p className="text-slate-400 mb-8">© {new Date().getFullYear()} Amplia Solutions. {t('Todos os direitos reservados.', 'All rights reserved.', 'Todos los derechos reservados.')}</p>
-          <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">
-            <a href="/privacy" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Privacidade', 'Privacy', 'Privacidad')}</a>
-            <a href="/terms" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Termos', 'Terms', 'Términos')}</a>
-            <a href="mailto:geral@responderja.pt" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Contacto', 'Contact', 'Contacto')}</a>
-            <a href="/acessibilidade" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Acessibilidade', 'Accessibility', 'Accesibilidad')}</a>
-            <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}</a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 import React from 'react';
 import { ArrowLeft, FileText, Scale } from 'lucide-react';
 
@@ -7,27 +8,8 @@ interface TermsAndConditionsPageProps {
 
 const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-green-50 text-slate-900 font-sans animate-fade-in">
-      <header className="bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-lg border-b border-purple-800 sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 py-6">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onBack}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-purple-800 transition-colors text-sm font-medium text-white/90 hover:text-white"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Voltar
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <FileText className="w-6 h-6" />
-                Termos e Condições
-              </h1>
-              <p className="text-purple-100 text-sm mt-1">Última atualização: 30 de novembro de 2026 (versão 2026-11-30)</p>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 30 de novembro de 2026 (versão 2026-11-30)" />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -44,7 +26,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
           </div>
 
           <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600">
-            <h1>Termos e Condições de Utilização</h1>
+            <h2>Termos e Condições de Utilização</h2>
 
 
             <h2>1. Objeto e aceitação</h2>
@@ -142,7 +124,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
               O Utilizador pode apresentar reclamação no <a href="https://www.livroreclamacoes.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico</a>. Nos litígios de consumo, pode ainda recorrer a uma entidade de resolução alternativa de litígios; a lista está no <a href="https://www.consumidor.gov.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">Portal do Consumidor</a>.
             </p>
 
-            <h2>14. Identificação do Prestador e contactos</h2>
+            <h2 id="identificacao" className="scroll-mt-28">14. Identificação do Prestador e contactos</h2>
             <ul>
               <li><strong>Denominação:</strong> Amplia Solutions Unipessoal, Lda.</li>
               <li><strong>NIF:</strong> PT222428635</li>
