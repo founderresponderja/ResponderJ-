@@ -13,20 +13,42 @@ export function isExpoPushToken(v: unknown): v is string {
 
 export type NewReviewsGroup = { userId: number; count: number; reviewId: number; author: string | null; rating: number | null; establishment: string | null };
 export type PushMessage = { to: string; title: string; body: string; sound: "default"; channelId: string; data: Record<string, unknown> };
+export type PushLang = "pt" | "en" | "es";
+export type DeviceToken = { token: string; lang: PushLang };
 
-/** Uma notificação por telemóvel e por conta: «1 nova avaliação» com o autor, ou «N novas avaliações». */
-export function buildNewReviewMessages(groups: NewReviewsGroup[], tokensByUser: Map<number, string[]>): PushMessage[] {
+/** Língua enviada pela app; qualquer outro valor fica em português. */
+export const pushLang = (v: unknown): PushLang => (v === "en" || v === "es" ? v : "pt");
+
+const TEXTS = {
+  pt: {
+    one: "Nova avaliação", many: (n: number) => `${n} novas avaliações`, someone: "Um cliente",
+    oneBody: (who: string, extra: string) => `${who} deixou uma avaliação${extra}. Toque para responder.`,
+    manyBody: (n: number, where: string) => `Tem ${n} avaliações por responder${where}. Toque para ver.`,
+  },
+  en: {
+    one: "New review", many: (n: number) => `${n} new reviews`, someone: "A customer",
+    oneBody: (who: string, extra: string) => `${who} left a review${extra}. Tap to reply.`,
+    manyBody: (n: number, where: string) => `You have ${n} reviews to reply to${where}. Tap to see them.`,
+  },
+  es: {
+    one: "Nueva reseña", many: (n: number) => `${n} reseñas nuevas`, someone: "Un cliente",
+    oneBody: (who: string, extra: string) => `${who} ha dejado una reseña${extra}. Toque para responder.`,
+    manyBody: (n: number, where: string) => `Tiene ${n} reseñas por responder${where}. Toque para verlas.`,
+  },
+} as const;
+
+/** Uma notificação por telemóvel e por conta, na língua desse telemóvel: «1 nova avaliação» com o autor, ou «N novas avaliações». */
+export function buildNewReviewMessages(groups: NewReviewsGroup[], tokensByUser: Map<number, DeviceToken[]>): PushMessage[] {
   const out: PushMessage[] = [];
   for (const g of groups) {
-    const tokens = tokensByUser.get(g.userId) || [];
-    if (!tokens.length || g.count <= 0) continue;
+    const devices = tokensByUser.get(g.userId) || [];
+    if (!devices.length || g.count <= 0) continue;
     const stars = g.rating ? ` (${g.rating}★)` : "";
     const where = g.establishment ? ` · ${g.establishment}` : "";
-    const title = g.count === 1 ? "Nova avaliação" : `${g.count} novas avaliações`;
-    const body = g.count === 1
-      ? `${g.author || "Um cliente"} deixou uma avaliação${stars}${where}. Toque para responder.`
-      : `Tem ${g.count} avaliações por responder${where}. Toque para ver.`;
-    for (const to of tokens) {
+    for (const { token: to, lang } of devices) {
+      const tx = TEXTS[pushLang(lang)];
+      const title = g.count === 1 ? tx.one : tx.many(g.count);
+      const body = g.count === 1 ? tx.oneBody(g.author || tx.someone, stars + where) : tx.manyBody(g.count, where);
       out.push({ to, title, body, sound: "default", channelId: "avaliacoes", data: { screen: "inbox", ...(g.count === 1 ? { reviewId: g.reviewId } : {}) } });
     }
   }

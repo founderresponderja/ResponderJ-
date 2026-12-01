@@ -6,9 +6,18 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { colors } from '@/theme';
 import { t } from '@/lib/i18n';
+import { useApi } from '@/lib/api';
+import { atualizarLinguaNotificacoes } from '@/lib/push';
 
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth();
+  const api = useApi();
+
+  // As notificações chegam na língua do telemóvel: ao abrir a app volta a enviar a língua atual.
+  useEffect(() => {
+    if (isSignedIn) atualizarLinguaNotificacoes(api);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSignedIn]);
 
   // RJ-11.4: tocar numa notificação abre a Caixa de entrada (também com a app fechada).
   useEffect(() => {
