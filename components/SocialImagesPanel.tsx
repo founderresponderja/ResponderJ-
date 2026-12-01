@@ -114,7 +114,7 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
                 <Copy size={14} aria-hidden /> {t('Copiar texto alt.', 'Copy alt text', 'Copiar texto alt.')}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1.5">{[img.network, img.aspectRatio, day(img.createdAt)].filter(Boolean).join(' · ')}</p>
+            <p className="text-[11px] text-slate-500 mt-1.5">{[img.network, img.aspectRatio, day(img.createdAt)].filter(Boolean).join(' · ')}</p>
           </li>
         ))}
       </ul>

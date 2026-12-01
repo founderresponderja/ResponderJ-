@@ -163,7 +163,7 @@ const BusinessProfilePage: React.FC = () => {
                     <div className="space-y-2">
                         <label htmlFor="businesspr-162" className="text-sm font-medium text-slate-700 dark:text-slate-300">Website</label>
                         <div className="relative">
-                            <Globe className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                            <Globe className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                             <input id="businesspr-162" 
                                 type="url" 
                                 value={profile.website}

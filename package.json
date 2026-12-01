@@ -13,7 +13,8 @@
     "db:migrate:status": "node scripts/migrate.mjs --status",
     "test": "node --import ./tests/setup/resolve-ts.mjs --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p .",
-    "lint:a11y": "eslint -c eslint.a11y.config.mjs --no-config-lookup \"components/**/*.tsx\" App.tsx"
+    "lint:a11y": "eslint -c eslint.a11y.config.mjs --no-config-lookup \"components/**/*.tsx\" App.tsx",
+    "a11y:axe": "bash scripts/a11y-check/run.sh"
   },
   "dependencies": {
     "@clerk/backend": "^2.7.3",
@@ -62,6 +63,7 @@
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
     "autoprefixer": "^10.5.0",
+    "axe-core": "^4.14.1",
     "drizzle-kit": "^0.31.4",
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",

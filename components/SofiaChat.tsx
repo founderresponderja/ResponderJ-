@@ -4,7 +4,6 @@ import { X, Send, Minus, Loader2, CheckCircle2, ArrowRight, Bell } from 'lucide-
 import { AiMark as Sparkles } from './Logo';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
-import { Avatar, AvatarImage, AvatarFallback } from './ui/Avatar';
 import type { Language } from '../utils/translations';
 
 // RJ-5.7: com sessão, a Sofia sabe quem é a pessoa, consulta dados com as permissões dela e propõe
@@ -71,7 +70,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       assistant: 'Assistente IA',
       aiHelp: 'Ajuda IA',
       caution: 'A Sofia pode cometer erros. Verifique informações importantes.',
-      ariaOpen: 'Abrir Chat de Suporte',
+      ariaOpen: 'Ajuda IA: abrir a conversa com a Sofia',
       title: 'Sofia - Responder Já',
     },
     en: {
@@ -82,7 +81,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       assistant: 'AI Assistant',
       aiHelp: 'AI Help',
       caution: 'Sofia can make mistakes. Verify important information.',
-      ariaOpen: 'Open Support Chat',
+      ariaOpen: 'AI Help: open the chat with Sofia',
       title: 'Sofia - Responder Já',
     },
     es: {
@@ -93,7 +92,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       assistant: 'Asistente IA',
       aiHelp: 'Ayuda IA',
       caution: 'Sofia puede cometer errores. Verifique la información importante.',
-      ariaOpen: 'Abrir Chat de Soporte',
+      ariaOpen: 'Ayuda IA: abrir el chat con Sofía',
       title: 'Sofia - Responder Já',
     },
   }[lang];
@@ -256,7 +255,6 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
     }
   };
 
-  const avatarUrl = "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
 
   if (!isOpen) {
     const top = visibleNudges[0];
@@ -264,28 +262,25 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       <>
       {top && !teaserClosed && (
         <div className="fixed bottom-24 right-6 z-50 max-w-[300px] rounded-2xl border border-slate-200 bg-white p-3 pr-8 text-sm text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 animate-fade-in">
-          <button onClick={() => setTeaserClosed(true)} className="absolute right-2 top-2 text-slate-400 hover:text-slate-600" aria-label={t('Fechar aviso', 'Close notice', 'Cerrar aviso')}><X size={14} /></button>
+          <button onClick={() => setTeaserClosed(true)} className="absolute right-2 top-2 text-slate-500 hover:text-slate-600" aria-label={t('Fechar aviso', 'Close notice', 'Cerrar aviso')}><X size={14} /></button>
           <button className="text-left" onClick={() => { setIsOpen(true); setIsMinimized(false); }}>
             <span className="font-semibold">Sofia:</span> {top.text}
-            {visibleNudges.length > 1 && <span className="mt-1 block text-xs text-slate-500">+{visibleNudges.length - 1} {visibleNudges.length === 2 ? 'aviso' : 'avisos'}</span>}
+            {visibleNudges.length > 1 && <span className="mt-1 block text-xs text-slate-500">+{visibleNudges.length - 1} {visibleNudges.length === 2 ? (lang === 'en' ? 'notice' : 'aviso') : (lang === 'en' ? 'notices' : 'avisos')}</span>}
           </button>
         </div>
       )}
       <button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-brand-600 to-purple-600 hover:from-brand-700 hover:to-purple-700 text-white rounded-full shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 group animate-fade-in"
-        aria-label={i18n.ariaOpen}
+        aria-label={visibleNudges.length > 0 ? `${i18n.ariaOpen} (${visibleNudges.length})` : i18n.ariaOpen}
       >
-        <div className="relative">
-          <Avatar className="w-8 h-8 border-2 border-white/20">
-            <AvatarImage src={avatarUrl} alt="Sofia AI" />
-            <AvatarFallback>S</AvatarFallback>
-          </Avatar>
+        <div className="relative" aria-hidden>
+          <span aria-hidden className="w-8 h-8 rounded-full border-2 border-white/30 bg-white/15 flex items-center justify-center"><Sparkles className="w-1/2 h-1/2 text-white" /></span>
           <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-brand-600 rounded-full"></span>
         </div>
         <span className="font-medium pr-1 hidden sm:inline">{i18n.aiHelp}</span>
         {visibleNudges.length > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{visibleNudges.length}</span>
+          <span aria-hidden className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{visibleNudges.length}</span>
         )}
       </button>
       </>
@@ -304,10 +299,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsMinimized(false); } }}
         >
           <div className="flex items-center gap-2 text-white">
-            <Avatar className="w-6 h-6 border border-white/30">
-              <AvatarImage src={avatarUrl} />
-              <AvatarFallback>S</AvatarFallback>
-            </Avatar>
+            <span aria-hidden className="w-6 h-6 rounded-full border-2 border-white/30 bg-white/15 flex items-center justify-center"><Sparkles className="w-1/2 h-1/2 text-white" /></span>
             <span className="font-medium text-sm">{i18n.title}</span>
           </div>
           <div className="flex gap-2 text-white/80">
@@ -326,10 +318,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       <div className="flex items-center justify-between p-4 bg-gradient-to-r from-brand-600 to-purple-600 text-white shrink-0">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Avatar className="w-10 h-10 border-2 border-white/20 shadow-sm">
-              <AvatarImage src={avatarUrl} />
-              <AvatarFallback className="text-brand-700 bg-white">S</AvatarFallback>
-            </Avatar>
+            <span aria-hidden className="w-10 h-10 rounded-full border-2 border-white/30 bg-white/15 flex items-center justify-center"><Sparkles className="w-1/2 h-1/2 text-white" /></span>
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-brand-600 rounded-full animate-pulse"></span>
           </div>
           <div>
@@ -432,7 +421,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
                   })}
                 </div>
               )}
-              <div className={`text-[10px] mt-1 text-right opacity-70 ${msg.role === 'user' ? 'text-blue-100' : 'text-slate-400'}`}>
+              <div className={`text-[10px] mt-1 text-right opacity-70 ${msg.role === 'user' ? 'text-blue-100' : 'text-slate-500'}`}>
                 {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
@@ -471,7 +460,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
             disabled={!inputValue.trim() || isLoading}
             className={`p-2.5 rounded-lg transition-all duration-200 ${
               !inputValue.trim() || isLoading
-                ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
                 : 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm active:scale-95'
             }`}
           >
@@ -479,7 +468,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
           </button>
         </form>
         <div className="text-center mt-2">
-            <p className="text-[10px] text-slate-400 dark:text-slate-500">
+            <p className="text-[10px] text-slate-500 dark:text-slate-500">
                 {i18n.caution}
             </p>
         </div>

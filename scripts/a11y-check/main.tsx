@@ -1,0 +1,40 @@
+// Ecrã de teste da área de cliente com dados fictícios, só para a verificação de acessibilidade (scripts/a11y-check/README.md).
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import '../../index.css';
+import MainApp from '../../components/MainApp';
+import { LangProvider } from '../../utils/i18n';
+import { SubscriptionProvider } from '../../hooks/useSubscription';
+
+const now = new Date().toISOString();
+const review = (id: number, rating: number, text: string, extra: any = {}) => ({ id, platform: 'google', external_id: 'g' + id, author_name: 'Rui Matos', rating, review_text: text, language: 'pt', sentiment: rating >= 4 ? 'positive' : 'negative', keywords: [], review_date: now, external_response_text: null, external_response_at: null, created_at: now, response_id: null, response_text: null, is_published: null, published_at: null, approval_status: null, attempts_count: 0, response_tone: null, response_language: null, establishment_id: 1, establishment_name: 'O Pátio', ...extra });
+const FIX: Array<[RegExp, any]> = [
+  [/\/api\/account\/preferences/, { emailNotifications: true }],
+  [/\/api\/inbox/, { items: [review(1, 5, 'Comida excelente e serviço muito simpático.'), review(2, 2, 'Demorou muito.', { response_id: 9, response_text: 'Lamentamos a espera.', approval_status: 'pending' })], page: 1, pageSize: 20, total: 2 }],
+  [/\/api\/platforms\/status/, { platforms: [{ platform: 'google', connected: true, lastSyncAt: now }], connections: [] }],
+  [/\/api\/business-profile/, { id: 1, name: 'O Pátio', businessType: 'restaurant', city: 'Lisboa' }],
+  [/\/api\/establishments/, [{ id: 1, name: 'O Pátio' }]],
+  [/\/api\/social\/profile/, { establishmentId: null, base: {}, own: null, business: {}, effective: {}, sources: {} }],
+  [/\/api\/social\/usage/, { used: 3, limit: 50 }],
+  [/\/api\/ai-visibility/, { settings: null, suggestions: ['Qual é o melhor restaurante em Lisboa?'], runs: [] }],
+  [/\/api\/analytics/, { totalReviews: 2, averageRating: 3.5, responseRate: 50, ratingDistribution: [], trend: [], platforms: [] }],
+  [/\/api\/billing\/me/, { role: 'customer', planId: 'pro', status: 'active', isTrialing: false, trialEndsAt: null, creditsRemaining: 120, creditsTotal: 150, creditsUsedThisPeriod: 30, currentPeriodStart: now, currentPeriodEnd: now, platformsConnected: 1, platformsLimit: 3, stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', capabilities: { hasAnalytics: true, hasAdvancedAnalytics: true, hasAgentTraining: true, hasAutoResponse: true, hasClientManagement: false, hasWhiteLabel: false } }],
+  [/\/api\/subscription|\/api\/billing/, { active: true, status: 'active', planId: 'pro' }],
+  [/\/api\/user|\/api\/auth|\/api\/me/, { id: 1, email: 'ana@exemplo.pt', firstName: 'Ana', subscriptionPlan: 'pro', credits: 100, role: 'customer' }],
+];
+const realFetch = window.fetch.bind(window);
+(window as any).__unmocked = [];
+window.fetch = async (input: any, init?: any) => {
+  const url = typeof input === 'string' ? input : input.url;
+  if (!url.includes('/api/')) return realFetch(input, init);
+  const hit = FIX.find(([re]) => re.test(url));
+  if (!hit) (window as any).__unmocked.push(url);
+  return new Response(JSON.stringify(hit ? hit[1] : []), { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
+
+const lang = (new URLSearchParams(location.search).get('lang') as any) || 'pt';
+createRoot(document.getElementById('root')!).render(
+  <LangProvider lang={lang}><SubscriptionProvider>
+    <MainApp onLogout={() => {}} lang={lang} setLang={() => {}} theme="light" toggleTheme={() => {}} onNavigateToPrivacy={() => {}} />
+  </SubscriptionProvider></LangProvider>
+);

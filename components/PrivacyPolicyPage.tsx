@@ -148,7 +148,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
 
             <h2>13. Reclamações</h2>
             <p>
-              Pode apresentar reclamação à Comissão Nacional de Proteção de Dados: <a href="https://www.cnpd.pt/" className="text-purple-600 hover:underline" target="_blank" rel="noopener noreferrer">www.cnpd.pt</a>.
+              Pode apresentar reclamação à Comissão Nacional de Proteção de Dados: <a href="https://www.cnpd.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">www.cnpd.pt</a>.
             </p>
 
             <h2>14. Alterações a esta Política</h2>

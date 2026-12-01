@@ -173,7 +173,7 @@ const AgencyClientsManager = ({ clients, selectedId, canManage, limit, onSelect,
           <DialogPanel onClose={() => setEditing(null)} labelledBy="dlg-client-edit" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
               <h3 id="dlg-client-edit" className="font-bold text-lg text-slate-900 dark:text-white">{editing === 'new' ? t('Adicionar negócio', 'Add business', 'Añadir negocio') : t('Editar negócio', 'Edit business', 'Editar negocio')}</h3>
-              <button onClick={() => setEditing(null)} aria-label={t('Fechar', 'Close', 'Cerrar')} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"><X size={20} /></button>
+              <button onClick={() => setEditing(null)} aria-label={t('Fechar', 'Close', 'Cerrar')} className="text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"><X size={20} /></button>
             </div>
             <form onSubmit={save} className="p-6 space-y-4">
               <div>

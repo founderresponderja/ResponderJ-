@@ -184,7 +184,7 @@ const IncidentDetail = ({ api, id, onBack }: { api: Api; id: number; onBack: () 
           </div>
           <div className="space-y-2">
             <textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={3} placeholder="O que foi feito (vai no email ao cliente, opcional)" className="w-full rounded-lg border p-2 text-sm dark:bg-slate-800" />
-            <button disabled={busy} onClick={() => act('/resolve', { resolutionNote: resolution })} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>Dar como resolvido e avisar o cliente</button>
+            <button disabled={busy} onClick={() => act('/resolve', { resolutionNote: resolution })} className={`${btn} bg-emerald-700 text-white hover:bg-emerald-800`}>Dar como resolvido e avisar o cliente</button>
           </div>
         </div>
       )}

@@ -167,7 +167,7 @@ const AIVisibilityPanel: React.FC<{ establishmentId?: number | null; onGoToPlans
               ))}
             </tbody>
           </table>
-          <p className="text-[11px] text-slate-400 mt-3">{t('As respostas da IA mudam de pessoa para pessoa e de dia para dia: veja a tendência de mês para mês.', 'AI answers vary between people and days: look at the trend month to month.', 'Las respuestas de la IA cambian entre personas y días: mire la tendencia de mes a mes.')}</p>
+          <p className="text-[11px] text-slate-500 mt-3">{t('As respostas da IA mudam de pessoa para pessoa e de dia para dia: veja a tendência de mês para mês.', 'AI answers vary between people and days: look at the trend month to month.', 'Las respuestas de la IA cambian entre personas y días: mire la tendencia de mes a mes.')}</p>
         </div>
       )}
     </div>

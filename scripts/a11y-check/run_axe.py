@@ -1,0 +1,63 @@
+"""Verificação automática de acessibilidade (axe-core, WCAG 2.2 A e AA + boas práticas).
+
+Corre o axe nas páginas públicas e nos ecrãs principais da área de cliente (com dados fictícios),
+em computador (1280 px) e telemóvel (390 px). Sai com erro se encontrar problemas.
+Uso: npm run a11y:axe   (precisa de: pip install playwright && python -m playwright install chromium)
+"""
+import functools, http.server, json, os, sys, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+AXE = open(os.path.join(ROOT, 'node_modules/axe-core/axe.min.js')).read()
+TAGS = "['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']"
+RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}});return r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,nodes:v.nodes.slice(0,3).map(n=>n.html.slice(0,160))}))}" % TAGS
+PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/login', '/register', '/blog']
+TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing']
+BUTTONS = ['Reclamações', 'Pedir avaliações', 'Extensão']
+
+def serve(directory, port):
+    class H(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def send_head(self):
+            if not os.path.exists(self.translate_path(self.path.split('?')[0])): self.path = '/index.html'
+            return super().send_head()
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(H, directory=directory))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+def check(pg, results, key):
+    pg.add_script_tag(content=AXE)
+    results[key] = pg.evaluate(RUN)
+
+def main():
+    serve('/tmp/rj-a11y-site', 4181); serve('/tmp/rj-a11y-app', 4182)
+    results = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for w, h in [(1280, 900), (390, 844)]:
+            ctx = b.new_context(viewport={'width': w, 'height': h}, locale='pt-PT')
+            ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
+            for path in PUBLIC:
+                pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4181{path}', wait_until='load'); pg.wait_for_timeout(2500)
+                check(pg, results, f'{path} ({w}px)'); pg.close()
+            for tab in TABS:
+                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab)
+                pg.wait_for_timeout(2000); check(pg, results, f'app:{tab} ({w}px)'); pg.close()
+            pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+            pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
+            for text in ['Comida excelente', 'Demorou muito']:
+                pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({w}px)')
+            if w == 1280:
+                for label in BUTTONS:
+                    pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500); check(pg, results, f'app:{label} ({w}px)')
+            pg.close(); ctx.close()
+        b.close()
+    bad = {k: v for k, v in results.items() if v}
+    json.dump(results, open('/tmp/rj-a11y-results.json', 'w'), ensure_ascii=False, indent=1)
+    print(f'{len(results)} páginas/ecrãs verificados; {len(bad)} com problemas.')
+    for k, v in bad.items():
+        for x in v: print(f'  {k}: {x["id"]} ({x["impact"]}, {x["n"]}) {x["nodes"][:1]}')
+    sys.exit(1 if bad else 0)
+
+if __name__ == '__main__':
+    main()

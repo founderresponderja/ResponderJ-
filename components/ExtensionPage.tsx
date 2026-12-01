@@ -87,7 +87,7 @@ const ExtensionPage: React.FC = () => {
               <p className="text-amber-900">{t('Na extensão, cole a chave e carregue em Ligar. Não a partilhe: dá acesso aos seus créditos.', 'In the extension, paste the key and press Connect. Do not share it: it gives access to your credits.', 'En la extensión, pegue la clave y pulse Conectar. No la comparta: da acceso a sus créditos.')}</p>
             </div>
           )}
-          {loading ? <Loader2 className="animate-spin text-slate-400" size={18} /> : keys.length === 0 ? (
+          {loading ? <Loader2 className="animate-spin text-slate-500" size={18} /> : keys.length === 0 ? (
             <p className="text-slate-500">{t('Ainda não tem nenhuma chave.', 'You have no keys yet.', 'Aún no tiene ninguna clave.')}</p>
           ) : (
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">

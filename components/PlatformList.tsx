@@ -384,7 +384,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
           </button>
         </div>
         {!connections.google?.connected && (
-          <p className="mb-3 text-xs text-amber-600 dark:text-amber-400">
+          <p className="mb-3 text-xs text-amber-700 dark:text-amber-400">
             {tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.')}
           </p>
         )}
@@ -406,7 +406,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                 <button
                   onClick={() => handleGenerateResponse(item)}
                   disabled={generatingFor === (item.responseId || item.reviewId)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                 >
                   <MessageSquareText size={14} />
                   {generatingFor === (item.responseId || item.reviewId) ? tr('A gerar…', 'Generating…', 'Generando…') : tr('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')}

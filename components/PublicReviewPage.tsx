@@ -32,7 +32,7 @@ const PublicReviewPage: React.FC<{ token: string }> = ({ token }) => {
         {missing ? (
           <p className="text-slate-600">{t('Esta página não existe ou já não está disponível.', 'This page does not exist or is no longer available.', 'Esta página no existe o ya no está disponible.')}</p>
         ) : !data ? (
-          <p className="text-slate-400">{t('A carregar…', 'Loading…', 'Cargando…')}</p>
+          <p className="text-slate-500">{t('A carregar…', 'Loading…', 'Cargando…')}</p>
         ) : (
           <>
             {data.logoUrl && <img src={data.logoUrl} alt="" className="w-20 h-20 mx-auto rounded-xl object-cover mb-4" />}
@@ -56,7 +56,7 @@ const PublicReviewPage: React.FC<{ token: string }> = ({ token }) => {
             )}
           </>
         )}
-        <p className="text-xs text-slate-400 mt-8">Responder Já</p>
+        <p className="text-xs text-slate-500 mt-8">Responder Já</p>
       </div>
     </main>
   );

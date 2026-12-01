@@ -121,7 +121,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
               className={`p-2 rounded-lg transition-all duration-200 border ${
                 review.isFavorite
                   ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-500 border-rose-200 dark:border-rose-800'
-                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-400 hover:text-rose-500'
+                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-500 hover:text-rose-500'
               }`}
               title={tr('Guardar nos favoritos', 'Save to favourites', 'Guardar en favoritos')}
             >
@@ -133,7 +133,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
             disabled={!isApproved || copied || isEditing}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
               !isApproved
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
                 : copied
                 ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
                 : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'

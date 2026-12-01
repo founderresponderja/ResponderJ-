@@ -168,7 +168,7 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
                 <Copy size={14} aria-hidden /> {t('Copiar', 'Copy', 'Copiar')}
               </button>
             </div>
-          ) : loading ? <Loader2 className="animate-spin text-slate-400" size={18} /> : null}
+          ) : loading ? <Loader2 className="animate-spin text-slate-500" size={18} /> : null}
           <p className="text-slate-600 dark:text-slate-400">
             {t('No email onde recebe os avisos do Livro de Reclamações e do Portal da Queixa, crie uma regra para reencaminhar esses emails para este endereço. No Gmail: Definições → Encaminhamento e POP/IMAP → Adicionar um endereço de encaminhamento. O Gmail envia um código de confirmação: aparece aqui na lista.',
               'In the mailbox where you receive Livro de Reclamações and Portal da Queixa notices, create a rule to forward those emails to this address. In Gmail: Settings → Forwarding and POP/IMAP → Add a forwarding address. Gmail sends a confirmation code: it shows up here in the list.',
@@ -256,7 +256,7 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
                       <button onClick={() => save()} disabled={busy !== null} className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
                         {t('Guardar', 'Save', 'Guardar')}
                       </button>
-                      <button onClick={() => save('respondida')} disabled={busy !== null || selected.status === 'respondida'} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">
+                      <button onClick={() => save('respondida')} disabled={busy !== null || selected.status === 'respondida'} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50">
                         <CheckCircle2 size={14} aria-hidden /> {t('Já respondi', 'I have replied', 'Ya he respondido')}
                       </button>
                       <button onClick={() => save('arquivada')} disabled={busy !== null || selected.status === 'arquivada'} className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">

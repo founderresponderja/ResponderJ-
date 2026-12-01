@@ -576,6 +576,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
           {/* Filters */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
             <select
+              aria-label={pick(lang, 'Estado', 'Status', 'Estado')}
               value={filters.status ?? ''}
               onChange={(e) =>
                 setFilters((f) => ({
@@ -591,6 +592,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
             </select>
 
             <select
+              aria-label={pick(lang, 'Plataforma', 'Platform', 'Plataforma')}
               value={filters.platform ?? ''}
               onChange={(e) =>
                 setFilters((f) => ({ ...f, platform: e.target.value || undefined }))
@@ -604,6 +606,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
             </select>
 
             <select
+              aria-label={pick(lang, 'Classificação', 'Rating', 'Valoración')}
               value={filters.rating ?? ''}
               onChange={(e) =>
                 setFilters((f) => ({
@@ -616,7 +619,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
               <option value="">{t.filterAllRatings}</option>
               {[5, 4, 3, 2, 1].map((r) => (
                 <option key={r} value={r}>
-                  {'★'.repeat(r)}{'☆'.repeat(5 - r)}
+                  {'★'.repeat(r)}{'☆'.repeat(5 - r)} ({r})
                 </option>
               ))}
             </select>
@@ -655,7 +658,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
             )}
 
             {!loading && !error && items.length === 0 && (
-              <div className="text-center py-12 text-slate-400">
+              <div className="text-center py-12 text-slate-500">
                 <InboxIcon size={48} className="mx-auto mb-3 opacity-20" />
                 <p className="text-sm">{t.empty}</p>
               </div>
@@ -681,7 +684,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
                 <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-2">
                   {item.review_text ?? ''}
                 </p>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-slate-500">
                   {formatDate(item.review_date ?? item.created_at, lang)}
                 </div>
               </button>
@@ -692,7 +695,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
         {/* Right column: detail */}
         <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-y-auto">
           {!selectedItem ? (
-            <div className="h-full flex items-center justify-center text-slate-400">
+            <div className="h-full flex items-center justify-center text-slate-500">
               <div className="text-center">
                 <InboxIcon size={48} className="mx-auto mb-4 opacity-20" />
                 <p className="font-medium">{t.selectPrompt}</p>
@@ -709,7 +712,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
                 <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1">
                   {selectedItem.author_name ?? t.anonymous}
                 </h2>
-                <p className="text-xs text-slate-400 mb-3">
+                <p className="text-xs text-slate-500 mb-3">
                   {formatDate(selectedItem.review_date ?? selectedItem.created_at, lang)}
                 </p>
                 <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
@@ -896,10 +899,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
             <form onSubmit={handleManualSubmit} className="px-6 py-5 space-y-5">
               {/* Plataforma */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-1" className="block text-sm font-medium text-slate-700 mb-1">
                   {t.manualPlatform} <span className="text-red-500">*</span>
                 </label>
-                <select
+                <select id="manual-campo-1"
                   value={manualPlatform}
                   onChange={(e) => setManualPlatform(e.target.value)}
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -916,10 +919,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
 
               {/* Nome cliente */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  {t.manualAuthorName} <span className="text-slate-400 font-normal">{t.manualOptional}</span>
+                <label htmlFor="manual-campo-2" className="block text-sm font-medium text-slate-700 mb-1">
+                  {t.manualAuthorName} <span className="text-slate-500 font-normal">{t.manualOptional}</span>
                 </label>
-                <input
+                <input id="manual-campo-2"
                   type="text"
                   value={manualAuthorName}
                   onChange={(e) => setManualAuthorName(e.target.value)}
@@ -931,10 +934,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
 
               {/* Rating */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <span id="manual-campo-3" className="block text-sm font-medium text-slate-700 mb-1">
                   {t.manualRating} <span className="text-red-500">*</span>
-                </label>
-                <div className="flex items-center gap-1">
+                </span>
+                <div role="group" aria-labelledby="manual-campo-3" className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button
                       key={n}
@@ -958,10 +961,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
 
               {/* Texto review */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-4" className="block text-sm font-medium text-slate-700 mb-1">
                   {t.manualReviewText} <span className="text-red-500">*</span>
                 </label>
-                <textarea
+                <textarea id="manual-campo-4"
                   value={manualReviewText}
                   onChange={(e) => setManualReviewText(e.target.value)}
                   rows={4}
@@ -969,15 +972,15 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   required
                 />
-                <p className="text-xs text-slate-400 mt-1">{manualReviewText.length} / 5000</p>
+                <p className="text-xs text-slate-500 mt-1">{manualReviewText.length} / 5000</p>
               </div>
 
               {/* Data review */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-5" className="block text-sm font-medium text-slate-700 mb-1">
                   {t.manualReviewDate}
                 </label>
-                <input
+                <input id="manual-campo-5"
                   type="date"
                   value={manualReviewDate}
                   onChange={(e) => setManualReviewDate(e.target.value)}
@@ -996,10 +999,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
 
                 {/* Texto resposta externa */}
                 <div className="mb-4">
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="manual-campo-6" className="block text-sm font-medium text-slate-700 mb-1">
                     {t.manualExternalText}
                   </label>
-                  <textarea
+                  <textarea id="manual-campo-6"
                     value={manualExternalText}
                     onChange={(e) => setManualExternalText(e.target.value)}
                     rows={3}
@@ -1007,16 +1010,16 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
                   {manualExternalText.length > 0 && (
-                    <p className="text-xs text-slate-400 mt-1">{manualExternalText.length} / 5000</p>
+                    <p className="text-xs text-slate-500 mt-1">{manualExternalText.length} / 5000</p>
                   )}
                 </div>
 
                 {/* Data resposta externa */}
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="manual-campo-7" className="block text-sm font-medium text-slate-700 mb-1">
                     {t.manualExternalDate}
                   </label>
-                  <input
+                  <input id="manual-campo-7"
                     type="date"
                     value={manualExternalDate}
                     onChange={(e) => setManualExternalDate(e.target.value)}
