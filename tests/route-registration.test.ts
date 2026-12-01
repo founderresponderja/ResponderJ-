@@ -29,6 +29,6 @@ test("um aviso que falha não impede o arranque", async () => {
 test("routes.ts regista faturação, caixa de entrada e avaliações em grupos separados, sem o catch silencioso", () => {
   const src = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
   assert.ok(!src.includes("Algumas rotas administrativas não foram carregadas"));
-  for (const name of ["billing", "inbox", "reviews", "errors"]) assert.match(src, new RegExp(`name: "${name}"`));
+  for (const name of ["billing", "inbox", "reviews"]) assert.match(src, new RegExp(`name: "${name}"`));
   assert.ok(!/testEmails/.test(src), "exceção dos emails de teste retirada");
 });

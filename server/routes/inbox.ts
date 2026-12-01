@@ -7,7 +7,6 @@ import { db } from "../db.js";
 import { establishments, responses, reviews, socialPlatformConnections } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
 import { GoogleReviewsService } from "../services/google-reviews-service.js";
-import { reviewSyncService } from "../services/review-sync-service.js";
 import { FacebookReviewsService } from "../services/facebook-reviews-service.js";
 import { sentimentFromRating } from "../../shared/sentiment.js";
 
@@ -134,20 +133,6 @@ router.get("/", requireAuth, async (req: any, res) => {
   } catch (error) {
     console.error("Inbox fetch error:", error);
     res.status(500).json({ message: "Não foi possível carregar a caixa de entrada." });
-  }
-});
-
-// POST /api/inbox/sync
-router.post("/sync", requireAuth, async (req: any, res) => {
-  try {
-    const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
-
-    const result = await reviewSyncService.syncForUser(userId);
-    res.json({ ok: true, imported: result.total });
-  } catch (error: any) {
-    console.error("Inbox sync error:", error);
-    res.status(500).json({ message: "Não foi possível sincronizar. Tente outra vez.", detail: error?.message });
   }
 });
 

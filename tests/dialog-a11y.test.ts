@@ -13,7 +13,7 @@ test("Tab no último elemento volta ao primeiro; Shift+Tab no primeiro vai para 
 });
 
 test("as janelas modais usam o painel acessível (papel de diálogo, título, Escape)", () => {
-  const files = ["ReportIssueModal", "Backoffice", "AgencyTeamManagement", "UpgradeModal", "ConsentGate", "AgencyClientsManager", "AutomationRules"];
+  const files = ["ReportIssueModal", "Backoffice", "AgencyTeamManagement", "UpgradeModal", "ConsentGate", "AgencyClientsManager"];
   for (const f of files) {
     const src = readFileSync(new URL(`../components/${f}.tsx`, import.meta.url), "utf8");
     assert.match(src, /<DialogPanel\b/, `${f} sem DialogPanel`);

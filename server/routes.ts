@@ -16,8 +16,7 @@ import {
 } from "./middleware/security.js";
 import { 
   legalComplianceHeaders,
-  updateCookieConsent, 
-  getCookieConfigurations
+  updateCookieConsent,
 } from "./middleware/gdpr-compliance.js";
 import { trialRateLimit } from "./middleware/trial-rate-limiting.js";
 import { 
@@ -42,13 +41,9 @@ import { registerApiKeysGuideRoutes } from "./routes/api-keys-guide.js";
 import { registerAutomationRoutes } from "./routes/automation.js"; 
 import { registerBillingRoutes } from "./routes/billing.js"; 
 import { registerContentRoutes } from "./routes/content.js"; 
-import { registerCorporateSocialRoutes } from "./routes/corporate-social.js";
-import { registerCriticalSystemsRoutes } from "./routes/critical-systems.js";
 import reviewsRouter from "./routes/reviews.js";
 import reviewsAiRouter from "./routes/reviews-ai.js";
 import inboxRouter from "./routes/inbox.js";
-import qualityFeedbackRouter from "./routes/quality-feedback.js";
-import errorRoutes from "./routes/errors.js";
 import sofiaChatRoutes from "./routes/ai-chat.js"; // NEW IMPORT
 import platformIntegrationsRoutes from "./routes/platform-integrations.js";
 import accountRoutes from "./routes/account.js";
@@ -132,7 +127,6 @@ export async function registerRoutes(app: any): Promise<void> {
   };
   
   app.post('/api/cookie-consent', updateCookieConsent);
-  app.get('/api/cookie-configurations', getCookieConfigurations);
   
   app.post('/api/contact', async (req: any, res: any) => {
     try {
@@ -558,47 +552,6 @@ export async function registerRoutes(app: any): Promise<void> {
     }
   });
 
-  app.get('/api/user/stats', requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user.id;
-      const user = await storage.getUser(userId);
-      if (!user) return res.status(404).json({ message: "User not found" });
-
-      const stats = {
-        availableCredits: user.credits || 0,
-        totalResponsesGenerated: 0,
-        creditsUsedThisMonth: 0,
-        lastActivityDate: new Date().toISOString(),
-        planStatus: user.selectedPlan || 'free',
-        isTrialActive: (user as any).isTrialActive || false
-      };
-      res.json(stats);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch user stats" });
-    }
-  });
-
-  // Trial System
-  app.get('/api/trial/status', requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user?.id;
-      const status = await trialService.getTrialStatus(userId);
-      res.json(status);
-    } catch (error) {
-      res.status(500).json({ error: 'Erro ao obter status do trial' });
-    }
-  });
-
-  app.post('/api/trial/start', requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user?.id;
-      const success = await trialService.startTrial(userId);
-      res.json({ success, message: success ? 'Trial iniciado!' : 'Erro' });
-    } catch (error) {
-      res.status(500).json({ error: 'Erro ao iniciar trial' });
-    }
-  });
-
   // Business Profile
   app.get('/api/business-profile', requireAuth, async (req: any, res: any) => {
     try {
@@ -996,185 +949,6 @@ export async function registerRoutes(app: any): Promise<void> {
     }
   });
 
-  app.get('/api/analytics/stats', requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user?.id;
-      const stats = await storage.getUserStats(userId);
-      res.json(stats);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch stats" });
-    }
-  });
-
-  app.get('/api/credits/balance', requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user?.id;
-      const balance = await storage.getUserCreditBalance(userId);
-      res.json({ balance });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch credit balance" });
-    }
-  });
-
-  // Calendar productivity endpoints
-  app.get('/api/leads', requireAuth, requireAdmin, async (req: any, res: any) => {
-    try {
-      const search = String(req.query.search || "").toLowerCase();
-      const status = String(req.query.status || "");
-      const all = await storage.getLeads(0, 500);
-      let filtered = all;
-      if (status) filtered = filtered.filter((l) => String(l.status).toLowerCase() === status.toLowerCase());
-      if (search) {
-        filtered = filtered.filter((l) =>
-          String(l.companyName || "").toLowerCase().includes(search) ||
-          String(l.contactName || "").toLowerCase().includes(search) ||
-          String(l.email || "").toLowerCase().includes(search)
-        );
-      }
-      res.json({ leads: filtered });
-    } catch (error) {
-      res.status(500).json({ message: "Erro ao carregar leads" });
-    }
-  });
-
-  app.post('/api/leads', requireAuth, requireAdmin, async (req: any, res: any) => {
-    try {
-      const payload = req.body || {};
-      if (!payload.companyName?.trim()) return res.status(400).json({ message: "companyName obrigatório" });
-      const lead = await storage.createLead({
-        companyName: payload.companyName,
-        contactName: payload.contactName || '',
-        email: payload.email || '',
-        phone: payload.phone || '',
-        website: payload.website || '',
-        industry: payload.industry || '',
-        region: payload.region || '',
-        businessType: payload.businessType || '',
-        source: payload.source || 'review_followup',
-        status: payload.status || 'novo',
-        emailStatus: payload.emailStatus || 'pending',
-      } as any);
-      res.json({ lead });
-    } catch (error) {
-      res.status(500).json({ message: "Erro ao criar lead" });
-    }
-  });
-
-  app.patch('/api/leads/:id/status', requireAuth, requireAdmin, async (req: any, res: any) => {
-    try {
-      const id = Number(req.params.id);
-      const nextStatus = String(req.body?.status || 'novo');
-      const updated = await storage.updateLead(id, { status: nextStatus } as any);
-      res.json({ lead: updated });
-    } catch (error) {
-      res.status(500).json({ message: "Erro ao atualizar estado do lead" });
-    }
-  });
-
-  app.get('/api/leads/suggestions/from-reviews', requireAuth, requireFeature("hasClientManagement"), async (req: any, res: any) => {
-    try {
-      const userId = Number(req.user?.id);
-      // Only the caller's own establishments (RJ-1.7): this used to read every customer's reviews.
-      const ownEstablishments = await db.select({ id: establishments.id }).from(establishments)
-        .where(eq(establishments.userId, userId));
-      const establishmentIds = ownEstablishments.map((e) => e.id);
-      if (establishmentIds.length === 0) return res.json({ suggestions: [] });
-      const positiveReviews = await db.select().from(reviews).where(and(
-        inArray(reviews.establishmentId, establishmentIds),
-        eq(reviews.sentiment, 'positive'),
-        gte(reviews.createdAt, new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)),
-      )).orderBy(desc(reviews.createdAt)).limit(100);
-
-      const suggestions = positiveReviews
-        .filter((r) => !!r.authorName && !!r.reviewText)
-        .map((r) => {
-          const hasBusinessSignal = /empresa|hotel|restaurante|equipa|ag[eê]ncia|clinic|store|business|team/i.test(r.reviewText || '');
-          return {
-            reviewId: r.id,
-            contactName: r.authorName,
-            companyName: `Lead de ${r.platform}`,
-            reason: hasBusinessSignal
-              ? "Review positiva com potencial comercial e sinal de negócio."
-              : "Review positiva elegível para follow-up comercial.",
-            suggestedStatus: 'novo',
-          };
-        })
-        .slice(0, 20);
-
-      res.json({ suggestions });
-    } catch (error) {
-      res.status(500).json({ message: "Erro ao gerar sugestões de follow-up" });
-    }
-  });
-
-  app.post('/api/get-or-create-subscription', requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user?.id;
-      let user = await storage.getUser(userId);
-
-      if (!user) return res.status(404).json({ message: "User not found" });
-
-      if ((user as any).stripeSubscriptionId) {
-        const subscription = await stripe.subscriptions.retrieve((user as any).stripeSubscriptionId, {
-          expand: ['latest_invoice.payment_intent']
-        });
-        const latestInvoice = subscription.latest_invoice as any;
-        res.json({
-          subscriptionId: subscription.id,
-          clientSecret: latestInvoice?.payment_intent?.client_secret || null,
-        });
-        return;
-      }
-
-      const customer = await stripe.customers.create({
-        email: user.email,
-        name: `${user.firstName} ${user.lastName}`.trim(),
-      });
-
-      const subscription = await stripe.subscriptions.create({
-        customer: customer.id,
-        items: [{ price: process.env.STRIPE_PRICE_ID || "price_123" }],
-        payment_behavior: 'default_incomplete',
-        expand: ['latest_invoice.payment_intent'],
-      });
-
-      await storage.updateUserStripeInfo(userId, { customerId: customer.id, subscriptionId: subscription.id });
-      
-      const latestInvoice = subscription.latest_invoice as any;
-      res.json({
-        subscriptionId: subscription.id,
-        clientSecret: latestInvoice?.payment_intent?.client_secret || null,
-      });
-    } catch (error: any) {
-      console.error("Stripe error:", error);
-      res.status(400).json({ error: { message: (error as Error).message } });
-    }
-  });
-
-  app.post("/api/sentiment/analyze", requireAuth, trialRateLimit, generateRateLimit, async (req: any, res: any) => {
-    try {
-      const userId = req.user.id;
-      const { text, platform } = req.body;
-      
-      const { aiResponseService } = await import("./services/ai-response-service.js");
-      const analysis = await aiResponseService.analyzeSentiment(text);
-      
-      const sentimentData = {
-        userId,
-        platform,
-        originalText: text,
-        sentimentScore: analysis.sentimentScore?.toString() || "0",
-        sentimentLabel: analysis.sentimentLabel || "neutral",
-        emotions: analysis.emotions || {},
-      };
-
-      const savedAnalysis = await storage.createSentimentAnalysis(sentimentData);
-      res.json(savedAnalysis);
-    } catch (error) {
-      res.status(500).json({ message: "Erro na análise de sentimento" });
-    }
-  });
-
   // Rotas finais: cada grupo registado à parte; uma falha já não esconde as seguintes (RJ-0.1).
   await registerRouteGroups([
     { name: "security-dashboard", register: () => registerSecurityDashboardRoutes(app) },
@@ -1185,10 +959,6 @@ export async function registerRoutes(app: any): Promise<void> {
     { name: "backoffice", register: async () => {
       const backofficeRoutes = (await import("./routes/backoffice.js")).default;
       app.use("/api/backoffice", backofficeRoutes);
-    } },
-    { name: "admin/social-media", register: async () => {
-      const adminSocialMediaRoutes = (await import("./routes/admin-social-media.js")).default;
-      app.use("/api/admin/social-media", requireAuth, requireAdmin, adminSocialMediaRoutes);
     } },
     { name: "admin/reports", register: async () => {
       const reportsRoutes = (await import("./routes/reports.js")).default;
@@ -1201,15 +971,11 @@ export async function registerRoutes(app: any): Promise<void> {
     { name: "reviews", register: () => app.use("/api/reviews", reviewsRouter) },
     { name: "reviews-ai", register: () => app.use("/api/reviews-ai", reviewsAiRouter) },
     { name: "inbox", register: () => app.use("/api/inbox", inboxRouter) },
-    { name: "quality-feedback", register: () => app.use("/api/quality-feedback", qualityFeedbackRouter) },
-    { name: "errors", register: () => app.use("/api/errors", errorRoutes) },
     { name: "analytics", register: () => registerAnalyticsRoutes(app) },
     { name: "api-keys-guide", register: () => registerApiKeysGuideRoutes(app) },
     { name: "automation", register: () => registerAutomationRoutes(app) },
     { name: "billing", register: () => registerBillingRoutes(app) },
     { name: "content", register: () => registerContentRoutes(app) },
-    { name: "corporate-social", register: () => registerCorporateSocialRoutes(app) },
-    { name: "critical-systems", register: () => registerCriticalSystemsRoutes(app) },
   ], reportRouteFailure);
 }
 

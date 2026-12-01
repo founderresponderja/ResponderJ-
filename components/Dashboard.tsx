@@ -1,19 +1,16 @@
 
 import React from 'react';
-import { useT, useLang, localeOf } from '../utils/i18n';
-import { ReviewData } from '../types';
-import { Activity, Bot, CreditCard, MessageSquare, Star } from 'lucide-react';
+import { useT } from '../utils/i18n';
+import { buildAuthHeaders } from '../utils/api';
+import { Activity, CreditCard, MessageSquare, Star } from 'lucide-react';
 
 interface DashboardProps {
-  history: ReviewData[];
   currentPlan: string;
   responsesRemaining: number;
-  onGenerateFromReview: (review: ReviewData) => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRemaining, onGenerateFromReview }) => {
+const Dashboard: React.FC<DashboardProps> = ({ currentPlan, responsesRemaining }) => {
   const t = useT();
-  const locale = localeOf(useLang());
   const [analytics, setAnalytics] = React.useState<{
     totalReviewsReceived: number;
     totalResponsesGenerated: number;
@@ -23,23 +20,38 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
     creditsRemaining: number;
   } | null>(null);
 
-  React.useEffect(() => {
-    let mounted = true;
-    const loadAnalytics = async () => {
-      try {
-        const response = await fetch('/api/analytics/dashboard');
-        if (!response.ok) return;
-        const data = await response.json();
-        if (mounted) setAnalytics(data);
-      } catch {
-        // Keep local dashboard fallback if analytics endpoint fails.
-      }
-    };
-    loadAnalytics();
-    return () => { mounted = false; };
+  // A carregar, erro ou pronto: um erro a carregar não pode parecer «sem dados».
+  const [state, setState] = React.useState<'loading' | 'error' | 'ready'>('loading');
+
+  const loadAnalytics = React.useCallback(async () => {
+    setState('loading');
+    try {
+      const response = await fetch('/api/analytics/dashboard', { headers: await buildAuthHeaders() });
+      if (!response.ok) throw new Error(String(response.status));
+      setAnalytics(await response.json());
+      setState('ready');
+    } catch {
+      setState('error');
+    }
   }, []);
 
-  if (history.length === 0 && !analytics?.totalResponsesGenerated) {
+  React.useEffect(() => { void loadAnalytics(); }, [loadAnalytics]);
+
+  if (state === 'loading') {
+    return <p className="p-12 text-center text-slate-500" role="status">{t('A carregar as estatísticas…', 'Loading statistics…', 'Cargando las estadísticas…')}</p>;
+  }
+
+  if (state === 'error') {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 min-h-[300px]" role="alert">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Não foi possível carregar as estatísticas', 'Could not load the statistics', 'No se pudieron cargar las estadísticas')}</h2>
+        <p className="text-slate-600 dark:text-slate-300 max-w-md mb-6">{t('Os seus dados estão guardados. Tente outra vez daqui a pouco.', 'Your data is safe. Please try again in a moment.', 'Sus datos están guardados. Inténtelo de nuevo en un momento.')}</p>
+        <button type="button" onClick={() => void loadAnalytics()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t('Tentar outra vez', 'Try again', 'Intentar de nuevo')}</button>
+      </div>
+    );
+  }
+
+  if (!analytics?.totalResponsesGenerated && !analytics?.totalReviewsReceived) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 animate-fade-in min-h-[400px]">
         <div className="w-24 h-24 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-6">
@@ -47,20 +59,19 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         </div>
         <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Sem dados para mostrar', 'No data to show', 'Sin datos para mostrar')}</h2>
         <p className="text-slate-500 dark:text-slate-400 max-w-md mb-8">
-           {t('O seu painel é atualizado sozinho assim que gerar a primeira resposta com a IA.', 'Your dashboard updates automatically as soon as you generate your first reply with the AI.', 'Su panel se actualiza solo en cuanto genere la primera respuesta con la IA.')}
+           {t('O painel enche-se com as avaliações da Caixa de entrada e as respostas que gerar.', 'The dashboard fills up with the reviews in your Inbox and the replies you generate.', 'El panel se llena con las reseñas de la Bandeja de entrada y las respuestas que genere.')}
         </p>
       </div>
     );
   }
 
-  const totalReviewsReceived = analytics?.totalReviewsReceived ?? history.length;
-  const totalResponsesGenerated = analytics?.totalResponsesGenerated ?? history.length;
+  const totalReviewsReceived = analytics?.totalReviewsReceived ?? 0;
+  const totalResponsesGenerated = analytics?.totalResponsesGenerated ?? 0;
   const responseRate = analytics?.responseRate ?? 0;
   const pendingApprovals = analytics?.pendingApprovals ?? 0;
   const creditsRemaining = analytics?.creditsRemaining ?? responsesRemaining;
   const averageRatingByPlatform = analytics?.averageRatingByPlatform || {};
 
-  const recentReviews = [...history].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 6);
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -149,55 +160,6 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
         )}
       </div>
 
-      <div className="mt-8">
-        <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-brand-600 dark:text-brand-400" />
-          {t('Avaliações recentes', 'Recent reviews', 'Reseñas recientes')}
-        </h3>
-        <div className="space-y-4">
-          {recentReviews.map((review) => (
-            <div key={review.id} className="bg-white dark:bg-slate-900 p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
-              <div className="flex justify-between items-start mb-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30 px-2 py-1 rounded">
-                    {review.platform}
-                  </span>
-                  {review.responseType === 'auto_reply' && (
-                    <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 px-2 py-1 rounded border border-purple-100 dark:border-purple-900">
-                      <Bot size={12} /> {t('Automática', 'Auto', 'Automática')}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-500 dark:text-slate-500">
-                    {new Date(review.createdAt).toLocaleDateString(locale)}
-                  </span>
-                </div>
-              </div>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1">
-                {review.rating} ★ - {review.customerName}
-              </p>
-              <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2 mb-3 italic">
-                "{review.reviewText}"
-              </p>
-              <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded text-sm text-slate-700 dark:text-slate-300 text-sm border-l-4 border-brand-400">
-                {review.generatedResponse}
-              </div>
-              <div className="mt-3">
-                <button
-                  onClick={() => onGenerateFromReview(review)}
-                  className="px-3 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg"
-                >
-                  {t('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')}
-                </button>
-              </div>
-            </div>
-          ))}
-          {recentReviews.length === 0 && (
-             <p className="text-slate-500 dark:text-slate-500 italic">{t('Ainda não há histórico.', 'No history yet.', 'Aún no hay historial.')}</p>
-          )}
-        </div>
-      </div>
     </div>
   );
 };

@@ -30,6 +30,24 @@ test("plataformas sem ligação direta não prometem «Em breve»", () => {
   assert.doesNotMatch(read("components/PlatformList.tsx"), /'Em breve', 'Coming soon'/);
 });
 
-test("a dica da Sofia diz que é um assistente de IA, nas 3 línguas", () => {
-  assert.match(read("components/AssistantTip.tsx"), /t\('Assistente de IA', 'AI assistant', 'Asistente de IA'\)/);
+test("sem o separador antigo «Gerar resposta», o histórico só do navegador nem números inventados no resumo", () => {
+  const main = read("components/MainApp.tsx");
+  assert.doesNotMatch(main, /'generate'|ReviewForm|AssistantTip|responderja_history_|processReplitPayment/);
+  assert.doesNotMatch(main, /Saúde IA|"Optimal"/);
+  assert.doesNotMatch(read("components/Dashboard.tsx"), /history/);
+});
+
+test("sem rotas com dados simulados (seguidores, envolvimento e métricas ao acaso) nem rotas de administração abertas a clientes", () => {
+  const routes = read("server/routes.ts");
+  assert.doesNotMatch(routes, /corporate-social|critical-systems|admin-social-media/);
+  for (const f of ["server/routes/critical-systems.ts", "server/routes/corporate-social.ts", "server/routes/admin-social-media.ts", "server/services/business-metrics-service.ts"]) {
+    assert.throws(() => read(f), f);
+  }
+});
+
+test("Estatísticas: um erro a carregar mostra erro e «Tentar outra vez», não «Sem dados»", () => {
+  const d = read("components/Dashboard.tsx");
+  assert.match(d, /if \(!response\.ok\) throw/);
+  assert.match(d, /state === 'error'[\s\S]{0,1500}Tentar outra vez/);
+  assert.ok(d.indexOf("state === 'error'") < d.indexOf("Sem dados para mostrar"));
 });
