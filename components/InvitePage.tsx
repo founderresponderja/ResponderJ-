@@ -111,10 +111,10 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
           <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-6">
             <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-400" />
           </div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Convite Inválido', 'Invalid invite', 'Invitación no válida')}</h2>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Convite inválido', 'Invalid invite', 'Invitación no válida')}</h2>
           <p className="text-slate-600 dark:text-slate-400 mb-6">{error}</p>
           <button onClick={onNavigateToLogin} className="text-brand-600 font-medium hover:underline">
-            {t('Voltar ao Início', 'Back to home', 'Volver al inicio')}
+            {t('Voltar ao início', 'Back to home', 'Volver al inicio')}
           </button>
         </div>
       </div>
@@ -151,7 +151,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
                 </div>
                 <div className="flex items-center gap-3">
                   <Building className="w-5 h-5 text-slate-500" />
-                  <span className="text-sm text-slate-600 dark:text-slate-300">{invite?.role === 'admin' ? t('Administrador', 'Administrator', 'Administrador') : t('Membro da Equipa', 'Team member', 'Miembro del equipo')}</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-300">{invite?.role === 'admin' ? t('Administrador', 'Administrator', 'Administrador') : t('Membro da equipa', 'Team member', 'Miembro del equipo')}</span>
                 </div>
               </div>
 

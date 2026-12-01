@@ -173,7 +173,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
         {/* Controls */}
         <div className="space-y-6">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
-            <Shield className="w-5 h-5" /> {t('Personalizar Preferências', 'Customise preferences', 'Personalizar preferencias')}
+            <Shield className="w-5 h-5" /> {t('Personalizar preferências', 'Customise preferences', 'Personalizar preferencias')}
           </h2>
 
           {/* Essential */}
@@ -184,7 +184,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <Shield className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 id="ck-essenciais" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies Essenciais', 'Essential cookies', 'Cookies esenciales')}</h3>
+                  <h3 id="ck-essenciais" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies essenciais', 'Essential cookies', 'Cookies esenciales')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Estes cookies são absolutamente necessários para o funcionamento da plataforma e não podem ser desativados.', 'These cookies are strictly necessary for the platform to work and cannot be turned off.', 'Estas cookies son estrictamente necesarias para el funcionamiento de la plataforma y no se pueden desactivar.')}
                   </p>
@@ -210,7 +210,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <BarChart className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 id="ck-analise" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de Análise', 'Analytics cookies', 'Cookies de análisis')}</h3>
+                  <h3 id="ck-analise" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de análise', 'Analytics cookies', 'Cookies de análisis')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Ajudam-nos a entender como utiliza a plataforma para podermos melhorar a experiência.', 'They help us understand how you use the platform so we can improve the experience.', 'Nos ayudan a entender cómo usa la plataforma para mejorar la experiencia.')}
                   </p>
@@ -236,13 +236,13 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <Eye className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 id="ck-funcionais" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies Funcionais', 'Functional cookies', 'Cookies funcionales')}</h3>
+                  <h3 id="ck-funcionais" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies funcionais', 'Functional cookies', 'Cookies funcionales')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Permitem que a plataforma se lembre das suas escolhas.', 'They let the platform remember your choices.', 'Permiten que la plataforma recuerde sus elecciones.')}
                   </p>
                   <ul className="text-xs text-slate-500 dark:text-slate-500 space-y-1 list-disc pl-4">
                     <li>{t('Preferência de idioma', 'Language preference', 'Preferencia de idioma')}</li>
-                    <li>{t('Tema (Claro/Escuro)', 'Theme (light/dark)', 'Tema (claro/oscuro)')}</li>
+                    <li>{t('Tema (claro/escuro)', 'Theme (light/dark)', 'Tema (claro/oscuro)')}</li>
                     <li>{t('Configurações de visualização', 'Display settings', 'Configuración de visualización')}</li>
                   </ul>
                 </div>
@@ -262,7 +262,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <Megaphone className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 id="ck-marketing" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de Marketing', 'Marketing cookies', 'Cookies de marketing')}</h3>
+                  <h3 id="ck-marketing" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de marketing', 'Marketing cookies', 'Cookies de marketing')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Utilizados para mostrar conteúdo relevante e anúncios baseados nos seus interesses.', 'Used to show relevant content and ads based on your interests.', 'Se usan para mostrar contenido relevante y anuncios basados en sus intereses.')}
                   </p>
@@ -311,7 +311,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
           </h3>
           <div className="grid md:grid-cols-2 gap-8 text-sm text-slate-600 dark:text-slate-400">
             <div>
-              <h4 className="font-bold text-slate-800 dark:text-slate-200 mb-2">{t('Retirada do Consentimento', 'Withdrawing consent', 'Retirada del consentimiento')}</h4>
+              <h4 className="font-bold text-slate-800 dark:text-slate-200 mb-2">{t('Retirada do consentimento', 'Withdrawing consent', 'Retirada del consentimiento')}</h4>
               <p className="mb-4">
                 {t('Pode retirar o seu consentimento a qualquer momento alterando as definições nesta página.', 'You can withdraw your consent at any time by changing the settings on this page.', 'Puede retirar su consentimiento en cualquier momento cambiando la configuración en esta página.')}
               </p>
@@ -322,11 +322,11 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
               </ul>
             </div>
             <div>
-              <h4 className="font-bold text-slate-800 dark:text-slate-200 mb-2">{t('Cookies de Terceiros', 'Third-party cookies', 'Cookies de terceros')}</h4>
+              <h4 className="font-bold text-slate-800 dark:text-slate-200 mb-2">{t('Cookies de terceiros', 'Third-party cookies', 'Cookies de terceros')}</h4>
               <p className="mb-2">{t('Utilizamos serviços de confiança que podem configurar cookies:', 'We use trusted services that may set cookies:', 'Usamos servicios de confianza que pueden instalar cookies:')}</p>
               <ul className="list-disc pl-4 space-y-1">
-                <li>{t('Google Analytics (Análise)', 'Google Analytics (analytics)', 'Google Analytics (análisis)')}</li>
-                <li>{t('Stripe (Pagamentos)', 'Stripe (payments)', 'Stripe (pagos)')}</li>
+                <li>{t('Google Analytics (análise)', 'Google Analytics (analytics)', 'Google Analytics (análisis)')}</li>
+                <li>{t('Stripe (pagamentos)', 'Stripe (payments)', 'Stripe (pagos)')}</li>
                 <li>Clerk ({t('autenticação', 'authentication', 'autenticación')})</li>
                 <li>Vercel ({t('alojamento', 'hosting', 'alojamiento')})</li>
               </ul>

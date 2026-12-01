@@ -116,7 +116,7 @@ const BusinessProfilePage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in pb-10">
         <div>
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Perfil de Negócio', 'Business profile', 'Perfil del negocio')}</h2>
+            <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Perfil do negócio', 'Business profile', 'Perfil del negocio')}</h2>
             <p className="text-slate-500 dark:text-slate-400">{t('Personalize a IA com os detalhes da sua empresa para respostas mais precisas.', 'Tailor the AI with your company details for more accurate replies.', 'Personalice la IA con los datos de su empresa para respuestas más precisas.')}</p>
         </div>
 
@@ -125,13 +125,13 @@ const BusinessProfilePage: React.FC = () => {
                 <CardHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div className="flex items-center gap-2">
                         <Store className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                        <CardTitle className="text-lg">{t('Informações Gerais', 'General information', 'Información general')}</CardTitle>
+                        <CardTitle className="text-lg">{t('Informações gerais', 'General information', 'Información general')}</CardTitle>
                     </div>
                 </CardHeader>
                 <CardContent className="p-6 space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <label htmlFor="businesspr-131" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Nome do Negócio', 'Business name', 'Nombre del negocio')} *</label>
+                            <label htmlFor="businesspr-131" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Nome do negócio', 'Business name', 'Nombre del negocio')} *</label>
                             <input id="businesspr-131" 
                                 type="text" 
                                 value={profile.businessName}
@@ -142,7 +142,7 @@ const BusinessProfilePage: React.FC = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label htmlFor="businesspr-142" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Tipo de Negócio', 'Business type', 'Tipo de negocio')}</label>
+                            <label htmlFor="businesspr-142" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Tipo de negócio', 'Business type', 'Tipo de negocio')}</label>
                             <select id="businesspr-142" 
                                 value={profile.businessType}
                                 onChange={(e) => handleChange('businessType', e.target.value)}
@@ -192,12 +192,12 @@ const BusinessProfilePage: React.FC = () => {
                 <CardHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div className="flex items-center gap-2">
                         <MessageSquare className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                        <CardTitle className="text-lg">{t('Preferências de Resposta', 'Reply preferences', 'Preferencias de respuesta')}</CardTitle>
+                        <CardTitle className="text-lg">{t('Preferências de resposta', 'Reply preferences', 'Preferencias de respuesta')}</CardTitle>
                     </div>
                 </CardHeader>
                 <CardContent className="p-6 space-y-6">
                     <div className="space-y-2">
-                        <label htmlFor="businesspr-197" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Diretrizes de Resposta', 'Reply guidelines', 'Pautas de respuesta')}</label>
+                        <label htmlFor="businesspr-197" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Diretrizes de resposta', 'Reply guidelines', 'Pautas de respuesta')}</label>
                         <textarea id="businesspr-197" 
                             value={profile.responseGuidelines}
                             onChange={(e) => handleChange('responseGuidelines', e.target.value)}
@@ -209,7 +209,7 @@ const BusinessProfilePage: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                        <label htmlFor="businesspr-209" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Tom Padrão', 'Default tone', 'Tono por defecto')}</label>
+                        <label htmlFor="businesspr-209" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Tom padrão', 'Default tone', 'Tono por defecto')}</label>
                         <select id="businesspr-209" 
                             value={profile.defaultTone}
                             onChange={(e) => handleChange('defaultTone', e.target.value)}
@@ -250,7 +250,7 @@ const BusinessProfilePage: React.FC = () => {
                     className="w-full sm:w-auto flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-lg font-medium transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                     {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    {t('Guardar Perfil', 'Save profile', 'Guardar perfil')}
+                    {t('Guardar perfil', 'Save profile', 'Guardar perfil')}
                 </button>
             </div>
         </form>
