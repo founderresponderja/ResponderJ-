@@ -6,6 +6,7 @@ import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import PricingSection from './PricingSection';
+import { goToLegalId } from './PublicChrome';
 import { Logo } from './Logo';
 
 interface LandingPageProps {
@@ -395,7 +396,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                 <ul className="space-y-3 relative z-10">
                   {feature.details.map((detail, idx) => (
                     <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200 transition-colors">
-                      <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-brand-600 mt-0.5 flex-shrink-0" />
                       <span>{detail}</span>
                     </li>
                   ))}
@@ -416,7 +417,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="grid md:grid-cols-3 gap-8">
             <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
-              <div className="w-16 h-16 mx-auto bg-green-100 dark:bg-green-900/30 rounded-2xl flex items-center justify-center text-green-600 dark:text-green-400 mb-6">
+              <div className="w-16 h-16 mx-auto bg-brand-100 dark:bg-brand-900/30 rounded-2xl flex items-center justify-center text-brand-600 dark:text-brand-400 mb-6">
                 <TrendingUp size={32} />
               </div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Quem pesquisa vê', 'People searching see it', 'Quien busca lo ve')}</h3>
@@ -449,7 +450,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
       
       {/* CTA Bottom */}
       <section className="py-24 bg-gradient-to-br from-brand-900 via-brand-800 to-purple-900 text-white relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 animate-pulse-slow"></div>
         <div className="max-w-4xl mx-auto px-4 text-center relative z-10">
           <h2 className="text-4xl md:text-5xl font-bold mb-6">{copy.ctaTitle}</h2>
           <p className="text-xl text-brand-100 mb-10 max-w-2xl mx-auto">
@@ -525,7 +525,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
              )}
              {/* 30/11/2026: identificação do prestador (DL 7/2004) nos Termos, acessibilidade e Livro de Reclamações. */}
              {onNavigateToTerms && (
-               <button onClick={onNavigateToTerms} className="hover:text-white transition-colors">
+               <button onClick={() => goToLegalId(() => onNavigateToTerms())} className="hover:text-white transition-colors">
                  {tr('Identificação legal', 'Legal information', 'Información legal')}
                </button>
              )}

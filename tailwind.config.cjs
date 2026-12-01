@@ -42,5 +42,6 @@ module.exports = {
       },
     },
   },
-  plugins: [],
+  // Tipografia: os Termos e a Privacidade usam as classes «prose» (sem o plugin ficavam sem estilo).
+  plugins: [require('@tailwindcss/typography')],
 };
