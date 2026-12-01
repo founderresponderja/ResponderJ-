@@ -52,7 +52,7 @@ async function getFacebookConnection(establishmentId: number): Promise<{ pageTok
 router.get("/", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
 
     // RJ-4.7: antes só se lia o primeiro estabelecimento (limit 1); contas com vários
     // (Pro, Agência) nunca viam as reviews dos restantes. Agora: todos os estabelecimentos
@@ -63,7 +63,7 @@ router.get("/", requireAuth, async (req: any, res) => {
       .where(eq(establishments.userId, userId));
     const requested = req.query.establishmentId ? Number(req.query.establishmentId) : null;
     if (requested !== null && !owned.some((e) => e.id === requested)) {
-      return res.status(403).json({ message: "Estabelecimento inválido." });
+      return res.status(403).json({ message: "Negócio não encontrado." });
     }
     const estIds = requested !== null ? [requested] : owned.map((e) => e.id);
     if (estIds.length === 0) return res.json({ items: [], page: 1, pageSize: 25, total: 0 });
@@ -133,7 +133,7 @@ router.get("/", requireAuth, async (req: any, res) => {
     });
   } catch (error) {
     console.error("Inbox fetch error:", error);
-    res.status(500).json({ message: "Erro ao obter inbox" });
+    res.status(500).json({ message: "Não foi possível carregar a caixa de entrada." });
   }
 });
 
@@ -141,13 +141,13 @@ router.get("/", requireAuth, async (req: any, res) => {
 router.post("/sync", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
 
     const result = await reviewSyncService.syncForUser(userId);
     res.json({ ok: true, imported: result.total });
   } catch (error: any) {
     console.error("Inbox sync error:", error);
-    res.status(500).json({ message: "Erro ao sincronizar", detail: error?.message });
+    res.status(500).json({ message: "Não foi possível sincronizar. Tente outra vez.", detail: error?.message });
   }
 });
 
@@ -155,7 +155,7 @@ router.post("/sync", requireAuth, async (req: any, res) => {
 router.post("/manual", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
 
     const {
       platform,
@@ -170,26 +170,26 @@ router.post("/manual", requireAuth, async (req: any, res) => {
 
     const allowedPlatforms = ["google", "booking", "tripadvisor", "facebook", "instagram"];
     if (!platform || typeof platform !== "string" || !allowedPlatforms.includes(platform)) {
-      return res.status(400).json({ message: "Plataforma inválida" });
+      return res.status(400).json({ message: "Plataforma inválida." });
     }
 
     if (!reviewText || typeof reviewText !== "string" || !reviewText.trim()) {
-      return res.status(400).json({ message: "Texto da review é obrigatório" });
+      return res.status(400).json({ message: "Falta o texto da avaliação." });
     }
     if (reviewText.length > 5000) {
-      return res.status(400).json({ message: "Texto da review excede 5000 caracteres" });
+      return res.status(400).json({ message: "O texto da avaliação tem mais de 5000 caracteres." });
     }
 
     const ratingNum = Number(rating);
     if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
-      return res.status(400).json({ message: "Classificação deve ser um inteiro entre 1 e 5" });
+      return res.status(400).json({ message: "A classificação tem de ser de 1 a 5 estrelas." });
     }
 
     // External response: ambos os campos andam juntos
     const hasExternalReply =
       typeof externalResponseText === "string" && externalResponseText.trim().length > 0;
     if (hasExternalReply && externalResponseText.length > 5000) {
-      return res.status(400).json({ message: "Texto da resposta externa excede 5000 caracteres" });
+      return res.status(400).json({ message: "O texto da resposta tem mais de 5000 caracteres." });
     }
 
     // RJ-5.8: o negócio escolhido (tem de ser do utilizador); sem escolha, o primeiro.
@@ -203,7 +203,7 @@ router.post("/manual", requireAuth, async (req: any, res) => {
       .orderBy(establishments.id)
       .limit(1);
     if (!establishment) {
-      return res.status(404).json({ message: "Estabelecimento não encontrado" });
+      return res.status(404).json({ message: "Negócio não encontrado." });
     }
 
     // Datas: aceitar ISO string OU "YYYY-MM-DD"; se for só data, fixar meio-dia local
@@ -220,14 +220,14 @@ router.post("/manual", requireAuth, async (req: any, res) => {
     const now = new Date();
     const reviewDateParsed = reviewDate ? parseDateInput(reviewDate) : now;
     if (reviewDate && !reviewDateParsed) {
-      return res.status(400).json({ message: "Data da review inválida" });
+      return res.status(400).json({ message: "A data da avaliação é inválida." });
     }
 
     const externalResponseAtParsed = hasExternalReply
       ? (externalResponseAt ? parseDateInput(externalResponseAt) : now)
       : null;
     if (hasExternalReply && externalResponseAt && !externalResponseAtParsed) {
-      return res.status(400).json({ message: "Data da resposta externa inválida" });
+      return res.status(400).json({ message: "A data da resposta é inválida." });
     }
 
     const externalId = `manual:${crypto.randomUUID()}`;
@@ -251,7 +251,7 @@ router.post("/manual", requireAuth, async (req: any, res) => {
     res.json({ ok: true, review: created });
   } catch (error: any) {
     console.error("Inbox manual create error:", error);
-    res.status(500).json({ message: "Erro ao criar review manual", detail: error?.message });
+    res.status(500).json({ message: "Não foi possível adicionar a avaliação.", detail: error?.message });
   }
 });
 
@@ -259,12 +259,12 @@ router.post("/manual", requireAuth, async (req: any, res) => {
 router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
 
     const reviewId = Number(req.params.reviewId);
     const responseId = Number(req.body?.responseId);
     if (!reviewId || !responseId) {
-      return res.status(400).json({ message: "reviewId e responseId são obrigatórios" });
+      return res.status(400).json({ message: "Pedido inválido." });
     }
 
     // A review tem de pertencer a um dos estabelecimentos do utilizador (antes só se via o primeiro).
@@ -274,7 +274,7 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
       .innerJoin(establishments, eq(reviews.establishmentId, establishments.id))
       .where(and(eq(reviews.id, reviewId), eq(establishments.userId, userId)))
       .limit(1);
-    if (!owned) return res.status(404).json({ message: "Review não encontrada" });
+    if (!owned) return res.status(404).json({ message: "Avaliação não encontrada." });
     const review = owned.review;
     const establishment = { id: owned.establishmentId };
 
@@ -287,14 +287,14 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
         eq(responses.userId, userId),
       ))
       .limit(1);
-    if (!response) return res.status(404).json({ message: "Resposta não encontrada" });
+    if (!response) return res.status(404).json({ message: "Resposta não encontrada." });
     // RJ-6.3: só se publica uma resposta aceite (e cobrada). "edited" sozinho também quer dizer
     // "editada mas ainda não aceite", e assim publicava-se sem gastar crédito.
     if ((response.approvalStatus !== "approved" && response.approvalStatus !== "edited") || !response.approvedAt) {
-      return res.status(400).json({ message: "Resposta ainda não aprovada" });
+      return res.status(400).json({ message: "A resposta ainda não foi aprovada." });
     }
     if (response.isPublished) {
-      return res.status(409).json({ message: "Resposta já publicada" });
+      return res.status(409).json({ message: "A resposta já foi publicada." });
     }
 
     // RJ-4.7: TripAdvisor, Booking e reviews adicionadas à mão — a pessoa cola a resposta na
@@ -312,18 +312,18 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
       return res.json({ ok: true, publishedAt, manual: true });
     }
     if (!review.externalId) {
-      return res.status(400).json({ message: "Review sem ID externo — não pode ser publicada via API" });
+      return res.status(400).json({ message: "Esta avaliação foi adicionada à mão: publique a resposta na própria plataforma." });
     }
 
     // RJ-4.7: Facebook responde com um comentário da página na recomendação.
     if (review.platform === "facebook") {
       const fb = await getFacebookConnection(establishment.id);
-      if (!fb) return res.status(409).json({ message: "Facebook não está ligado a este estabelecimento" });
+      if (!fb) return res.status(409).json({ message: "O Facebook não está ligado a este negócio." });
       let commentId: string;
       try {
         commentId = await FacebookReviewsService.reply(review.externalId, fb.pageToken, response.responseText);
       } catch (error: any) {
-        return res.status(502).json({ ok: false, error: "facebook_api_failed", detail: error?.message });
+        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível publicar no Facebook. Tente outra vez.", detail: error?.message });
       }
       const publishedAt = new Date();
       await db.update(responses).set({
@@ -340,7 +340,7 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
     const userExternalId = await getGoogleConnectionExternalId(establishment.id);
     if (!userExternalId) {
       return res.status(409).json({
-        message: "Plataforma Google não conectada para este estabelecimento",
+        message: "O Google não está ligado a este negócio.",
       });
     }
 
@@ -354,7 +354,7 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
     } catch (error: any) {
       return res.status(502).json({
         ok: false,
-        error: "google_api_failed",
+        error: "google_api_failed", message: "Não foi possível publicar no Google. Tente outra vez.",
         detail: error?.message,
       });
     }
@@ -368,7 +368,7 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
     res.json({ ok: true, publishedAt });
   } catch (error) {
     console.error("Inbox publish error:", error);
-    res.status(500).json({ message: "Erro ao publicar resposta" });
+    res.status(500).json({ message: "Não foi possível publicar a resposta." });
   }
 });
 
@@ -376,12 +376,12 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
 router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
 
     const reviewId = Number(req.params.reviewId);
     const responseId = Number(req.body?.responseId);
     if (!reviewId || !responseId) {
-      return res.status(400).json({ message: "reviewId e responseId são obrigatórios" });
+      return res.status(400).json({ message: "Pedido inválido." });
     }
 
     // A review tem de pertencer a um dos estabelecimentos do utilizador (antes só se via o primeiro).
@@ -391,12 +391,12 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
       .innerJoin(establishments, eq(reviews.establishmentId, establishments.id))
       .where(and(eq(reviews.id, reviewId), eq(establishments.userId, userId)))
       .limit(1);
-    if (!owned) return res.status(404).json({ message: "Review não encontrada" });
+    if (!owned) return res.status(404).json({ message: "Avaliação não encontrada." });
     const review = owned.review;
     const establishment = { id: owned.establishmentId };
 
     if (!review.externalId) {
-      return res.status(400).json({ message: "Review sem ID externo — não pode ser despublicada via API" });
+      return res.status(400).json({ message: "Esta avaliação foi adicionada à mão: retire a resposta na própria plataforma." });
     }
 
     const [response] = await db
@@ -408,9 +408,9 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
         eq(responses.userId, userId),
       ))
       .limit(1);
-    if (!response) return res.status(404).json({ message: "Resposta não encontrada" });
+    if (!response) return res.status(404).json({ message: "Resposta não encontrada." });
     if (!response.isPublished) {
-      return res.status(409).json({ message: "Resposta não está publicada" });
+      return res.status(409).json({ message: "A resposta não está publicada." });
     }
 
     // RJ-4.7: publicada à mão — só se desfaz a marcação (a resposta na plataforma é apagada lá).
@@ -422,11 +422,11 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
     if (review.platform === "facebook") {
       const fb = await getFacebookConnection(establishment.id);
       const commentId = (response.learningMeta as any)?.facebookCommentId;
-      if (!fb || !commentId) return res.status(409).json({ message: "Não foi possível encontrar o comentário publicado no Facebook" });
+      if (!fb || !commentId) return res.status(409).json({ message: "Não foi possível encontrar a resposta publicada no Facebook." });
       try {
         await FacebookReviewsService.deleteReply(commentId, fb.pageToken);
       } catch (error: any) {
-        return res.status(502).json({ ok: false, error: "facebook_api_failed", detail: error?.message });
+        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível retirar a resposta do Facebook. Tente outra vez.", detail: error?.message });
       }
       await db.update(responses).set({ isPublished: false, publishedAt: null }).where(eq(responses.id, responseId));
       return res.json({ ok: true });
@@ -438,7 +438,7 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
     const userExternalId = await getGoogleConnectionExternalId(establishment.id);
     if (!userExternalId) {
       return res.status(409).json({
-        message: "Plataforma Google não conectada para este estabelecimento",
+        message: "O Google não está ligado a este negócio.",
       });
     }
 
@@ -451,7 +451,7 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
     } catch (error: any) {
       return res.status(502).json({
         ok: false,
-        error: "google_api_failed",
+        error: "google_api_failed", message: "Não foi possível retirar a resposta do Google. Tente outra vez.",
         detail: error?.message,
       });
     }
@@ -464,7 +464,7 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
     return res.json({ ok: true });
   } catch (error) {
     console.error("Inbox unpublish error:", error);
-    res.status(500).json({ message: "Erro ao cancelar publicação" });
+    res.status(500).json({ message: "Não foi possível retirar a resposta." });
   }
 });
 

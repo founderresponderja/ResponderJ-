@@ -65,7 +65,7 @@ export function registerBillingRoutes(app: any) {
     try {
       const user = req.user;
       if (!user) {
-        return res.status(401).json({ message: "Unauthorized" });
+        return res.status(401).json({ message: "Inicie sessão para continuar." });
       }
 
       // Plan capabilities (imported lazily to avoid circular deps at module load)
@@ -156,7 +156,7 @@ export function registerBillingRoutes(app: any) {
       });
     } catch (error: any) {
       console.error("[billing/me] error:", error?.message || error);
-      return res.status(500).json({ message: "Failed to load subscription state" });
+      return res.status(500).json({ message: "Não foi possível carregar a subscrição." });
     }
   });
 
@@ -167,7 +167,7 @@ export function registerBillingRoutes(app: any) {
       const { planId, paymentMethodId } = req.body;
 
       if (!userId) {
-        return res.status(401).json({ error: "Utilizador não autenticado" });
+        return res.status(401).json({ error: "Inicie sessão para continuar." });
       }
 
       const result = await BillingService.createSubscription(userId, planId, paymentMethodId);
@@ -184,7 +184,7 @@ export function registerBillingRoutes(app: any) {
       const userId = req.user?.id || req.user?.claims?.sub;
 
       if (!userId) {
-        return res.status(401).json({ error: "Utilizador não autenticado" });
+        return res.status(401).json({ error: "Inicie sessão para continuar." });
       }
 
       const billingInfo = await BillingService.getUserBillingInfo(userId);
@@ -364,7 +364,7 @@ export function registerBillingRoutes(app: any) {
   // Bloqueado para sandboxes e para membros de equipa (só o dono paga), ver server/auth.ts.
   app.post("/api/billing/portal", requireAuth, async (req: any, res: any) => {
     try {
-      if (!STRIPE_SECRET_KEY) return res.status(500).json({ error: "Stripe não está configurado." });
+      if (!STRIPE_SECRET_KEY) return res.status(500).json({ error: "Os pagamentos não estão disponíveis neste momento. Contacte o suporte." });
       const user = await storage.getUser(req.user?.id);
       if (!user?.stripeCustomerId) {
         return res.status(400).json({ error: "Ainda não tem subscrição. Escolha um plano primeiro." });
@@ -396,7 +396,7 @@ export function registerBillingRoutes(app: any) {
       if (!STRIPE_SECRET_KEY) {
         console.error("[stripe] checkout error: STRIPE_SECRET_KEY is not configured");
         return res.status(500).json({
-          error: "Stripe não está configurado no servidor. Contacta o suporte.",
+          error: "Os pagamentos não estão disponíveis neste momento. Contacte o suporte.",
           code: "stripe_not_configured",
         });
       }
@@ -406,7 +406,7 @@ export function registerBillingRoutes(app: any) {
       const email = String(req.user?.email || "");
       const { planId } = req.body || {};
       if (!email) {
-        return res.status(400).json({ error: "Email é obrigatório para criar checkout." });
+        return res.status(400).json({ error: "Falta o email para abrir o pagamento." });
       }
       if (!planId || !CHECKOUT_PLANS[planId]) {
         return res.status(400).json({ error: "Plano inválido para checkout." });
@@ -504,7 +504,7 @@ export function registerBillingRoutes(app: any) {
         raw: error?.raw,
       });
       res.status(500).json({
-        error: error?.message || "Não foi possível criar sessão de pagamento.",
+        error: "Não foi possível abrir o pagamento. Tente outra vez.",
         code: error?.code,
         type: error?.type,
       });

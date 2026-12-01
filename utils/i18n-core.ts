@@ -28,3 +28,8 @@ export function langFromLocales(locales: readonly string[] | undefined | null): 
   }
   return locales && locales.length ? 'en' : 'pt';
 }
+
+// Língua da interface para os pedidos à API (cabeçalho X-RJ-Lang). Atualizada pelo LangProvider.
+let currentUiLang: Language = 'pt';
+export const setUiLang = (lang: Language) => { currentUiLang = lang; };
+export const uiLang = (): Language => currentUiLang;

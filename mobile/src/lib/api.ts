@@ -1,6 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { useCallback } from 'react';
-import { t } from './i18n-core';
+import { linguaAtual, t } from './i18n-core';
 
 // O servidor é o mesmo do site. Pode ser trocado em .env (EXPO_PUBLIC_API_URL) para testes.
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://www.responderja.pt/api').replace(/\/$/, '');
@@ -25,6 +25,8 @@ export function useApi() {
         ...init,
         headers: {
           Accept: 'application/json',
+          // O servidor escreve as mensagens de erro na língua do telemóvel (server/i18n).
+          'X-RJ-Lang': linguaAtual(),
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...init.headers,

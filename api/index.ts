@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { ensureDatabaseConnection } from "../server/db.js";
 import { retryOnce, withTimeout } from "../server/utils/timeout.js";
 import { lazyGenAI, isGenAIConfigured, genAIConfig, mainModel, thinkingConfigFor } from "../server/services/genai-client.js";
+import { requestLang, translateMessage } from "../server/i18n/messages.js";
 import { preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
 
 // RJ-8.3: a app é montada de novo em cada tentativa de arranque. Antes, se o arranque falhasse
@@ -58,6 +59,10 @@ async function initApp() {
 
     const { setupAuthRoutes, registerRoutes } = await import("../server/routes.js");
     const { originCheck } = await import("../server/middleware/origin-check.js");
+
+    // Mensagens de erro na língua de quem pede (PT/EN/ES): server/i18n/localize.ts.
+    const { localizeErrors } = await import("../server/i18n/localize.js");
+    app.use(localizeErrors);
 
     // RJ-1.6: recusa pedidos que alteram dados vindos de outro site (CSRF).
     app.use(originCheck);
@@ -115,6 +120,11 @@ async function initApp() {
 
     // Exceções que chegam ao fim da cadeia (next(err)).
     app.use(async (err: any, req: any, res: any, _next: any) => {
+      // Pedido mal formado (JSON inválido ou grande demais): é erro de quem pede, não do servidor.
+      if (!res.headersSent && (err?.type === "entity.parse.failed" || err?.type === "entity.too.large")) {
+        return res.status(err.type === "entity.too.large" ? 413 : 400)
+          .json({ message: err.type === "entity.too.large" ? "O pedido é demasiado grande." : "Pedido inválido." });
+      }
       res.locals.errorRecorded = true;
       await recordAppError({
         source: "server",
@@ -124,7 +134,7 @@ async function initApp() {
         userId: Number(req.user?.id) || null,
         sample: { stack: String(err?.stack || "").slice(0, 4000) },
       });
-      if (!res.headersSent) res.status(500).json({ message: "Erro interno." });
+      if (!res.headersSent) res.status(500).json({ message: "Ocorreu um erro. Tente outra vez." });
     });
     currentApp = app;
     initialized = true;
@@ -141,11 +151,15 @@ async function initApp() {
   }
 }
 
+const SOFIA_DOWN = "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.";
+
 async function runStartupMigrations() {
   console.warn("[migrations] automatic startup migrations disabled");
 }
 
 export default async function handler(req: Request, res: Response) {
+  // Respostas dadas antes da app Express (e do tradutor localizeErrors): também na língua de quem pede.
+  const said = (text: string) => translateMessage(text, requestLang(req.headers as any));
   // RJ-8.3: verificação de saúde rápida (sem montar a app): base de dados e tempo de arranque.
   if (req.method === "GET" && req.url?.split("?")[0] === "/api/health") {
     const t = Date.now();
@@ -181,7 +195,7 @@ export default async function handler(req: Request, res: Response) {
         return res.status(429).json({ error: limitedMessage(normalizeLanguage(body?.language)) });
       }
       if (!isGenAIConfigured()) {
-        return res.status(503).json({ error: "AI provider not configured" });
+        return res.status(503).json({ error: said(SOFIA_DOWN), message: said(SOFIA_DOWN) });
       }
 
       const response = await withTimeout(ai.models.generateContent({
@@ -207,7 +221,7 @@ export default async function handler(req: Request, res: Response) {
       await import("../server/services/error-tracking.js")
         .then(({ recordAppError }) => recordAppError({ source: "server", kind: "exception", message: `Sofia: ${detail}`, path: "/api/ai/chat" }))
         .catch(() => undefined);
-      return res.status(500).json({ error: "Chat error" });
+      return res.status(500).json({ error: said(SOFIA_DOWN), message: said(SOFIA_DOWN) });
     }
   }
 
@@ -215,7 +229,7 @@ export default async function handler(req: Request, res: Response) {
     await initApp();
   } catch (error: any) {
     console.error("[cold-start] arranque falhou:", error?.message);
-    return res.status(503).json({ message: "Serviço a arrancar. Tente de novo dentro de alguns segundos." });
+    return res.status(503).json({ message: said("Serviço a arrancar. Tente de novo dentro de alguns segundos.") });
   }
   return currentApp(req, res);
 }

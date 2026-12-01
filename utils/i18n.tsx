@@ -4,12 +4,13 @@
 // Assim nenhum texto fica só em português por esquecimento de uma chave.
 import React, { createContext, useContext } from 'react';
 import type { Language } from './translations';
-import { pick } from './i18n-core';
+import { pick, setUiLang } from './i18n-core';
 export { pick, localeOf, greetingName } from './i18n-core';
 
 const LangContext = createContext<Language>('pt');
 
 export function LangProvider({ lang, children }: { lang: Language; children: React.ReactNode }) {
+  setUiLang(lang);
   return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
 }
 
