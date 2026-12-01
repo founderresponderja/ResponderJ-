@@ -1,7 +1,7 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Newspaper } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { PublicHeader, PublicFooter, type PublicTarget } from './PublicChrome';
+import { PageHero, FOOTER_PAGE_BG, type PublicTarget } from './PublicChrome';
 
 type BlogArticle = {
   slug: string;
@@ -61,11 +61,12 @@ const BLOG_ARTICLES: BlogArticle[] = [
 ];
 
 interface BlogPageProps {
+  onBack: () => void;
   onNavigate: (v: PublicTarget) => void;
 }
 
 // Blog com o mesmo cabeçalho, rodapé e cartões da página inicial. Os artigos estão só em português.
-const BlogPage: React.FC<BlogPageProps> = ({ onNavigate }) => {
+const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
   const t = useT();
   const path = typeof window !== 'undefined' ? window.location.pathname : '/blog';
   const slug = path.startsWith('/blog/') ? path.replace('/blog/', '') : null;
@@ -73,17 +74,19 @@ const BlogPage: React.FC<BlogPageProps> = ({ onNavigate }) => {
   const ptOnly = t('', 'Articles are in Portuguese.', 'Los artículos están en portugués.');
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
-      <PublicHeader onNavigate={onNavigate} backLabel={t('Voltar ao início', 'Back to home', 'Volver al inicio')} />
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero
+        onBack={article ? () => { window.location.href = '/blog'; } : onBack}
+        icon={Newspaper}
+        title="Blog"
+        subtitle={t('Guias práticos para responder às avaliações e cuidar da reputação do seu negócio.', 'Practical guides to replying to reviews and looking after your business reputation.', 'Guías prácticas para responder a las reseñas y cuidar la reputación de su negocio.') + (ptOnly ? ` ${ptOnly}` : '')}
+      />
 
       {article ? (
         <article className="py-16">
           <div className="max-w-3xl mx-auto px-4">
-            <a href="/blog" className="inline-flex items-center gap-1 mb-8 text-sm font-medium text-brand-600 hover:text-brand-700">
-              <ArrowLeft size={16} aria-hidden /> {t('Todos os artigos', 'All articles', 'Todos los artículos')}
-            </a>
             <p className="text-sm font-bold uppercase tracking-wider text-brand-600 mb-3">Blog · {t(`${article.readTime} de leitura`, `${article.readTime} read`, `${article.readTime} de lectura`)}</p>
-            <h1 className="text-4xl md:text-5xl font-bold mb-4" lang="pt-PT">{article.title}</h1>
+            <h2 className="text-4xl md:text-5xl font-bold mb-4" lang="pt-PT">{article.title}</h2>
             <p className="text-lg text-slate-600 dark:text-slate-300 mb-8" lang="pt-PT">{article.description}</p>
             <img src={article.coverImage} alt="" className="w-full h-64 md:h-80 object-cover rounded-2xl mb-10 shadow-sm" loading="lazy" decoding="async" />
             <div className="space-y-5 text-lg leading-relaxed text-slate-700 dark:text-slate-300" lang="pt-PT">
@@ -92,19 +95,12 @@ const BlogPage: React.FC<BlogPageProps> = ({ onNavigate }) => {
             <div className="mt-14 rounded-2xl bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 p-8 text-center">
               <h2 className="text-2xl font-bold mb-2">{t('Responda às avaliações com a ajuda da IA', 'Reply to reviews with help from AI', 'Responda a las reseñas con ayuda de la IA')}</h2>
               <p className="text-slate-600 dark:text-slate-300 mb-6">{t('7 dias grátis, sem cartão.', '7 days free, no card.', '7 días gratis, sin tarjeta.')}</p>
-              <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-brand-600 hover:bg-brand-700 px-8 py-3 font-bold text-white">{t('Testar Grátis', 'Try for free', 'Probar gratis')}</button>
+              <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-brand-600 hover:bg-brand-700 px-8 py-3 font-bold text-white">{t('Testar grátis', 'Try for free', 'Probar gratis')}</button>
             </div>
           </div>
         </article>
       ) : (
         <>
-          <section className="py-16 bg-slate-50 dark:bg-slate-900/50">
-            <div className="max-w-3xl mx-auto px-4 text-center">
-              <p className="text-sm font-bold uppercase tracking-wider text-brand-600 mb-3">Blog</p>
-              <h1 className="text-4xl md:text-5xl font-bold mb-4">{t('Avaliações e reputação, sem complicar', 'Reviews and reputation, made simple', 'Reseñas y reputación, sin complicaciones')}</h1>
-              <p className="text-lg text-slate-600 dark:text-slate-300">{t('Guias práticos para responder às avaliações e cuidar da reputação do seu negócio.', 'Practical guides to replying to reviews and looking after your business reputation.', 'Guías prácticas para responder a las reseñas y cuidar la reputación de su negocio.')} {ptOnly}</p>
-            </div>
-          </section>
           <section className="py-16">
             <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-3 gap-8">
               {BLOG_ARTICLES.map((item) => (
@@ -122,7 +118,6 @@ const BlogPage: React.FC<BlogPageProps> = ({ onNavigate }) => {
         </>
       )}
 
-      <PublicFooter onNavigate={onNavigate} />
     </div>
   );
 };

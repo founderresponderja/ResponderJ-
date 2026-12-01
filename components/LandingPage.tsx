@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { useT } from '../utils/i18n';
-import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Sun, Moon, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot } from 'lucide-react';
+import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Sun, Moon, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot, Megaphone, BookOpenCheck, Mail, CalendarClock } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
@@ -44,7 +44,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
       howTitle: "Como funciona",
       howDesc: "Do Google à resposta publicada em 4 passos. Nada é publicado sem a sua aprovação.",
       featuresTitle: "O que o Responder Já faz",
-      featuresDesc: "Responder às avaliações, acompanhar o que os clientes dizem e transformar os elogios em posts.",
+      featuresDesc: "Responder às avaliações e às reclamações, acompanhar o que os clientes dizem e transformar os elogios em posts.",
       benefitsTitle: "Porque vale a pena responder",
       benefitsDesc: "Responder a todas as avaliações mostra a quem pesquisa que o negócio está atento.",
       ctaTitle: "Experimente com as suas avaliações",
@@ -67,7 +67,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
       howTitle: "How it works",
       howDesc: "From Google to a published reply in 4 steps. Nothing is posted without your approval.",
       featuresTitle: "What Responder Já does",
-      featuresDesc: "Reply to reviews, follow what customers say and turn praise into posts.",
+      featuresDesc: "Reply to reviews and complaints, follow what customers say and turn praise into posts.",
       benefitsTitle: "Why replying matters",
       benefitsDesc: "Replying to every review shows people searching that the business cares.",
       ctaTitle: "Try it with your own reviews",
@@ -90,7 +90,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
       howTitle: "Cómo funciona",
       howDesc: "De Google a la respuesta publicada en 4 pasos. Nada se publica sin su aprobación.",
       featuresTitle: "Lo que hace Responder Já",
-      featuresDesc: "Responder a las reseñas, seguir lo que dicen los clientes y convertir los elogios en posts.",
+      featuresDesc: "Responder a las reseñas y reclamaciones, seguir lo que dicen los clientes y convertir los elogios en posts.",
       benefitsTitle: "Por qué vale la pena responder",
       benefitsDesc: "Responder a todas las reseñas muestra a quien busca que el negocio está atento.",
       ctaTitle: "Pruébelo con sus propias reseñas",
@@ -123,6 +123,18 @@ const LandingPage: React.FC<LandingPageProps> = ({
         badge: "Google ligado",
       },
       {
+        title: "Elogios que viram posts",
+        description: "As avaliações de 4 e 5 estrelas passam a posts com um toque. Escreva uma ideia e a IA prepara o texto para LinkedIn, X, Instagram, Facebook e TikTok, e cria a imagem.",
+        details: ["Cartão da avaliação com o logótipo do negócio", "Textos para as 5 redes num só pedido", "Imagens criadas pela IA", "Gerações mensais incluídas no plano"],
+        badge: "Redes sociais",
+      },
+      {
+        title: "Livro de Reclamações sem prazos falhados",
+        description: "As reclamações do Livro de Reclamações Eletrónico e do Portal da Queixa chegam a um só sítio, com o prazo de resposta à vista. A IA prepara o rascunho; a resposta é sua.",
+        details: ["Basta reencaminhar os emails dos avisos", "Prazo legal de 15 dias úteis contado por si", "Rascunho da resposta com IA", "Estado de cada reclamação: nova, em resposta, respondida"],
+        badge: "Livro de Reclamações",
+      },
+      {
         title: "Estatísticas",
         description: "Painel com as métricas das suas avaliações e respostas para acompanhar a reputação.",
         details: ["Métricas de avaliações e respostas", "Nota média por plataforma", "Se o Gemini recomenda o seu negócio (teste mensal)", "Histórico de respostas"],
@@ -149,6 +161,18 @@ const LandingPage: React.FC<LandingPageProps> = ({
         badge: "Google connected",
       },
       {
+        title: "Praise that becomes posts",
+        description: "4 and 5-star reviews become posts in one tap. Write an idea and the AI drafts the text for LinkedIn, X, Instagram, Facebook and TikTok, and creates the image.",
+        details: ["Review card with your business logo", "Text for all 5 networks in one go", "AI-generated images", "Monthly generations included in your plan"],
+        badge: "Social media",
+      },
+      {
+        title: "Complaints Book without missed deadlines",
+        description: "Complaints from Portugal's electronic Complaints Book (Livro de Reclamações) and Portal da Queixa arrive in one place, with the reply deadline in sight. The AI drafts the reply; the answer is yours.",
+        details: ["Just forward the notification emails", "15-working-day legal deadline counted for you", "AI-drafted reply", "Status of each complaint: new, replying, answered"],
+        badge: "Complaints Book",
+      },
+      {
         title: "Statistics",
         description: "Dashboard with your review and reply metrics to track your reputation.",
         details: ["Review and reply metrics", "Average rating by platform", "Whether Gemini recommends your business (monthly test)", "Reply history"],
@@ -173,6 +197,18 @@ const LandingPage: React.FC<LandingPageProps> = ({
         description: "Conexión directa con Google Business Profile: las reseñas llegan solas. Para Booking, TripAdvisor, Facebook y otras, pega la reseña y copia la respuesta generada.",
         details: ["Google Business Profile: sincronización automática", "TripAdvisor y Booking: la respuesta se copia y la página se abre con un clic", "Todas las reseñas en un solo lugar", "Facebook: conexión directa próximamente"],
         badge: "Google conectado",
+      },
+      {
+        title: "Elogios que se convierten en posts",
+        description: "Las reseñas de 4 y 5 estrellas se convierten en posts con un toque. Escriba una idea y la IA prepara el texto para LinkedIn, X, Instagram, Facebook y TikTok, y crea la imagen.",
+        details: ["Tarjeta de la reseña con el logotipo del negocio", "Textos para las 5 redes en una sola petición", "Imágenes creadas por la IA", "Generaciones mensuales incluidas en el plan"],
+        badge: "Redes sociales",
+      },
+      {
+        title: "Libro de Reclamaciones sin plazos incumplidos",
+        description: "Las reclamaciones del Libro de Reclamaciones Electrónico portugués y del Portal da Queixa llegan a un solo sitio, con el plazo de respuesta a la vista. La IA prepara el borrador; la respuesta es suya.",
+        details: ["Basta reenviar los emails de aviso", "Plazo legal de 15 días hábiles contado por usted", "Borrador de la respuesta con IA", "Estado de cada reclamación: nueva, en respuesta, respondida"],
+        badge: "Libro de Reclamaciones",
       },
       {
         title: "Estadísticas",
@@ -211,7 +247,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   // RJ-5.3: CRM e Calendário de Conteúdo retirados (não existem no produto; ficam como ideias futuras).
-  const featureIcons = [Bot, Share2, BarChart3, ShieldCheck];
+  const featureIcons = [Bot, Share2, Megaphone, BookOpenCheck, BarChart3, ShieldCheck];
   const stepIcons = [Share2, SettingsIcon, Zap, TrendingUp];
 
   const features = featuresByLang[lang].map((feature, index) => ({
@@ -365,7 +401,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 text-sm font-medium mb-4">
-              <Zap size={14} /> {tr('Funcionalidades de SEO', 'SEO features', 'Funciones de SEO')}
+              <Zap size={14} aria-hidden /> {tr('Funcionalidades', 'Features', 'Funciones')}
             </div>
             <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4">{copy.featuresTitle}</h2>
             <p className="text-lg text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">
@@ -404,6 +440,31 @@ const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Livro de Reclamações: obrigatório para quem tem atendimento ao público, com prazo legal de resposta. */}
+      <section id="livro-reclamacoes" className="py-20 bg-brand-800 text-white">
+        <div className="max-w-6xl mx-auto px-4 grid lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-brand-100 text-sm font-medium mb-4">
+              <BookOpenCheck size={14} aria-hidden /> {tr('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}
+            </p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">{tr('Responda às reclamações dentro do prazo', 'Answer complaints on time', 'Responda a las reclamaciones dentro del plazo')}</h2>
+            <p className="text-lg text-brand-100">{tr('O Livro de Reclamações Eletrónico e o Portal da Queixa avisam por email. O Responder Já junta esses avisos, conta os 15 dias úteis que a lei dá para responder e prepara o rascunho com a IA.', 'The electronic Complaints Book (Livro de Reclamações) and Portal da Queixa send notices by email. Responder Já gathers them, counts the 15 working days the law allows for a reply and drafts it with AI.', 'El Libro de Reclamaciones Electrónico y el Portal da Queixa avisan por email. Responder Já reúne esos avisos, cuenta los 15 días hábiles que da la ley para responder y prepara el borrador con la IA.')}</p>
+          </div>
+          <ol className="space-y-4">
+            {[
+              { icon: Mail, text: tr('Reencaminhe para o Responder Já os emails dos avisos (uma regra no Gmail, uma vez).', 'Forward the notice emails to Responder Já (one Gmail rule, once).', 'Reenvíe a Responder Já los emails de aviso (una regla en Gmail, una sola vez).') },
+              { icon: CalendarClock, text: tr('Cada reclamação aparece com o último dia para responder.', 'Each complaint shows the last day to reply.', 'Cada reclamación aparece con el último día para responder.') },
+              { icon: Bot, text: tr('A IA prepara o rascunho. Revê, responde na plataforma e marca como respondida.', 'The AI drafts the reply. You review it, answer on the platform and mark it as answered.', 'La IA prepara el borrador. Usted lo revisa, responde en la plataforma y la marca como respondida.') },
+            ].map(({ icon: Icon, text }, k) => (
+              <li key={k} className="flex gap-4 items-start bg-white/10 rounded-2xl p-5">
+                <span className="w-10 h-10 shrink-0 rounded-xl bg-white text-brand-700 flex items-center justify-center"><Icon size={20} aria-hidden /></span>
+                <span className="text-white/90">{text}</span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 

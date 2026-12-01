@@ -1,14 +1,15 @@
 import React from 'react';
-import { Sparkles, ReceiptText, Target } from 'lucide-react';
+import { Sparkles, ReceiptText, Target, Building2 } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { PublicHeader, PublicFooter, type PublicTarget } from './PublicChrome';
+import { PageHero, FOOTER_PAGE_BG, type PublicTarget } from './PublicChrome';
 
 interface AboutPageProps {
+  onBack: () => void;
   onNavigate: (v: PublicTarget) => void;
 }
 
 // «Sobre nós»: quem faz o Responder Já. Textos alinhados com ampliasolutions.pt (dezembro de 2026).
-const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
+const AboutPage: React.FC<AboutPageProps> = ({ onBack, onNavigate }) => {
   const t = useT();
   const points = [
     { icon: Sparkles, title: t('IA integrada', 'Built-in AI', 'IA integrada'), text: t('Usamos inteligência artificial para desenvolver mais depressa e para pôr IA útil dentro das apps que entregamos.', 'We use AI to build faster and to put useful AI inside the apps we deliver.', 'Usamos inteligencia artificial para desarrollar más rápido y para poner IA útil dentro de las apps que entregamos.') },
@@ -25,19 +26,18 @@ const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
-      <PublicHeader onNavigate={onNavigate} backLabel={t('Voltar ao início', 'Back to home', 'Volver al inicio')} />
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero onBack={onBack} icon={Building2} title={t('Sobre nós', 'About us', 'Sobre nosotros')} subtitle="Amplia Solutions" />
 
-      <section className="py-20 bg-slate-50 dark:bg-slate-900/50">
+      <section className="py-16">
         <div className="max-w-3xl mx-auto px-4 text-center">
-          <img src="/brand/amplia-symbol.png" alt="" width={72} height={72} className="mx-auto mb-6 w-[72px] h-[72px] rounded-2xl" />
-          <p className="text-sm font-bold uppercase tracking-wider text-brand-600 mb-3">{t('Sobre nós', 'About us', 'Sobre nosotros')}</p>
-          <h1 className="text-4xl md:text-5xl font-bold mb-6">{t('O Responder Já é feito pela Amplia Solutions', 'Responder Já is made by Amplia Solutions', 'Responder Já está hecho por Amplia Solutions')}</h1>
+          <img src="/brand/amplia-symbol.png" alt="Amplia Solutions" width={72} height={72} className="mx-auto mb-6 w-[72px] h-[72px] rounded-2xl" />
+          <h2 className="text-3xl md:text-4xl font-bold mb-6">{t('O Responder Já é feito pela Amplia Solutions', 'Responder Já is made by Amplia Solutions', 'Responder Já está hecho por Amplia Solutions')}</h2>
           <p className="text-lg text-slate-600 dark:text-slate-300">{t('Um estúdio português que cria aplicações web e móveis para pequenas empresas, com inteligência artificial integrada.', 'A Portuguese studio that builds web and mobile apps for small businesses, with built-in AI.', 'Un estudio portugués que crea aplicaciones web y móviles para pequeñas empresas, con inteligencia artificial integrada.')}</p>
         </div>
       </section>
 
-      <section className="py-20">
+      <section className="py-16">
         <div className="max-w-3xl mx-auto px-4 space-y-5 text-lg text-slate-600 dark:text-slate-300 leading-relaxed">
           <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">{t('Quem somos', 'Who we are', 'Quiénes somos')}</h2>
           <p>{t('A Amplia é um estúdio de desenvolvimento fundado por Luís Pedrosa. Trabalhamos com desenvolvimento assistido por inteligência artificial e reaproveitamos componentes já testados nos nossos próprios produtos, o que nos permite entregar mais depressa e a preço fechado.', 'Amplia is a development studio founded by Luís Pedrosa. We work with AI-assisted development and reuse components already tested in our own products, which lets us deliver faster and at a fixed price.', 'Amplia es un estudio de desarrollo fundado por Luís Pedrosa. Trabajamos con desarrollo asistido por inteligencia artificial y reutilizamos componentes ya probados en nuestros propios productos, lo que nos permite entregar más rápido y a precio cerrado.')}</p>
@@ -45,7 +45,7 @@ const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      <section className="py-20 bg-slate-50 dark:bg-slate-900/50">
+      <section className="py-16 bg-white/60 dark:bg-slate-900/50">
         <div className="max-w-6xl mx-auto px-4">
           <h2 className="text-3xl font-bold text-center mb-12">{t('O que nos torna diferentes', 'What makes us different', 'Qué nos hace diferentes')}</h2>
           <div className="grid md:grid-cols-3 gap-8">
@@ -62,7 +62,7 @@ const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      <section className="py-20">
+      <section className="py-16">
         <div className="max-w-3xl mx-auto px-4">
           <h2 className="text-3xl font-bold mb-8 text-center">{t('Produtos da Amplia', 'Amplia products', 'Productos de Amplia')}</h2>
           <ul className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
@@ -85,12 +85,11 @@ const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
           <h2 className="text-3xl md:text-4xl font-bold mb-4">{t('Experimente o Responder Já', 'Try Responder Já', 'Pruebe Responder Já')}</h2>
           <p className="text-lg text-brand-100 mb-8">{t('7 dias grátis, sem cartão.', '7 days free, no card.', '7 días gratis, sin tarjeta.')}</p>
           <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-white text-brand-700 px-8 py-4 font-bold hover:shadow-lg">
-            {t('Testar Grátis', 'Try for free', 'Probar gratis')}
+            {t('Testar grátis', 'Try for free', 'Probar gratis')}
           </button>
         </div>
       </section>
 
-      <PublicFooter onNavigate={onNavigate} />
     </div>
   );
 };

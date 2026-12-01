@@ -1,3 +1,4 @@
+import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 import React, { useState, useEffect } from 'react';
 import { 
   ArrowLeft, 
@@ -113,32 +114,11 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-      {/* Header */}
-      <header className="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
-            <button 
-              onClick={onBack}
-              className="flex items-center gap-2 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              {t('Voltar', 'Back', 'Volver')}
-            </button>
-            <div className="flex items-center gap-2">
-                <Shield className="w-5 h-5 text-brand-600 dark:text-brand-400" />
-                <span className="font-bold text-slate-800 dark:text-white">{t('Privacidade', 'Privacy', 'Privacidad')}</span>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className={FOOTER_PAGE_BG}>
+      <PageHero onBack={onBack} icon={Cookie} title={t('Gestão de cookies', 'Cookie management', 'Gestión de cookies')} subtitle={t('Escolha que cookies aceita. Pode mudar a qualquer momento.', 'Choose which cookies you accept. You can change this at any time.', 'Elija qué cookies acepta. Puede cambiarlo en cualquier momento.')} />
 
       <div className="max-w-4xl mx-auto px-4 py-12">
         <div className="text-center mb-12">
-          <div className="inline-flex items-center justify-center p-3 bg-brand-100 dark:bg-brand-900/30 rounded-2xl mb-4 text-brand-600 dark:text-brand-400">
-            <Cookie className="w-8 h-8" />
-          </div>
-          <h1 className="text-3xl md:text-4xl font-bold mb-4 text-slate-900 dark:text-white">{t('Gestão de Cookies', 'Cookie management', 'Gestión de cookies')}</h1>
           <p className="text-lg text-slate-600 dark:text-slate-400">
             {t('Controle as suas preferências de cookies e privacidade', 'Control your cookie and privacy preferences', 'Controle sus preferencias de cookies y privacidad')}
           </p>
@@ -165,7 +145,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { label: t('Essenciais', 'Essential', 'Esenciales'), active: consent.essential, color: 'bg-green-500' },
+                { label: t('Essenciais', 'Essential', 'Esenciales'), active: consent.essential, color: 'bg-brand-500' },
                 { label: t('Análise', 'Analytics', 'Análisis'), active: consent.analytics, color: 'bg-blue-500' },
                 { label: t('Funcionais', 'Functional', 'Funcionales'), active: consent.functional, color: 'bg-purple-500' },
                 { label: 'Marketing', active: consent.marketing, color: 'bg-orange-500' },
@@ -200,7 +180,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
           <div className="p-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div className="flex gap-4">
-                <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg text-green-600 dark:text-green-400 h-fit">
+                <div className="p-2 bg-brand-100 dark:bg-brand-900/30 rounded-lg text-brand-600 dark:text-brand-400 h-fit">
                   <Shield className="w-6 h-6" />
                 </div>
                 <div>
@@ -358,7 +338,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
         {notification && (
           <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl z-50 animate-fade-in flex items-center gap-3 ${
             notification.type === 'success' 
-              ? 'bg-green-700 text-white' 
+              ? 'bg-brand-700 text-white' 
               : 'bg-slate-800 text-white'
           }`}>
             {notification.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <Info className="w-5 h-5" />}

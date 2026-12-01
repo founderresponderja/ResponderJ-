@@ -35,10 +35,10 @@ export function PublicHeader({ onNavigate, backLabel }: { onNavigate: (v: Public
             </button>
           )}
           <button type="button" onClick={() => onNavigate('login')} className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600">
-            {t('Entrar na Conta', 'Sign in', 'Iniciar sesión')}
+            {t('Entrar na conta', 'Sign in', 'Iniciar sesión')}
           </button>
           <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-brand-600 hover:bg-brand-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm">
-            {t('Testar Grátis', 'Try for free', 'Probar gratis')}
+            {t('Testar grátis', 'Try for free', 'Probar gratis')}
           </button>
         </div>
       </div>
@@ -69,5 +69,30 @@ export function PublicFooter({ onNavigate }: { onNavigate: (v: PublicTarget) => 
         </nav>
       </div>
     </footer>
+  );
+}
+
+/** Fundo comum às páginas do rodapé (Termos, Privacidade, Cookies, Acessibilidade, Sobre, Blog). */
+export const FOOTER_PAGE_BG = 'min-h-screen bg-gradient-to-br from-brand-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 text-slate-900 dark:text-slate-100 font-sans animate-fade-in';
+
+/** Cabeçalho comum às páginas do rodapé: «Voltar», ícone, título e subtítulo, na cor da marca. */
+export function PageHero({ onBack, icon: Icon, title, subtitle, width = 'max-w-4xl' }: {
+  onBack: () => void; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; title: string; subtitle?: string; width?: string;
+}) {
+  const t = useT();
+  return (
+    <header className="bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-lg border-b border-brand-800 sticky top-0 z-50">
+      <div className={`${width} mx-auto px-4 py-6`}>
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={onBack} className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-brand-800 transition-colors text-sm font-medium text-white/90 hover:text-white shrink-0">
+            <ArrowLeft className="w-4 h-4" aria-hidden /> {t('Voltar', 'Back', 'Volver')}
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold flex items-center gap-2"><Icon className="w-6 h-6 shrink-0" aria-hidden /> {title}</h1>
+            {subtitle && <p className="text-brand-100 text-sm mt-1">{subtitle}</p>}
+          </div>
+        </div>
+      </div>
+    </header>
   );
 }

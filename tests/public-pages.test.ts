@@ -5,13 +5,25 @@ import { readFileSync, existsSync } from "node:fs";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("Sobre e Blog usam o cabeçalho e o rodapé comuns, sem verdes fora da marca", () => {
-  for (const f of ["components/AboutPage.tsx", "components/BlogPage.tsx"]) {
-    const s = read(f);
-    assert.match(s, /<PublicHeader /, f);
-    assert.match(s, /<PublicFooter /, f);
-    assert.doesNotMatch(s, /emerald|green-\d/, f);
+test("páginas do rodapé (Termos, Privacidade, Cookies, Acessibilidade, Sobre, Blog) com o mesmo cabeçalho e fundo", () => {
+  for (const f of ["TermsAndConditionsPage", "PrivacyPolicyPage", "CookieManagementPage", "AccessibilityStatementPage", "AboutPage", "BlogPage"]) {
+    const s = read(`components/${f}.tsx`);
+    assert.match(s, /<PageHero\b/, f);
+    assert.match(s, /className=\{FOOTER_PAGE_BG\}/, f);
+    assert.doesNotMatch(s, /emerald|green-\d|<header/, f);
+    assert.ok((s.match(/<h1\b/g) || []).length === 0, `${f}: o único h1 é o do PageHero`);
   }
+});
+
+test("página inicial: Redes sociais e Livro de Reclamações em destaque; preços com os dois", () => {
+  const l = read("components/LandingPage.tsx");
+  assert.match(l, /title: "Elogios que viram posts"/);
+  assert.match(l, /title: "Livro de Reclamações sem prazos falhados"/);
+  assert.match(l, /<section id="livro-reclamacoes"/);
+  assert.doesNotMatch(l, /Funcionalidades de SEO/);
+  const p = read("shared/plans.ts");
+  assert.equal((p.match(/"Livro de Reclamações"/g) || []).length, 4);
+  assert.match(p, /"200 gerações para redes sociais\/mês"/);
 });
 
 test("Sobre: logótipo e textos da Amplia (iguais a ampliasolutions.pt)", () => {
