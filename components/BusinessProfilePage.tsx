@@ -42,8 +42,8 @@ const BusinessProfilePage: React.FC = () => {
           id: data.id,
           businessName: data.name || "",
           businessType: data.type || "",
-          keywords: Array.isArray(data.platformIds) ? data.platformIds.join(", ") : "",
-          website: data.logoUrl || "",
+          keywords: Array.isArray(data.keywords) ? data.keywords.join(", ") : "",
+          website: data.website || "",
           responseGuidelines: data.responseGuidelines || "",
           defaultTone: data.brandTone || "professional",
         });
@@ -68,7 +68,7 @@ const BusinessProfilePage: React.FC = () => {
     setMessage(null);
 
     if (!profile.businessName.trim()) {
-        setMessage({ type: 'error', text: "O nome do negócio é obrigatório." });
+        setMessage({ type: 'error', text: t('Escreva o nome do negócio.', 'Enter the business name.', 'Escriba el nombre del negocio.') });
         setIsSaving(false);
         return;
     }
@@ -77,10 +77,10 @@ const BusinessProfilePage: React.FC = () => {
         const payload = {
           name: profile.businessName.trim(),
           type: profile.businessType || null,
-          logoUrl: profile.website || null,
+          website: profile.website.trim() || null,
           brandTone: profile.defaultTone,
           responseGuidelines: profile.responseGuidelines || null,
-          platformIds: profile.keywords
+          keywords: profile.keywords
             .split(',')
             .map((item) => item.trim())
             .filter(Boolean),
@@ -92,12 +92,13 @@ const BusinessProfilePage: React.FC = () => {
           body: JSON.stringify(payload),
         });
         if (!response.ok) {
-          throw new Error('failed_to_save_profile');
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body?.message || '');
         }
 
         setMessage({ type: 'success', text: t('Perfil guardado com sucesso!', 'Profile saved!', '¡Perfil guardado!') });
-    } catch (error) {
-        setMessage({ type: 'error', text: t('Erro ao guardar perfil. Tente novamente.', 'Error saving the profile. Please try again.', 'Error al guardar el perfil. Inténtelo de nuevo.') });
+    } catch (error: any) {
+        setMessage({ type: 'error', text: error?.message || t('Não foi possível guardar o perfil. Tente outra vez.', 'Could not save the profile. Please try again.', 'No se pudo guardar el perfil. Inténtelo de nuevo.') });
     } finally {
         setIsSaving(false);
     }

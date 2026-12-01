@@ -19,6 +19,7 @@ import {
   updateCookieConsent,
 } from "./middleware/gdpr-compliance.js";
 import { trialRateLimit } from "./middleware/trial-rate-limiting.js";
+import { businessProfileValues } from "./services/business-profile-logic.js";
 import { 
   isAdminMiddleware,
   isSuperAdminMiddleware, 
@@ -567,7 +568,7 @@ export async function registerRoutes(app: any): Promise<void> {
       const profile = await storage.getBusinessProfile(userId);
       res.json(profile);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch business profile" });
+      res.status(500).json({ message: "Não foi possível carregar o perfil do negócio." });
     }
   });
 
@@ -575,6 +576,8 @@ export async function registerRoutes(app: any): Promise<void> {
     try {
       const userId = req.user?.id;
       const establishmentId = req.body?.establishmentId ? Number(req.body.establishmentId) : undefined;
+      const checked = businessProfileValues(req.body);
+      if (checked.ok === false) return res.status(400).json({ message: checked.error });
       if (establishmentId) {
         const [existing] = await db.select().from(establishments).where(and(
           eq(establishments.id, establishmentId),
@@ -582,16 +585,17 @@ export async function registerRoutes(app: any): Promise<void> {
         )).limit(1);
         if (!existing) return res.status(404).json({ message: "Negócio não encontrado." });
         const [updated] = await db.update(establishments).set({
-          ...req.body,
+          ...checked.values,
           updatedAt: new Date(),
         }).where(eq(establishments.id, establishmentId)).returning();
         return res.json(updated);
       }
-      const profileData = { ...req.body, userId: Number(userId) };
+      if (!checked.values.name) return res.status(400).json({ message: "Escreva o nome do negócio." });
+      const profileData = { ...checked.values, name: checked.values.name, userId: Number(userId) };
       const profile = await storage.createBusinessProfile(profileData as any);
       res.json(profile);
     } catch (error) {
-      res.status(500).json({ message: "Failed to create business profile" });
+      res.status(500).json({ message: "Não foi possível guardar o perfil do negócio." });
     }
   });
 
@@ -661,6 +665,7 @@ export async function registerRoutes(app: any): Promise<void> {
         businessName: realBusinessName(businessProfile?.name),
         businessType: businessProfile?.type,
         businessDescription: businessProfile?.responseGuidelines,
+        localSeoKeywords: Array.isArray(businessProfile?.keywords) ? businessProfile!.keywords : [],
       };
 
       const aiResult = await aiResponseService.generateResponse({
@@ -929,6 +934,7 @@ export async function registerRoutes(app: any): Promise<void> {
           businessName: realBusinessName(businessProfile?.name),
           businessType: businessProfile?.type,
           businessDescription: businessProfile?.responseGuidelines,
+          localSeoKeywords: Array.isArray(businessProfile?.keywords) ? businessProfile!.keywords : [],
         },
         responseType: response.responseType || 'resposta',
       });

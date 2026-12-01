@@ -134,6 +134,8 @@ export const establishments = pgTable("establishments", {
   userId: integer("user_id").notNull(),
   name: text("name").notNull(),
   logoUrl: text("logo_url"),
+  website: text("website"),
+  keywords: jsonb("keywords").$type<string[]>(),
   type: text("type"),
   brandTone: text("brand_tone"),
   responseGuidelines: text("response_guidelines"),
