@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { useT } from '../utils/i18n';
+import { buildAuthHeaders } from '../utils/api';
 import { Activity, CreditCard, MessageSquare, Star } from 'lucide-react';
 
 interface DashboardProps {
@@ -19,21 +20,36 @@ const Dashboard: React.FC<DashboardProps> = ({ currentPlan, responsesRemaining }
     creditsRemaining: number;
   } | null>(null);
 
-  React.useEffect(() => {
-    let mounted = true;
-    const loadAnalytics = async () => {
-      try {
-        const response = await fetch('/api/analytics/dashboard');
-        if (!response.ok) return;
-        const data = await response.json();
-        if (mounted) setAnalytics(data);
-      } catch {
-        // Keep local dashboard fallback if analytics endpoint fails.
-      }
-    };
-    loadAnalytics();
-    return () => { mounted = false; };
+  // A carregar, erro ou pronto: um erro a carregar não pode parecer «sem dados».
+  const [state, setState] = React.useState<'loading' | 'error' | 'ready'>('loading');
+
+  const loadAnalytics = React.useCallback(async () => {
+    setState('loading');
+    try {
+      const response = await fetch('/api/analytics/dashboard', { headers: await buildAuthHeaders() });
+      if (!response.ok) throw new Error(String(response.status));
+      setAnalytics(await response.json());
+      setState('ready');
+    } catch {
+      setState('error');
+    }
   }, []);
+
+  React.useEffect(() => { void loadAnalytics(); }, [loadAnalytics]);
+
+  if (state === 'loading') {
+    return <p className="p-12 text-center text-slate-500" role="status">{t('A carregar as estatísticas…', 'Loading statistics…', 'Cargando las estadísticas…')}</p>;
+  }
+
+  if (state === 'error') {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 min-h-[300px]" role="alert">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Não foi possível carregar as estatísticas', 'Could not load the statistics', 'No se pudieron cargar las estadísticas')}</h2>
+        <p className="text-slate-600 dark:text-slate-300 max-w-md mb-6">{t('Os seus dados estão guardados. Tente outra vez daqui a pouco.', 'Your data is safe. Please try again in a moment.', 'Sus datos están guardados. Inténtelo de nuevo en un momento.')}</p>
+        <button type="button" onClick={() => void loadAnalytics()} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t('Tentar outra vez', 'Try again', 'Intentar de nuevo')}</button>
+      </div>
+    );
+  }
 
   if (!analytics?.totalResponsesGenerated && !analytics?.totalReviewsReceived) {
     return (

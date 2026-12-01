@@ -44,3 +44,10 @@ test("sem rotas com dados simulados (seguidores, envolvimento e métricas ao aca
     assert.throws(() => read(f), f);
   }
 });
+
+test("Estatísticas: um erro a carregar mostra erro e «Tentar outra vez», não «Sem dados»", () => {
+  const d = read("components/Dashboard.tsx");
+  assert.match(d, /if \(!response\.ok\) throw/);
+  assert.match(d, /state === 'error'[\s\S]{0,1500}Tentar outra vez/);
+  assert.ok(d.indexOf("state === 'error'") < d.indexOf("Sem dados para mostrar"));
+});
