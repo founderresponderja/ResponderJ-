@@ -92,3 +92,22 @@ test("a língua fica guardada com o token; a app envia-a ao ligar e ao abrir", a
   assert.match(readFileSync(new URL("../mobile/src/app/(app)/_layout.tsx", import.meta.url), "utf8"), /atualizarLinguaNotificacoes\(api\)/);
   assert.match(readFileSync(new URL("../server/routes/push.ts", import.meta.url), "utf8"), /pushLang\(req\.body\?\.lang\)/);
 });
+
+test("app: retirar o token espera pelo registo feito ao abrir (o POST não chega depois do DELETE)", async () => {
+  const { criarFila } = await import("../mobile/src/lib/push-fila.ts");
+  const emFila = criarFila();
+  const servidor: string[] = [];
+  let guardado: string | null = "ExponentPushToken[a]";
+  const pedido = (metodo: string, ms: number) => new Promise<void>((r) => setTimeout(() => { servidor.push(metodo); r(); }, ms));
+  // Ao abrir: lê o token e envia um POST lento. Logo a seguir a pessoa desliga (DELETE rápido).
+  const abrir = emFila(async () => { if (guardado) await pedido("POST", 30); });
+  const desligar = emFila(async () => { if (guardado) { await pedido("DELETE", 1); guardado = null; } });
+  await Promise.all([abrir, desligar]);
+  assert.deepEqual(servidor, ["POST", "DELETE"]);
+  // Um erro numa operação não bloqueia as seguintes.
+  await emFila(async () => { throw new Error("rede"); }).catch(() => undefined);
+  assert.equal(await emFila(async () => "ok"), "ok");
+  const app = readFileSync(new URL("../mobile/src/lib/push.ts", import.meta.url), "utf8");
+  assert.equal((app.match(/return emFila\(async/g) || []).length, 2, "atualizar e desligar passam pela fila");
+  assert.match(app, /await emFila\(async \(\) => \{\n\s+await registar/);
+});

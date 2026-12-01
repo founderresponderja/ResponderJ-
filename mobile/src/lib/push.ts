@@ -7,8 +7,11 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { linguaAtual, t } from './i18n-core';
+import { criarFila } from './push-fila';
 
 const CHAVE = 'rj.push.token';
+// Registar, atualizar e retirar o token correm por ordem (ver push-fila.ts).
+const emFila = criarFila();
 
 type Api = <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 
@@ -32,8 +35,10 @@ export async function ligarNotificacoes(api: Api): Promise<string | null> {
   if (status !== 'granted') return t('Sem autorização para notificações. Pode ligá-las nas definições do telemóvel.', 'Notifications are not allowed. You can turn them on in the phone settings.', 'Sin permiso para notificaciones. Puede activarlas en los ajustes del móvil.');
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
   const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-  await registar(api, token);
-  await SecureStore.setItemAsync(CHAVE, token);
+  await emFila(async () => {
+    await registar(api, token);
+    await SecureStore.setItemAsync(CHAVE, token);
+  });
   return null;
 }
 
@@ -41,15 +46,20 @@ const registar = (api: Api, token: string) =>
   api('/push/token', { method: 'POST', body: JSON.stringify({ token, platform: Platform.OS, lang: linguaAtual() }) });
 
 /** Ao abrir a app: volta a enviar o token com a língua atual (a pessoa pode ter mudado a língua do telemóvel). */
-export async function atualizarLinguaNotificacoes(api: Api): Promise<void> {
-  const token = await tokenGuardado();
-  if (token) await registar(api, token).catch(() => undefined);
+export function atualizarLinguaNotificacoes(api: Api): Promise<void> {
+  return emFila(async () => {
+    // Lido dentro da fila: se a pessoa desligou as notificações entretanto, já não há token.
+    const token = await tokenGuardado();
+    if (token) await registar(api, token).catch(() => undefined);
+  });
 }
 
-export async function desligarNotificacoes(api: Api): Promise<void> {
-  const token = await tokenGuardado();
-  if (token) {
-    await api('/push/token', { method: 'DELETE', body: JSON.stringify({ token }) }).catch(() => undefined);
-    await SecureStore.deleteItemAsync(CHAVE);
-  }
+export function desligarNotificacoes(api: Api): Promise<void> {
+  return emFila(async () => {
+    const token = await tokenGuardado();
+    if (token) {
+      await api('/push/token', { method: 'DELETE', body: JSON.stringify({ token }) }).catch(() => undefined);
+      await SecureStore.deleteItemAsync(CHAVE);
+    }
+  });
 }
