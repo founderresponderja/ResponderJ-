@@ -4,6 +4,7 @@ import { X, Send, Minus, Loader2, CheckCircle2, ArrowRight, Bell } from 'lucide-
 import { AiMark as Sparkles } from './Logo';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
+import { Avatar, AvatarImage, AvatarFallback } from './ui/Avatar';
 import type { Language } from '../utils/translations';
 
 // RJ-5.7: com sessão, a Sofia sabe quem é a pessoa, consulta dados com as permissões dela e propõe
@@ -255,6 +256,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
     }
   };
 
+  const avatarUrl = "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
 
   if (!isOpen) {
     const top = visibleNudges[0];
@@ -275,7 +277,10 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
         aria-label={visibleNudges.length > 0 ? `${i18n.ariaOpen} (${visibleNudges.length})` : i18n.ariaOpen}
       >
         <div className="relative" aria-hidden>
-          <span aria-hidden className="w-8 h-8 rounded-full border-2 border-white/30 bg-white/15 flex items-center justify-center"><Sparkles className="w-1/2 h-1/2 text-white" /></span>
+          <Avatar className="w-8 h-8 border-2 border-white/20">
+            <AvatarImage src={avatarUrl} alt="" />
+            <AvatarFallback />
+          </Avatar>
           <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-brand-600 rounded-full"></span>
         </div>
         <span className="font-medium pr-1 hidden sm:inline">{i18n.aiHelp}</span>
@@ -299,7 +304,10 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsMinimized(false); } }}
         >
           <div className="flex items-center gap-2 text-white">
-            <span aria-hidden className="w-6 h-6 rounded-full border-2 border-white/30 bg-white/15 flex items-center justify-center"><Sparkles className="w-1/2 h-1/2 text-white" /></span>
+            <Avatar className="w-6 h-6 border border-white/30">
+              <AvatarImage src={avatarUrl} />
+              <AvatarFallback>S</AvatarFallback>
+            </Avatar>
             <span className="font-medium text-sm">{i18n.title}</span>
           </div>
           <div className="flex gap-2 text-white/80">
@@ -318,7 +326,10 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       <div className="flex items-center justify-between p-4 bg-gradient-to-r from-brand-600 to-purple-600 text-white shrink-0">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <span aria-hidden className="w-10 h-10 rounded-full border-2 border-white/30 bg-white/15 flex items-center justify-center"><Sparkles className="w-1/2 h-1/2 text-white" /></span>
+            <Avatar className="w-10 h-10 border-2 border-white/20 shadow-sm">
+              <AvatarImage src={avatarUrl} />
+              <AvatarFallback className="text-brand-700 bg-white">S</AvatarFallback>
+            </Avatar>
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-brand-600 rounded-full animate-pulse"></span>
           </div>
           <div>

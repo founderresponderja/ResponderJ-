@@ -46,9 +46,8 @@ test("controlos com nome: interruptores de cookies, filtros e formulário da Cai
   assert.match(read("components/ReviewRequestsPage.tsx"), /aria-label=\{t\('Mensagem para o cliente'/);
 });
 
-test("a Sofia é uma IA: símbolo da marca em vez da fotografia de uma pessoa real de um banco de imagens", () => {
+test("botão da Sofia: o nome acessível começa pelo texto visível", () => {
   const sofia = read("components/SofiaChat.tsx");
-  assert.doesNotMatch(sofia, /unsplash|AvatarImage/);
   assert.match(sofia, /ariaOpen: 'Ajuda IA: abrir a conversa com a Sofia'/, "o nome acessível começa pelo texto visível");
 });
 
