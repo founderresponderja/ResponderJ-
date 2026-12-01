@@ -1,0 +1,35 @@
+// Sinais de «vibe coding» eliminados a 1/12/2026: não voltam.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+// Área de cliente e site; o backoffice é só para operadores da Amplia.
+const CUSTOMER = readdirSync(new URL("../components", import.meta.url))
+  .filter((f) => f.endsWith(".tsx") && !f.startsWith("Backoffice"))
+  .map((f) => `components/${f}`)
+  .concat(["App.tsx", "utils/translations.ts"]);
+
+test("sem console.log no site", () => {
+  for (const f of CUSTOMER) assert.doesNotMatch(read(f), /console\.log\(/, f);
+});
+
+test("o cliente é tratado por você (sem «tu») em português e por usted em espanhol", () => {
+  const tu = /\b(Faz upgrade|Podes|Tens \$\{|Escolhe uma|Seleciona uma|teu plano|tuas avaliações|teus clientes|Verifica siempre)\b/;
+  for (const f of CUSTOMER) assert.doesNotMatch(read(f), tu, f);
+});
+
+test("sem slogans vazios nem promessas sem prova", () => {
+  const all = CUSTOMER.map(read).join("\n") + read("index.html");
+  for (const bad of [/Centro de comando/i, /command cent(er|re)/i, /Ecossistema Digital|Digital Ecosystem/, /Enterprise/, /nível bancário|Enterprise-grade/, /Líder em hospitalidade/, /Aumenta reservas diretas/, /\bOops\b/, /resposta perfeita/]) {
+    assert.doesNotMatch(all, bad, String(bad));
+  }
+});
+
+test("plataformas sem ligação direta não prometem «Em breve»", () => {
+  assert.doesNotMatch(read("components/PlatformList.tsx"), /'Em breve', 'Coming soon'/);
+});
+
+test("a dica da Sofia diz que é um assistente de IA, nas 3 línguas", () => {
+  assert.match(read("components/AssistantTip.tsx"), /t\('Assistente de IA', 'AI assistant', 'Asistente de IA'\)/);
+});

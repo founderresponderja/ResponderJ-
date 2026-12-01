@@ -67,7 +67,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Painel', 'Dashboard', 'Panel')}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{t('Métricas reais das tuas avaliações e respostas.', 'Real metrics of your reviews and replies.', 'Métricas reales de tus reseñas y respuestas.')}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('Números das suas avaliações e respostas.', 'Figures for your reviews and replies.', 'Cifras de sus reseñas y respuestas.')}</p>
         </div>
       </div>
 
