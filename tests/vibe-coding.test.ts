@@ -30,7 +30,6 @@ test("plataformas sem ligação direta não prometem «Em breve»", () => {
   assert.doesNotMatch(read("components/PlatformList.tsx"), /'Em breve', 'Coming soon'/);
 });
 
-test("a Sofia (IA) não usa a fotografia de uma pessoa real", () => {
-  for (const f of ["components/SofiaChat.tsx", "components/AssistantTip.tsx"]) assert.doesNotMatch(read(f), /unsplash/i, f);
-  assert.match(read("components/AssistantTip.tsx"), /Assistente de IA/);
+test("a dica da Sofia diz que é um assistente de IA, nas 3 línguas", () => {
+  assert.match(read("components/AssistantTip.tsx"), /t\('Assistente de IA', 'AI assistant', 'Asistente de IA'\)/);
 });

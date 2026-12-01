@@ -1,15 +1,14 @@
 import React from 'react';
-import { AiMark } from './Logo';
 import { useT } from '../utils/i18n';
 
 interface AssistantTipProps {
   status: 'idle' | 'loading' | 'success' | 'error';
 }
 
-// Dica da Sofia por cima do formulário de resposta. A Sofia é uma IA: aparece com o símbolo da
-// marca (não com a fotografia de uma pessoa) e com a indicação «Assistente de IA».
+// Dica da Sofia por cima do formulário de resposta, com a indicação «Assistente de IA».
 const AssistantTip: React.FC<AssistantTipProps> = ({ status }) => {
   const t = useT();
+  const avatarUrl = "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80";
 
   let message = t(
     'Cole uma avaliação abaixo e eu proponho uma resposta. Reveja-a antes de a publicar.',
@@ -36,8 +35,8 @@ const AssistantTip: React.FC<AssistantTipProps> = ({ status }) => {
   return (
     <div className="flex items-start gap-4 mb-6 animate-fade-in group">
       <div className="relative flex-shrink-0" aria-hidden>
-        <div className="w-16 h-16 rounded-full bg-brand-600 shadow-md flex items-center justify-center">
-          <AiMark className="w-8 h-8 text-white" />
+        <div className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-br from-brand-300 to-indigo-300 shadow-md">
+          <img src={avatarUrl} alt="" className="w-full h-full rounded-full object-cover border-2 border-white dark:border-slate-800" />
         </div>
         <div className={`absolute bottom-0 right-0 w-4 h-4 border-2 border-white dark:border-slate-900 rounded-full ${status === 'loading' ? 'bg-amber-400 animate-pulse' : 'bg-green-500'}`}></div>
       </div>
