@@ -73,3 +73,9 @@ test("Sofia diz que é uma IA logo na primeira mensagem (art. 50.º, n.º 1)", (
 test("exportação dos posts marca o que foi gerado por IA", () => {
   assert.match(read("shared/social-export.ts"), /"Gerado por IA"/);
 });
+
+test("servidor na União Europeia (Dublin), perto da base de dados em Londres", () => {
+  const cfg = JSON.parse(read("vercel.json"));
+  assert.deepEqual(cfg.regions, ["dub1"]);
+  assert.match(read("components/PrivacyPolicyPage.tsx"), /O servidor corre em Dublin \(Irlanda\)/);
+});

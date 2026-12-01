@@ -105,7 +105,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             <p>Recorremos a estes prestadores, com contratos que incluem cláusulas de proteção de dados:</p>
             <ul>
               <li><strong>Google Cloud (Google Ireland Limited):</strong> inteligência artificial (Gemini), na União Europeia; a criação de imagens usa a região global da Google.</li>
-              <li><strong>Vercel Inc.:</strong> alojamento do site e do servidor (Estados Unidos, com rede de distribuição global).</li>
+              <li><strong>Vercel Inc.:</strong> alojamento do site e do servidor. O servidor corre em Dublin (Irlanda); as páginas públicas passam pela rede de distribuição global da Vercel. Empresa sediada nos Estados Unidos.</li>
               <li><strong>Neon:</strong> base de dados (centro de dados em Londres, Reino Unido).</li>
               <li><strong>Clerk Inc.:</strong> autenticação e gestão de sessões (Estados Unidos).</li>
               <li><strong>Stripe Payments Europe Ltd.:</strong> pagamentos e faturação (Irlanda).</li>
