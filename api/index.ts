@@ -59,6 +59,10 @@ async function initApp() {
     const { setupAuthRoutes, registerRoutes } = await import("../server/routes.js");
     const { originCheck } = await import("../server/middleware/origin-check.js");
 
+    // Mensagens de erro na língua de quem pede (PT/EN/ES): server/i18n/localize.ts.
+    const { localizeErrors } = await import("../server/i18n/localize.js");
+    app.use(localizeErrors);
+
     // RJ-1.6: recusa pedidos que alteram dados vindos de outro site (CSRF).
     app.use(originCheck);
 
@@ -124,7 +128,7 @@ async function initApp() {
         userId: Number(req.user?.id) || null,
         sample: { stack: String(err?.stack || "").slice(0, 4000) },
       });
-      if (!res.headersSent) res.status(500).json({ message: "Erro interno." });
+      if (!res.headersSent) res.status(500).json({ message: "Ocorreu um erro. Tente outra vez." });
     });
     currentApp = app;
     initialized = true;

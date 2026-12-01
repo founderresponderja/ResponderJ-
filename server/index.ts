@@ -2,6 +2,7 @@ import express, { type Request, type Response, type NextFunction, type RequestHa
 import compression from "compression"; // Added for performance
 import { createServer } from "http";
 import { registerRoutes, setupAuthRoutes } from "./routes.js";
+import { localizeErrors } from "./i18n/localize.js";
 import { setupVite, serveStatic, log } from "./vite.js";
 
 import { securityHeaders } from "./middleware/security.js";
@@ -35,7 +36,7 @@ const app = express();
   
   res.header('Access-Control-Allow-Credentials', 'true');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-RJ-Lang');
   
   if (req.method === 'OPTIONS') return res.sendStatus(200);
   next();
@@ -82,6 +83,7 @@ const app = express();
   wsNotificationService.initialize(server);
 
   try {
+    app.use(localizeErrors);
     await setupAuthRoutes(app);
     await registerRoutes(app);
   } catch (error) {

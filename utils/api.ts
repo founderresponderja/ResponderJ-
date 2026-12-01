@@ -1,3 +1,5 @@
+import { uiLang } from './i18n-core';
+
 /**
  * Builds standard auth headers for app API calls.
  * - Always sets Content-Type: application/json.
@@ -10,6 +12,8 @@ export async function buildAuthHeaders(
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    // Língua escolhida no site: o servidor escreve as mensagens de erro nela (server/i18n).
+    'X-RJ-Lang': uiLang(),
   };
   if (options.getToken) {
     const clerkToken = await options.getToken();

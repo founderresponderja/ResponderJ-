@@ -24,14 +24,14 @@ router.post("/generate-responses", requireAuth, async (req: any, res) => {
     const { reviewText, platform, tone, language, customerName, visitDate, product, location, extraInstructions } = req.body;
     const userId = resolveUserId(req);
 
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
-    if (!reviewText?.trim()) return res.status(400).json({ message: "Review text required" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
+    if (!reviewText?.trim()) return res.status(400).json({ message: "Falta o texto da avaliação." });
 
     // 1. Check Credits (pre-check, but atomic deduction handles the real check)
     const user = await storage.getUserById(userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ message: "Conta não encontrada." });
     // RJ-2.2: igual a /api/generate-response — só gera com saldo; o débito é feito ao aceitar.
-    if (Number(user.credits ?? 0) < 1) return res.status(400).json({ message: "Créditos insuficientes" });
+    if (Number(user.credits ?? 0) < 1) return res.status(400).json({ message: "Não tem créditos suficientes." });
 
     // 2. Get Context
     const [establishment] = await db
@@ -67,7 +67,7 @@ router.post("/generate-responses", requireAuth, async (req: any, res) => {
     });
 
     if (!variations || variations.length === 0) {
-      return res.status(500).json({ message: "Failed to generate responses." });
+      return res.status(500).json({ message: "Não foi possível gerar as respostas. Tente outra vez." });
     }
 
     // 4. Save Review
@@ -137,7 +137,7 @@ router.post("/generate-responses", requireAuth, async (req: any, res) => {
 
   } catch (error) {
     console.error("AI Generation Error:", error);
-    res.status(500).json({ message: "Internal server error" });
+    res.status(500).json({ message: "Ocorreu um erro. Tente outra vez." });
   }
 });
 
@@ -145,7 +145,7 @@ router.post("/generate-responses", requireAuth, async (req: any, res) => {
 router.get("/history", requireAuth, async (req: any, res) => {
     try {
         const userId = resolveUserId(req);
-        if (!userId) return res.status(401).json({ message: "Unauthorized" });
+        if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
         const limit = 20;
         
         const data = await db.select().from(responses)
@@ -155,14 +155,14 @@ router.get("/history", requireAuth, async (req: any, res) => {
             
         res.json({ responses: data });
     } catch (e) {
-        res.status(500).json({message: "Error fetching history"});
+        res.status(500).json({message: "Não foi possível carregar o histórico."});
     }
 });
 
 router.get("/pending", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
 
     // Gate on having at least one real platform connection. We key platform connections
     // by the Clerk external id (from the verified token) so that pending responses
@@ -216,22 +216,22 @@ router.get("/pending", requireAuth, async (req: any, res) => {
     res.json({ items: pendingRows });
   } catch (error) {
     console.error("Pending responses fetch error:", error);
-    res.status(500).json({ message: "Erro ao obter respostas pendentes" });
+    res.status(500).json({ message: "Não foi possível carregar as respostas pendentes." });
   }
 });
 
 router.patch("/responses/:id/edit", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
     const responseId = Number(req.params.id);
     const editedText = String(req.body?.responseText || "").trim();
-    if (!editedText) return res.status(400).json({ message: "responseText é obrigatório" });
+    if (!editedText) return res.status(400).json({ message: "Falta o texto da resposta." });
 
     const [existing] = await db.select().from(responses)
       .where(and(eq(responses.id, responseId), eq(responses.userId, userId)))
       .limit(1);
-    if (!existing) return res.status(404).json({ message: "Resposta não encontrada" });
+    if (!existing) return res.status(404).json({ message: "Resposta não encontrada." });
 
     const [parentReview] = await db.select().from(reviews)
       .where(eq(reviews.id, existing.reviewId as number))
@@ -259,19 +259,19 @@ router.patch("/responses/:id/edit", requireAuth, async (req: any, res) => {
     res.json({ success: true, response: updated });
   } catch (error) {
     console.error("Edit response error:", error);
-    res.status(500).json({ message: "Erro ao editar resposta" });
+    res.status(500).json({ message: "Não foi possível guardar a resposta." });
   }
 });
 
 router.post("/responses/:id/approve", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
     const responseId = Number(req.params.id);
     const [existing] = await db.select().from(responses)
       .where(and(eq(responses.id, responseId), eq(responses.userId, userId)))
       .limit(1);
-    if (!existing) return res.status(404).json({ message: "Resposta não encontrada" });
+    if (!existing) return res.status(404).json({ message: "Resposta não encontrada." });
 
     // RJ-6.3: aprovar é aceitar, e aceitar custa um crédito (antes aprovava e deixava publicar
     // sem cobrar). Se já foi cobrada, só marca como escolhida.
@@ -292,32 +292,32 @@ router.post("/responses/:id/approve", requireAuth, async (req: any, res) => {
     });
     if (!result.ok) {
       if (result.reason === "insufficient_credits") {
-        return res.status(400).json({ message: "Créditos insuficientes", creditsRemaining: result.creditsRemaining });
+        return res.status(400).json({ message: "Não tem créditos suficientes.", creditsRemaining: result.creditsRemaining });
       }
       return res.status(409).json({ message: "Esta resposta já não pode ser aprovada." });
     }
     res.json({ success: true, response: result.response, creditsRemaining: result.creditsRemaining });
   } catch (error) {
     console.error("Approve response error:", error);
-    res.status(500).json({ message: "Erro ao aprovar resposta" });
+    res.status(500).json({ message: "Não foi possível aprovar a resposta." });
   }
 });
 
 router.post("/responses/:id/publish", requireAuth, async (req: any, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) return res.status(401).json({ message: "Inicie sessão para continuar." });
     const responseId = Number(req.params.id);
     const [existing] = await db.select().from(responses)
       .where(and(eq(responses.id, responseId), eq(responses.userId, userId)))
       .limit(1);
-    if (!existing) return res.status(404).json({ message: "Resposta não encontrada" });
-    if (!existing.isSelected) return res.status(400).json({ message: "Aprova primeiro a resposta antes de publicar" });
+    if (!existing) return res.status(404).json({ message: "Resposta não encontrada." });
+    if (!existing.isSelected) return res.status(400).json({ message: "Aprove a resposta antes de a publicar." });
 
     const [parentReview] = await db.select().from(reviews)
       .where(eq(reviews.id, existing.reviewId as number))
       .limit(1);
-    if (!parentReview) return res.status(404).json({ message: "Review não encontrada para publicação" });
+    if (!parentReview) return res.status(404).json({ message: "Avaliação não encontrada." });
 
     let publishMeta: Record<string, any> = { mode: "internal" };
     if (parentReview.platform === "google" && parentReview.externalId) {
@@ -331,7 +331,7 @@ router.post("/responses/:id/publish", requireAuth, async (req: any, res) => {
         publishMeta = { mode: "google_api", publishedExternally: true };
       } catch (error: any) {
         return res.status(502).json({
-          message: "Falha ao publicar no Google. Verifica ligação OAuth e permissões.",
+          message: "Não foi possível publicar no Google. Volte a ligar o Google em Plataformas e tente outra vez.",
           detail: error?.message || "google_publish_failed",
         });
       }
@@ -349,7 +349,7 @@ router.post("/responses/:id/publish", requireAuth, async (req: any, res) => {
     res.json({ success: true, response: updated });
   } catch (error) {
     console.error("Publish response error:", error);
-    res.status(500).json({ message: "Erro ao publicar resposta" });
+    res.status(500).json({ message: "Não foi possível publicar a resposta." });
   }
 });
 

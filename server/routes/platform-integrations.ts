@@ -182,9 +182,9 @@ async function upsertConnection(input: {
 
 router.get("/status", requireAuth, async (req, res) => {
   const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Autenticação necessária." });
+  if (!userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
   const establishmentId = await resolveEstablishmentId(req, userId);
-  if (establishmentId === null) return res.status(403).json({ error: "Estabelecimento inválido." });
+  if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
 
   await db.update(socialPlatformConnections).set({
     status: "disconnected",
@@ -238,9 +238,9 @@ router.post("/connect/:platform", requireAuth, async (req, res) => {
   const platform = String(req.params.platform || "").toLowerCase();
   const clerkUserId = resolveExternalUserId(req);
   const userId = resolveUserId(req);
-  if (!clerkUserId || !userId) return res.status(401).json({ error: "Autenticação necessária." });
+  if (!clerkUserId || !userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
   const establishmentId = await resolveEstablishmentId(req, userId);
-  if (establishmentId === null) return res.status(403).json({ error: "Estabelecimento inválido." });
+  if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
   const planId = resolveUserPlanId(req);
 
   const [alreadyConnected] = await db.select().from(socialPlatformConnections).where(and(
@@ -254,7 +254,7 @@ router.post("/connect/:platform", requireAuth, async (req, res) => {
     const planLimit = getPlanLimit(planId);
     if (currentCount >= planLimit) {
       return res.status(402).json({
-        error: "Platform limit reached for current plan.",
+        error: "Chegou ao limite de plataformas do seu plano.",
         code: "PLAN_PLATFORM_LIMIT_REACHED",
         planId,
         currentCount,
@@ -269,7 +269,7 @@ router.post("/connect/:platform", requireAuth, async (req, res) => {
   const facebookOk = platform === "facebook" && facebookAvailableFor(actorEmail(req), process.env);
   if (platform !== "google" && !facebookOk) {
     return res.status(400).json({
-      error: "A ligação direta a esta plataforma ainda não está disponível. Pode adicionar as reviews à mão na Caixa de entrada.",
+      error: "A ligação direta a esta plataforma ainda não está disponível. Pode adicionar as avaliações à mão na Caixa de entrada.",
       code: "PLATFORM_NOT_AVAILABLE",
     });
   }
@@ -399,9 +399,9 @@ router.get("/callback/:platform", async (req, res) => {
 // RJ-4.7: escolher a página do Facebook quando a pessoa gere mais do que uma.
 router.post("/facebook/select-page", requireAuth, async (req, res) => {
   const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Autenticação necessária." });
+  if (!userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
   const establishmentId = await resolveEstablishmentId(req, userId);
-  if (establishmentId === null) return res.status(403).json({ error: "Estabelecimento inválido." });
+  if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
   const pageId = String(req.body?.pageId || "");
   if (!pageId) return res.status(400).json({ error: "Página em falta." });
 
@@ -462,9 +462,9 @@ router.get("/facebook/data-deletion", async (req, res) => {
 
 router.get("/sync/google", requireAuth, async (req, res) => {
   const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Autenticação necessária." });
+  if (!userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
   const establishmentId = await resolveEstablishmentId(req, userId);
-  if (establishmentId === null) return res.status(403).json({ error: "Estabelecimento inválido." });
+  if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
 
   const rows = await db.select().from(socialPlatformConnections).where(and(
     eq(socialPlatformConnections.userId, userId),
@@ -484,9 +484,9 @@ router.get("/sync/google", requireAuth, async (req, res) => {
 router.post("/disconnect/:platform", requireAuth, async (req, res) => {
   const platform = String(req.params.platform || "").toLowerCase();
   const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Autenticação necessária." });
+  if (!userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
   const establishmentId = await resolveEstablishmentId(req, userId);
-  if (establishmentId === null) return res.status(403).json({ error: "Estabelecimento inválido." });
+  if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
 
   // Disconnect every active row for this platform (there may be legacy duplicates).
   await db.update(socialPlatformConnections).set({

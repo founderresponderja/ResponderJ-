@@ -1,0 +1,150 @@
+/**
+ * Mensagens de erro do servidor em PT, EN e ES.
+ *
+ * O servidor escreve as mensagens em português (o texto é a chave). O middleware
+ * `localizeErrors` (server/i18n/localize.ts) traduz o campo `message` (e `error`, quando é
+ * uma frase) das respostas de erro para a língua de quem pediu:
+ *   1. cabeçalho `X-RJ-Lang` (o site e a app enviam a língua escolhida), senão
+ *   2. `Accept-Language` do browser ou do telemóvel, senão
+ *   3. português.
+ * Uma mensagem que não esteja aqui segue em português (tests/server-messages-i18n.test.ts
+ * garante que as das áreas de pagamentos, plataformas e IA estão todas).
+ */
+
+export type MsgLang = "pt" | "en" | "es";
+
+/** PT (chave) -> [EN, ES]. */
+export const MESSAGES: Record<string, [string, string]> = {
+  // Sessão e pedidos
+  "Inicie sessão para continuar.": ["Sign in to continue.", "Inicie sesión para continuar."],
+  "Sessão expirada ou inválida.": ["Your session has expired. Please sign in again.", "Su sesión ha caducado. Vuelva a iniciar sesión."],
+  "Pedido de origem não autorizada": ["Request from an unauthorised site.", "Solicitud desde un sitio no autorizado."],
+  "Pedido inválido.": ["Invalid request.", "Solicitud no válida."],
+  "Conta não encontrada.": ["Account not found.", "Cuenta no encontrada."],
+  "Negócio não encontrado.": ["Business not found.", "Negocio no encontrado."],
+  "Crie primeiro o perfil do negócio.": ["Create the business profile first.", "Cree primero el perfil del negocio."],
+  "Ocorreu um erro. Tente outra vez.": ["Something went wrong. Please try again.", "Se ha producido un error. Inténtelo de nuevo."],
+  "Demasiados pedidos seguidos. Aguarde um minuto.": ["Too many requests in a row. Please wait a minute.", "Demasiadas solicitudes seguidas. Espere un minuto."],
+  "Token inválido.": ["Invalid token.", "Token no válido."],
+
+  // Pagamentos
+  "Os pagamentos não estão disponíveis neste momento. Contacte o suporte.": ["Payments are not available right now. Please contact support.", "Los pagos no están disponibles en este momento. Contacte con el soporte."],
+  "Ainda não tem subscrição. Escolha um plano primeiro.": ["You don't have a subscription yet. Choose a plan first.", "Aún no tiene suscripción. Elija un plan primero."],
+  "Não foi possível abrir a gestão da subscrição.": ["Could not open subscription management.", "No se pudo abrir la gestión de la suscripción."],
+  "Falta o email para abrir o pagamento.": ["An email is needed to open the payment.", "Falta el email para abrir el pago."],
+  "Plano inválido para checkout.": ["This plan can't be bought.", "Este plan no se puede contratar."],
+  "O plano anual ainda não está disponível.": ["The yearly plan is not available yet.", "El plan anual aún no está disponible."],
+  "Não foi possível abrir o pagamento. Tente outra vez.": ["Could not open the payment. Please try again.", "No se pudo abrir el pago. Inténtelo de nuevo."],
+  "Não foi possível carregar a subscrição.": ["Could not load the subscription.", "No se pudo cargar la suscripción."],
+  "Não tem créditos suficientes.": ["You don't have enough credits.", "No tiene créditos suficientes."],
+
+  // Plataformas
+  "Plataforma inválida.": ["Invalid platform.", "Plataforma no válida."],
+  "Plataforma não suportada.": ["Platform not supported.", "Plataforma no compatible."],
+  "Chegou ao limite de plataformas do seu plano.": ["You've reached your plan's platform limit.", "Ha alcanzado el límite de plataformas de su plan."],
+  "A ligação direta a esta plataforma ainda não está disponível. Pode adicionar as avaliações à mão na Caixa de entrada.": ["Direct connection to this platform isn't available yet. You can add the reviews by hand in the Inbox.", "La conexión directa con esta plataforma aún no está disponible. Puede añadir las reseñas a mano en la Bandeja."],
+  "Página em falta.": ["Page missing.", "Falta la página."],
+  "Não há nenhuma ligação do Facebook à espera de página.": ["There is no Facebook connection waiting for a page.", "No hay ninguna conexión de Facebook esperando una página."],
+  "Essa página já não está disponível nesta conta do Facebook.": ["That page is no longer available in this Facebook account.", "Esa página ya no está disponible en esta cuenta de Facebook."],
+  "Não foi possível ligar a página. Volte a ligar o Facebook.": ["Could not connect the page. Please connect Facebook again.", "No se pudo conectar la página. Vuelva a conectar Facebook."],
+  "Nenhuma ligação Google ativa encontrada.": ["No active Google connection found.", "No se encontró ninguna conexión de Google activa."],
+  "O Facebook não está ligado a este negócio.": ["Facebook is not connected to this business.", "Facebook no está conectado a este negocio."],
+  "O Google não está ligado a este negócio.": ["Google is not connected to this business.", "Google no está conectado a este negocio."],
+
+  // Avaliações e respostas
+  "Avaliação não encontrada.": ["Review not found.", "Reseña no encontrada."],
+  "Avaliação inválida.": ["Invalid review.", "Reseña no válida."],
+  "Falta o texto da avaliação.": ["The review text is missing.", "Falta el texto de la reseña."],
+  "O texto da avaliação tem mais de 5000 caracteres.": ["The review text is longer than 5000 characters.", "El texto de la reseña tiene más de 5000 caracteres."],
+  "O texto da resposta tem mais de 5000 caracteres.": ["The reply text is longer than 5000 characters.", "El texto de la respuesta tiene más de 5000 caracteres."],
+  "A classificação tem de ser de 1 a 5 estrelas.": ["The rating must be 1 to 5 stars.", "La valoración debe ser de 1 a 5 estrellas."],
+  "A data da avaliação é inválida.": ["The review date is invalid.", "La fecha de la reseña no es válida."],
+  "A data da resposta é inválida.": ["The reply date is invalid.", "La fecha de la respuesta no es válida."],
+  "Resposta não encontrada.": ["Reply not found.", "Respuesta no encontrada."],
+  "Falta o texto da resposta.": ["The reply text is missing.", "Falta el texto de la respuesta."],
+  "Aprove a resposta antes de a publicar.": ["Approve the reply before posting it.", "Apruebe la respuesta antes de publicarla."],
+  "A resposta ainda não foi aprovada.": ["The reply hasn't been approved yet.", "La respuesta aún no se ha aprobado."],
+  "A resposta já foi publicada.": ["The reply has already been posted.", "La respuesta ya se ha publicado."],
+  "A resposta não está publicada.": ["The reply isn't posted.", "La respuesta no está publicada."],
+  "Esta resposta já não pode ser aprovada.": ["This reply can no longer be approved.", "Esta respuesta ya no se puede aprobar."],
+  "Não foi possível carregar a caixa de entrada.": ["Could not load the inbox.", "No se pudo cargar la bandeja."],
+  "Não foi possível sincronizar. Tente outra vez.": ["Could not sync. Please try again.", "No se pudo sincronizar. Inténtelo de nuevo."],
+  "Não foi possível adicionar a avaliação.": ["Could not add the review.", "No se pudo añadir la reseña."],
+  "Não foi possível retirar a resposta.": ["Could not remove the reply.", "No se pudo retirar la respuesta."],
+  "Não foi possível carregar o histórico.": ["Could not load the history.", "No se pudo cargar el historial."],
+  "Não foi possível carregar as respostas pendentes.": ["Could not load the pending replies.", "No se pudieron cargar las respuestas pendientes."],
+  "Não foi possível guardar a resposta.": ["Could not save the reply.", "No se pudo guardar la respuesta."],
+  "Não foi possível aprovar a resposta.": ["Could not approve the reply.", "No se pudo aprobar la respuesta."],
+  "Não foi possível publicar a resposta.": ["Could not post the reply.", "No se pudo publicar la respuesta."],
+  "Não foi possível publicar no Facebook. Tente outra vez.": ["Could not post on Facebook. Please try again.", "No se pudo publicar en Facebook. Inténtelo de nuevo."],
+  "Não foi possível publicar no Google. Tente outra vez.": ["Could not post on Google. Please try again.", "No se pudo publicar en Google. Inténtelo de nuevo."],
+  "Não foi possível publicar no Google. Volte a ligar o Google em Plataformas e tente outra vez.": ["Could not post on Google. Connect Google again in Platforms and try again.", "No se pudo publicar en Google. Vuelva a conectar Google en Plataformas e inténtelo de nuevo."],
+  "Não foi possível retirar a resposta do Facebook. Tente outra vez.": ["Could not remove the reply from Facebook. Please try again.", "No se pudo retirar la respuesta de Facebook. Inténtelo de nuevo."],
+  "Não foi possível retirar a resposta do Google. Tente outra vez.": ["Could not remove the reply from Google. Please try again.", "No se pudo retirar la respuesta de Google. Inténtelo de nuevo."],
+  "Não foi possível encontrar a resposta publicada no Facebook.": ["Could not find the reply posted on Facebook.", "No se encontró la respuesta publicada en Facebook."],
+  "Esta avaliação foi adicionada à mão: publique a resposta na própria plataforma.": ["This review was added by hand: post the reply on the platform itself.", "Esta reseña se añadió a mano: publique la respuesta en la propia plataforma."],
+  "Esta avaliação foi adicionada à mão: retire a resposta na própria plataforma.": ["This review was added by hand: remove the reply on the platform itself.", "Esta reseña se añadió a mano: retire la respuesta en la propia plataforma."],
+  "Esta plataforma ainda não permite publicar daqui. Copie a resposta e publique na própria plataforma.": ["This platform doesn't allow posting from here yet. Copy the reply and post it on the platform itself.", "Esta plataforma aún no permite publicar desde aquí. Copie la respuesta y publíquela en la propia plataforma."],
+  "Esta plataforma não permite publicar daqui. Copie a resposta, publique-a na plataforma e marque como publicada.": ["This platform doesn't allow posting from here. Copy the reply, post it on the platform and mark it as posted.", "Esta plataforma no permite publicar desde aquí. Copie la respuesta, publíquela en la plataforma y márquela como publicada."],
+  "Esta plataforma não permite cancelar a publicação daqui.": ["This platform doesn't allow removing the reply from here.", "Esta plataforma no permite retirar la respuesta desde aquí."],
+
+  // IA (respostas, Redes sociais, Visibilidade na IA)
+  "Não foi possível gerar as respostas. Tente outra vez.": ["Could not generate the replies. Please try again.", "No se pudieron generar las respuestas. Inténtelo de nuevo."],
+  "Não foi possível gerar agora. Tente outra vez.": ["Could not generate right now. Please try again.", "No se pudo generar ahora. Inténtelo de nuevo."],
+  "A IA demorou demasiado. Tente outra vez.": ["The AI took too long. Please try again.", "La IA ha tardado demasiado. Inténtelo de nuevo."],
+  "A IA não devolveu um resultado válido. Tente outra vez.": ["The AI didn't return a valid result. Please try again.", "La IA no ha devuelto un resultado válido. Inténtelo de nuevo."],
+  "A IA não devolveu imagem. Tente outra descrição.": ["The AI didn't return an image. Try another description.", "La IA no ha devuelto ninguna imagen. Pruebe otra descripción."],
+  "A tradução veio vazia. Tente outra vez.": ["The translation came back empty. Please try again.", "La traducción ha llegado vacía. Inténtelo de nuevo."],
+  "Chegou ao limite de gerações do seu plano este mês.": ["You've reached your plan's generation limit for this month.", "Ha alcanzado el límite de generaciones de su plan este mes."],
+  "Só avaliações de 4 ou 5 estrelas, com texto, podem passar a post.": ["Only 4 or 5-star reviews with text can become a post.", "Solo las reseñas de 4 o 5 estrellas con texto pueden convertirse en post."],
+  "Escolha pelo menos uma rede válida.": ["Choose at least one valid network.", "Elija al menos una red válida."],
+  "Escreva a ideia do post (pelo menos 3 caracteres).": ["Write the post idea (at least 3 characters).", "Escriba la idea del post (al menos 3 caracteres)."],
+  "Falta a descrição da imagem.": ["The image description is missing.", "Falta la descripción de la imagen."],
+  "Falta o texto a traduzir.": ["The text to translate is missing.", "Falta el texto que traducir."],
+  "A imagem tem de ser PNG, JPEG ou WebP.": ["The image must be PNG, JPEG or WebP.", "La imagen debe ser PNG, JPEG o WebP."],
+  "A imagem é demasiado grande.": ["The image is too large.", "La imagen es demasiado grande."],
+  "As hashtags têm mais de 300 caracteres.": ["The hashtags are longer than 300 characters.", "Los hashtags tienen más de 300 caracteres."],
+  "O contacto tem mais de 200 caracteres.": ["The contact is longer than 200 characters.", "El contacto tiene más de 200 caracteres."],
+  "O nome tem mais de 80 caracteres.": ["The name is longer than 80 characters.", "El nombre tiene más de 80 caracteres."],
+  "Língua inválida.": ["Invalid language.", "Idioma no válido."],
+  "Tom inválido.": ["Invalid tone.", "Tono no válido."],
+  "Proporção inválida.": ["Invalid aspect ratio.", "Proporción no válida."],
+  "Opção do nome inválida.": ["Invalid name option.", "Opción de nombre no válida."],
+  "A Visibilidade na IA está nos planos Starter, Profissional e Agência.": ["AI Visibility is included in the Starter, Professional and Agency plans.", "La Visibilidad en la IA está en los planes Starter, Profesional y Agencia."],
+  "Escreva pelo menos uma pergunta.": ["Write at least one question.", "Escriba al menos una pregunta."],
+  "Cada pergunta precisa de pelo menos 5 caracteres.": ["Each question needs at least 5 characters.", "Cada pregunta necesita al menos 5 caracteres."],
+};
+
+/** Mensagens com números ou nomes no meio. */
+export const PATTERNS: Array<[RegExp, string, string]> = [
+  [/^A cidade tem mais de (\d+) caracteres\.$/, "The city is longer than $1 characters.", "La ciudad tiene más de $1 caracteres."],
+  [/^A descrição tem mais de (\d+) caracteres\.$/, "The description is longer than $1 characters.", "La descripción tiene más de $1 caracteres."],
+  [/^A ideia tem mais de (\d+) caracteres\.$/, "The idea is longer than $1 characters.", "La idea tiene más de $1 caracteres."],
+  [/^O texto tem mais de (\d+) caracteres\.$/, "The text is longer than $1 characters.", "El texto tiene más de $1 caracteres."],
+  [/^Cada pergunta tem no máximo (\d+) caracteres\.$/, "Each question can have up to $1 characters.", "Cada pregunta puede tener como máximo $1 caracteres."],
+  [/^No máximo (\d+) perguntas\.$/, "Up to $1 questions.", "Como máximo $1 preguntas."],
+  [/^Faltou o texto para (.+)\. Tente outra vez\.$/, "The text for $1 is missing. Please try again.", "Falta el texto para $1. Inténtelo de nuevo."],
+  [/^Valor inválido em (\w+)\.$/, "Invalid value in $1.", "Valor no válido en $1."],
+];
+
+/** Língua do pedido: X-RJ-Lang, depois Accept-Language, depois português. */
+export function requestLang(headers: Record<string, unknown>): MsgLang {
+  const pick = (v: string): MsgLang | null => (v.startsWith("en") ? "en" : v.startsWith("es") ? "es" : v.startsWith("pt") ? "pt" : null);
+  const own = String(headers["x-rj-lang"] || "").trim().toLowerCase();
+  if (own) return pick(own) || "pt";
+  for (const part of String(headers["accept-language"] || "").toLowerCase().split(",")) {
+    const l = pick(part.trim());
+    if (l) return l;
+  }
+  return "pt";
+}
+
+/** Traduz uma mensagem do servidor; se não a conhecer, devolve-a como está. */
+export function translateMessage(text: string, lang: MsgLang): string {
+  if (lang === "pt" || !text) return text;
+  const idx = lang === "en" ? 0 : 1;
+  const exact = MESSAGES[text];
+  if (exact) return exact[idx];
+  for (const [re, en, es] of PATTERNS) if (re.test(text)) return text.replace(re, idx === 0 ? en : es);
+  return text;
+}

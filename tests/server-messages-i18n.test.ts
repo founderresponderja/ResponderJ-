@@ -1,0 +1,85 @@
+// Mensagens de erro do servidor em PT/EN/ES (pagamentos, plataformas e IA primeiro).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MESSAGES, PATTERNS, requestLang, translateMessage } from "../server/i18n/messages.ts";
+import { localizeErrors } from "../server/i18n/localize.ts";
+
+const FILES = [
+  "server/routes/billing.ts", "server/routes/platform-integrations.ts", "server/routes/reviews-ai.ts",
+  "server/routes/social.ts", "server/routes/ai-visibility.ts", "server/routes/inbox.ts", "server/routes/push.ts",
+  "server/services/social-logic.ts", "server/services/review-post-logic.ts", "server/services/ai-visibility-logic.ts",
+];
+// Respostas lidas por máquinas (Stripe, agendamento) e textos internos: não são para pessoas.
+const MACHINE = new Set(["Invalid webhook signature", "Webhook signature/secret em falta.", "Webhook processing error", "Sync not configured.", "Unauthorized.", "Pagamento falhado"]);
+
+function literals(src: string): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(/\b(?:message|error)\s*:\s*(?:[\w?.]+\s*\?\s*)?"([^"\n]+)"/g)) out.push(m[1]);
+  for (const m of src.matchAll(/\?\s*"([^"\n]+)"\s*:\s*"([^"\n]+)"/g)) out.push(m[1], m[2]);
+  for (const m of src.matchAll(/\b(?:message|error)\s*:\s*`([^`\n]+)`/g)) out.push(m[1].replace(/\$\{[^}]+\}/g, "12"));
+  return out.filter((s) => /\s/.test(s) && !MACHINE.has(s));
+}
+
+test("todas as mensagens de pagamentos, plataformas e IA têm tradução EN e ES", () => {
+  const missing: string[] = [];
+  for (const f of FILES) {
+    for (const msg of literals(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))) {
+      if (translateMessage(msg, "en") === msg || translateMessage(msg, "es") === msg) missing.push(`${f}: ${msg}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("sem inglês nem «tu» nas mensagens em português destas áreas", () => {
+  for (const f of FILES) {
+    for (const msg of literals(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))) {
+      assert.doesNotMatch(msg, /\b(Unauthorized|not found|required|Failed|Error|Internal)\b/, `${f}: ${msg}`);
+      assert.doesNotMatch(msg, /\b(Verifica|Contacta|Aprova|Escolhe|Tenta)\b/, `${f}: «${msg}» (tratamento por tu)`);
+      assert.doesNotMatch(msg, /\b[Rr]eviews?\b/, `${f}: «${msg}» (no site diz-se «avaliação»)`);
+    }
+  }
+});
+
+test("traduções completas e frases com números", () => {
+  for (const [pt, [en, es]] of Object.entries(MESSAGES)) {
+    assert.ok(en && es && en !== pt && es !== pt, pt);
+  }
+  assert.equal(translateMessage("No máximo 5 perguntas.", "es"), "Como máximo 5 preguntas.");
+  assert.equal(translateMessage("Faltou o texto para Instagram. Tente outra vez.", "en"), "The text for Instagram is missing. Please try again.");
+  assert.equal(translateMessage("Mensagem desconhecida.", "en"), "Mensagem desconhecida.");
+  assert.equal(translateMessage("Negócio não encontrado.", "pt"), "Negócio não encontrado.");
+  assert.ok(PATTERNS.length > 0);
+});
+
+test("língua: X-RJ-Lang, depois a do browser, depois português", () => {
+  assert.equal(requestLang({ "x-rj-lang": "en", "accept-language": "es-ES" }), "en");
+  assert.equal(requestLang({ "accept-language": "es-ES,es;q=0.9,en;q=0.8" }), "es");
+  assert.equal(requestLang({ "accept-language": "fr-FR,en;q=0.5" }), "en");
+  assert.equal(requestLang({ "x-rj-lang": "de" }), "pt");
+  assert.equal(requestLang({}), "pt");
+});
+
+test("o middleware traduz só respostas de erro e garante o campo message", () => {
+  const run = (status: number, body: any, headers: any) => {
+    let sent: any;
+    const res: any = { statusCode: status, json: (b: any) => { sent = b; return res; } };
+    localizeErrors({ headers }, res, () => undefined);
+    res.json(body);
+    return sent;
+  };
+  assert.deepEqual(run(404, { message: "Avaliação não encontrada." }, { "x-rj-lang": "es" }), { message: "Reseña no encontrada." });
+  assert.deepEqual(run(400, { error: "Plataforma não suportada." }, { "x-rj-lang": "en" }), { error: "Platform not supported.", message: "Platform not supported." });
+  assert.deepEqual(run(502, { error: "google_api_failed", message: "Não foi possível publicar no Google. Tente outra vez." }, { "x-rj-lang": "en" }),
+    { error: "google_api_failed", message: "Could not post on Google. Please try again." });
+  assert.deepEqual(run(200, { message: "Avaliação não encontrada." }, { "x-rj-lang": "en" }), { message: "Avaliação não encontrada." });
+});
+
+test("o site e a app enviam a língua; o servidor liga o middleware antes das rotas", () => {
+  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.match(read("utils/api.ts"), /'X-RJ-Lang': uiLang\(\)/);
+  assert.match(read("utils/i18n.tsx"), /setUiLang\(lang\)/);
+  assert.match(read("mobile/src/lib/api.ts"), /'X-RJ-Lang': linguaAtual\(\)/);
+  const api = read("api/index.ts");
+  assert.ok(api.indexOf("app.use(localizeErrors)") > 0 && api.indexOf("app.use(localizeErrors)") < api.indexOf("app.use(originCheck)"));
+});
