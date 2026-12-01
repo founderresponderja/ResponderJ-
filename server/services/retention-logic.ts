@@ -10,6 +10,7 @@ export const RETENTION_DAYS = {
   emailLog: 365,            // registo de emails enviados
   auditLog: 730,            // registo de ações de administração e do agendamento diário
   socialImages: 365,        // imagens geradas no módulo Social (biblioteca «Imagens»)
+  aiVisibilityRuns: 730,    // RJ-16.4: testes mensais da Visibilidade na IA (24 meses, para comparar ano com ano)
   inactiveFreeAccounts: 365, // contas gratuitas sem acesso há 12 meses: apagadas, com aviso 30 dias antes
 } as const;
 

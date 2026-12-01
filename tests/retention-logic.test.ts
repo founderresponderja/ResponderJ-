@@ -64,3 +64,10 @@ test("data de apagamento e email de aviso", () => {
   assert.match(mail.text, /10 de janeiro de 2026/);
   assert.match(mail.text, /Descarregar os meus dados/);
 });
+
+test("testes da Visibilidade na IA: 24 meses, apagados na limpeza diária e indicados na Privacidade", async () => {
+  const { readFileSync } = await import("node:fs");
+  assert.equal(RETENTION_DAYS.aiVisibilityRuns, 730);
+  assert.match(readFileSync(new URL("../server/services/retention.ts", import.meta.url), "utf8"), /DELETE FROM ai_visibility_runs WHERE created_at < \$\{c\.aiVisibilityRuns\}/);
+  assert.match(readFileSync(new URL("../components/PrivacyPolicyPage.tsx", import.meta.url), "utf8"), /Testes de Visibilidade na IA:<\/strong> 24 meses/);
+});

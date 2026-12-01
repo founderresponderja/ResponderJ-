@@ -24,6 +24,7 @@ export async function runRetention(now = new Date()) {
   await run("emailLog", sql`DELETE FROM email_log WHERE sent_at < ${c.emailLog}`);
   await run("auditLog", sql`DELETE FROM admin_audit_log WHERE created_at < ${c.auditLog}`);
   await run("socialImages", sql`DELETE FROM social_images WHERE created_at < ${c.socialImages}`);
+  await run("aiVisibilityRuns", sql`DELETE FROM ai_visibility_runs WHERE created_at < ${c.aiVisibilityRuns}`);
 
   let inactiveFreeAccounts = 0;
   try {
