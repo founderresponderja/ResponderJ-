@@ -68,3 +68,12 @@ export function cardSignature(input: { name: string; platform: string | null | u
 export function canTurnIntoPost(rating: number | null | undefined, text: string | null | undefined): boolean {
   return Number(rating) >= REVIEW_POST_MIN_RATING && String(text || "").trim().length >= 10;
 }
+
+/**
+ * Logótipo do cartão: a imagem de perfil do módulo Social, só quando está guardada no próprio
+ * Responder Já (data URL PNG, JPEG ou WebP). Uma imagem de outro site impediria o browser de
+ * exportar o cartão (canvas «contaminado»), por isso fica de fora.
+ */
+export function cardLogo(avatar: unknown): string | null {
+  return typeof avatar === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar) ? avatar : null;
+}

@@ -50,6 +50,7 @@ interface InboxItem {
   attempts_count?: number | null;
   response_tone: string | null;
   response_language: string | null;
+  establishment_id?: number | null;
   establishment_name?: string | null;
 }
 

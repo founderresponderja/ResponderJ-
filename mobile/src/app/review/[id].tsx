@@ -2,7 +2,7 @@ import { useAuth } from '@clerk/expo';
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,7 +14,7 @@ import {
 } from '@/lib/inbox';
 import { colors, espaco, fonte, raio } from '@/theme';
 import { linguaAtual, t } from '@/lib/i18n';
-import { canTurnIntoPost, cardSignature, customerDisplayName, REVIEW_POST_DEFAULT_NETWORKS, reviewQuote, type NameMode } from '@/lib/review-post';
+import { canTurnIntoPost, cardLogo, cardSignature, customerDisplayName, REVIEW_POST_DEFAULT_NETWORKS, reviewQuote, type NameMode } from '@/lib/review-post';
 import { guardarGeracao, linguaPorOmissao, ordenar, type Geracao } from '@/lib/social';
 
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
@@ -33,6 +33,27 @@ export default function Avaliacao() {
   const [post, setPost] = useState(false);
   const [modoNome, setModoNome] = useState<NameMode>('initial');
   const [aCriarPost, setACriarPost] = useState(false);
+  const [logo, setLogo] = useState<string | null>(null);
+  // Pedido do logótipo em curso: «Criar o post» espera por ele, para o cartão não sair sem logótipo
+  // quando a pessoa carrega no botão antes de o perfil chegar.
+  const pedidoLogo = useRef<Promise<string | null> | null>(null);
+  const carregarLogo = () => {
+    if (!item) return Promise.resolve(null);
+    if (!pedidoLogo.current) {
+      const q = item.establishment_id ? `?establishmentId=${item.establishment_id}` : '';
+      pedidoLogo.current = api<{ effective?: { avatar?: unknown } }>(`/social/profile${q}`)
+        .then((p) => { const l = cardLogo(p?.effective?.avatar); setLogo(l); return l; })
+        .catch(() => null);
+    }
+    return pedidoLogo.current;
+  };
+
+  // Logótipo do cartão: imagem de perfil do módulo Social deste negócio (carregada ao abrir «Transformar em post»).
+  useEffect(() => {
+    pedidoLogo.current = null;
+    if (post && item) void carregarLogo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post, item?.establishment_id]);
 
   if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
 
@@ -123,9 +144,10 @@ export default function Avaliacao() {
         body: JSON.stringify({ reviewId: item.id, nameMode: modoNome, networks: REVIEW_POST_DEFAULT_NETWORKS, language: linguaPorOmissao(linguaAtual()) }),
       });
       const nome = customerDisplayName(item.author_name, modoNome);
+      const logoDoCartao = await carregarLogo();
       guardarGeracao({
         ...r, drafts: ordenar(r.drafts),
-        cartao: { rating: Number(item.rating) || 5, quote: reviewQuote(item.review_text), signature: cardSignature({ name: nome, platform: item.platform, business: item.establishment_name, lang: linguaAtual() }) },
+        cartao: { rating: Number(item.rating) || 5, quote: reviewQuote(item.review_text), signature: cardSignature({ name: nome, platform: item.platform, business: item.establishment_name, lang: linguaAtual() }), logo: logoDoCartao },
       });
       setPost(false);
       router.push(`/social/${r.id}`);
@@ -160,7 +182,7 @@ export default function Avaliacao() {
               ))}
             </View>
             <View style={{ flexDirection: 'row', gap: espaco.md }}>
-              <CartaoAvaliacao largura={160} rating={Number(item.rating) || 5} quote={reviewQuote(item.review_text)}
+              <CartaoAvaliacao largura={160} logo={logo} rating={Number(item.rating) || 5} quote={reviewQuote(item.review_text)}
                 signature={cardSignature({ name: customerDisplayName(item.author_name, modoNome), platform: item.platform, business: item.establishment_name, lang: linguaAtual() })} />
               <Text style={{ flex: 1, fontSize: 12, color: colors.textoSecundario }}>
                 {t('Imagem com as estrelas e a frase, sem gastar gerações. O texto do post é escrito no tom do perfil (1 geração).', 'Image with the stars and the quote, at no generation cost. The post text uses the profile tone (1 generation).', 'Imagen con las estrellas y la frase, sin gastar generaciones. El texto del post usa el tono del perfil (1 generación).')}

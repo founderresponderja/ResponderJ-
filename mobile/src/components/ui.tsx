@@ -1,6 +1,7 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   Text as RNText,
   TextInput,
@@ -142,7 +143,7 @@ export function CabecalhoVoltar({ titulo, subtitulo, rotuloVoltar, onVoltar }: {
 }
 
 /** RJ-16.1: cartão da avaliação (estrelas, frase e assinatura), igual ao do site. */
-export function CartaoAvaliacao({ rating, quote, signature, largura = 220, ref }: { rating: number; quote: string; signature: string; largura?: number; ref?: Ref<ComponentRef<typeof View>> }) {
+export function CartaoAvaliacao({ rating, quote, signature, logo, largura = 220, ref }: { rating: number; quote: string; signature: string; logo?: string | null; largura?: number; ref?: Ref<ComponentRef<typeof View>> }) {
   const n = Math.max(0, Math.min(5, Math.round(rating)));
     const k = largura / 220;
     return (
@@ -150,7 +151,10 @@ export function CartaoAvaliacao({ rating, quote, signature, largura = 220, ref }
         style={{ width: largura, aspectRatio: 1, backgroundColor: petroleo[700], borderRadius: 14 * k, padding: 18 * k, justifyContent: 'space-between' }}>
         <Text style={{ color: colors.destaque, fontSize: 18 * k }}>{'★'.repeat(n)}</Text>
         <Text style={{ color: '#FFFFFF', fontSize: 15 * k, lineHeight: 21 * k }} numberOfLines={7}>“{quote}”</Text>
-        <Text style={{ color: '#C9D6D7', fontSize: 10 * k }} numberOfLines={2}>{signature}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 * k }}>
+          <Text style={{ flex: 1, color: '#C9D6D7', fontSize: 10 * k }} numberOfLines={2}>{signature}</Text>
+          {logo ? <Image source={{ uri: logo }} accessibilityIgnoresInvertColors style={{ width: 23 * k, height: 23 * k, borderRadius: 4 * k }} /> : null}
+        </View>
       </View>
   );
 }
