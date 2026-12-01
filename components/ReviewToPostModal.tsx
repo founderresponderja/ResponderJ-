@@ -8,14 +8,14 @@ import { notifyError, notifySuccess } from '../utils/notify';
 import { useLang, useT } from '../utils/i18n';
 import { drawReviewCard } from '../utils/review-card';
 import {
-  REVIEW_POST_DEFAULT_NETWORKS, REVIEW_POST_NETWORK_KEYS, REVIEW_POST_NETWORKS, cardSignature, customerDisplayName, reviewQuote,
+  REVIEW_POST_DEFAULT_NETWORKS, REVIEW_POST_NETWORK_KEYS, REVIEW_POST_NETWORKS, cardLogo, cardSignature, customerDisplayName, reviewQuote,
   type NameMode, type ReviewPostNetwork,
 } from '../shared/review-post';
 import { sofiaNavigate } from './SofiaChat';
 
 export const SOCIAL_OPEN_KEY = 'rj-social-open';
 
-type Review = { id: number; platform: string; author_name: string | null; rating: number | null; review_text: string | null; establishment_name?: string | null };
+type Review = { id: number; platform: string; author_name: string | null; rating: number | null; review_text: string | null; establishment_id?: number | null; establishment_name?: string | null };
 
 const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ review, onClose }) => {
   const t = useT();
@@ -25,6 +25,24 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
   const [networks, setNetworks] = useState<ReviewPostNetwork[]>(REVIEW_POST_DEFAULT_NETWORKS);
   const [busy, setBusy] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
+
+  // Logótipo: imagem de perfil do módulo Social deste negócio (sem imagem, o cartão sai sem logótipo).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const q = review.establishment_id ? `?establishmentId=${review.establishment_id}` : '';
+        const res = await fetch(`/api/social/profile${q}`, { headers: await buildAuthHeaders({ getToken }) });
+        const src = cardLogo((await res.json().catch(() => ({})))?.effective?.avatar);
+        if (!res.ok || !src) return;
+        const img = new Image();
+        img.onload = () => { if (!cancelled) setLogo(img); };
+        img.src = src;
+      } catch { /* sem logótipo */ }
+    })();
+    return () => { cancelled = true; };
+  }, [review.establishment_id, getToken]);
 
   const name = customerDisplayName(review.author_name, nameMode);
   const quote = useMemo(() => reviewQuote(review.review_text), [review.review_text]);
@@ -34,8 +52,8 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
   useEffect(() => {
     if (!canvas.current) return;
     const font = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
-    drawReviewCard(canvas.current, { rating: Number(review.rating) || 5, quote, signature }, font);
-  }, [quote, signature, review.rating]);
+    drawReviewCard(canvas.current, { rating: Number(review.rating) || 5, quote, signature, logo }, font);
+  }, [quote, signature, review.rating, logo]);
 
   const toggle = (k: ReviewPostNetwork) => setNetworks((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
 

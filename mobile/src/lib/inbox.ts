@@ -17,6 +17,7 @@ export type InboxItem = {
   is_published: boolean | null;
   approval_status: string | null;
   attempts_count: number | null;
+  establishment_id?: number | null;
   establishment_name: string | null;
 };
 
