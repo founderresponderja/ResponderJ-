@@ -191,7 +191,7 @@ const AgencyTeamManagement: React.FC = () => {
             <Users className="w-6 h-6 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{t('Gestão de Equipas', 'Team management', 'Gestión de equipos')}</h2>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{t('Gestão de equipas', 'Team management', 'Gestión de equipos')}</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">{t('Gerir membros e administração da agência (máximo: 5 utilizadores)', 'Manage agency members and administration (maximum: 5 users)', 'Gestionar miembros y administración de la agencia (máximo: 5 usuarios)')}</p>
           </div>
         </div>
@@ -313,7 +313,7 @@ const AgencyTeamManagement: React.FC = () => {
       {delegations.length > 0 && (
         <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
           <CardHeader>
-            <CardTitle className="text-lg">{t('Delegações de Administração', 'Admin delegations', 'Delegaciones de administración')}</CardTitle>
+            <CardTitle className="text-lg">{t('Delegações de administração', 'Admin delegations', 'Delegaciones de administración')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Inbox as InboxIcon, Plus, RefreshCw, AlertCircle, AlertTriangle, CheckCircle, ExternalLink, Send, X, Star } from 'lucide-react';
+import { Inbox as InboxIcon, Plus, RefreshCw, AlertCircle, AlertTriangle, CheckCircle, ExternalLink, Send, X, Star, ArrowLeft } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
 import { useAuth, useUser } from '@clerk/clerk-react';
@@ -544,12 +544,12 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <InboxIcon size={24} className="text-brand-600" />
           <h1 className="text-2xl font-bold">{t.title}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleSyncGoogle}
             disabled={isSyncing}
@@ -571,8 +571,8 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
       {/* Body: 2-col layout */}
       <div className="flex gap-6 flex-1 min-h-0">
 
-        {/* Left column: filters + skeleton list */}
-        <div className="w-80 flex-shrink-0 flex flex-col gap-3">
+        {/* Left column: filters + list. No telemóvel mostra a lista OU a avaliação escolhida. */}
+        <div className={`w-full md:w-80 flex-shrink-0 flex-col gap-3 ${selectedItem ? 'hidden md:flex' : 'flex'}`}>
 
           {/* Filters */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
@@ -694,7 +694,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
         </div>
 
         {/* Right column: detail */}
-        <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-y-auto">
+        <div className={`flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-y-auto ${selectedItem ? 'block' : 'hidden md:block'}`}>
           {!selectedItem ? (
             <div className="h-full flex items-center justify-center text-slate-500">
               <div className="text-center">
@@ -703,7 +703,14 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
               </div>
             </div>
           ) : (
-            <div className="p-6 space-y-4">
+            <div className="p-4 md:p-6 space-y-4">
+              <button
+                type="button"
+                onClick={() => setSelectedReviewId(null)}
+                className="md:hidden flex items-center gap-1 text-sm font-medium text-brand-600"
+              >
+                <ArrowLeft size={16} aria-hidden /> {pick(lang, 'Todas as avaliações', 'All reviews', 'Todas las reseñas')}
+              </button>
               {/* Cabeçalho do review */}
               <div>
                 <div className="flex items-center justify-between text-sm text-slate-500 mb-2">

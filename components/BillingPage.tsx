@@ -24,7 +24,8 @@ import { translations, Language } from '../utils/translations';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError } from '../utils/notify';
-import { formatEur } from '../shared/plans';
+import { formatEur, PLANS, normalizePlan } from '../shared/plans';
+import { useSubscription } from '../hooks/useSubscription';
 
 interface BillingPageProps {
   theme?: Theme;
@@ -100,6 +101,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
   const getStatusColor = (status: string) => {
     switch(status) {
       case "paid": return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
+      case "trialing": return "bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300";
       case "active": return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
       case "pending": return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300";
       case "failed": case "past_due": return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300";
@@ -116,6 +118,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
       case "failed": return tr("Falhado", "Failed", "Fallido");
       case "past_due": return tr("Em atraso", "Past due", "Atrasado");
       case "cancelled": return tr("Cancelado", "Cancelled", "Cancelado");
+      case "trialing": return tr("Em teste", "Trial", "En prueba");
       default: return status || tr("Inativo", "Inactive", "Inactivo");
     }
   };
@@ -139,8 +142,15 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
   }
 
   const subscription = billingInfo?.subscription;
-  const currentPlanName = subscription?.plan?.name || billingInfo?.currentPlan || tr("Gratuito", "Free", "Gratuito");
-  const credits = billingInfo?.credits || 0;
+  // O plano, os créditos e os limites vêm da mesma fonte que o Resumo (useSubscription); antes,
+  // sem subscrição no Stripe, aparecia «Plano Gratuito», «Inativo», 10 respostas e utilizadores «∞».
+  const sub = useSubscription();
+  const planDef = PLANS[normalizePlan(sub.planId)];
+  const currentPlanName = subscription?.plan?.name || planDef.label;
+  const credits = sub.creditsRemaining ?? billingInfo?.credits ?? 0;
+  const monthlyLimit = subscription?.plan?.monthlyResponses || planDef.monthlyResponses;
+  const usersLimit = planDef.users;
+  const statusKey = subscription?.status || (sub.isTrialing ? 'trialing' : sub.status);
   const invoices = billingInfo?.invoices || [];
 
   return (
@@ -176,15 +186,15 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                 <div>
                                     <CardTitle className="text-lg">{t.plan} {currentPlanName}</CardTitle>
                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month} + ${tr('IVA', 'VAT', 'IVA')}` : tr('Sem custos', 'No cost', 'Sin coste')} 
+                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month} + ${tr('IVA', 'VAT', 'IVA')}` : sub.isTrialing ? tr('Período experimental, sem custos', 'Trial period, no cost', 'Periodo de prueba, sin coste') : tr('Sem custos', 'No cost', 'Sin coste')} 
                                         {subscription && (subscription.cancelAtPeriodEnd
                                             ? ` • ${tr('Cancelada: termina a', 'Cancelled: ends on', 'Cancelada: termina el')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`
                                             : ` • ${tr('Renovação:', 'Renews:', 'Renovación:')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`)}
                                     </p>
                                 </div>
                             </div>
-                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${getStatusColor(subscription?.status)}`}>
-                                {getStatusLabel(subscription?.status)}
+                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${getStatusColor(statusKey)}`}>
+                                {getStatusLabel(statusKey)}
                             </span>
                         </div>
                     </CardHeader>
@@ -196,13 +206,13 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                             </div>
                             <div className="text-center p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50">
                                 <p className="text-2xl font-bold text-slate-900 dark:text-white">
-                                    {subscription?.plan?.monthlyResponses || 10}
+                                    {monthlyLimit}
                                 </p>
                                 <p className="text-sm text-slate-600 dark:text-slate-400">{t.monthlyLimit}</p>
                             </div>
                             <div className="text-center p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50">
                                 <p className="text-2xl font-bold text-slate-900 dark:text-white">
-                                    {subscription?.plan?.maxUsers > 0 ? subscription?.plan?.maxUsers : '∞'}
+                                    {usersLimit === -1 ? tr('Ilimitados', 'Unlimited', 'Ilimitados') : usersLimit}
                                 </p>
                                 <p className="text-sm text-slate-600 dark:text-slate-400">{t.users}</p>
                             </div>
