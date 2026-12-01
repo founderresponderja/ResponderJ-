@@ -79,3 +79,11 @@ test("servidor na União Europeia (Dublin), perto da base de dados em Londres", 
   assert.deepEqual(cfg.regions, ["dub1"]);
   assert.match(read("components/PrivacyPolicyPage.tsx"), /O servidor corre em Dublin \(Irlanda\)/);
 });
+
+test("Privacidade: a Unsplash consta da lista (imagens do blog e da Sofia vêm de lá)", () => {
+  const privacy = read("components/PrivacyPolicyPage.tsx");
+  assert.match(privacy, /<strong>Unsplash Inc\.:<\/strong>/);
+  for (const f of ["components/BlogPage.tsx", "components/SofiaChat.tsx"]) {
+    if (/images\.unsplash\.com/.test(read(f))) assert.match(privacy, /Unsplash/, f);
+  }
+});
