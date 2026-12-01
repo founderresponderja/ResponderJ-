@@ -24,6 +24,8 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Conta não encontrada.": ["Account not found.", "Cuenta no encontrada."],
   "Negócio não encontrado.": ["Business not found.", "Negocio no encontrado."],
   "Crie primeiro o perfil do negócio.": ["Create the business profile first.", "Cree primero el perfil del negocio."],
+  "Serviço a arrancar. Tente de novo dentro de alguns segundos.": ["The service is starting. Please try again in a few seconds.", "El servicio se está iniciando. Inténtelo de nuevo en unos segundos."],
+  "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.": ["Sofia is not available right now. Please try again shortly.", "Sofia no está disponible en este momento. Inténtelo de nuevo en un rato."],
   "Ocorreu um erro. Tente outra vez.": ["Something went wrong. Please try again.", "Se ha producido un error. Inténtelo de nuevo."],
   "Demasiados pedidos seguidos. Aguarde um minuto.": ["Too many requests in a row. Please wait a minute.", "Demasiadas solicitudes seguidas. Espere un minuto."],
   "Token inválido.": ["Invalid token.", "Token no válido."],

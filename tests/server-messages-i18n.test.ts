@@ -93,3 +93,14 @@ test("pedidos mal formados: 400/413 traduzidos, e no servidor local o middleware
   const use = local.indexOf("(app as any).use(localizeErrors)");
   assert.ok(use > 0 && use < local.indexOf("compression()") && use < local.indexOf("use(originCheck"), "localizeErrors antes da origem e do JSON");
 });
+
+test("respostas dadas antes da app Express (arranque e chat público) também na língua de quem pede", () => {
+  const api = readFileSync(new URL("../api/index.ts", import.meta.url), "utf8");
+  const handler = api.slice(api.indexOf("export default async function handler"));
+  assert.doesNotMatch(handler, /json\(\{ error: "(Chat error|AI provider not configured)"/);
+  assert.match(handler, /said\("Serviço a arrancar\./);
+  assert.equal(translateMessage("Serviço a arrancar. Tente de novo dentro de alguns segundos.", "es"), "El servicio se está iniciando. Inténtelo de nuevo en unos segundos.");
+  for (const m of ["A Sofia não está disponível neste momento. Tente outra vez daqui a pouco."]) assert.notEqual(translateMessage(m, "en"), m);
+  // A verificação de origem responde depois do tradutor, que traduz o campo «error».
+  assert.notEqual(translateMessage("Pedido de origem não autorizada", "en"), "Pedido de origem não autorizada");
+});
