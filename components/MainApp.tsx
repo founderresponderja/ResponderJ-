@@ -4,7 +4,6 @@ import { useClerk, useAuth, useUser } from '@clerk/clerk-react';
 import { LangProvider, greetingName, pick } from '../utils/i18n';
 import { PLANS } from '../shared/plans';
 import { 
-  MessageSquareText,
   LayoutDashboard,
   List,
   LogOut,
@@ -16,7 +15,6 @@ import {
   Bot,
   Coins,
   Crown,
-  History,
   ArrowRight,
   Menu,
   Users,
@@ -32,16 +30,9 @@ import {
 } from 'lucide-react';
 
 import InboxPage from './Inbox';
-import ReviewForm from './ReviewForm';
-import ResponseCard from './ResponseCard';
-import AssistantTip from './AssistantTip';
 import { Logo } from './Logo';
-import { useGenerateResponse } from '../services/geminiService';
-import { useResponseActions } from '../hooks/useResponseActions';
 import UpgradeModal from './UpgradeModal';
 import { PLAN_CAPABILITIES, normalizePlan } from '../shared/planCapabilities';
-import { processReplitPayment } from '../services/paymentService';
-import { ReviewData } from '../types';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import { useSubscription } from '../hooks/useSubscription';
@@ -94,7 +85,7 @@ interface MainAppProps {
 const TabSkeleton = () => (
   <div className="space-y-6 animate-fade-in w-full">
     <div className="h-8 w-64 skeleton rounded-lg"></div>
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
       {[1, 2, 3, 4].map(i => <div key={i} className="h-32 skeleton rounded-xl"></div>)}
     </div>
     <div className="h-96 w-full skeleton rounded-xl"></div>
@@ -121,12 +112,9 @@ const MainApp: React.FC<MainAppProps> = ({
   const accountEmail = clerkUser?.primaryEmailAddress?.emailAddress || '';
   const helloName = greetingName(clerkUser?.firstName, clerkUser?.fullName, accountEmail);
   const { getToken } = useAuth();
-  const generateResponse = useGenerateResponse();
   const [statsTab, setStatsTab] = useState<'reviews' | 'ai'>('reviews');
-  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'generate' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
   const [reportOpen, setReportOpen] = useState(false); // RJ-5.6
-  const [currentReview, setCurrentReview] = useState<ReviewData | null>(null);
-  const [history, setHistory] = useState<ReviewData[]>([]);
   const [agencyClients, setAgencyClients] = useState<AgencyClient[]>([]);
   // RJ-5.8: o negócio escolhido fica guardado neste navegador.
   const SELECTED_CLIENT_KEY = 'responderja_selected_client';
@@ -148,40 +136,14 @@ const MainApp: React.FC<MainAppProps> = ({
     responsesThisWeek: number;
     connectedPlatforms: string[];
   }>>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   // Subscription state vem do hook useSubscription (Fase 4.3b parte 2).
   // Não há mais useState local nem localStorage — fonte única de verdade na BD.
   const subscription = useSubscription();
 
-  const { accept, discard, regenerate, isWorking: isActionWorking } = useResponseActions({
-    onSuccess: () => subscription.refresh(),
-  });
-
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeModalMessage, setUpgradeModalMessage] = useState(() => pick(lang, 'Mude de plano para usar esta funcionalidade.', 'Change plan to use this feature.', 'Cambie de plan para usar esta función.'));
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-
-  // Persistence hooks optimized
-  useEffect(() => {
-    const savedHistory = localStorage.getItem(`responderja_history_${selectedClientId ?? 'default'}`);
-    if (savedHistory) {
-      try {
-        const hydrated = JSON.parse(savedHistory).map((item: any) => ({
-            ...item, createdAt: new Date(item.createdAt)
-        }));
-        setHistory(hydrated);
-      } catch (e) { console.error(e); }
-    } else {
-      setHistory([]);
-    }
-  }, [selectedClientId]);
-
-  useEffect(() => {
-    localStorage.setItem(`responderja_history_${selectedClientId ?? 'default'}`, JSON.stringify(history));
-  }, [history, selectedClientId]);
 
   const t = translations[lang].app;
   const nav = translations[lang].nav;
@@ -260,95 +222,6 @@ const MainApp: React.FC<MainAppProps> = ({
     };
   }, [subscription, planCapabilities]);
 
-  const handleGenerate = async (data: Omit<ReviewData, 'id' | 'createdAt'>) => {
-    if (isTrialActive && trialResponsesUsed >= trialLimit) {
-      setError(tr('Já usou as 10 respostas do período experimental. Escolha um plano para continuar.', 'You have used the 10 trial replies. Choose a plan to continue.', 'Ya ha usado las 10 respuestas del periodo de prueba. Elija un plan para continuar.'));
-      setShowUpgradeModal(true);
-      return;
-    }
-
-    if (subscription.creditsRemaining <= 0 && subscription.creditsTotal !== -1) {
-        setShowUpgradeModal(true);
-        return;
-    }
-    setIsLoading(true);
-    setError(null);
-    try {
-      const selectedClient = agencyClients.find((c) => c.id === selectedClientId);
-      const businessContext = selectedClient ? {
-        businessName: selectedClient.name,
-        businessType: selectedClient.type || undefined,
-        location: '',
-        localSeoKeywords: selectedClient.platformIds || [],
-      } : undefined;
-      const result = await generateResponse({ ...data, id: 'temp', createdAt: new Date() }, businessContext);
-      const finishedReview: ReviewData = {
-        ...data, id: Date.now().toString(), createdAt: new Date(), isFavorite: false,
-        generatedResponse: result.response, sentiment: result.sentiment, keywords: result.keywords,
-        establishmentId: selectedClientId || undefined,
-        establishmentName: selectedClient?.name,
-        responseId: result.id,
-        approvalStatus: result.approvalStatus || 'pending',
-        attemptsCount: result.attemptsCount || 1,
-      };
-      setCurrentReview(finishedReview);
-      setHistory(prev => [finishedReview, ...prev]);
-      if (isTrialActive && onTrialResponseUsed) {
-        await onTrialResponseUsed();
-      }
-    } catch (err: any) {
-      setError(err.message || "Erro ao gerar resposta.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleAccept = async (responseText?: string) => {
-    if (!currentReview?.responseId) return;
-    const data = await accept(currentReview.responseId, responseText);
-    if (data) {
-      setCurrentReview({
-        ...currentReview,
-        approvalStatus: data.approvalStatus,
-        generatedResponse: responseText || currentReview.generatedResponse,
-      });
-    }
-  };
-
-  const handleDiscard = async () => {
-    if (!currentReview?.responseId) return;
-    const data = await discard(currentReview.responseId);
-    if (data) {
-      setCurrentReview(null);
-    }
-  };
-
-  const handleRegenerate = async () => {
-    if (!currentReview?.responseId) return;
-    const data = await regenerate(currentReview.responseId);
-    if (data) {
-      setCurrentReview({
-        ...currentReview,
-        generatedResponse: data.responseText || currentReview.generatedResponse,
-        attemptsCount: data.attemptsCount || (currentReview.attemptsCount || 1) + 1,
-      });
-    }
-  };
-
-  const handleGenerateFromReview = async (review: ReviewData) => {
-    await handleGenerate({
-      platform: review.platform,
-      customerName: review.customerName,
-      rating: review.rating,
-      reviewText: review.reviewText,
-      tone: review.tone,
-      language: review.language,
-      extraInstructions: review.extraInstructions,
-      responseType: review.responseType,
-    });
-    setActiveTab('generate');
-  };
-
   const openUpgradeModal = (description: string) => {
     setUpgradeModalMessage(description);
     setShowUpgradeModal(true);
@@ -426,8 +299,6 @@ const MainApp: React.FC<MainAppProps> = ({
           <NavButton tab="complaints" icon={MessageSquareWarning} label={tr('Reclamações', 'Complaints', 'Reclamaciones')} />
           <NavButton tab="review-requests" icon={QrCode} label={tr('Pedir avaliações', 'Request reviews', 'Pedir reseñas')} />
           <NavButton tab="social" icon={Megaphone} label={tr('Redes sociais', 'Social media', 'Redes sociales')} badge={tr('Novo', 'New', 'Nuevo')} />
-          {/* TODO: remove after Inbox proves stable */}
-          {/* <NavButton tab="generate" icon={MessageSquareText} label={nav.menu.generate} /> */}
           <NavButton tab="analytics" icon={Activity} label={nav.menu.dashboard} locked={!planCapabilities.hasAnalytics} />
           <NavButton tab="business-profile" icon={Store} label={nav.menu.profile} />
           <NavButton tab="platforms" icon={List} label={nav.menu.platforms} />
@@ -543,24 +414,22 @@ const MainApp: React.FC<MainAppProps> = ({
                     <div className="relative z-10">
                       <h2 className="text-3xl font-bold mb-2">{t.welcome}</h2>
                       <p className="text-brand-100 max-w-xl mb-8">{t.welcomeSubtitle}</p>
-                      <button onClick={() => setActiveTab('generate')} className="bg-white text-brand-700 px-6 py-3 rounded-xl font-bold hover:shadow-lg transition-all flex items-center gap-2">
-                        {nav.menu.generate} <ArrowRight size={18} />
+                      <button onClick={() => setActiveTab('inbox')} className="bg-white text-brand-700 px-6 py-3 rounded-xl font-bold hover:shadow-lg transition-all flex items-center gap-2">
+                        {tr('Abrir a Caixa de entrada', 'Open the Inbox', 'Abrir la Bandeja de entrada')} <ArrowRight size={18} aria-hidden />
                       </button>
                     </div>
                     <Bot size={200} className="absolute -right-10 -bottom-10 opacity-10 rotate-12" />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {[
-                      { label: "Créditos", val: creditsLeft, icon: Coins, color: "text-amber-500" },
-                      { label: "Histórico", val: history.length, icon: History, color: "text-blue-500" },
-                      { label: "Saúde IA", val: "Optimal", icon: Activity, color: "text-emerald-500" },
-                      { label: "Plano", val: subscription.planId, icon: Crown, color: "text-purple-500", cap: true }
+                      { label: tr('Respostas disponíveis', 'Replies available', 'Respuestas disponibles'), val: subscription.creditsTotal === -1 ? tr('Ilimitadas', 'Unlimited', 'Ilimitadas') : creditsLeft, icon: Coins, color: "text-amber-700" },
+                      { label: tr('Plano', 'Plan', 'Plan'), val: PLANS[normalizedPlan]?.label || subscription.planId, icon: Crown, color: "text-brand-600" },
                     ].map((stat, i) => (
                       <div key={i} className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <stat.icon className={`mb-3 ${stat.color}`} size={24} />
+                        <stat.icon className={`mb-3 ${stat.color}`} size={24} aria-hidden />
                         <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">{stat.label}</p>
-                        <p className={`text-2xl font-black mt-1 ${stat.cap ? 'capitalize' : ''}`}>{stat.val}</p>
+                        <p className="text-2xl font-black mt-1">{stat.val}</p>
                       </div>
                     ))}
                   </div>
@@ -569,32 +438,6 @@ const MainApp: React.FC<MainAppProps> = ({
 
               {activeTab === 'inbox' && (
                 <InboxPage lang={lang} establishmentId={selectedClientId} />
-              )}
-
-              {activeTab === 'generate' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-                  <div className="space-y-6">
-                    <AssistantTip status={isLoading ? 'loading' : currentReview ? 'success' : 'idle'} />
-                    <ReviewForm onGenerate={handleGenerate} isLoading={isLoading} lang={lang} />
-                  </div>
-                  <div className="lg:sticky lg:top-8">
-                    {currentReview ? (
-                      <ResponseCard
-                        review={currentReview}
-                        lang={lang}
-                        onAccept={handleAccept}
-                        onDiscard={handleDiscard}
-                        onRegenerate={handleRegenerate}
-                        isWorking={isLoading || isActionWorking}
-                      />
-                    ) : (
-                      <div className="h-96 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center text-slate-500">
-                        <MessageSquareText size={48} className="mb-4 opacity-20" />
-                        <p className="font-medium">{t.waitingInput}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
               )}
 
               {activeTab === 'analytics' && (
@@ -611,10 +454,8 @@ const MainApp: React.FC<MainAppProps> = ({
                   </div>
                   {statsTab === 'reviews' ? (
                     <Dashboard
-                      history={history}
                       currentPlan={subscription.planId}
                       responsesRemaining={Math.max(0, creditLimit - subscription.creditsUsedThisPeriod)}
-                      onGenerateFromReview={handleGenerateFromReview}
                     />
                   ) : (
                     <AIVisibilityPanel establishmentId={isAgencyPlan ? selectedClientId : null} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />
