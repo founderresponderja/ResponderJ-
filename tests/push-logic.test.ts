@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { isExpoPushToken, buildNewReviewMessages, chunk, deadTokens, NEW_REVIEWS_SQL } from "../server/services/push-logic.ts";
+import { isExpoPushToken, buildNewReviewMessages, chunk, deadTokens, pushLang, NEW_REVIEWS_SQL } from "../server/services/push-logic.ts";
 
 test("só aceita tokens do Expo", () => {
   assert.equal(isExpoPushToken("ExponentPushToken[abc-DEF_123]"), true);
@@ -14,7 +14,7 @@ test("só aceita tokens do Expo", () => {
 });
 
 test("uma avaliação: nome do cliente e estrelas; várias: o número", () => {
-  const tokens = new Map([[1, ["ExponentPushToken[a]", "ExponentPushToken[b]"]], [2, ["ExponentPushToken[c]"]]]);
+  const tokens = new Map([[1, [{ token: "ExponentPushToken[a]", lang: "pt" as const }, { token: "ExponentPushToken[b]", lang: "pt" as const }]], [2, [{ token: "ExponentPushToken[c]", lang: "pt" as const }]]]);
   const msgs = buildNewReviewMessages([
     { userId: 1, count: 1, reviewId: 9, author: "Ana", rating: 5, establishment: "O Pátio" },
     { userId: 2, count: 3, reviewId: 12, author: "Rui", rating: 2, establishment: null },
@@ -61,4 +61,34 @@ test("consulta real: só avaliações novas, por responder, de contas com telem�
   assert.equal(rows[0].count, 1);
   assert.equal(rows[0].author, "Ana");
   assert.equal(rows[0].establishment, "O Pátio");
+});
+
+test("cada telemóvel recebe a notificação na sua língua", () => {
+  const tokens = new Map([[1, [
+    { token: "ExponentPushToken[pt]", lang: "pt" as const },
+    { token: "ExponentPushToken[en]", lang: "en" as const },
+    { token: "ExponentPushToken[es]", lang: "es" as const },
+  ]]]);
+  const one = buildNewReviewMessages([{ userId: 1, count: 1, reviewId: 9, author: null, rating: 5, establishment: "O Pátio" }], tokens);
+  assert.deepEqual(one.map((m) => m.title), ["Nova avaliação", "New review", "Nueva reseña"]);
+  assert.equal(one[1].body, "A customer left a review (5★) · O Pátio. Tap to reply.");
+  assert.equal(one[2].body, "Un cliente ha dejado una reseña (5★) · O Pátio. Toque para responder.");
+  const many = buildNewReviewMessages([{ userId: 1, count: 4, reviewId: 9, author: "Ana", rating: 5, establishment: null }], tokens);
+  assert.deepEqual(many.map((m) => m.title), ["4 novas avaliações", "4 new reviews", "4 reseñas nuevas"]);
+  assert.equal(pushLang("fr"), "pt");
+  assert.equal(pushLang(undefined), "pt");
+});
+
+test("a língua fica guardada com o token; a app envia-a ao ligar e ao abrir", async () => {
+  const pg = new PGlite();
+  await pg.exec("CREATE TABLE users (id serial PRIMARY KEY); INSERT INTO users DEFAULT VALUES;");
+  await pg.exec(readFileSync(new URL("../migrations/20261130_04_push_tokens.sql", import.meta.url), "utf8"));
+  await pg.exec("INSERT INTO push_tokens (user_id, token) VALUES (1, 'ExponentPushToken[antigo]');");
+  await pg.exec(readFileSync(new URL("../migrations/20261201_01_push_tokens_lang.sql", import.meta.url), "utf8"));
+  const { rows } = await pg.query<any>("SELECT lang FROM push_tokens");
+  assert.equal(rows[0].lang, "pt", "os tokens que já existiam ficam em português");
+  const app = readFileSync(new URL("../mobile/src/lib/push.ts", import.meta.url), "utf8");
+  assert.match(app, /lang: linguaAtual\(\)/);
+  assert.match(readFileSync(new URL("../mobile/src/app/(app)/_layout.tsx", import.meta.url), "utf8"), /atualizarLinguaNotificacoes\(api\)/);
+  assert.match(readFileSync(new URL("../server/routes/push.ts", import.meta.url), "utf8"), /pushLang\(req\.body\?\.lang\)/);
 });
