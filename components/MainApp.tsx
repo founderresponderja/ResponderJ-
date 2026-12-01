@@ -161,7 +161,7 @@ const MainApp: React.FC<MainAppProps> = ({
   });
 
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [upgradeModalMessage, setUpgradeModalMessage] = useState("Faz upgrade para desbloquear esta funcionalidade.");
+  const [upgradeModalMessage, setUpgradeModalMessage] = useState(() => pick(lang, 'Mude de plano para usar esta funcionalidade.', 'Change plan to use this feature.', 'Cambie de plan para usar esta función.'));
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   // Persistence hooks optimized
@@ -261,9 +261,8 @@ const MainApp: React.FC<MainAppProps> = ({
   }, [subscription, planCapabilities]);
 
   const handleGenerate = async (data: Omit<ReviewData, 'id' | 'createdAt'>) => {
-    console.log('button clicked');
     if (isTrialActive && trialResponsesUsed >= trialLimit) {
-      setError("Limite de 10 respostas do trial atingido. Faz upgrade para continuar.");
+      setError(tr('Já usou as 10 respostas do período experimental. Escolha um plano para continuar.', 'You have used the 10 trial replies. Choose a plan to continue.', 'Ya ha usado las 10 respuestas del periodo de prueba. Elija un plan para continuar.'));
       setShowUpgradeModal(true);
       return;
     }
@@ -363,7 +362,7 @@ const MainApp: React.FC<MainAppProps> = ({
   const navState = useRef({ activeTab, setActiveTab, openUpgradeModal: (_: string) => {}, setIsMobileMenuOpen, lockedMessage: '' });
   navState.current = {
     activeTab, setActiveTab, openUpgradeModal: (m: string) => openUpgradeModal(m), setIsMobileMenuOpen,
-    lockedMessage: tr('O teu plano atual não inclui esta funcionalidade.', 'Your current plan does not include this feature.', 'Tu plan actual no incluye esta función.'),
+    lockedMessage: tr('O seu plano não inclui esta funcionalidade.', 'Your plan does not include this feature.', 'Su plan no incluye esta función.'),
   };
   const NavButton = useMemo(() => function NavButton({ tab, icon: Icon, label, onClick, locked = false, badge }: { tab?: typeof activeTab, icon: any, label: string, onClick?: () => void, locked?: boolean, badge?: string }) {
     const { activeTab, setActiveTab, openUpgradeModal, setIsMobileMenuOpen, lockedMessage } = navState.current;
@@ -412,7 +411,6 @@ const MainApp: React.FC<MainAppProps> = ({
             <Logo className="w-8 h-8 text-brand-600" />
             <h1 className="text-xl font-bold tracking-tight">Responder Já</h1>
           </div>
-          <p className="text-[10px] text-slate-500 font-medium pl-10 uppercase tracking-widest">{tr('Centro de comando da IA', 'AI command centre', 'Centro de mando de la IA')}</p>
           {/* Pedido do Luís a 30/11/2026: mostrar sempre com que conta se está a trabalhar. */}
           <div className="mt-4 rounded-lg bg-brand-50 dark:bg-brand-900/30 px-3 py-2" aria-label={tr('Conta em uso', 'Account in use', 'Cuenta en uso')}>
             <p className="text-sm font-semibold text-brand-800 dark:text-brand-200 truncate">
@@ -493,7 +491,7 @@ const MainApp: React.FC<MainAppProps> = ({
                     </strong>
                     <span className="block opacity-90">
                       {subscription.daysUntilPeriodEnd && subscription.daysUntilPeriodEnd > 0
-                        ? tr(`Tens ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'dia' : 'dias'} para experimentar o resto da app.`, `You have ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'day' : 'days'} to try the rest of the app.`, `Tienes ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'día' : 'días'} para probar el resto de la app.`)
+                        ? tr(`Tem ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'dia' : 'dias'} para experimentar o resto da app.`, `You have ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'day' : 'days'} to try the rest of the app.`, `Tienes ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'día' : 'días'} para probar el resto de la app.`)
                         : tr('O período experimental está prestes a terminar.', 'The trial is about to end.', 'El periodo de prueba está a punto de terminar.')}
                     </span>
                   </div>

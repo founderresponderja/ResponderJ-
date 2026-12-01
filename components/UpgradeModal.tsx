@@ -27,7 +27,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
         <div className="mb-4 flex items-start justify-between">
           <div className="flex items-center gap-2">
             <Lock size={18} className="text-amber-500" />
-            <h3 id="dlg-upgrade" className="text-lg font-bold text-slate-900 dark:text-white">{title || t('Funcionalidade fora do teu plano', 'Feature not in your plan', 'Función fuera de tu plan')}</h3>
+            <h3 id="dlg-upgrade" className="text-lg font-bold text-slate-900 dark:text-white">{title || t('Não incluído no seu plano', 'Not included in your plan', 'No incluido en su plan')}</h3>
           </div>
           <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
             <X size={16} />

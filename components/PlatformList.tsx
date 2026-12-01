@@ -219,7 +219,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     {
       name: Platform.GOOGLE,
       key: 'google',
-      description: tr('Essencial para SEO local e visibilidade. O motor de busca mais usado.', 'Essential for local SEO and visibility. The most used search engine.', 'Esencial para el SEO local y la visibilidad. El buscador más usado.'),
+      description: tr('Avaliações do Google Maps e da Pesquisa, sincronizadas todos os dias.', 'Reviews from Google Maps and Search, synced every day.', 'Reseñas de Google Maps y de la Búsqueda, sincronizadas a diario.'),
       url: "https://www.google.com/business/",
       color: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900"
     },
@@ -227,7 +227,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.THE_FORK,
       key: 'thefork',
       comingSoon: true,
-      description: tr('Crucial para restaurantes na Europa. Aumenta reservas diretas.', 'Crucial for restaurants in Europe. Increases direct bookings.', 'Clave para restaurantes en Europa. Aumenta las reservas directas.'),
+      description: tr('Reservas e avaliações de restaurantes.', 'Restaurant bookings and reviews.', 'Reservas y reseñas de restaurantes.'),
       url: "https://www.theforkmanager.com/",
       color: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900"
     },
@@ -236,7 +236,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       key: 'booking',
       comingSoon: true,
       assisted: true,
-      description: tr('Líder em hospitalidade e avaliações detalhadas de hóspedes verificados.', 'Leader in hospitality and detailed reviews from verified guests.', 'Líder en hostelería y reseñas detalladas de huéspedes verificados.'),
+      description: tr('Avaliações de hóspedes de alojamento.', 'Reviews from accommodation guests.', 'Reseñas de huéspedes de alojamiento.'),
       url: "https://admin.booking.com/",
       color: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900"
     },
@@ -245,7 +245,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       key: 'tripadvisor',
       comingSoon: true,
       assisted: true,
-      description: tr('Forte impacto na reputação turística global e rankings de viagem.', 'Strong impact on global tourism reputation and travel rankings.', 'Fuerte impacto en la reputación turística global y los rankings de viaje.'),
+      description: tr('Avaliações de restaurantes, alojamento e atividades.', 'Reviews of restaurants, accommodation and activities.', 'Reseñas de restaurantes, alojamiento y actividades.'),
       url: "https://www.tripadvisor.com/Owners",
       color: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900"
     },
@@ -253,7 +253,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.AIRBNB,
       key: 'airbnb',
       comingSoon: true,
-      description: tr('Focado na experiência pessoal do hóspede e Superhost status.', 'Focused on the personal guest experience and Superhost status.', 'Centrado en la experiencia personal del huésped y el estatus Superhost.'),
+      description: tr('Avaliações de alojamento local.', 'Short-term rental reviews.', 'Reseñas de alojamiento turístico.'),
       url: "https://www.airbnb.com/hosting",
       color: "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900"
     },
@@ -262,7 +262,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       key: 'facebook',
       // RJ-4.7: ligação pronta; abre conta a conta até a Meta aprovar a app.
       comingSoon: !connections.facebook?.available,
-      description: tr('Fundamental para comunidade e interação social direta com a marca.', 'Key for community and direct social interaction with the brand.', 'Fundamental para la comunidad y la interacción social directa con la marca.'),
+      description: tr('Recomendações da sua página de Facebook.', 'Recommendations on your Facebook page.', 'Recomendaciones de su página de Facebook.'),
       url: "https://business.facebook.com/",
       color: "bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900"
     },
@@ -270,7 +270,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.YELP,
       key: 'yelp',
       comingSoon: true,
-      description: tr('Muito popular para serviços locais e descoberta de restaurantes.', 'Very popular for local services and restaurant discovery.', 'Muy popular para servicios locales y descubrir restaurantes.'),
+      description: tr('Avaliações de negócios locais.', 'Local business reviews.', 'Reseñas de negocios locales.'),
       url: "https://biz.yelp.com/",
       color: "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900"
     },
@@ -278,7 +278,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.UBER_EATS,
       key: 'uber_eats',
       comingSoon: true,
-      description: tr('Essencial para delivery. A reputação afeta diretamente as vendas.', 'Essential for delivery. Reputation directly affects sales.', 'Esencial para delivery. La reputación afecta directamente a las ventas.'),
+      description: tr('Avaliações de entregas ao domicílio.', 'Food delivery reviews.', 'Reseñas de comida a domicilio.'),
       url: "https://merchants.ubereats.com/",
       color: "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900"
     },
@@ -286,7 +286,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       name: Platform.EXPEDIA,
       key: 'expedia',
       comingSoon: true,
-      description: tr('Rede gigante de viagens. Importante para hotéis e alojamento.', 'Huge travel network. Important for hotels and lodging.', 'Gran red de viajes. Importante para hoteles y alojamientos.'),
+      description: tr('Avaliações de reservas de viagem e alojamento.', 'Travel and accommodation booking reviews.', 'Reseñas de reservas de viajes y alojamiento.'),
       url: "https://apps.expediapartnercentral.com/",
       color: "bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300 border-yellow-200 dark:border-yellow-900"
     }
@@ -304,9 +304,9 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {platformInfo.map((p) => (
           <div key={p.name} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all p-6 flex flex-col h-full animate-fade-in">
-            {/* RJ-4.5: só o Google tem ligação real; as outras mostram "Em breve" em vez de "Integração Ativa". */}
+            {/* RJ-4.5: só o Google tem ligação real; as outras mostram «Sem ligação direta» (avaliações adicionadas à mão). */}
             <div className={`w-fit px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border mb-4 ${p.comingSoon ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700' : p.color}`}>
-              {(p as any).assisted ? tr('Modo assistido', 'Assisted mode', 'Modo asistido') : p.comingSoon ? tr('Em breve', 'Coming soon', 'Próximamente') : t.supported}
+              {(p as any).assisted ? tr('Modo assistido', 'Assisted mode', 'Modo asistido') : p.comingSoon ? tr('Sem ligação direta', 'No direct connection', 'Sin conexión directa') : t.supported}
             </div>
             <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">{p.name}</h3>
             <p className="text-slate-600 dark:text-slate-400 mb-6 flex-grow text-sm leading-relaxed">
@@ -344,7 +344,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                     </select>
                   ) : p.comingSoon && !(p as any).assisted ? (
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {tr('Em breve', 'Coming soon', 'Próximamente')}
+                      {tr('Adicionar à mão', 'Add by hand', 'Añadir a mano')}
                     </span>
                   ) : (p as any).assisted ? null : connections[p.key]?.connected ? (
                     <button

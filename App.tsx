@@ -176,7 +176,7 @@ function App() {
         await subscription.refresh();
         setCheckoutError(null);
       } else if (checkout === 'cancelled') {
-        setCheckoutError('Pagamento cancelado. Podes tentar novamente.');
+        setCheckoutError(tr('Pagamento cancelado. Pode tentar outra vez quando quiser.', 'Payment cancelled. You can try again whenever you like.', 'Pago cancelado. Puede volver a intentarlo cuando quiera.'));
       }
     };
 
