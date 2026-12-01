@@ -196,7 +196,7 @@ const AutomationRules: React.FC = () => {
               <div key={rule.id} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-brand-300 dark:hover:border-brand-700 transition-all">
                 <div className="flex justify-between items-start">
                   <div className="flex items-start gap-4">
-                    <div className={`p-3 rounded-xl ${rule.isActive ? 'bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'}`}>
+                    <div className={`p-3 rounded-xl ${rule.isActive ? 'bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
                       <Zap size={24} />
                     </div>
                     <div>
@@ -211,7 +211,7 @@ const AutomationRules: React.FC = () => {
                           {getTriggerIcon(rule.trigger.type)} 
                           <span className="capitalize">{rule.trigger.type}</span>
                         </span>
-                        <span className="text-slate-400">is</span>
+                        <span className="text-slate-500">is</span>
                         <span className="font-medium text-slate-700 dark:text-slate-300">
                           {getConditionLabel(rule.trigger.condition)} "{rule.trigger.value}"
                         </span>
@@ -230,7 +230,7 @@ const AutomationRules: React.FC = () => {
                     />
                     <button aria-label="Apagar regra" 
                       onClick={() => handleDeleteRule(rule.id)}
-                      className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                      className="p-2 text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                     >
                       <Trash2 size={18} />
                     </button>
@@ -239,7 +239,7 @@ const AutomationRules: React.FC = () => {
 
                 {rule.action.template && (
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+                      <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
                           <MessageSquare size={12} /> Diretriz de Resposta
                       </p>
                       <p className="text-sm text-slate-600 dark:text-slate-300 italic bg-slate-50 dark:bg-slate-800/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
@@ -337,7 +337,7 @@ const AutomationRules: React.FC = () => {
               )}
               
               {testResults.length === 0 && !isTesting && (
-                 <p className="text-center text-xs text-slate-400 mt-2">Nenhuma regra corresponde aos critérios.</p>
+                 <p className="text-center text-xs text-slate-500 mt-2">Nenhuma regra corresponde aos critérios.</p>
               )}
             </CardContent>
           </Card>
@@ -350,7 +350,7 @@ const AutomationRules: React.FC = () => {
           <DialogPanel onClose={() => setIsModalOpen(false)} labelledBy="dlg-rule" className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
               <h3 id="dlg-rule" className="text-lg font-bold text-slate-900 dark:text-white">Nova Regra de Automação</h3>
-              <button aria-label="Fechar" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <button aria-label="Fechar" onClick={() => setIsModalOpen(false)} className="text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>

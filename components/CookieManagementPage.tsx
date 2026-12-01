@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Switch } from './ui/Switch';
 import { useT, useLang, localeOf } from '../utils/i18n';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
+import { Card, CardContent, CardHeader } from './ui/Card';
 
 // RJ-7.2: regista as escolhas no servidor. Com sessão ligada à conta; sem sessão, a um id anónimo do navegador.
 async function recordCookieConsent(choices: Record<string, boolean>) {
@@ -157,10 +157,10 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
         {/* Current Status */}
         <Card className="mb-8 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart className="h-5 w-5 text-brand-500" />
-              {t('Estado Atual das Preferências', 'Current preferences', 'Estado actual de las preferencias')}
-            </CardTitle>
+            <h2 className="font-semibold tracking-tight text-lg flex items-center gap-2">
+              <BarChart className="h-5 w-5 text-brand-500" aria-hidden />
+              {t('Estado atual das preferências', 'Current preferences', 'Estado actual de las preferencias')}
+            </h2>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -204,7 +204,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <Shield className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies Essenciais', 'Essential cookies', 'Cookies esenciales')}</h3>
+                  <h3 id="ck-essenciais" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies Essenciais', 'Essential cookies', 'Cookies esenciales')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Estes cookies são absolutamente necessários para o funcionamento da plataforma e não podem ser desativados.', 'These cookies are strictly necessary for the platform to work and cannot be turned off.', 'Estas cookies son estrictamente necesarias para el funcionamiento de la plataforma y no se pueden desactivar.')}
                   </p>
@@ -216,8 +216,8 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                 </div>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('Obrigatório', 'Required', 'Obligatorio')}</span>
-                <Switch checked={true} disabled />
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">{t('Obrigatório', 'Required', 'Obligatorio')}</span>
+                <Switch checked={true} disabled aria-labelledby="ck-essenciais" />
               </div>
             </div>
           </div>
@@ -230,7 +230,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <BarChart className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de Análise', 'Analytics cookies', 'Cookies de análisis')}</h3>
+                  <h3 id="ck-analise" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de Análise', 'Analytics cookies', 'Cookies de análisis')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Ajudam-nos a entender como utiliza a plataforma para podermos melhorar a experiência.', 'They help us understand how you use the platform so we can improve the experience.', 'Nos ayudan a entender cómo usa la plataforma para mejorar la experiencia.')}
                   </p>
@@ -241,7 +241,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   </ul>
                 </div>
               </div>
-              <Switch 
+              <Switch aria-labelledby="ck-analise"
                 checked={consent.analytics} 
                 onCheckedChange={(c) => toggleCategory('analytics', c)} 
               />
@@ -256,7 +256,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <Eye className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies Funcionais', 'Functional cookies', 'Cookies funcionales')}</h3>
+                  <h3 id="ck-funcionais" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies Funcionais', 'Functional cookies', 'Cookies funcionales')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Permitem que a plataforma se lembre das suas escolhas.', 'They let the platform remember your choices.', 'Permiten que la plataforma recuerde sus elecciones.')}
                   </p>
@@ -267,7 +267,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   </ul>
                 </div>
               </div>
-              <Switch 
+              <Switch aria-labelledby="ck-funcionais"
                 checked={consent.functional} 
                 onCheckedChange={(c) => toggleCategory('functional', c)} 
               />
@@ -282,7 +282,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <Megaphone className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de Marketing', 'Marketing cookies', 'Cookies de marketing')}</h3>
+                  <h3 id="ck-marketing" className="font-semibold text-lg text-slate-900 dark:text-white mb-1">{t('Cookies de Marketing', 'Marketing cookies', 'Cookies de marketing')}</h3>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Utilizados para mostrar conteúdo relevante e anúncios baseados nos seus interesses.', 'Used to show relevant content and ads based on your interests.', 'Se usan para mostrar contenido relevante y anuncios basados en sus intereses.')}
                   </p>
@@ -293,7 +293,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   </ul>
                 </div>
               </div>
-              <Switch 
+              <Switch aria-labelledby="ck-marketing"
                 checked={consent.marketing} 
                 onCheckedChange={(c) => toggleCategory('marketing', c)} 
               />
@@ -358,7 +358,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
         {notification && (
           <div className={`fixed bottom-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-xl z-50 animate-fade-in flex items-center gap-3 ${
             notification.type === 'success' 
-              ? 'bg-green-600 text-white' 
+              ? 'bg-green-700 text-white' 
               : 'bg-slate-800 text-white'
           }`}>
             {notification.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <Info className="w-5 h-5" />}

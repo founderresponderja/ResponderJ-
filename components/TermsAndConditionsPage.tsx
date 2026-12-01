@@ -139,7 +139,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
 
             <h2>13. Livro de Reclamações e resolução alternativa de litígios</h2>
             <p>
-              O Utilizador pode apresentar reclamação no <a href="https://www.livroreclamacoes.pt/" className="text-purple-600 hover:underline" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico</a>. Nos litígios de consumo, pode ainda recorrer a uma entidade de resolução alternativa de litígios; a lista está no <a href="https://www.consumidor.gov.pt/" className="text-purple-600 hover:underline" target="_blank" rel="noopener noreferrer">Portal do Consumidor</a>.
+              O Utilizador pode apresentar reclamação no <a href="https://www.livroreclamacoes.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico</a>. Nos litígios de consumo, pode ainda recorrer a uma entidade de resolução alternativa de litígios; a lista está no <a href="https://www.consumidor.gov.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">Portal do Consumidor</a>.
             </p>
 
             <h2>14. Identificação do Prestador e contactos</h2>

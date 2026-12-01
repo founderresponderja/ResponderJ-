@@ -146,11 +146,11 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
             <div className="space-y-6">
               <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
                 <div className="flex items-center gap-3 mb-3">
-                  <Mail className="w-5 h-5 text-slate-400" />
+                  <Mail className="w-5 h-5 text-slate-500" />
                   <span className="text-sm text-slate-600 dark:text-slate-300">{invite?.email}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Building className="w-5 h-5 text-slate-400" />
+                  <Building className="w-5 h-5 text-slate-500" />
                   <span className="text-sm text-slate-600 dark:text-slate-300">{invite?.role === 'admin' ? t('Administrador', 'Administrator', 'Administrador') : t('Membro da Equipa', 'Team member', 'Miembro del equipo')}</span>
                 </div>
               </div>

@@ -247,7 +247,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                       <button
                           key={l}
                           onClick={() => setLang(l)}
-                          className={`text-xs font-bold px-2 py-1 rounded transition-colors ${lang === l ? 'bg-slate-100 dark:bg-slate-800 text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'}`}
+                          className={`text-xs font-bold px-2 py-1 rounded transition-colors ${lang === l ? 'bg-slate-100 dark:bg-slate-800 text-brand-600 dark:text-brand-400' : 'text-slate-500 hover:text-slate-600 dark:hover:text-slate-200'}`}
                       >
                           {l.toUpperCase()}
                       </button>

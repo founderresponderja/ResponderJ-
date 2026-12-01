@@ -297,7 +297,7 @@ const AgencyTeamManagement: React.FC = () => {
                     </div>
                     {/* Only show edit for real members, not pending invites if no user data yet */}
                     {member.user && (
-                      <button aria-label={t('Editar membro', 'Edit member', 'Editar miembro')} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                      <button aria-label={t('Editar membro', 'Edit member', 'Editar miembro')} className="p-2 text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <Edit size={16} />
                       </button>
                     )}
@@ -352,7 +352,7 @@ const AgencyTeamManagement: React.FC = () => {
           <DialogPanel onClose={() => setIsInviteModalOpen(false)} labelledBy="dlg-invite" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
               <h3 id="dlg-invite" className="font-bold text-lg text-slate-900 dark:text-white">{t('Convidar membro', 'Invite member', 'Invitar miembro')}</h3>
-              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setIsInviteModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setIsInviteModalOpen(false)} className="text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>
@@ -397,7 +397,7 @@ const AgencyTeamManagement: React.FC = () => {
           <DialogPanel onClose={() => setIsDelegateModalOpen(false)} labelledBy="dlg-delegate" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
             <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
               <h3 id="dlg-delegate" className="font-bold text-lg text-slate-900 dark:text-white">{t('Delegar administração', 'Delegate administration', 'Delegar administración')}</h3>
-              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setIsDelegateModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setIsDelegateModalOpen(false)} className="text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
                 <X size={20} />
               </button>
             </div>

@@ -71,7 +71,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       assistant: 'Assistente IA',
       aiHelp: 'Ajuda IA',
       caution: 'A Sofia pode cometer erros. Verifique informações importantes.',
-      ariaOpen: 'Abrir Chat de Suporte',
+      ariaOpen: 'Ajuda IA: abrir a conversa com a Sofia',
       title: 'Sofia - Responder Já',
     },
     en: {
@@ -82,7 +82,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       assistant: 'AI Assistant',
       aiHelp: 'AI Help',
       caution: 'Sofia can make mistakes. Verify important information.',
-      ariaOpen: 'Open Support Chat',
+      ariaOpen: 'AI Help: open the chat with Sofia',
       title: 'Sofia - Responder Já',
     },
     es: {
@@ -93,7 +93,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       assistant: 'Asistente IA',
       aiHelp: 'Ayuda IA',
       caution: 'Sofia puede cometer errores. Verifique la información importante.',
-      ariaOpen: 'Abrir Chat de Soporte',
+      ariaOpen: 'Ayuda IA: abrir el chat con Sofía',
       title: 'Sofia - Responder Já',
     },
   }[lang];
@@ -264,28 +264,28 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       <>
       {top && !teaserClosed && (
         <div className="fixed bottom-24 right-6 z-50 max-w-[300px] rounded-2xl border border-slate-200 bg-white p-3 pr-8 text-sm text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 animate-fade-in">
-          <button onClick={() => setTeaserClosed(true)} className="absolute right-2 top-2 text-slate-400 hover:text-slate-600" aria-label={t('Fechar aviso', 'Close notice', 'Cerrar aviso')}><X size={14} /></button>
+          <button onClick={() => setTeaserClosed(true)} className="absolute right-2 top-2 text-slate-500 hover:text-slate-600" aria-label={t('Fechar aviso', 'Close notice', 'Cerrar aviso')}><X size={14} /></button>
           <button className="text-left" onClick={() => { setIsOpen(true); setIsMinimized(false); }}>
             <span className="font-semibold">Sofia:</span> {top.text}
-            {visibleNudges.length > 1 && <span className="mt-1 block text-xs text-slate-500">+{visibleNudges.length - 1} {visibleNudges.length === 2 ? 'aviso' : 'avisos'}</span>}
+            {visibleNudges.length > 1 && <span className="mt-1 block text-xs text-slate-500">+{visibleNudges.length - 1} {visibleNudges.length === 2 ? (lang === 'en' ? 'notice' : 'aviso') : (lang === 'en' ? 'notices' : 'avisos')}</span>}
           </button>
         </div>
       )}
       <button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-brand-600 to-purple-600 hover:from-brand-700 hover:to-purple-700 text-white rounded-full shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 group animate-fade-in"
-        aria-label={i18n.ariaOpen}
+        aria-label={visibleNudges.length > 0 ? `${i18n.ariaOpen} (${visibleNudges.length})` : i18n.ariaOpen}
       >
-        <div className="relative">
+        <div className="relative" aria-hidden>
           <Avatar className="w-8 h-8 border-2 border-white/20">
-            <AvatarImage src={avatarUrl} alt="Sofia AI" />
-            <AvatarFallback>S</AvatarFallback>
+            <AvatarImage src={avatarUrl} alt="" />
+            <AvatarFallback />
           </Avatar>
           <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-brand-600 rounded-full"></span>
         </div>
         <span className="font-medium pr-1 hidden sm:inline">{i18n.aiHelp}</span>
         {visibleNudges.length > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{visibleNudges.length}</span>
+          <span aria-hidden className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{visibleNudges.length}</span>
         )}
       </button>
       </>
@@ -432,7 +432,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
                   })}
                 </div>
               )}
-              <div className={`text-[10px] mt-1 text-right opacity-70 ${msg.role === 'user' ? 'text-blue-100' : 'text-slate-400'}`}>
+              <div className={`text-[10px] mt-1 text-right opacity-70 ${msg.role === 'user' ? 'text-blue-100' : 'text-slate-500'}`}>
                 {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
@@ -471,7 +471,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
             disabled={!inputValue.trim() || isLoading}
             className={`p-2.5 rounded-lg transition-all duration-200 ${
               !inputValue.trim() || isLoading
-                ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
                 : 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm active:scale-95'
             }`}
           >
@@ -479,7 +479,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
           </button>
         </form>
         <div className="text-center mt-2">
-            <p className="text-[10px] text-slate-400 dark:text-slate-500">
+            <p className="text-[10px] text-slate-500 dark:text-slate-500">
                 {i18n.caution}
             </p>
         </div>

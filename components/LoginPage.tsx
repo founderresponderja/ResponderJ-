@@ -30,9 +30,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBack, onRegiste
         <div className="p-8">
           <button 
             onClick={onBack}
-            className="flex items-center gap-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-sm mb-6 transition-colors"
+            className="flex items-center gap-1 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-sm mb-6 transition-colors"
           >
-            <ArrowLeft size={16} /> {nav.back}
+            <ArrowLeft size={16} aria-hidden /> {nav.back}
           </button>
 
           <div className="flex justify-center mb-6">
@@ -41,7 +41,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBack, onRegiste
             </div>
           </div>
           
-          <h2 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-2">{t.welcome}</h2>
+          <h1 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-2">{t.welcome}</h1>
           <p className="text-center text-slate-500 dark:text-slate-400 mb-8">{t.subtitle}</p>
 
           <div className="flex justify-center">
@@ -65,10 +65,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBack, onRegiste
             {t.noAccount} <button onClick={onRegister} className="text-brand-600 dark:text-brand-400 font-bold hover:underline">{t.create}</button>
           </div>
         </div>
-        
-        <div className="bg-slate-50 dark:bg-slate-950 p-4 text-center border-t border-slate-100 dark:border-slate-800">
-          <p className="text-xs text-slate-400 dark:text-slate-500">{t.security}</p>
-        </div>
+
       </div>
     </div>
   );

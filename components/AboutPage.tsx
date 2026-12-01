@@ -130,7 +130,7 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, theme }) => {
           </p>
           <button 
             onClick={onBack}
-            className="bg-white text-emerald-600 hover:bg-emerald-50 px-8 py-4 rounded-xl text-lg font-bold shadow-lg hover:shadow-xl transition-all flex items-center gap-2 mx-auto"
+            className="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-4 rounded-xl text-lg font-bold shadow-lg hover:shadow-xl transition-all flex items-center gap-2 mx-auto"
           >
             <Rocket className="w-5 h-5" />
             {t('Começar Gratuitamente', 'Start for free', 'Empezar gratis')}
@@ -142,11 +142,11 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, theme }) => {
       <footer className="bg-slate-900 text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <div className="flex justify-center items-center gap-2 mb-6">
-             <Building2 className="w-6 h-6 text-emerald-500" />
+             <Building2 className="w-6 h-6 text-emerald-500" aria-hidden />
              <span className="text-xl font-bold">Amplia Solutions</span>
           </div>
-          <p className="text-slate-400 mb-8">© {new Date().getFullYear()} Amplia Solutions. Todos os direitos reservados.</p>
-          <div className="flex justify-center gap-8 text-sm">
+          <p className="text-slate-400 mb-8">© {new Date().getFullYear()} Amplia Solutions. {t('Todos os direitos reservados.', 'All rights reserved.', 'Todos los derechos reservados.')}</p>
+          <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">
             <a href="/privacy" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Privacidade', 'Privacy', 'Privacidad')}</a>
             <a href="/terms" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Termos', 'Terms', 'Términos')}</a>
             <a href="mailto:geral@responderja.pt" className="text-slate-400 hover:text-emerald-400 transition-colors">{t('Contacto', 'Contact', 'Contacto')}</a>

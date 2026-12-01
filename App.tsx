@@ -32,6 +32,13 @@ const TRIAL_LIMIT = PLANS.trial.monthlyResponses;
 type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility';
 export type Theme = 'light' | 'dark';
 
+/** Desliza até um elemento quando ele aparecer (as páginas carregam em diferido), até 5 s. */
+function scrollToWhenReady(id: string, tries = 50) {
+  const el = document.getElementById(id);
+  if (el) { el.scrollIntoView(); return; }
+  if (tries > 0) window.setTimeout(() => scrollToWhenReady(id, tries - 1), 100);
+}
+
 // Loading fallback component
 const PageLoader = () => {
   const t = useT();
@@ -149,7 +156,9 @@ function App() {
     } else if (path === '/acessibilidade') {
       setCurrentView('accessibility');
     } else if (path === '/pricing') {
-      setCurrentView('pricing');
+      // Não há página de preços própria: abre a página inicial na secção «Preços».
+      setCurrentView('landing');
+      scrollToWhenReady('pricing');
     } else if (path === '/login') {
       setCurrentView('login');
     } else if (path === '/register') {
@@ -292,11 +301,18 @@ function App() {
     handleNavigation(returnView);
   };
 
+  // Páginas que já têm o seu <main> (área de cliente, backoffice, declaração de acessibilidade);
+  // nas restantes o conteúdo vai dentro de <main> (WCAG 1.3.1: regiões da página).
+  const ownMain = currentView === 'accessibility'
+    || (currentView === 'app' && isSignedIn && !subscription.isInitialLoading && (subscription.status === 'active' || subscription.isTrialing))
+    || (currentView === 'admin' && isSignedIn && !subscription.isInitialLoading && subscription.role !== 'customer');
+  const ViewWrapper = ownMain ? 'div' : 'main';
+
   return (
     <LangProvider lang={currentLang}>
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'} transition-colors duration-200 relative`}>
       <Suspense fallback={<PageLoader />}>
-        <div className={`transition-opacity duration-200 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
+        <ViewWrapper id="conteudo" className={`transition-opacity duration-200 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
           {currentView === 'landing' && (
             <LandingPage 
               onNavigateToLogin={() => handleNavigation('login')} 
@@ -399,14 +415,14 @@ function App() {
               theme={theme}
             />
           )}
-        </div>
+        </ViewWrapper>
       </Suspense>
 
       {/* RJ-7.2: aceitação dos Termos e da Política de Privacidade na versão em vigor. */}
       {currentView === 'app' && isSignedIn && !getViewAs() && (
         <ConsentGate onOpenDocument={(doc) => navigateToLeaf(doc)} />
       )}
-      <SofiaChat lang={currentLang} />
+      <aside aria-label={tr('Ajuda da Sofia', 'Sofia help', 'Ayuda de Sofía')}><SofiaChat lang={currentLang} /></aside>
       {!getViewAs() && subscription.teamMember && (
         <div className="fixed inset-x-0 bottom-0 z-[10000] flex items-center justify-center gap-2 bg-brand-900 px-4 py-1.5 text-xs font-medium text-white shadow">
           <span>{tr('Equipa de', 'Team of', 'Equipo de')} <strong>{subscription.teamMember.agencyName || tr('agência', 'agency', 'agencia')}</strong>: {tr('está a trabalhar na conta da agência com os créditos do plano dela. Pagamentos ficam com o dono da agência.', 'you are working in the agency account with its plan credits. Payments stay with the agency owner.', 'está trabajando en la cuenta de la agencia con los créditos de su plan. Los pagos quedan a cargo del dueño de la agencia.')}</span>

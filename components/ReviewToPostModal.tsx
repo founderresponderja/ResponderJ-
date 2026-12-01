@@ -102,7 +102,7 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
       <DialogPanel onClose={onClose} labelledBy="dlg-review-post" className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between">
           <h2 id="dlg-review-post" className="text-lg font-bold text-slate-900 dark:text-white">{t('Transformar em post', 'Turn into a post', 'Convertir en post')}</h2>
-          <button type="button" onClick={onClose} aria-label={t('Fechar', 'Close', 'Cerrar')} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
+          <button type="button" onClick={onClose} aria-label={t('Fechar', 'Close', 'Cerrar')} className="text-slate-500 hover:text-slate-600"><X size={20} /></button>
         </div>
 
         <fieldset>

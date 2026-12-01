@@ -412,7 +412,7 @@ const MainApp: React.FC<MainAppProps> = ({
             <Logo className="w-8 h-8 text-brand-600" />
             <h1 className="text-xl font-bold tracking-tight">Responder Já</h1>
           </div>
-          <p className="text-[10px] text-slate-400 font-medium pl-10 uppercase tracking-widest">{tr('Centro de comando da IA', 'AI command centre', 'Centro de mando de la IA')}</p>
+          <p className="text-[10px] text-slate-500 font-medium pl-10 uppercase tracking-widest">{tr('Centro de comando da IA', 'AI command centre', 'Centro de mando de la IA')}</p>
           {/* Pedido do Luís a 30/11/2026: mostrar sempre com que conta se está a trabalhar. */}
           <div className="mt-4 rounded-lg bg-brand-50 dark:bg-brand-900/30 px-3 py-2" aria-label={tr('Conta em uso', 'Account in use', 'Cuenta en uso')}>
             <p className="text-sm font-semibold text-brand-800 dark:text-brand-200 truncate">
@@ -458,7 +458,7 @@ const MainApp: React.FC<MainAppProps> = ({
                 </button>
                 <div className="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 p-1 rounded-lg">
                     {(['pt', 'en', 'es'] as Language[]).map((l) => (
-                        <button key={l} onClick={() => setLang(l as Language)} className={`text-[10px] font-bold px-2 py-1 rounded ${lang === l ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-400'}`}>
+                        <button key={l} onClick={() => setLang(l as Language)} className={`text-[10px] font-bold px-2 py-1 rounded ${lang === l ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500'}`}>
                             {l.toUpperCase()}
                         </button>
                     ))}
@@ -590,7 +590,7 @@ const MainApp: React.FC<MainAppProps> = ({
                         isWorking={isLoading || isActionWorking}
                       />
                     ) : (
-                      <div className="h-96 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center text-slate-400">
+                      <div className="h-96 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center text-slate-500">
                         <MessageSquareText size={48} className="mb-4 opacity-20" />
                         <p className="font-medium">{t.waitingInput}</p>
                       </div>

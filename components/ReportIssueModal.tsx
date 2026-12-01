@@ -98,7 +98,7 @@ const ReportIssueModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
       <DialogPanel onClose={onClose} labelledBy="dlg-report-issue" className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 id="dlg-report-issue" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white"><Bug size={18} /> {t('Reportar um erro', 'Report a problem', 'Informar de un error')}</h3>
-          <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+          <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={onClose} className="text-slate-500 hover:text-slate-600"><X size={18} /></button>
         </div>
         <div className="space-y-3">
           <input

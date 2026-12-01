@@ -96,7 +96,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
                 disabled={currentPlanId === plan.id || isProcessing}
                 className={`w-full py-2.5 rounded-lg font-semibold text-sm transition-all flex items-center justify-center gap-2 ${
                   currentPlanId === plan.id
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-default'
+                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-default'
                     : plan.highlight
                       ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-md'
                       : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200'

@@ -98,7 +98,7 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
   const warning = incentiveWarning(message);
   const hasLinks = Object.values(links).some(Boolean);
 
-  if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-slate-400" /></div>;
+  if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-slate-500" /></div>;
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -136,6 +136,7 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
         <CardHeader><CardTitle className="text-base">{t('2. Mensagem', '2. Message', '2. Mensaje')}</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           <textarea
+            aria-label={t('Mensagem para o cliente', 'Message for the customer', 'Mensaje para el cliente')}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={3}
@@ -170,7 +171,7 @@ const ReviewRequestsPage: React.FC<{ establishmentId?: number | null }> = ({ est
               <label htmlFor="wa-phone" className="block text-sm font-medium text-slate-700 dark:text-slate-300">{t('WhatsApp do cliente (opcional)', 'Customer WhatsApp (optional)', 'WhatsApp del cliente (opcional)')}</label>
               <input id="wa-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="912 345 678" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 text-sm" />
               <p className="text-xs text-slate-500">{t('Sem número, o WhatsApp deixa escolher o contacto.', 'Without a number, WhatsApp lets you pick the contact.', 'Sin número, WhatsApp le deja elegir el contacto.')}</p>
-              <a href={whatsappUrl(finalMessage, phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><MessageCircle size={16} aria-hidden /> {t('Enviar por WhatsApp', 'Send via WhatsApp', 'Enviar por WhatsApp')}</a>
+              <a href={whatsappUrl(finalMessage, phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"><MessageCircle size={16} aria-hidden /> {t('Enviar por WhatsApp', 'Send via WhatsApp', 'Enviar por WhatsApp')}</a>
               <button onClick={() => copy(finalMessage, t('Mensagem copiada.', 'Message copied.', 'Mensaje copiado.'))} className="ml-2 inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><Copy size={14} aria-hidden /> {t('Copiar mensagem', 'Copy message', 'Copiar mensaje')}</button>
               <p className="text-xs text-slate-500 whitespace-pre-wrap bg-slate-50 dark:bg-slate-800/60 rounded-lg p-2">{finalMessage}</p>
             </div>

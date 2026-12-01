@@ -31,9 +31,9 @@ const RegisterPage: React.FC<RegisterPageProps> = ({ onRegisterSuccess, onLoginC
         <div className="p-8">
           <button 
             onClick={onBack}
-            className="flex items-center gap-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-sm mb-6 transition-colors"
+            className="flex items-center gap-1 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-sm mb-6 transition-colors"
           >
-            <ArrowLeft size={16} /> {tr('Voltar', 'Back', 'Volver')}
+            <ArrowLeft size={16} aria-hidden /> {tr('Voltar', 'Back', 'Volver')}
           </button>
 
           <div className="flex justify-center mb-6">
@@ -42,7 +42,7 @@ const RegisterPage: React.FC<RegisterPageProps> = ({ onRegisterSuccess, onLoginC
             </div>
           </div>
           
-          <h2 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-2">{tr('Criar conta', 'Create account', 'Crear cuenta')}</h2>
+          <h1 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-2">{tr('Criar conta', 'Create account', 'Crear cuenta')}</h1>
           <p className="text-center text-slate-500 dark:text-slate-400 mb-8">{tr('Junte-se ao Responder Já', 'Join Responder Já', 'Únase a Responder Já')}</p>
 
           <div className="flex justify-center">

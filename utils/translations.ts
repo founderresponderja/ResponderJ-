@@ -92,8 +92,7 @@ export const translations = {
       submit: "Entrar na Plataforma",
       loading: "A autenticar...",
       noAccount: "Ainda não gere a sua reputação?",
-      create: "Criar Conta Grátis",
-      security: "Segurança de nível bancário com encriptação AES-256."
+      create: "Criar Conta Grátis"
     },
     app: {
       inbox: {
@@ -109,7 +108,7 @@ export const translations = {
         filterResponded: "Respondida",
         filterAllPlatforms: "Todas as plataformas",
         filterAllRatings: "Todas as classificações",
-        selectPrompt: "Seleciona uma avaliação para ver o detalhe",
+        selectPrompt: "Escolha uma avaliação para ver o detalhe",
         errorLoading: "Erro ao carregar avaliações",
         retry: "Tentar novamente",
         empty: "Sem avaliações",
@@ -415,8 +414,7 @@ export const translations = {
       submit: "Sign In",
       loading: "Signing in...",
       noAccount: "Don't have an account?",
-      create: "Create Free Account",
-      security: "Enterprise-grade security with AES-256 encryption."
+      create: "Create Free Account"
     },
     app: {
       inbox: {
@@ -738,8 +736,7 @@ export const translations = {
       submit: "Entrar",
       loading: "Entrando...",
       noAccount: "¿No tienes una cuenta?",
-      create: "Crear Cuenta Gratis",
-      security: "Protegido por encriptación SSL empresarial."
+      create: "Crear Cuenta Gratis"
     },
     app: {
       inbox: {

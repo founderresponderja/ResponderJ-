@@ -261,7 +261,7 @@ const SocialProfilePanel: React.FC<{
                     {a.status === 'test'
                       ? <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{t('Em teste', 'In testing', 'En pruebas')}</span>
                       : <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-500">{t('Em breve', 'Coming soon', 'Próximamente')}</span>}
-                    <button type="button" disabled aria-disabled="true" title={t('Disponível quando a rede aprovar a app', 'Available when the network approves the app', 'Disponible cuando la red apruebe la app')} className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-400 text-xs font-semibold cursor-not-allowed">{t('Ligar', 'Connect', 'Conectar')}</button>
+                    <button type="button" disabled aria-disabled="true" title={t('Disponível quando a rede aprovar a app', 'Available when the network approves the app', 'Disponible cuando la red apruebe la app')} className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-500 text-xs font-semibold cursor-not-allowed">{t('Ligar', 'Connect', 'Conectar')}</button>
                   </div>
                 </li>
               ))}

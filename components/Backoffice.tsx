@@ -242,7 +242,7 @@ const CustomersTab = ({ api }: { api: Api }) => {
     <div className="space-y-4">
       <form onSubmit={(e) => { e.preventDefault(); setQuery(q); }} className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar por email, nome ou empresa"
             className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
         </div>
@@ -374,7 +374,7 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
               </div>
               <p className="text-xs text-slate-500">Sem subscrição Stripe, o plano vale até à data indicada. Com subscrição Stripe, a cobrança não muda: altera-a no painel do Stripe.</p>
               <button disabled={busy} onClick={() => run(`/customers/${id}/active`, { active: !data.isActive }, data.isActive ? 'Cliente suspenso.' : 'Cliente reativado.')}
-                className={`${btn} ${data.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white`}>
+                className={`${btn} ${data.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-700 hover:bg-emerald-800'} text-white`}>
                 {data.isActive ? 'Suspender acesso' : 'Reativar acesso'}
               </button>
               {msg && <div className={msg.ok ? 'text-emerald-700' : 'text-red-600'}>{msg.text}</div>}
@@ -520,7 +520,7 @@ const OperatorsTab = ({ api, meId }: { api: Api; meId: number }) => {
           <tbody>
             {data.operators.map((o) => (
               <tr key={o.id} className={`border-t border-slate-100 dark:border-slate-800 ${o.isActive ? '' : 'opacity-50'}`}>
-                <td className="px-3 py-2"><div className="font-medium">{o.email}</div>{!o.linked && <div className="text-xs text-amber-600">Ainda não entrou</div>}</td>
+                <td className="px-3 py-2"><div className="font-medium">{o.email}</div>{!o.linked && <div className="text-xs text-amber-700">Ainda não entrou</div>}</td>
                 <td className="px-3 py-2">{o.role === 'super_admin' ? <span className="flex items-center gap-1 font-medium"><Crown className="h-4 w-4 text-amber-500" />Super administrador</span> : 'Operador'}</td>
                 <td className="px-3 py-2">{fmtDate(o.lastLoginAt, true)}</td>
                 <td className="px-3 py-2">{o.stats30d.sessions}</td>
@@ -702,7 +702,7 @@ const SyncTab = ({ api }: { api: Api }) => {
             {data.map((r) => (
               <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="px-3 py-2">{r.email ?? '—'}</td>
-                <td className="px-3 py-2">{r.platform}{r.establishmentId === null && <span className="ml-1 text-xs text-amber-600">(sem estabelecimento)</span>}</td>
+                <td className="px-3 py-2">{r.platform}{r.establishmentId === null && <span className="ml-1 text-xs text-amber-700">(sem estabelecimento)</span>}</td>
                 <td className="px-3 py-2">{fmtDate(r.lastSyncAt, true)}</td>
                 <td className="px-3 py-2">
                   {r.lastOk === null ? '—' : r.lastOk ? <span className="text-emerald-700">OK{r.lastImported !== null ? ` · ${r.lastImported} novas` : ''}</span> : <span className="text-red-600">Erro: {r.lastError}</span>}

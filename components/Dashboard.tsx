@@ -43,9 +43,9 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 animate-fade-in min-h-[400px]">
         <div className="w-24 h-24 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-6">
-           <MessageSquare className="w-10 h-10 text-slate-400 dark:text-slate-500" />
+           <MessageSquare className="w-10 h-10 text-slate-500 dark:text-slate-500" />
         </div>
-        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Sem dados para mostrar', 'No data to show', 'Sin datos para mostrar')}</h3>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{t('Sem dados para mostrar', 'No data to show', 'Sin datos para mostrar')}</h2>
         <p className="text-slate-500 dark:text-slate-400 max-w-md mb-8">
            {t('O seu painel é atualizado sozinho assim que gerar a primeira resposta com a IA.', 'Your dashboard updates automatically as soon as you generate your first reply with the AI.', 'Su panel se actualiza solo en cuanto genere la primera respuesta con la IA.')}
         </p>
@@ -103,7 +103,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
               <p className="text-3xl font-bold text-slate-900 dark:text-white">{responseRate.toFixed(1)}%</p>
             </div>
             <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 rounded-xl flex items-center justify-center">
-              <Star className="w-6 h-6 text-amber-600 dark:text-amber-400" />
+              <Star className="w-6 h-6 text-amber-700 dark:text-amber-400" />
             </div>
           </div>
         </div>
@@ -142,7 +142,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
             {Object.entries(averageRatingByPlatform).map(([platform, rating]) => (
               <div key={platform} className="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
                 <span className="font-medium capitalize text-slate-700 dark:text-slate-200">{platform}</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">{Number(rating).toFixed(2)}★</span>
+                <span className="font-bold text-amber-700 dark:text-amber-400">{Number(rating).toFixed(2)}★</span>
               </div>
             ))}
           </div>
@@ -169,7 +169,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
                   )}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400 dark:text-slate-500">
+                  <span className="text-xs text-slate-500 dark:text-slate-500">
                     {new Date(review.createdAt).toLocaleDateString(locale)}
                   </span>
                 </div>
@@ -194,7 +194,7 @@ const Dashboard: React.FC<DashboardProps> = ({ history, currentPlan, responsesRe
             </div>
           ))}
           {recentReviews.length === 0 && (
-             <p className="text-slate-400 dark:text-slate-500 italic">{t('Ainda não há histórico.', 'No history yet.', 'Aún no hay historial.')}</p>
+             <p className="text-slate-500 dark:text-slate-500 italic">{t('Ainda não há histórico.', 'No history yet.', 'Aún no hay historial.')}</p>
           )}
         </div>
       </div>
