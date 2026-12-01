@@ -13,6 +13,10 @@ import { wsNotificationService } from "./services/websocket-notification-service
 
 const app = express();
 
+// Mensagens de erro na língua de quem pede (PT/EN/ES): primeiro de tudo, para valer também para a
+// verificação de origem e para pedidos com JSON inválido.
+(app as any).use(localizeErrors);
+
 // 🚀 Performance: Enable Gzip Compression for all responses
 // Fix: Added any cast to bypass type mismatch errors with middleware overloads in some environments
 (app as any).use(compression());
@@ -83,7 +87,6 @@ const app = express();
   wsNotificationService.initialize(server);
 
   try {
-    app.use(localizeErrors);
     await setupAuthRoutes(app);
     await registerRoutes(app);
   } catch (error) {

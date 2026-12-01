@@ -20,6 +20,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Sessão expirada ou inválida.": ["Your session has expired. Please sign in again.", "Su sesión ha caducado. Vuelva a iniciar sesión."],
   "Pedido de origem não autorizada": ["Request from an unauthorised site.", "Solicitud desde un sitio no autorizado."],
   "Pedido inválido.": ["Invalid request.", "Solicitud no válida."],
+  "O pedido é demasiado grande.": ["The request is too large.", "La solicitud es demasiado grande."],
   "Conta não encontrada.": ["Account not found.", "Cuenta no encontrada."],
   "Negócio não encontrado.": ["Business not found.", "Negocio no encontrado."],
   "Crie primeiro o perfil do negócio.": ["Create the business profile first.", "Cree primero el perfil del negocio."],

@@ -83,3 +83,13 @@ test("o site e a app enviam a língua; o servidor liga o middleware antes das ro
   const api = read("api/index.ts");
   assert.ok(api.indexOf("app.use(localizeErrors)") > 0 && api.indexOf("app.use(localizeErrors)") < api.indexOf("app.use(originCheck)"));
 });
+
+test("pedidos mal formados: 400/413 traduzidos, e no servidor local o middleware vem antes de tudo", () => {
+  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const api = read("api/index.ts");
+  assert.match(api, /entity\.parse\.failed[\s\S]{0,200}status\(err\.type === "entity\.too\.large" \? 413 : 400\)/);
+  assert.equal(translateMessage("O pedido é demasiado grande.", "en"), "The request is too large.");
+  const local = read("server/index.ts");
+  const use = local.indexOf("(app as any).use(localizeErrors)");
+  assert.ok(use > 0 && use < local.indexOf("compression()") && use < local.indexOf("use(originCheck"), "localizeErrors antes da origem e do JSON");
+});

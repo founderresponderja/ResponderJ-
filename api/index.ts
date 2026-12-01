@@ -119,6 +119,11 @@ async function initApp() {
 
     // Exceções que chegam ao fim da cadeia (next(err)).
     app.use(async (err: any, req: any, res: any, _next: any) => {
+      // Pedido mal formado (JSON inválido ou grande demais): é erro de quem pede, não do servidor.
+      if (!res.headersSent && (err?.type === "entity.parse.failed" || err?.type === "entity.too.large")) {
+        return res.status(err.type === "entity.too.large" ? 413 : 400)
+          .json({ message: err.type === "entity.too.large" ? "O pedido é demasiado grande." : "Pedido inválido." });
+      }
       res.locals.errorRecorded = true;
       await recordAppError({
         source: "server",
