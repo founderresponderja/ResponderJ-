@@ -54,7 +54,7 @@ router.put("/", generateRateLimit, async (req: any, res) => {
   const est = await ownedEstablishment(Number(req.user.id), req.body?.establishmentId);
   if (!est) return res.status(404).json({ message: "Crie primeiro o perfil do negócio." });
   if (!planAllowsVisibility(userPlan(req.user))) {
-    return res.status(403).json({ message: "A Visibilidade na IA está nos planos Starter, Profissional e Agência.", code: "plan_required" });
+    return res.status(403).json({ message: "A Visibilidade na IA está nos planos Essencial, Profissional e Agência.", code: "plan_required" });
   }
   const input = validateSettings(req.body);
   if (input.ok === false) return res.status(400).json({ message: input.error });

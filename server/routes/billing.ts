@@ -39,7 +39,7 @@ export function registerBillingRoutes(app: any) {
 
   const CHECKOUT_PLANS: Record<string, { label: string; amount: number; description: string; envPriceKeys: string[] }> = {
     starter: {
-      label: "Starter",
+      label: "Essencial",
       amount: 1999,
       description: "50 respostas IA, 1 utilizador",
       envPriceKeys: ["STRIPE_PRICE_ID_STARTER", "STRIPE_STARTER_PRICE_ID"],

@@ -101,8 +101,8 @@ const FIELD_LABELS: Record<string, string> = {
 // Valores internos traduzidos para português.
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   role: { user: "Cliente", operator: "Operador", admin: "Operador", super_admin: "Super administrador" },
-  selectedPlan: { trial: "Experiência", starter: "Starter", pro: "Profissional", agency: "Agência" },
-  subscriptionPlan: { trial: "Experiência", starter: "Starter", pro: "Profissional", agency: "Agência" },
+  selectedPlan: { trial: "Experiência", starter: "Essencial", pro: "Profissional", agency: "Agência" },
+  subscriptionPlan: { trial: "Experiência", starter: "Essencial", pro: "Profissional", agency: "Agência" },
   source: { app: "Na app", cookies_page: "Página de cookies" },
 };
 

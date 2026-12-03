@@ -25,9 +25,9 @@ test("metadados sem avaliações inventadas e com preços sem IVA", () => {
   assert.equal((html.match(/"valueAddedTaxIncluded": false/g) || []).length, 3);
 });
 
-test("preços: «19,99 €/mês + IVA»", () => {
+test("preços: «19,99 €/mês · IVA não aplicável (art. 53.º do CIVA)» (regime isento, 03/12/2026)", () => {
   assert.equal(formatEur(19.99), "19,99 €");
-  assert.equal(formatPriceEur(19.99), "19,99 €/mês + IVA");
+  assert.equal(formatPriceEur(19.99), "19,99 €/mês · IVA não aplicável (art. 53.º do CIVA)");
   assert.equal(formatPriceEur(0), "Grátis");
   assert.match(read("components/PricingSection.tsx"), /PLANS\[id\]\.priceEur/);
 });
@@ -42,7 +42,7 @@ test("rodapé: identificação legal, acessibilidade e Livro de Reclamações", 
 
 test("Termos: identificação, IA com aprovação humana, uso laboral proibido, IVA e sem a plataforma ODR (fechada em 2025)", () => {
   const terms = read("components/TermsAndConditionsPage.tsx");
-  for (const re of [/NIF:<\/strong> PT\d{9}/, /Nenhuma resposta é publicada sem a aprovação/, /avaliar o desempenho individual/, /não incluem IVA/, /Livro de Reclamações Eletrónico/, /artigo 28\.º do RGPD/]) {
+  for (const re of [/NIF:<\/strong> PT\d{9}/, /Nenhuma resposta é publicada sem a aprovação/, /avaliar o desempenho individual/, /isento de IVA ao abrigo do artigo 53\.º/, /Livro de Reclamações Eletrónico/, /artigo 28\.º do RGPD/]) {
     assert.match(terms, re);
   }
   assert.doesNotMatch(terms, /ec\.europa\.eu\/consumers\/odr/);
@@ -57,9 +57,9 @@ test("Privacidade: subcontratantes nomeados e IA sem treino", () => {
 });
 
 test("versões dos documentos iguais às datas mostradas (obriga a nova aceitação)", () => {
-  assert.equal(LEGAL_VERSIONS.terms, "2026-11-30");
+  assert.equal(LEGAL_VERSIONS.terms, "2026-12-03"); // isenção de IVA (03/12/2026)
   assert.equal(LEGAL_VERSIONS.privacy, "2026-11-30");
-  assert.match(read("components/TermsAndConditionsPage.tsx"), /versão 2026-11-30/);
+  assert.match(read("components/TermsAndConditionsPage.tsx"), /versão 2026-12-03/);
   assert.match(read("components/PrivacyPolicyPage.tsx"), /versão 2026-11-30/);
 });
 

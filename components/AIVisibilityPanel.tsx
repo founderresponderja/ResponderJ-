@@ -78,7 +78,7 @@ const AIVisibilityPanel: React.FC<{ establishmentId?: number | null; onGoToPlans
     return (
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
         <p className="font-semibold">{t('Saiba se a IA da Google recomenda o seu negócio', 'Find out if Google’s AI recommends your business', 'Sepa si la IA de Google recomienda su negocio')}</p>
-        <p className="text-sm text-slate-600 dark:text-slate-400">{t('Disponível nos planos Starter, Profissional e Agência: um teste por mês, com as perguntas que os seus clientes fazem.', 'Available on the Starter, Professional and Agency plans: one test a month, with the questions your customers ask.', 'Disponible en los planes Starter, Profesional y Agencia: una prueba al mes, con las preguntas que hacen sus clientes.')}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t('Disponível nos planos Essencial, Profissional e Agência: um teste por mês, com as perguntas que os seus clientes fazem.', 'Available on the Essencial, Professional and Agency plans: one test a month, with the questions your customers ask.', 'Disponible en los planes Essencial, Profesional y Agencia: una prueba al mes, con las preguntas que hacen sus clientes.')}</p>
         {onGoToPlans && <button type="button" onClick={onGoToPlans} className="px-4 py-2 rounded-lg bg-brand-600 text-white text-sm font-semibold">{t('Ver planos', 'See plans', 'Ver planes')}</button>}
       </div>
     );

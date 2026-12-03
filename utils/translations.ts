@@ -60,12 +60,12 @@ export const translations = {
       heroDesc: "A IA da Google escreve a resposta às avaliações do Google, Booking, TripAdvisor e outras, na língua do cliente. Ligação direta ao Perfil da Empresa no Google; nas restantes, basta colar a avaliação. Nada é publicado sem a sua aprovação.",
       ctaPrimary: "Começar agora - 7 dias grátis",
       pricingTitle: "Planos e preços",
-      pricingDesc: "Preços por mês, sem fidelização. Acresce IVA à taxa legal."
+      pricingDesc: "Preços por mês, sem fidelização. IVA não aplicável (art. 53.º do CIVA)."
     },
     pricing: {
       month: "/mês",
       trial: "Teste gratuito",
-      regular: "Starter",
+      regular: "Essencial",
       pro: "Profissional",
       agency: "Agência",
       features: {
@@ -382,12 +382,12 @@ export const translations = {
       heroDesc: "Google's AI writes replies to reviews on Google, Booking, TripAdvisor and more, in the customer's language. Direct connection to your Google Business Profile; for the others, just paste the review. Nothing is posted without your approval.",
       ctaPrimary: "Start Free Trial",
       pricingTitle: "Plans and pricing",
-      pricingDesc: "Monthly prices, no lock-in. VAT is added at the legal rate."
+      pricingDesc: "Monthly prices, no lock-in. VAT not applicable (art. 53 of the Portuguese VAT Code)."
     },
     pricing: {
       month: "/month",
       trial: "Free Trial",
-      regular: "Starter",
+      regular: "Essencial",
       pro: "Pro",
       agency: "Agency",
       features: {
@@ -704,12 +704,12 @@ export const translations = {
       heroDesc: "La IA de Google escribe la respuesta a las reseñas de Google, Booking, TripAdvisor y otras, en el idioma del cliente. Conexión directa con su Perfil de Empresa en Google; en las demás, basta con pegar la reseña. Nada se publica sin su aprobación.",
       ctaPrimary: "Probar Gratis Ahora",
       pricingTitle: "Planes y precios",
-      pricingDesc: "Precios mensuales, sin permanencia. Se añade el IVA al tipo legal."
+      pricingDesc: "Precios mensuales, sin permanencia. IVA no aplicable (art. 53.º del CIVA portugués)."
     },
     pricing: {
       month: "/mes",
       trial: "Prueba Gratis",
-      regular: "Starter",
+      regular: "Essencial",
       pro: "Pro",
       agency: "Agencia",
       features: {

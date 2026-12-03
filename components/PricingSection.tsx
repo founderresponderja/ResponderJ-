@@ -59,7 +59,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
                     {plan.price === 0 ? pick(lang, 'Grátis', 'Free', 'Gratis') : formatEur(plan.price)}
                   </span>
                   {plan.price > 0 && (
-                    <span className="text-slate-500 dark:text-slate-400 text-sm">{t.month} + {pick(lang, 'IVA', 'VAT', 'IVA')}</span>
+                    <span className="text-slate-500 dark:text-slate-400 text-sm">{t.month}</span>
                   )}
                 </div>
               </div>

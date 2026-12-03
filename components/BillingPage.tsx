@@ -24,7 +24,7 @@ import { translations, Language } from '../utils/translations';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError } from '../utils/notify';
-import { formatEur, PLANS, normalizePlan } from '../shared/plans';
+import { formatEur, PLANS, normalizePlan, VAT_NOTE } from '../shared/plans';
 import { useSubscription } from '../hooks/useSubscription';
 
 interface BillingPageProps {
@@ -186,7 +186,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                 <div>
                                     <CardTitle className="text-lg">{t.plan} {currentPlanName}</CardTitle>
                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month} + ${tr('IVA', 'VAT', 'IVA')}` : sub.isTrialing ? tr('Período experimental, sem custos', 'Trial period, no cost', 'Periodo de prueba, sin coste') : tr('Sem custos', 'No cost', 'Sin coste')} 
+                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month}` : sub.isTrialing ? tr('Período experimental, sem custos', 'Trial period, no cost', 'Periodo de prueba, sin coste') : tr('Sem custos', 'No cost', 'Sin coste')} 
                                         {subscription && (subscription.cancelAtPeriodEnd
                                             ? ` • ${tr('Cancelada: termina a', 'Cancelled: ends on', 'Cancelada: termina el')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`
                                             : ` • ${tr('Renovação:', 'Renews:', 'Renovación:')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`)}
@@ -248,7 +248,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">{t.monthlyValue}</p>
-                                    <p className="text-3xl font-bold text-slate-900 dark:text-white">{formatEur(Number(subscription?.plan?.price || 0))} <span className="text-sm font-normal text-slate-500">+ {tr('IVA', 'VAT', 'IVA')}</span></p>
+                                    <p className="text-3xl font-bold text-slate-900 dark:text-white">{formatEur(Number(subscription?.plan?.price || 0))} <span className="block text-xs font-normal text-slate-500">{tr(VAT_NOTE.pt, VAT_NOTE.en, VAT_NOTE.es)}</span></p>
                                 </div>
                                 <Euro className="w-8 h-8 text-green-600" />
                             </div>
@@ -295,7 +295,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                             </div>
                             <div className="mb-6">
                                 <span className="text-3xl font-bold text-slate-900 dark:text-white">{formatEur(Number(plan.price))}</span>
-                                <span className="text-slate-500">{translations[lang].pricing.month} + {tr('IVA', 'VAT', 'IVA')}</span>
+                                <span className="text-slate-500">{translations[lang].pricing.month}</span>
                             </div>
                             <ul className="space-y-3 mb-6">
                                 {plan.features.slice(0, 4).map((feature: string, i: number) => (
