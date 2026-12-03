@@ -12,7 +12,7 @@ const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> => {
     .finally(() => clearTimeout(timer)) as Promise<T>;
 };
 
-/** O plano da conta inclui estatísticas (Starter, Profissional, Agência)? */
+/** O plano da conta inclui estatísticas (Essencial, Profissional, Agência)? */
 export const planAllowsVisibility = (plan: string | null | undefined) => PLANS[normalizePlan(plan)].features.hasAnalytics;
 
 async function ask(question: string, businessName: string, model: string): Promise<VisibilityResult> {

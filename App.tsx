@@ -378,14 +378,14 @@ function App() {
                     <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
                       <h3 className="text-xl font-bold mb-2">{tr('O seu período gratuito terminou', 'Your free trial has ended', 'Su periodo de prueba ha terminado')}</h3>
                       <p className="text-slate-600 dark:text-slate-300 mb-5">
-                        {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Starter.', 'The 7-day free trial has ended. To continue, upgrade to the Starter plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Starter.')}
+                        {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Essencial.', 'The 7-day free trial has ended. To continue, upgrade to the Essencial plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Essencial.')}
                       </p>
                       <div className="flex gap-3 justify-end">
                         <button
                           onClick={() => handleSelectPlan('starter')}
                           className="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg"
                         >
-                          {tr('Mudar para Starter', 'Upgrade to Starter', 'Cambiar a Starter')}
+                          {tr('Mudar para Essencial', 'Upgrade to Essencial', 'Cambiar a Essencial')}
                         </button>
                       </div>
                     </div>

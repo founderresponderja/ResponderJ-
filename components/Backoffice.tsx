@@ -45,7 +45,7 @@ interface SyncRow {
 }
 
 const ROLE_LABEL: Record<Role, string> = { super_admin: 'Super administrador', operator: 'Operador', customer: 'Cliente' };
-const PLAN_LABEL: Record<string, string> = { trial: 'Experimental', starter: 'Starter', pro: 'Pro', agency: 'Agência' };
+const PLAN_LABEL: Record<string, string> = { trial: 'Experimental', starter: 'Essencial', pro: 'Profissional', agency: 'Agência' };
 const ACTION_LABEL: Record<string, string> = {
   backoffice_open: 'Entrou no backoffice',
   customer_view: 'Abriu a ficha de um cliente',

@@ -3,6 +3,8 @@ import { Router } from "express";
 import { lazyGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
 import { GoogleGenAI } from "@google/genai";
 import { rateLimitMiddleware } from "../performance-optimizations.js";
+import { plansSummary } from "../services/sofia-public.js";
+import { VAT_NOTE } from "../../shared/plans.js";
 
 const router = Router();
 // Initialize Gemini with API Key from environment
@@ -14,10 +16,8 @@ const SOFIA_SYSTEM_INSTRUCTION = `
 Objetivo: Ajudar PMEs a gerir reviews e usar a plataforma.
 
 INFO PLATAFORMA:
-- Trial: 7 dias grátis, 50 créditos.
-- Starter (€19/mês): 200 resp, 1 local, 3 users.
-- Pro (€49/mês): 1000 resp, 3 locais, users ilimitados.
-- Agência (€149/mês): 5000 resp, 10 locais.
+${plansSummary("pt")}
+- ${VAT_NOTE.pt}: o preço mostrado é o preço final.
 - Funcionalidades: IA Gemini 2.5, Análise Sentimento, Automação, CRM.
 
 REGRAS:

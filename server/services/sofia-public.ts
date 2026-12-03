@@ -5,7 +5,7 @@
  * sem fim (custo na IA), e as instruções não tinham planos nem preços, por isso a Sofia inventava-os.
  * Aqui fica a validação, o limite de pedidos e as instruções com os preços de shared/plans.ts.
  */
-import { PLANS, PLAN_KEYS, isUnlimited } from "../../shared/plans.js";
+import { PLANS, PLAN_KEYS, VAT_NOTE, isUnlimited } from "../../shared/plans.js";
 
 export type ChatLanguage = "pt" | "en" | "es";
 
@@ -45,15 +45,15 @@ const num = (n: number, unlimited: string) => (isUnlimited(n) ? unlimited : Stri
 /** Planos e preços tirados da fonte única (shared/plans.ts): se um preço mudar, a Sofia acompanha. */
 export function plansSummary(lang: ChatLanguage): string {
   const t = {
-    pt: { month: "/mês + IVA", free: "grátis", days: "dias", resp: "respostas de IA por mês", plat: "plataformas", est: "estabelecimentos", users: "utilizadores", unl: "ilimitadas" },
-    en: { month: "/month + VAT", free: "free", days: "days", resp: "AI replies per month", plat: "platforms", est: "locations", users: "users", unl: "unlimited" },
-    es: { month: "/mes + IVA", free: "gratis", days: "días", resp: "respuestas de IA al mes", plat: "plataformas", est: "establecimientos", users: "usuarios", unl: "ilimitadas" },
+    pt: { month: "/mês", free: "grátis", days: "dias", resp: "respostas de IA por mês", plat: "plataformas", est: "estabelecimentos", users: "utilizadores", unl: "ilimitadas" },
+    en: { month: "/month", free: "free", days: "days", resp: "AI replies per month", plat: "platforms", est: "locations", users: "users", unl: "unlimited" },
+    es: { month: "/mes", free: "gratis", days: "días", resp: "respuestas de IA al mes", plat: "plataformas", est: "establecimientos", users: "usuarios", unl: "ilimitadas" },
   }[lang];
   return PLAN_KEYS.map((k) => {
     const p = PLANS[k];
     const price = p.priceEur === 0 ? `${t.free}${p.trialDays ? ` (${p.trialDays} ${t.days})` : ""}` : `${eur(p.priceEur)}${t.month}`;
     return `- ${p.label}: ${price}; ${num(p.monthlyResponses, t.unl)} ${t.resp}; ${num(p.maxPlatforms, t.unl)} ${t.plat}; ${num(p.maxEstablishments, t.unl)} ${t.est}; ${num(p.users, t.unl)} ${t.users}.`;
-  }).join("\n");
+  }).concat(`- ${VAT_NOTE[lang]}.`).join("\n");
 }
 
 export function publicSystemInstruction(lang: ChatLanguage): string {

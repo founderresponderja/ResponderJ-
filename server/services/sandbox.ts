@@ -44,7 +44,7 @@ export const SANDBOXES: SandboxDef[] = [
     establishments: [{ name: "Padaria Aurora", type: "bakery", platforms: ["google"] }],
   },
   {
-    key: "starter", label: "Starter", description: "Plano Starter ativo: 50 respostas, 1 estabelecimento, até 2 plataformas.",
+    key: "starter", label: "Essencial", description: "Plano Essencial ativo: 50 respostas, 1 estabelecimento, até 2 plataformas.",
     plan: "starter", credits: 38, creditsUsed: 12, periodDays: 20,
     establishments: [{ name: "Restaurante O Farol", type: "restaurant", platforms: ["google"] }],
   },

@@ -113,7 +113,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Tom inválido.": ["Invalid tone.", "Tono no válido."],
   "Proporção inválida.": ["Invalid aspect ratio.", "Proporción no válida."],
   "Opção do nome inválida.": ["Invalid name option.", "Opción de nombre no válida."],
-  "A Visibilidade na IA está nos planos Starter, Profissional e Agência.": ["AI Visibility is included in the Starter, Professional and Agency plans.", "La Visibilidad en la IA está en los planes Starter, Profesional y Agencia."],
+  "A Visibilidade na IA está nos planos Essencial, Profissional e Agência.": ["AI Visibility is included in the Essencial, Professional and Agency plans.", "La Visibilidad en la IA está en los planes Essencial, Profesional y Agencia."],
   "Escreva pelo menos uma pergunta.": ["Write at least one question.", "Escriba al menos una pregunta."],
   "Cada pergunta precisa de pelo menos 5 caracteres.": ["Each question needs at least 5 characters.", "Cada pregunta necesita al menos 5 caracteres."],
 };
