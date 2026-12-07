@@ -1,0 +1,90 @@
+name: Apps - iOS para o TestFlight
+
+# Corre só quando alguém carrega em "Run workflow" no separador Actions do GitHub.
+# Não precisa de Mac nem de iPhone: tudo acontece na nuvem do Expo (EAS) e da Apple.
+#
+# Segredos do GitHub usados (Settings → Secrets and variables → Actions):
+#   EXPO_TOKEN, ASC_API_KEY_P8 (conteúdo do ficheiro .p8), ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID
+on:
+  workflow_dispatch:
+    inputs:
+      enviar:
+        description: "Enviar para o TestFlight depois de compilar"
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    name: Compilar iOS e enviar para o TestFlight
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --no-audit --no-fund
+
+      - name: Preparar a chave da Apple (fora do repositório)
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          for nome in ASC_API_KEY_P8 EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID; do
+            if [ -z "${!nome}" ]; then echo "::error::Falta o segredo do GitHub correspondente a $nome."; exit 1; fi
+          done
+          umask 077
+          printf '%s\n' "$ASC_API_KEY_P8" > "$RUNNER_TEMP/asc-api-key.p8"
+          echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc-api-key.p8" >> "$GITHUB_ENV"
+
+      # O EAS só cria o certificado de distribuição em modo interativo. Simulamos um terminal
+      # e aceitamos as respostas predefinidas (Enter): regista pt.responderja.app na Apple,
+      # cria o certificado e o perfil de distribuição e guarda-os no Expo. Nas vezes seguintes
+      # só confirma que continuam válidos.
+      - name: Credenciais iOS (certificado e perfil de distribuição)
+        run: |
+          (while true; do echo; sleep 3; done) | timeout 15m script -q -e -c "eas credentials:configure-build --platform ios --profile production" /dev/null
+
+      - name: Procurar a app no App Store Connect
+        if: inputs.enviar
+        run: node scripts/asc.mjs
+
+      - name: Compilar (EAS, perfil production)
+        id: compilar
+        run: |
+          git checkout -- eas.json
+          eas build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          id=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[0].id)' "$RUNNER_TEMP/build.json")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "### Compilação iOS concluída" >> "$GITHUB_STEP_SUMMARY"
+          echo "Compilação $id (expo.dev → projeto responder-ja → Builds)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enviar para o TestFlight
+        if: inputs.enviar
+        run: |
+          node scripts/asc.mjs
+          eas submit --platform ios --profile production --id "${{ steps.compilar.outputs.id }}" --non-interactive --wait
+          echo "### Enviada para o TestFlight" >> "$GITHUB_STEP_SUMMARY"
+          echo "A Apple processa a compilação (10–30 min). Depois aparece em App Store Connect → TestFlight." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apagar a chave da Apple
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc-api-key.p8"
