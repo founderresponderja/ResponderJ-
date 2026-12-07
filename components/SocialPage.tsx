@@ -1,6 +1,8 @@
 // Módulo Social: textos (e imagens) para LinkedIn, X, Instagram, Facebook e TikTok a partir de uma
 // ideia. Maqueta aprovada a 30/11/2026 (Responder-Ja-Social-maqueta.png). Servidor: server/routes/social.ts.
-import React, { useCallback, useEffect, useState } from 'react';
+// Social PR 1 (maqueta aprovada a 07/12/2026): fotos e vídeos enviados, texto a partir do que a IA vê,
+// escolha das redes e cada foto/vídeo no formato de cada rede.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { SOCIAL_OPEN_KEY } from './ReviewToPostModal';
 import { Copy, Download, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
@@ -12,11 +14,21 @@ import SocialImagesPanel from './SocialImagesPanel';
 import { downloadBlob, fetchBytes, makeZip, type ZipEntry } from '../utils/zip';
 import { extensionFor, postTextFiles, safeName } from '../shared/social-export';
 import { defaultsAfterProfileSave } from '../shared/social-defaults';
+import SocialMediaPicker, { type MediaItem } from './SocialMediaPicker';
+import SocialMediaPreview from './SocialMediaPreview';
+import SocialCropDialog, { type CropView, type Trim } from './SocialCropDialog';
+import { MEDIA_LIMITS, NETWORK_MEDIA, formatDuration, mediaKind, normalizeMediaType, validateMediaFile, validateMediaSet } from '../shared/social-media';
+import { prepareVideoForUpload, probeMedia, putToSession } from '../utils/social-media-client';
+// As regras dos ficheiros (shared/social-media.ts) escrevem em PT; as mesmas traduções do servidor servem aqui.
+import { translateMessage } from '../server/i18n/messages';
 
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
 interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean }
-interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[] }
-interface Usage { used: number; limit: number; remaining: number; periodStart: string }
+interface SavedMedia { objectName: string; type: string; name: string }
+interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[]; media?: SavedMedia[]; mediaDescription?: string }
+const ALL_PLATFORMS: Platform[] = ['linkedin', 'twitter', 'instagram', 'facebook', 'tiktok'];
+const newId = () => Math.random().toString(36).slice(2, 10);
+interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean }
 
 type T = (pt: string, en: string, es: string) => string;
 const tones = (t: T): { value: string; label: string }[] => [
@@ -50,7 +62,9 @@ const nextMonthStart = (periodStart: string, locale: string) => {
 
 const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number | null; isAgency?: boolean }> = ({ onGoToPlans, establishmentId = null, isAgency = false }) => {
   const t = useT();
-  const locale = localeOf(useLang());
+  const lang = useLang();
+  const locale = localeOf(lang);
+  const tr = (msg: string) => translateMessage(msg, (['pt', 'en', 'es'].includes(lang) ? lang : 'pt') as 'pt' | 'en' | 'es');
   const TONES = tones(t);
   const TONE_LABEL: Record<string, string> = Object.fromEntries(TONES.map((x) => [x.value, x.label]));
   const LANGUAGES = languages(t);
@@ -72,6 +86,16 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | 'export' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [translateTo, setTranslateTo] = useState('en');
+  // Social PR 1: fotos e vídeos, redes escolhidas, cortes por rede e trecho do vídeo.
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [platformMode, setPlatformMode] = useState<'all' | 'choose'>('all');
+  const [chosen, setChosen] = useState<Platform[]>(ALL_PLATFORMS);
+  const [views, setViews] = useState<Record<string, CropView>>({});
+  const [trims, setTrims] = useState<Record<string, Trim>>({});
+  const [cropItemId, setCropItemId] = useState<string | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const objectUrls = useRef<string[]>([]);
+  useEffect(() => () => { objectUrls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
     const headers = await buildAuthHeaders({ getToken });
@@ -131,19 +155,98 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
 
   const limitReached = !!usage && usage.limit !== -1 && usage.used >= usage.limit;
 
+  const patchItem = (id: string, patch: Partial<MediaItem>) => setMedia((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+
+  // Abrir uma geração anterior com fotos/vídeos: lê-os do armazenamento com um endereço temporário.
+  const loadSavedMedia = async (saved: SavedMedia[]) => {
+    const items: MediaItem[] = saved.map((m) => ({
+      id: newId(), name: m.name, type: m.type, kind: mediaKind(m.type) || 'photo', size: 0, url: null,
+      objectName: m.objectName, status: 'done', progress: 1,
+    }));
+    setMedia(items);
+    setViews({});
+    setTrims({});
+    for (const it of items) {
+      try {
+        const { url } = await api(`/api/social/media/url?objectName=${encodeURIComponent(it.objectName || '')}`);
+        const probed = await probeMedia(url, it.kind);
+        patchItem(it.id, { url, width: probed?.width, height: probed?.height, durationSec: probed?.durationSec });
+      } catch {
+        patchItem(it.id, { status: 'error', error: t('Já não está disponível (os ficheiros são apagados ao fim de 30 dias).', 'No longer available (files are deleted after 30 days).', 'Ya no está disponible (los archivos se borran a los 30 días).') });
+      }
+    }
+  };
+
   const openItem = (item: HistoryItem) => {
     setCurrent(item);
     setTexts(Object.fromEntries(item.drafts.map((d) => [d.platform, d.content])));
     setImages({});
     setError(null);
+    if (item.drafts.length && !item.drafts.some((d) => d.platform === tab)) setTab(item.drafts[0].platform);
+    if (item.media?.length) {
+      const same = item.media.every((m) => media.some((x) => x.objectName === m.objectName));
+      if (!same) void loadSavedMedia(item.media);
+    } else {
+      setMedia([]);
+    }
   };
+
+  // ---- Envio de fotos e vídeos -------------------------------------------------------------
+  const addFiles = async (files: File[]) => {
+    setMediaError(null);
+    const kept = media.filter((m) => m.status !== 'error');
+    const set = validateMediaSet([...kept, ...files.map((f) => ({ name: f.name, type: normalizeMediaType(f.name, f.type) }))]);
+    if (set.ok === false) { setMediaError(tr(set.error)); return; }
+    for (const file of files) {
+      const isVideo = mediaKind(normalizeMediaType(file.name, file.type)) === 'video';
+      // O tamanho de um vídeo só se vê depois da redução a 1080p (um 4K de 600 MB pode ficar abaixo dos 500 MB).
+      const first = validateMediaFile({ name: file.name, type: file.type, size: isVideo ? 1 : file.size });
+      if (first.ok === false) {
+        setMediaError(tr(first.error));
+        continue;
+      }
+      const type = normalizeMediaType(file.name, file.type);
+      const kind = mediaKind(type)!;
+      const url = URL.createObjectURL(file);
+      objectUrls.current.push(url);
+      const item: MediaItem = { id: newId(), name: file.name, type, kind, size: file.size, url, status: 'preparing', progress: 0 };
+      setMedia((list) => [...list, item]);
+      void uploadOne(item, file);
+    }
+  };
+
+  const uploadOne = async (item: MediaItem, file: File) => {
+    try {
+      const probed = await probeMedia(file, item.kind);
+      patchItem(item.id, { width: probed?.width, height: probed?.height, durationSec: probed?.durationSec });
+      if (item.kind === 'video' && probed?.durationSec && probed.durationSec > MEDIA_LIMITS.videoMaxSeconds + 0.5) {
+        throw new Error(t(`O vídeo tem ${formatDuration(probed.durationSec)}, mais do que os ${formatDuration(MEDIA_LIMITS.videoMaxSeconds)} permitidos. Corte-o antes de o enviar.`, `The video is ${formatDuration(probed.durationSec)}, more than the ${formatDuration(MEDIA_LIMITS.videoMaxSeconds)} allowed. Trim it before uploading.`, `El vídeo dura ${formatDuration(probed.durationSec)}, más de los ${formatDuration(MEDIA_LIMITS.videoMaxSeconds)} permitidos. Recórtelo antes de enviarlo.`));
+      }
+      const toSend = item.kind === 'video' && probed ? await prepareVideoForUpload(file, probed, (p) => patchItem(item.id, { progress: p })) : file;
+      const check = validateMediaFile({ name: toSend.name, type: toSend.type || item.type, size: toSend.size, durationSec: probed?.durationSec });
+      if (check.ok === false) throw new Error(tr(check.error));
+      patchItem(item.id, { status: 'uploading', progress: 0, size: toSend.size });
+      const session = await api('/api/social/media/upload-url', { method: 'POST', body: JSON.stringify({ name: toSend.name, type: check.value.type, size: toSend.size, durationSec: probed?.durationSec }) });
+      await putToSession(session.uploadUrl, toSend, session.type, (p) => patchItem(item.id, { progress: p }));
+      patchItem(item.id, { status: 'done', progress: 1, objectName: session.objectName, type: session.type });
+    } catch (e: any) {
+      patchItem(item.id, { status: 'error', error: e?.message || t('O envio falhou. Retire o ficheiro e tente outra vez.', 'The upload failed. Remove the file and try again.', 'El envío ha fallado. Quite el archivo e inténtelo de nuevo.') });
+    }
+  };
+
+  const removeMedia = (id: string) => setMedia((list) => list.filter((m) => m.id !== id));
+  const uploading = media.some((m) => m.status === 'preparing' || m.status === 'uploading');
+  const readyMedia = media.filter((m) => m.status === 'done' && m.objectName);
+  const platforms = platformMode === 'all' ? ALL_PLATFORMS : ALL_PLATFORMS.filter((p) => chosen.includes(p));
+  const canGenerate = !uploading && platforms.length > 0 && (idea.trim().length >= 3 || readyMedia.length > 0) && !media.some((m) => m.status === 'error');
 
   const generate = async () => {
     setBusy('generate');
     setError(null);
     try {
-      const data = await api('/api/social/generate', { method: 'POST', body: JSON.stringify({ idea, tone, language, establishmentId }) });
-      const item: HistoryItem = { id: data.id, idea, tone, language, createdAt: data.createdAt, drafts: data.drafts };
+      const body = { idea, tone, language, establishmentId, platforms, media: readyMedia.map((m) => ({ objectName: m.objectName, type: m.type, name: m.name })) };
+      const data = await api('/api/social/generate', { method: 'POST', body: JSON.stringify(body) });
+      const item: HistoryItem = { id: data.id, idea, tone, language, createdAt: data.createdAt, drafts: data.drafts, media: data.media, mediaDescription: data.mediaDescription };
       openItem(item);
       setHistory((h) => [item, ...h].slice(0, 10));
       await loadMeta();
@@ -224,6 +327,14 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
     }
   };
 
+  const mediaSummary = (list: SavedMedia[]) => {
+    const videos = list.filter((m) => mediaKind(m.type) === 'video').length;
+    const photos = list.length - videos;
+    return videos ? t('1 vídeo', '1 video', '1 vídeo') : photos === 1 ? t('1 foto', '1 photo', '1 foto') : t(`${photos} fotos`, `${photos} photos`, `${photos} fotos`);
+  };
+
+  const cropItem = media.find((m) => m.id === cropItemId) || null;
+
   const usagePct = usage && usage.limit > 0 ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
 
   return (
@@ -233,8 +344,8 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{t('Redes sociais', 'Social media', 'Redes sociales')}</h2>
           <p className="text-sm text-slate-500 mt-1">
             {current
-              ? `«${current.idea.length > 60 ? `${current.idea.slice(0, 60)}…` : current.idea}» · ${TONE_LABEL[current.tone] || current.tone}`
-              : t('Escreva uma ideia e a IA prepara o post para LinkedIn, X, Instagram, Facebook e TikTok.', 'Write an idea and the AI prepares the post for LinkedIn, X, Instagram, Facebook and TikTok.', 'Escriba una idea y la IA prepara el post para LinkedIn, X, Instagram, Facebook y TikTok.')}
+              ? [current.idea ? `«${current.idea.length > 60 ? `${current.idea.slice(0, 60)}…` : current.idea}»` : '', current.media?.length ? mediaSummary(current.media) : '', TONE_LABEL[current.tone] || current.tone].filter(Boolean).join(' · ')
+              : t('Envie fotos ou vídeos, ou escreva uma ideia, e a IA prepara o post para cada rede.', 'Upload photos or videos, or write an idea, and the AI prepares the post for each network.', 'Envíe fotos o vídeos, o escriba una idea, y la IA prepara el post para cada red.')}
           </p>
         </div>
         {usage && usage.limit !== -1 && (
@@ -298,8 +409,13 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
         <div className="space-y-4">
           {!current && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+              {usage?.mediaEnabled && <SocialMediaPicker items={media} disabled={busy !== null} onAdd={(f) => { void addFiles(f); }} onRemove={removeMedia} />}
+              {mediaError && <p className="text-xs text-red-700" role="alert">{mediaError}</p>}
               <div>
-                <label htmlFor="social-idea" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('A sua ideia', 'Your idea', 'Su idea')}</label>
+                <label htmlFor="social-idea" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('A sua ideia', 'Your idea', 'Su idea')}
+                  {media.length > 0 && <span className="font-normal text-slate-500"> {t('(opcional quando envia fotos ou vídeos)', '(optional when you upload photos or videos)', '(opcional si envía fotos o vídeos)')}</span>}
+                </label>
                 <textarea
                   id="social-idea" value={idea} maxLength={IDEA_MAX} rows={4}
                   onChange={(e) => setIdea(e.target.value)}
@@ -307,8 +423,40 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
                   aria-describedby="social-idea-hint"
                 />
-                <p id="social-idea-hint" className="text-xs text-slate-500 mt-1">{t('Diga o que quer comunicar, como falaria a um cliente.', 'Say what you want to communicate, as you would to a customer.', 'Diga lo que quiere comunicar, como le hablaría a un cliente.')} {idea.length} / {IDEA_MAX} {t('caracteres', 'characters', 'caracteres')}.</p>
+                <p id="social-idea-hint" className="text-xs text-slate-500 mt-1">
+                  {media.length > 0
+                    ? t('Com fotos ou vídeos, a IA descreve o que vê e junta a sua ideia.', 'With photos or videos, the AI describes what it sees and adds your idea.', 'Con fotos o vídeos, la IA describe lo que ve y añade su idea.')
+                    : t('Diga o que quer comunicar, como falaria a um cliente.', 'Say what you want to communicate, as you would to a customer.', 'Diga lo que quiere comunicar, como le hablaría a un cliente.')} {idea.length} / {IDEA_MAX} {t('caracteres', 'characters', 'caracteres')}.
+                </p>
               </div>
+              <fieldset>
+                <legend className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('Para que redes', 'For which networks', 'Para qué redes')}</legend>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div role="radiogroup" aria-label={t('Redes', 'Networks', 'Redes')} className="inline-flex rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1 gap-1">
+                    {([['all', t('Todas as redes', 'All networks', 'Todas las redes')], ['choose', t('Escolher', 'Choose', 'Elegir')]] as const).map(([k, label]) => (
+                      <button key={k} type="button" role="radio" aria-checked={platformMode === k} onClick={() => setPlatformMode(k)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${platformMode === k ? 'bg-brand-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{label}</button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ALL_PLATFORMS.map((p) => {
+                      const on = platforms.includes(p);
+                      return (
+                        <button key={p} type="button" aria-pressed={on} disabled={platformMode === 'all'}
+                          onClick={() => setChosen((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]))}
+                          className={`px-3 py-1.5 rounded-full text-xs border ${on ? 'bg-brand-600 border-brand-600 text-white' : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-brand-500'} disabled:cursor-default`}>
+                          {NETWORK_MEDIA[p].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {platforms.length === 0
+                    ? t('Escolha pelo menos uma rede.', 'Choose at least one network.', 'Elija al menos una red.')
+                    : t('Em «Escolher» pode ficar só com uma rede (por exemplo, só o Instagram). O número de gerações é o mesmo: 1.', 'In «Choose» you can keep just one network (e.g. only Instagram). It still uses 1 generation.', 'En «Elegir» puede quedarse con una sola red (por ejemplo, solo Instagram). Sigue siendo 1 generación.')}
+                </p>
+              </fieldset>
               <fieldset>
                 <legend className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('Tom', 'Tone', 'Tono')}</legend>
                 <div className="flex flex-wrap gap-1.5">
@@ -328,18 +476,24 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                     {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
                   </select>
                 </div>
-                <button type="button" onClick={generate} disabled={busy !== null || idea.trim().length < 3 || limitReached}
+                <button type="button" onClick={generate} disabled={busy !== null || !canGenerate || limitReached}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed">
                   {busy === 'generate' ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-                  {t('Gerar textos · 1 geração', 'Generate texts · 1 generation', 'Generar textos · 1 generación')}
+                  {uploading
+                    ? t('A aguardar o envio…', 'Waiting for the upload…', 'Esperando el envío…')
+                    : t('Gerar textos · 1 geração', 'Generate texts · 1 generation', 'Generar textos · 1 generación')}
                 </button>
               </div>
               {busy === 'generate' && (
-                <p className="text-sm text-slate-600" role="status">{t('A preparar os textos para as 5 redes… costuma demorar 10 a 20 segundos.', 'Preparing the texts for the 5 networks… it usually takes 10 to 20 seconds.', 'Preparando los textos para las 5 redes… suele tardar de 10 a 20 segundos.')}</p>
+                <p className="text-sm text-slate-600" role="status">
+                  {readyMedia.some((m) => m.kind === 'video')
+                    ? t('A IA está a ver o vídeo e a preparar os textos… pode demorar até um minuto.', 'The AI is watching the video and preparing the texts… it can take up to a minute.', 'La IA está viendo el vídeo y preparando los textos… puede tardar hasta un minuto.')
+                    : t(`A preparar os textos para ${platforms.length === 1 ? 'a rede' : `as ${platforms.length} redes`}… costuma demorar 10 a 20 segundos.`, `Preparing the texts for ${platforms.length === 1 ? 'the network' : `the ${platforms.length} networks`}… it usually takes 10 to 20 seconds.`, `Preparando los textos para ${platforms.length === 1 ? 'la red' : `las ${platforms.length} redes`}… suele tardar de 10 a 20 segundos.`)}
+                </p>
               )}
               {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm" role="alert">
-                  <strong>{error}</strong> {t('Não foi descontada nenhuma geração.', 'No generation was charged.', 'No se ha descontado ninguna generación.')}
+                  <strong>{error}</strong> {t('Não foi descontada nenhuma geração.', 'No generation was charged.', 'No se ha descontado ninguna generación.')}{media.length > 0 && ` ${t('Os ficheiros enviados continuam aqui: tente outra vez dentro de um minuto.', 'Your uploaded files are still here: try again in a minute.', 'Los archivos enviados siguen aquí: inténtelo de nuevo dentro de un minuto.')}`}
                 </div>
               )}
             </div>
@@ -348,8 +502,12 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
           {current && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
               <div className="flex justify-between items-center gap-3">
-                <p className="text-sm font-semibold">{t('5 textos prontos. Reveja, edite e copie.', '5 texts ready. Review, edit and copy.', '5 textos listos. Revise, edite y copie.')}</p>
-                <button type="button" onClick={() => { setCurrent(null); setError(null); }}
+                <p className="text-sm font-semibold">
+                  {current.drafts.length === 1
+                    ? t('1 texto pronto. Reveja, edite e copie.', '1 text ready. Review, edit and copy.', '1 texto listo. Revise, edite y copie.')
+                    : t(`${current.drafts.length} textos prontos. Reveja, edite e copie.`, `${current.drafts.length} texts ready. Review, edit and copy.`, `${current.drafts.length} textos listos. Revise, edite y copie.`)}
+                </p>
+                <button type="button" onClick={() => { setCurrent(null); setError(null); setMedia([]); setIdea(''); setViews({}); setTrims({}); }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><Plus size={14} aria-hidden /> {t('Nova ideia', 'New idea', 'Nueva idea')}</button>
               </div>
               <div role="tablist" aria-label={t('Redes sociais', 'Social networks', 'Redes sociales')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800 mt-4 overflow-x-auto scrollbar-hide">
@@ -390,7 +548,16 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><RefreshCw size={14} aria-hidden /> {t('Gerar de novo', 'Generate again', 'Generar de nuevo')}</button>
                     </div>
                     {draft.truncated && <p className="text-xs text-amber-700 mt-2"><AlertTriangle size={12} className="inline mr-1" aria-hidden />{t(`O texto passava o limite do ${draft.label} e foi cortado.`, `The text went over the ${draft.label} limit and was cut.`, `El texto superaba el límite de ${draft.label} y se ha cortado.`)}</p>}
+                    {current.mediaDescription && (
+                      <p className="mt-3 rounded-xl border border-brand-100 bg-brand-50 text-brand-700 px-3 py-2.5 text-xs leading-relaxed">
+                        <strong>{t('O que a IA viu:', 'What the AI saw:', 'Lo que vio la IA:')}</strong> {current.mediaDescription} {t('O texto usa estes detalhes e a sua ideia.', 'The text uses these details and your idea.', 'El texto usa estos detalles y su idea.')}
+                      </p>
+                    )}
                   </div>
+                  {media.length > 0 ? (
+                    <SocialMediaPreview items={media.filter((m) => m.status === 'done')} platform={tab} views={views} trims={trims}
+                      baseName={safeName(current.idea || media[0].name, 30)} onAdjust={setCropItemId} />
+                  ) : (
                   <div>
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('Imagem', 'Image', 'Imagen')} ({draft.aspectRatio})</p>
                     {!draft.imagePrompt && !images[tab] ? (
@@ -408,6 +575,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                     )}
                     {(draft.imageDescription || draft.imagePrompt) && <p className="text-[11px] text-slate-500 mt-2 leading-snug"><strong>{t('Descrição da imagem:', 'Image description:', 'Descripción de la imagen:')}</strong> {draft.imageDescription || draft.imagePrompt}</p>}
                   </div>
+                  )}
                 </div>
               )}
             </div>
@@ -422,14 +590,27 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
               <li key={h.id}>
                 <button type="button" onClick={() => openItem(h)}
                   className={`w-full text-left rounded-xl border px-3 py-2.5 text-xs ${current?.id === h.id ? 'border-brand-500 bg-brand-50' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-300'}`}>
-                  <span className="block text-slate-800 dark:text-slate-200 line-clamp-2">{h.idea}</span>
-                  <span className="block text-slate-500 mt-0.5">{formatDay(h.createdAt)} · {TONE_LABEL[h.tone] || h.tone} · {t('5 redes', '5 networks', '5 redes')}</span>
+                  <span className="block text-slate-800 dark:text-slate-200 line-clamp-2">{h.media?.length ? '📷 ' : ''}{h.idea || h.media?.[0]?.name}</span>
+                  <span className="block text-slate-500 mt-0.5">
+                    {formatDay(h.createdAt)} · {TONE_LABEL[h.tone] || h.tone} · {h.drafts.length === 1 ? t('1 rede', '1 network', '1 red') : t(`${h.drafts.length} redes`, `${h.drafts.length} networks`, `${h.drafts.length} redes`)}
+                    {h.media?.length ? ` · ${mediaSummary(h.media)}` : ''}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
         </aside>
       </div>
+      )}
+      {cropItem && current && (
+        <SocialCropDialog item={cropItem} platforms={current.drafts.map((d) => d.platform) as Platform[]} initialPlatform={tab}
+          views={views} trim={trims[cropItem.id] ?? null}
+          onSave={(v, trim) => {
+            setViews(v);
+            setTrims((all) => { const n = { ...all }; if (trim) n[cropItem.id] = trim; else delete n[cropItem.id]; return n; });
+            setCropItemId(null);
+          }}
+          onClose={() => setCropItemId(null)} />
       )}
     </div>
   );

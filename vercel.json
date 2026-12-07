@@ -7,7 +7,7 @@
   ],
   "functions": {
     "api/index.ts": {
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "api/cron/sync-reviews.ts": {
       "maxDuration": 300

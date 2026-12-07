@@ -18,7 +18,7 @@ describe("validação dos pedidos", () => {
     assert.equal(validateGenerateInput({ idea: "x".repeat(1001) }).ok, false);
     const ok = validateGenerateInput({ idea: "  Menu de Natal  " });
     assert.equal(ok.ok, true);
-    if (ok.ok) assert.deepEqual(ok.value, { idea: "Menu de Natal", tone: "professional", language: "pt-PT" });
+    if (ok.ok) assert.deepEqual(ok.value, { idea: "Menu de Natal", tone: "professional", language: "pt-PT", platforms: [...SOCIAL_PLATFORMS], media: [] });
   });
   test("tom e língua só dos permitidos", () => {
     assert.equal(validateGenerateInput({ idea: "abc", tone: "rude" }).ok, false);

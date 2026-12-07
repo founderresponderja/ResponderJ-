@@ -11,3 +11,6 @@
 
 ## O que fica
 - `drizzle-kit` (só desenvolvimento, para gerar migrações) tem 4 avisos moderados no servidor de desenvolvimento do `esbuild` antigo que usa. Não vai para produção. A correção exige mudar de versão principal; rever quando o `drizzle-kit` atualizar.
+
+## Acrescentadas
+- `mediabunny` (07/12/2026, Social PR 1): reduzir e cortar vídeos no browser com WebCodecs (a placa gráfica do dispositivo), sem serviço pago de vídeo. Sem dependências, carregado só quando é preciso (ficheiro à parte). Licença MPL-2.0: usar sem alterar o código da biblioteca não obriga a abrir o código da app.
