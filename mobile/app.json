@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Responder Já",
+    "name": "Responder Ja",
     "slug": "responder-ja",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,8 @@
       "buildNumber": "1",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Responder Já"
       }
     },
     "android": {
@@ -66,7 +67,8 @@
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": []
         }
-      ]
+      ],
+      "./plugins/nome-visivel"
     ],
     "experiments": {
       "typedRoutes": true

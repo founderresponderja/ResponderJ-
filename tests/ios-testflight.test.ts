@@ -60,3 +60,19 @@ test("configuração da app: número de compilação inicial e sem pergunta das 
   assert.equal(eas.cli.appVersionSource, "remote");
   assert.equal(eas.cli.promptToConfigurePushNotifications, false);
 });
+
+// Cópia da função do @expo/config-plugins 55 que o EAS CLI usa para calcular o alvo Xcode.
+// Corta as letras acentuadas antes de as normalizar: «Responder Já» → «ResponderJ».
+const nomeDoAlvoNoEasCli = (name: string) => name.replace(/[\W_]+/g, "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+test("nome da app: o EAS CLI e o Expo SDK chegam ao mesmo alvo Xcode, e o acento continua visível", async () => {
+  const app = JSON.parse(readFileSync(new URL("../mobile/app.json", import.meta.url), "utf8")).expo;
+  // Com acento, o CLI pedia o alvo «ResponderJ» e os servidores do EAS criavam «ResponderJa».
+  assert.equal(nomeDoAlvoNoEasCli(app.name), "ResponderJa");
+  assert.match(app.name, /^[\x20-\x7e]+$/, "o name tem de ficar sem acentos");
+  assert.equal(app.ios.infoPlist.CFBundleDisplayName, "Responder Já");
+  assert.ok(app.plugins.includes("./plugins/nome-visivel"));
+  const { createRequire } = await import("node:module");
+  const plugin = createRequire(import.meta.url)("../mobile/plugins/nome-visivel.js");
+  assert.equal(plugin.NOME_VISIVEL, "Responder Já");
+});
