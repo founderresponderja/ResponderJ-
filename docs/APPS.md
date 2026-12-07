@@ -70,3 +70,12 @@ Barra de baixo com 3 separadores: Caixa de entrada, Plataformas e Definições. 
 - **Notificações (RJ-11.4):** interruptor em Definições → Notificações. O servidor envia uma notificação por conta depois da sincronização diária (03:00 UTC) quando chegam avaliações por responder (as respondidas pelas regras automáticas não contam). Tocar abre a Caixa de entrada. Tabela `push_tokens`; envio pelo serviço Expo Push (`server/services/push-service.ts`).
   - Para funcionar no telemóvel: Android precisa das credenciais FCM (Firebase) carregadas no EAS; iPhone precisa da chave APNs, que o EAS cria com a conta Apple Developer (RJ-10.2).
 - **Falta:** guardar avaliações no telemóvel para abrir sem rede; «Iniciar sessão com a Apple» (precisa da conta Apple Developer).
+
+## iPhone: compilar e enviar para o TestFlight (sem Mac)
+
+Workflow **«Apps - iOS para o TestFlight»** (`.github/workflows/ios-testflight.yml`), corrido à mão em GitHub → Actions → «Run workflow».
+
+- **Segredos do GitHub:** `EXPO_TOKEN`, `ASC_API_KEY_P8` (conteúdo do ficheiro `.p8` da chave «Expo EAS», função Admin), `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID`. A chave é escrita fora do repositório e apagada no fim.
+- **1.ª vez:** o EAS regista `pt.responderja.app` na Apple e cria o certificado e o perfil de distribuição (guardados no Expo). Se a app ainda não existir no App Store Connect, o workflow para com o aviso «Falta criar a app»: criar em App Store Connect → Apps → «+» → «Nova app» com o ID do pacote `pt.responderja.app` e correr outra vez.
+- **Número da app (`ascAppId`):** o workflow procura-o na Apple (`mobile/scripts/asc.mjs`); não fica no repositório.
+- **Notificações no iPhone:** o workflow não cria a chave APNs (a Apple não deixa criá-la com a chave da API). Criar à mão em developer.apple.com → Keys e carregar no expo.dev → Credentials quando as notificações forem testadas no iPhone.
