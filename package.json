@@ -39,6 +39,7 @@
     "jspdf": "^4.0.0",
     "lru-cache": "^11.2.4",
     "lucide-react": "^0.560.0",
+    "mediabunny": "^1.66.5",
     "nanoid": "^5.1.6",
     "path": "^0.12.7",
     "perf_hooks": "^0.0.1",

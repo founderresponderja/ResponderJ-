@@ -6,6 +6,8 @@
 //   GET  /api/social/images/:id -> a imagem guardada (endereço assinado; o <img> não envia a sessão)
 //   GET  /api/social/images     -> biblioteca: as imagens do utilizador (12 meses), com o texto alternativo
 //   GET  /api/social/history    -> últimos rascunhos gerados
+//   POST /api/social/media/upload-url -> Social PR 1: sessão para o browser enviar uma foto/vídeo ao Google Cloud
+//   GET  /api/social/media/url        -> endereço temporário para ler um ficheiro enviado (15 min)
 //   POST /api/social/from-review -> RJ-16.1: avaliação de 4-5 estrelas -> textos para as redes escolhidas (1 geração)
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
@@ -23,12 +25,15 @@ import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
 import {
   DEFAULT_IMAGE_MODEL, DRAFTS_SYSTEM_INSTRUCTION, buildDraftsPrompt, buildImagePrompt, buildTranslatePrompt,
-  SOCIAL_LANGUAGES, checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, socialMonthlyLimit,
+  SOCIAL_LANGUAGES, checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, parseMediaDescription, socialMonthlyLimit,
   validateGenerateInput, validateImageInput, validateTranslateInput,
   validateProfilePatch, mergeProfiles, profileFromBusiness, withBusinessDefaults, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
+import { randomUUID } from "node:crypto";
+import { MEDIA_LIMITS, isOwnedObject, objectNameFor, validateMediaFile } from "../../shared/social-media.js";
+import { allowedOrigins, createUploadSession, gsUri, isMediaStoreConfigured, objectMeta, readUrlFor } from "../services/social-media-store.js";
 import {
-  IMAGE_LINK_TTL_S, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
+  IMAGE_LINK_TTL_S, MEDIA_AI_BUDGET_MS, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
   signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
 
@@ -144,44 +149,112 @@ router.get("/usage", async (req: any, res) => {
     limit,
     remaining: limit === -1 ? -1 : Math.max(0, limit - u.usedThisMonth),
     periodStart: u.periodStart.toISOString(),
+    // Social PR 1: a zona de fotos e vídeos só aparece com o armazenamento configurado.
+    mediaEnabled: isMediaStoreConfigured(),
   });
 });
+
+// ---- Fotos e vídeos (Social PR 1) -------------------------------------------------------------
+
+const mediaUnavailable = (res: any) => res.status(503).json({
+  message: "O envio de fotos e vídeos ainda não está disponível. Pode gerar textos só com a ideia.",
+  code: "media_not_configured",
+});
+
+router.post("/media/upload-url", async (req: any, res) => {
+  if (!isMediaStoreConfigured()) return mediaUnavailable(res);
+  const check = validateMediaFile({
+    name: String(req.body?.name || ""), type: String(req.body?.type || ""), size: Number(req.body?.size),
+    durationSec: req.body?.durationSec === undefined ? undefined : Number(req.body.durationSec),
+  });
+  if (check.ok === false) return res.status(400).json({ message: check.error, code: "media_invalid" });
+  const origin = String(req.get("origin") || "");
+  if (!allowedOrigins().includes(origin)) return res.status(403).json({ message: "Envio só a partir da app.", code: "media_origin" });
+  try {
+    const objectName = objectNameFor(req.user.id, randomUUID(), check.value.type);
+    const uploadUrl = await createUploadSession({ objectName, contentType: check.value.type, size: Number(req.body.size), origin });
+    res.json({ uploadUrl, objectName, type: check.value.type });
+  } catch (error: any) {
+    console.error("[social] upload-url falhou:", error?.message || error);
+    res.status(502).json({ message: "Não foi possível preparar o envio. Tente outra vez.", code: "media_upload_failed" });
+  }
+});
+
+router.get("/media/url", async (req: any, res) => {
+  if (!isMediaStoreConfigured()) return mediaUnavailable(res);
+  const objectName = String(req.query.objectName || "");
+  if (!isOwnedObject(req.user.id, objectName)) return res.status(404).json({ message: "Ficheiro não encontrado." });
+  res.json({ url: readUrlFor(objectName), expiresInSeconds: 900 });
+});
+
+/** Confirma que cada ficheiro é desta conta, que o envio terminou e que respeita os limites. */
+async function checkUploadedMedia(userId: number, media: { objectName: string; type: string }[]): Promise<string | null> {
+  if (media.length === 0) return null;
+  if (!isMediaStoreConfigured()) return "O envio de fotos e vídeos ainda não está disponível.";
+  for (const m of media) {
+    if (!isOwnedObject(userId, m.objectName)) return "Ficheiro não encontrado.";
+    const meta = await objectMeta(m.objectName);
+    if (!meta) return "Um ficheiro ainda não acabou de ser enviado. Espere pelo fim do envio.";
+    const max = m.type.startsWith("video/") ? MEDIA_LIMITS.videoMaxBytes : MEDIA_LIMITS.photoMaxBytes;
+    if (meta.size > max) return "Um ficheiro passa o tamanho permitido.";
+  }
+  return null;
+}
 
 router.post("/generate", async (req: any, res) => {
   const input = validateGenerateInput(req.body);
   if (input.ok === false) return res.status(400).json({ message: input.error });
   const establishmentId = await resolveEstablishment(req.user.id, req.body?.establishmentId);
   if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
+  const { platforms, media } = input.value;
+  try {
+    const problem = await checkUploadedMedia(req.user.id, media);
+    if (problem) return res.status(400).json({ message: problem, code: "media_invalid" });
+  } catch (error: any) {
+    console.error("[social] confirmar ficheiros falhou:", error?.message || error);
+    return res.status(502).json({ message: "Não foi possível confirmar os ficheiros. Tente outra vez.", code: "media_check_failed" });
+  }
   if (!(await guard(req, res))) return;
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, establishmentId);
     const started = Date.now();
     let attempts = 1;
+    const withMedia = media.length > 0;
+    // O Gemini lê as fotos e o vídeo diretamente do Google Cloud Storage (gs://), sem passarem pela Vercel.
+    const contents = withMedia
+      ? [{ role: "user", parts: [
+        { text: buildDraftsPrompt(input.value, profile) },
+        ...media.map((m) => ({ fileData: { fileUri: gsUri(m.objectName), mimeType: m.type } })),
+      ] }]
+      : buildDraftsPrompt(input.value, profile);
     try {
       const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
         model,
-        contents: buildDraftsPrompt(input.value, profile),
+        contents: contents as any,
         config: {
           systemInstruction: DRAFTS_SYSTEM_INSTRUCTION,
           responseMimeType: "application/json",
-          responseSchema: draftsResponseSchema() as any,
+          responseSchema: draftsResponseSchema(platforms, withMedia) as any,
           ...thinkingConfigFor(model),
         },
-      }), ms));
+      }), ms), withMedia ? { budgetMs: MEDIA_AI_BUDGET_MS } : undefined);
       attempts = run.attempts;
       const response = run.value;
       const usage = usageFromResponse(response);
-      const parsed = parseDraftsResponse(response.text);
-      logGeneration({ kind: "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
+      const parsed = parseDraftsResponse(response.text, platforms);
+      logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
       if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+      const mediaDescription = withMedia ? parseMediaDescription(response.text) : "";
+      const savedMedia = media.map((m) => ({ objectName: m.objectName, type: m.type, name: m.name }));
       const [row] = await db.insert(socialGenerations).values({
         userId: req.user.id, kind: "drafts", idea: input.value.idea, tone: input.value.tone,
-        language: input.value.language, result: { drafts: parsed.value, model, usage, attempts },
+        language: input.value.language,
+        result: { drafts: parsed.value, model, usage, attempts, platforms, media: savedMedia, mediaDescription },
       }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
-      res.json({ id: row.id, createdAt: row.createdAt, drafts: parsed.value });
+      res.json({ id: row.id, createdAt: row.createdAt, drafts: parsed.value, media: savedMedia, mediaDescription });
     } catch (error: any) {
-      logGeneration({ kind: "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+      logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
       throw error;
     }
   } catch (error: any) {
@@ -369,7 +442,13 @@ router.get("/history", async (req: any, res) => {
     .where(and(eq(socialGenerations.userId, req.user.id), eq(socialGenerations.kind, "drafts")))
     .orderBy(desc(socialGenerations.createdAt))
     .limit(limit);
-  res.json(rows.map((r) => ({ ...r, drafts: (r.result as any)?.drafts || [], result: undefined })));
+  res.json(rows.map((r) => ({
+    ...r,
+    drafts: (r.result as any)?.drafts || [],
+    media: (r.result as any)?.media || [],
+    mediaDescription: (r.result as any)?.mediaDescription || "",
+    result: undefined,
+  })));
 });
 
 export default router;

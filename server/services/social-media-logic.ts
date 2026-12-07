@@ -11,6 +11,8 @@ import { SOCIAL_LANGUAGES } from "./social-logic.js";
 
 /** Tempo total que o pedido pode gastar com a IA (com margem para gravar e responder). */
 export const SOCIAL_AI_BUDGET_MS = 50_000;
+/** Com fotos ou vídeo (Social PR 1): um vídeo de 3 minutos demora mais a ler. Cabe nos 120 s da função (vercel.json). */
+export const MEDIA_AI_BUDGET_MS = 100_000;
 /** Uma nova tentativa só se ainda houver este tempo. */
 export const SOCIAL_RETRY_MIN_MS = 20_000;
 
@@ -60,7 +62,7 @@ export function usageFromResponse(response: any): AiUsage {
 
 /** Linha de registo estruturada (JSON) por geração, para os registos da Vercel. */
 export function generationLogLine(e: {
-  kind: "drafts" | "image" | "translate" | "review_post"; model: string; userId: number; ms: number; attempts: number; usage: AiUsage; ok: boolean; error?: string;
+  kind: "drafts" | "drafts_media" | "image" | "translate" | "review_post"; model: string; userId: number; ms: number; attempts: number; usage: AiUsage; ok: boolean; error?: string;
 }): string {
   return JSON.stringify({ evt: "social_generation", ...e, error: e.error ? e.error.slice(0, 200) : undefined });
 }

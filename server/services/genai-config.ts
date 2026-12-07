@@ -36,7 +36,7 @@ export interface GenAIConfig {
   description: string;
 }
 
-function parseServiceAccount(raw: string | undefined): Record<string, any> | null {
+export function parseServiceAccount(raw: string | undefined): Record<string, any> | null {
   const text = String(raw || "").trim();
   if (!text) return null;
   const candidates = [text];
