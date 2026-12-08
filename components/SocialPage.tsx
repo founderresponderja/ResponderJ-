@@ -108,6 +108,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
     if (!res.ok) {
       const err: any = new Error(data?.message || t('O pedido falhou.', 'The request failed.', 'La solicitud ha fallado.'));
       err.code = data?.code;
+      if (typeof data?.callsLeft === 'number') err.callsLeft = data.callsLeft;
       throw err;
     }
     return data;

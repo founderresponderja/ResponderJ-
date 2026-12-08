@@ -125,3 +125,21 @@ test("painel: mudar de rascunho, sair e imagens à espera", () => {
   assert.match(panel, /current\.status === 'waiting'/, "«Refazer» desligado nas imagens à espera");
   assert.match(read("components/SocialPage.tsx"), /c && c\.id === did \? \{ \.\.\.c, carouselId: cid \}/);
 });
+
+// Revisor de PR (#131, 2.ª volta): «Refazer (2 restantes)» numa imagem quando o carrossel já não tinha
+// pedidos; o servidor recusava. Agora o servidor diz quantos restam ao carrossel e o painel mostra o menor.
+test("tentativas restantes: o menor entre a imagem e o carrossel inteiro", async () => {
+  const { carouselCallsLeft, carouselCallCap } = await import("../server/services/social-carousel-logic.ts");
+  assert.equal(carouselCallsLeft(2, 6), 0);
+  assert.equal(carouselCallsLeft(2, 4), 2);
+  assert.equal(carouselCallsLeft(2, undefined), carouselCallCap(2));
+  const src = read("server/routes/social.ts");
+  const image = src.slice(src.indexOf('router.post("/carousel/:id/slides/:index/image"'), src.indexOf("// Biblioteca «Imagens»"));
+  assert.match(image, /attemptsLeft: Math\.max\(0, CAROUSEL_LIMITS\.attemptsPerSlide - used\), callsLeft \}/);
+  assert.match(image, /aiError\(res, "carousel image", error, \{ callsLeft \}\)/);
+  assert.match(image, /const now = \(await loadCarousel\(req\.user\.id, row\.id\)\)/, "recusa decidida com dados lidos de novo");
+  assert.match(src, /callsLeft: carouselCallsLeft\(\(result\.slides \|\| \[\]\)\.length, result\.calls\)/);
+  const panel = read("components/SocialCarouselPanel.tsx");
+  assert.match(panel, /Math\.min\(s\.attemptsLeft, callsLeft \?\? s\.attemptsLeft\)/);
+  assert.match(panel, /left\(current\) <= 0/);
+});

@@ -37,11 +37,15 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
   const [count, setCount] = useState(5);
   const [hint, setHint] = useState('');
   const [slides, setSlides] = useState<Slide[]>([]);
+  const slidesRef = useRef<Slide[]>([]);
+  slidesRef.current = slides;
   const [order, setOrder] = useState<number[]>([]);
   const [pos, setPos] = useState(0);
   const [id, setId] = useState<number | null>(carouselId);
   const [planning, setPlanning] = useState(false);
   const [zipping, setZipping] = useState(false);
+  // Pedidos de imagem que restam ao carrossel inteiro (teto do servidor, que não volta quando a IA falha).
+  const [callsLeft, setCallsLeft] = useState<number | null>(null);
   const run = useRef(0);
   const touchX = useRef<number | null>(null);
   // Carrossel que este painel já mostra (o acabado de criar não se volta a carregar: isso parava as imagens).
@@ -52,6 +56,8 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
     if (shown.current.draftsId === draftsId && shown.current.id === carouselId && (carouselId === null || slides.length)) return;
     shown.current = { draftsId, id: carouselId };
     run.current += 1;
+    setPlanning(false);
+    setCallsLeft(null);
     setId(carouselId);
     setPos(0);
     if (!carouselId) { setSlides([]); setOrder([]); return; }
@@ -64,6 +70,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       }));
       setSlides(list);
       setOrder(list.map((_, i) => i));
+      setCallsLeft(typeof data.callsLeft === 'number' ? data.callsLeft : null);
     }).catch((e: any) => notifyError(e?.message || t('Não foi possível abrir o carrossel.', 'Could not open the carousel.', 'No se pudo abrir el carrusel.')));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,9 +87,12 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       const data = await api(`/api/social/carousel/${carousel}/slides/${i}/image`, { method: 'POST', body: '{}' });
       if (run.current !== token) return;
       patch(i, { status: 'done', image: { id: data.id, imageUrl: data.imageUrl, altText: data.altText }, attemptsLeft: data.attemptsLeft });
+      if (typeof data.callsLeft === 'number') setCallsLeft(data.callsLeft);
     } catch (e: any) {
       if (run.current !== token) return;
-      patch(i, { status: 'error', ...(e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls' ? { attemptsLeft: 0 } : {}) });
+      if (typeof e?.callsLeft === 'number') setCallsLeft(e.callsLeft);
+      // Se a imagem já existia (Refazer), continua lá; só falhou a nova versão.
+      patch(i, { status: slidesRef.current[i]?.image ? 'done' : 'error', ...(e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls' ? { attemptsLeft: 0 } : {}) });
       if (e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls') notifyError(e.message);
     }
   };
@@ -101,6 +111,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       setOrder(list.map((_, i) => i));
       setPos(0);
       setId(data.id);
+      setCallsLeft(typeof data.callsLeft === 'number' ? data.callsLeft : null);
       shown.current = { draftsId, id: data.id };
       onCreated(forDrafts, data.id);
       onCaption(withSwipeHint(caption, language));
@@ -114,7 +125,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       if (e?.code === 'social_monthly_limit') onUsageChange();
       notifyError(e?.message || t('Não foi possível criar o carrossel.', 'Could not create the carousel.', 'No se pudo crear el carrusel.'));
     } finally {
-      setPlanning(false);
+      if (run.current === token || !slidesRef.current.length) setPlanning(false);
     }
   };
 
@@ -185,6 +196,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
   const working = slides.findIndex((s) => s.status === 'working');
   const current = slides[order[pos]];
   const n = order.length;
+  const left = (s: Slide | undefined) => (s ? Math.min(s.attemptsLeft, callsLeft ?? s.attemptsLeft) : 0);
   const go = (d: number) => setPos((p) => Math.min(n - 1, Math.max(0, p + d)));
   const slideLabel = (k: number) => t(`Imagem ${k + 1} de ${n}`, `Image ${k + 1} of ${n}`, `Imagen ${k + 1} de ${n}`);
 
@@ -229,10 +241,10 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       <div className="flex flex-wrap gap-1.5 mt-2">
         <button type="button" onClick={() => { setOrder((o) => moveSlide(o, pos, -1)); go(-1); }} disabled={pos === 0} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40"><ChevronLeft size={12} aria-hidden /> {t('Mover', 'Move', 'Mover')}<span className="sr-only">{t(' para a esquerda', ' left', ' a la izquierda')}</span></button>
         <button type="button" onClick={() => { setOrder((o) => moveSlide(o, pos, 1)); go(1); }} disabled={pos >= n - 1} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40">{t('Mover', 'Move', 'Mover')}<span className="sr-only">{t(' para a direita', ' right', ' a la derecha')}</span> <ChevronRight size={12} aria-hidden /></button>
-        <button type="button" onClick={() => redo(order[pos])} disabled={!current || current.status === 'working' || current.status === 'waiting' || current.attemptsLeft <= 0}
+        <button type="button" onClick={() => redo(order[pos])} disabled={!current || current.status === 'working' || current.status === 'waiting' || left(current) <= 0}
           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40">
           <RefreshCw size={12} aria-hidden /> {current?.status === 'error' ? t('Tentar outra vez', 'Try again', 'Intentar de nuevo') : t('Refazer', 'Redo', 'Rehacer')}
-          {current && <span className="font-normal text-slate-500">({t(`${current.attemptsLeft} restantes`, `${current.attemptsLeft} left`, `${current.attemptsLeft} restantes`)})</span>}
+          {current && <span className="font-normal text-slate-500">({t(`${left(current)} restantes`, `${left(current)} left`, `${left(current)} restantes`)})</span>}
         </button>
         <button type="button" onClick={() => { setOrder((o) => removeSlide(o, pos)); setPos((p) => Math.max(0, Math.min(p, n - 2))); }} disabled={n <= 1}
           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40"><Trash2 size={12} aria-hidden /> {t('Retirar', 'Remove', 'Quitar')}</button>

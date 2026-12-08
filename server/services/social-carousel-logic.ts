@@ -31,6 +31,9 @@ export const CAROUSEL_LIMITS = {
 /** Pedidos ao modelo de imagem permitidos num carrossel de `slides` imagens. */
 export const carouselCallCap = (slides: number) => slides * CAROUSEL_LIMITS.callsPerSlide;
 
+/** Pedidos de imagem que ainda restam ao carrossel inteiro (o painel mostra o menor entre este e o da imagem). */
+export const carouselCallsLeft = (slides: number, calls: unknown) => Math.max(0, carouselCallCap(slides) - (Number(calls) || 0));
+
 // SQL das imagens do carrossel ($1 carrossel, $2 utilizador, $3 posição da imagem). Testado num Postgres
 // real (PGlite) em tests/social-carousel-sql.test.ts.
 

@@ -40,7 +40,7 @@ import {
   signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
 import {
-  CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
+  CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, carouselCallsLeft, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
   validateCarouselInput, type CarouselPlan,
 } from "../services/social-carousel-logic.js";
 
@@ -139,12 +139,13 @@ async function guard(req: any, res: any): Promise<{ limit: number } | null> {
   return { limit };
 }
 
-const aiError = (res: any, where: string, error: any) => {
+const aiError = (res: any, where: string, error: any, extra: Record<string, unknown> = {}) => {
   const timeout = error?.message === "timeout";
   console.error(`[social] ${where} falhou:`, error?.message || error);
   return res.status(timeout ? 504 : 502).json({
     message: timeout ? "A IA demorou demasiado. Tente outra vez." : "Não foi possível gerar agora. Tente outra vez.",
     code: timeout ? "ai_timeout" : "ai_error",
+    ...extra,
   });
 };
 
@@ -456,7 +457,7 @@ router.post("/carousel", async (req: any, res) => {
     if (draftsId) {
       await pool.query("UPDATE social_generations SET result = jsonb_set(COALESCE(result, '{}'::jsonb), '{carouselId}', to_jsonb($1::int)) WHERE id = $2 AND user_id = $3", [row.id, draftsId, req.user.id]);
     }
-    res.json({ id: row.id, aspectRatio: CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide, slides: publicSlides(plan.value) });
+    res.json({ id: row.id, aspectRatio: CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide, callsLeft: carouselCallCap(n), slides: publicSlides(plan.value) });
   } catch (error: any) {
     logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "carousel", error);
@@ -471,6 +472,7 @@ router.get("/carousel/:id", async (req: any, res) => {
   const images = await carouselImages(req.user.id, result.images || []);
   res.json({
     id: row.id, aspectRatio: result.aspectRatio || CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide,
+    callsLeft: carouselCallsLeft((result.slides || []).length, result.calls),
     slides: publicSlides(plan).map((s, i) => ({ ...s, image: images[i] || null, attempts: Number(result.attempts?.[i] || 0) })),
   });
 });
@@ -486,12 +488,15 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
   // Reserva a tentativa e uma chamada do carrossel numa só instrução: dois pedidos em paralelo não passam os limites.
   const reserved = await pool.query(RESERVE_IMAGE_SQL, [row.id, req.user.id, index, CAROUSEL_LIMITS.attemptsPerSlide, carouselCallCap(slides.length)]);
   if (!reserved.rows.length) {
-    const callsUsed = Number(result.calls || 0);
-    return res.status(429).json(callsUsed >= carouselCallCap(slides.length)
-      ? { message: "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.", code: "social_carousel_calls" }
-      : { message: `Esta imagem já foi feita ${CAROUSEL_LIMITS.attemptsPerSlide} vezes. Escolha a que prefere ou retire-a.`, code: "social_carousel_attempts" });
+    // Lido de novo: com pedidos em paralelo, o valor de antes da reserva pode estar desatualizado.
+    const now = (await loadCarousel(req.user.id, row.id))?.result as any;
+    const callsLeft = carouselCallsLeft(slides.length, now?.calls);
+    return res.status(429).json(callsLeft === 0
+      ? { message: "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.", code: "social_carousel_calls", callsLeft }
+      : { message: `Esta imagem já foi feita ${CAROUSEL_LIMITS.attemptsPerSlide} vezes. Escolha a que prefere ou retire-a.`, code: "social_carousel_attempts", callsLeft });
   }
   const used = Number(reserved.rows[0].used);
+  const callsLeft = carouselCallsLeft(slides.length, reserved.rows[0].calls);
   const giveBack = () => pool.query(GIVE_BACK_ATTEMPT_SQL, [row.id, req.user.id, index]).catch(() => undefined);
   const language = row.language || "pt-PT";
   const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
@@ -512,7 +517,7 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
     logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: image.ok, error: image.ok === false ? image.error : undefined });
     if (image.ok === false) {
       await giveBack();
-      return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra vez.", code: "ai_no_image" });
+      return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra vez.", code: "ai_no_image", callsLeft });
     }
     const img = image as { mime: string; bytes: Buffer };
     const altText = slides[index].description || altTextFromParts(parts, slides[index].imagePrompt);
@@ -523,11 +528,11 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
     const imageId = Number(rows[0].id);
     await pool.query(SET_IMAGE_SQL, [row.id, req.user.id, index, imageId]);
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
-    res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used) });
+    res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used), callsLeft });
   } catch (error: any) {
     await giveBack();
     logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
-    return aiError(res, "carousel image", error);
+    return aiError(res, "carousel image", error, { callsLeft });
   }
 });
 
