@@ -35,9 +35,10 @@ test("limpeza: repetidas e acima do máximo saem; as do perfil ficam", () => {
   assert.deepEqual(hashtagsOf(out.text), ["lisboa", "pastelaria", "doces", "cafe", "nata"]);
   assert.equal(out.text, "Pastel quentinho ☕\n\n#lisboa #pastelaria #doces #cafe #nata");
   assert.deepEqual(enforceHashtags("Sem hashtags", 5), { text: "Sem hashtags", removed: [] });
-  assert.equal(enforceHashtags("Venha #hoje!\n\n#a #b", 0).text, "Venha!");
+  assert.equal(enforceHashtags("Venha #hoje!\n\n#a #b", 0).text, "Venha hoje!");
   assert.equal(enforceHashtags("Visite www.x.pt/#menu e o café #1", 5).text, "Visite www.x.pt/#menu e o café #1", "âncora de link não é hashtag");
-  assert.equal(enforceHashtags("O nosso #1 em Lisboa #lisboa #a #b", 1).text, "O nosso #1 em Lisboa #lisboa", "«#1» não é hashtag");
+  assert.equal(enforceHashtags("O nosso #1 em Lisboa\n\n#lisboa #a #b", 1).text, "O nosso #1 em Lisboa\n\n#lisboa", "«#1» não é hashtag");
+  assert.equal(enforceHashtags("Obrigado pela visita! 😊 #lisboa #nata", 0).text, "Obrigado pela visita! 😊", "hashtags no fim da linha saem inteiras");
   assert.deepEqual(profileHashtags("#lisboa, pastelaria  #Nata;x y"), ["lisboa", "pastelaria", "Nata", "x", "y"]);
 });
 
@@ -59,4 +60,32 @@ test("rotas: palavras-chave do negócio e hashtags do perfil chegam ao pedido e 
   assert.match(src, /parseDraftsResponse\(response\.text, platforms, profileHashtags\(profile\.hashtags\)\)/);
   assert.match(src, /\}, profile, seo\),/);
   assert.match(src, /parseReviewPostResponse\(run\.value\.text, input\.value\.networks, profileHashtags\(profile\.hashtags\)\)/);
+});
+
+// Revisor de PR (#132): a limpeza apagava palavras da frase e partes de links, e mexia no resto do texto.
+test("limpeza só mexe nas hashtags: palavras, links, pontuação e indentação ficam", () => {
+  assert.equal(enforceHashtags("Prove o #pasteldenata com #cafe em #Lisboa hoje.", 2).text, "Prove o #pasteldenata com #cafe em Lisboa hoje.");
+  assert.equal(enforceHashtags("Venha provar o nosso #pasteldenata acabado de sair! Reserve em https://x.pt/#reservas", 0).text,
+    "Venha provar o nosso pasteldenata acabado de sair! Reserve em https://x.pt/#reservas");
+  assert.equal(enforceHashtags("Bienvenue ! Venez goûter nos croissants ?\n    - item  indentado\n\n#a #b #c", 2).text,
+    "Bienvenue ! Venez goûter nos croissants ?\n    - item  indentado\n\n#a #b");
+  assert.equal(enforceHashtags("Texto\n\n#a #b\n#c #d", 2).text, "Texto\n\n#a #b");
+  assert.equal(enforceHashtags("Visite x.pt/#menu ou escreva para a@b.pt #lisboa", 5).text, "Visite x.pt/#menu ou escreva para a@b.pt #lisboa");
+  assert.deepEqual(hashtagsOf("#cafe\u0301zinho #ok"), ["cafe\u0301zinho", "ok"], "acento combinado faz parte da hashtag");
+});
+
+test("hashtags do perfil: têm prioridade, mas o máximo da rede ganha; o pedido diz isso à IA", () => {
+  const seven = ["lisboa", "pastelaria", "nata", "doces", "cafe", "portugal", "algarve"];
+  const out = enforceHashtags("Bom dia\n\n#extra " + seven.map((t) => "#" + t).join(" "), 5, seven);
+  assert.deepEqual(hashtagsOf(out.text), ["lisboa", "pastelaria", "nata", "doces", "cafe"], "a da IA sai primeiro");
+  const p = buildDraftsPrompt({ idea: "Pastel de nata", tone: "warm", language: "pt-PT" }, { hashtags: "#lisboa" } as any);
+  assert.match(p, /Put these hashtags first .* within each network's maximum: #lisboa/);
+  assert.doesNotMatch(p, /Always include these hashtags/);
+});
+
+test("Agência: o perfil base não recebe as palavras-chave de um cliente", () => {
+  const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("async function seoContext"), src.indexOf("async function ownedEstablishments"));
+  assert.match(fn, /if \(establishmentId === null && isAgencyUser\(user\)\) return null;/);
+  assert.match(fn, /eq\(establishments\.userId, user\.id\)/);
 });

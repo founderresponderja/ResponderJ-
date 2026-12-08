@@ -76,10 +76,14 @@ const NO_USAGE: AiUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
 
 // ---- Perfil ----------------------------------------------------------------------------------
 
-/** SEO local (hashtags e SEO, 08/12/2026): palavras-chave e tipo do negócio pedido, ou do primeiro da conta. */
-async function seoContext(userId: number, establishmentId: number | null) {
+/**
+ * SEO local (hashtags e SEO, 08/12/2026): palavras-chave e tipo do negócio pedido, ou do primeiro da conta.
+ * O perfil base da Agência não tem negócio (como em businessLayer): não leva as palavras de um cliente.
+ */
+async function seoContext(user: any, establishmentId: number | null) {
+  if (establishmentId === null && isAgencyUser(user)) return null;
   const rows = await db.select({ id: establishments.id, keywords: establishments.keywords, type: establishments.type })
-    .from(establishments).where(eq(establishments.userId, userId)).orderBy(establishments.id);
+    .from(establishments).where(eq(establishments.userId, user.id)).orderBy(establishments.id);
   const est = establishmentId === null ? rows[0] : rows.find((e) => e.id === establishmentId);
   return est ? { keywords: est.keywords || [], businessType: est.type || "" } : null;
 }
@@ -237,7 +241,7 @@ router.post("/generate", async (req: any, res) => {
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, establishmentId);
-    const seo = await seoContext(req.user.id, establishmentId);
+    const seo = await seoContext(req.user, establishmentId);
     const started = Date.now();
     let attempts = 1;
     const withMedia = media.length > 0;
@@ -296,7 +300,7 @@ router.post("/from-review", async (req: any, res) => {
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, review.establishmentId);
-    const seo = await seoContext(req.user.id, review.establishmentId);
+    const seo = await seoContext(req.user, review.establishmentId ?? null);
     const customer = customerDisplayName(review.authorName, input.value.nameMode);
     const tone = input.value.tone || (profile.tone as any) || "warm";
     const started = Date.now();
