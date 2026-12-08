@@ -310,6 +310,12 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Carrossel não encontrado.": ["Carousel not found.", "Carrusel no encontrado."],
   "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.": ["This carousel has used all its image attempts. Create a new carousel.", "Este carrusel ya ha usado todos los intentos de imágenes. Cree un carrusel nuevo."],
   "Imagem do carrossel inválida.": ["Invalid carousel image.", "Imagen del carrusel no válida."],
+  // Ideias em tendência (08/12/2026)
+  "O setor tem mais de 60 caracteres.": ["The sector is longer than 60 characters.", "El sector tiene más de 60 caracteres."],
+  "País inválido.": ["Invalid country.", "País no válido."],
+  "Já usou as 3 pesquisas de tendências do plano gratuito. Nos planos pagos não há limite.": ["You have used the 3 trend searches of the free plan. Paid plans have no limit.", "Ya ha usado las 3 búsquedas de tendencias del plan gratuito. En los planes de pago no hay límite."],
+  "Chegou ao limite de pesquisas de tendências de hoje. Tente amanhã.": ["You have reached today's trend search limit. Try again tomorrow.", "Ha alcanzado el límite de búsquedas de tendencias de hoy. Inténtelo mañana."],
+  "A IA não encontrou tendências agora. Tente outra vez ou mude o setor.": ["The AI found no trends right now. Try again or change the sector.", "La IA no ha encontrado tendencias ahora. Inténtelo de nuevo o cambie el sector."],
   "A IA não devolveu imagem. Tente outra vez.": ["The AI didn't return an image. Please try again.", "La IA no ha devuelto ninguna imagen. Inténtelo de nuevo."],
 };
 
