@@ -48,3 +48,9 @@ test("Caixa de entrada abre a avaliação pedida, mesmo fora da página 1", () =
   assert.match(r, /AND r\.id = \$\{reviewIdFilter\}/);
   assert.match(r, /\$\{statusCond\}\s*\$\{reviewCond\}/);
 });
+
+// 08/12/2026: no telemóvel (390 px), abrir uma geração no Social alargava a página para 445 px
+// (a coluna da grelha crescia com os separadores das redes). min-w-0 deixa-a encolher.
+test("Social: a coluna principal encolhe no telemóvel (sem deslizar para o lado)", () => {
+  assert.match(read("components/SocialPage.tsx"), /<div className="grid lg:grid-cols-\[1fr_250px\] gap-5">\s*<div className="space-y-4 min-w-0">/);
+});

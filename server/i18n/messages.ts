@@ -303,6 +303,14 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Data de fim inválida.": ["Invalid end date.", "Fecha de fin no válida."],
   "Sandbox desconhecida.": ["Unknown sandbox.", "Sandbox desconocida."],
   "Conta-sandbox em falta.": ["The sandbox account is missing.", "Falta la cuenta sandbox."],
+
+  // Carrossel do Instagram (08/12/2026)
+  "O carrossel do Instagram está nos planos Profissional e Agência.": ["The Instagram carousel is in the Professional and Agency plans.", "El carrusel de Instagram está en los planes Profesional y Agencia."],
+  "Rascunho não encontrado.": ["Draft not found.", "Borrador no encontrado."],
+  "Carrossel não encontrado.": ["Carousel not found.", "Carrusel no encontrado."],
+  "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.": ["This carousel has used all its image attempts. Create a new carousel.", "Este carrusel ya ha usado todos los intentos de imágenes. Cree un carrusel nuevo."],
+  "Imagem do carrossel inválida.": ["Invalid carousel image.", "Imagen del carrusel no válida."],
+  "A IA não devolveu imagem. Tente outra vez.": ["The AI didn't return an image. Please try again.", "La IA no ha devuelto ninguna imagen. Inténtelo de nuevo."],
 };
 
 /** Mensagens com números ou nomes no meio. */
@@ -333,6 +341,8 @@ export const PATTERNS: Array<[RegExp, string, string]> = [
   [/^Não foi possível repor a sandbox: (.+)$/, "Could not reset the sandbox: $1", "No se pudo restablecer la sandbox: $1"],
   [/^Linha (\d+): falta email ou nome da empresa$/, "Row $1: email or company name is missing", "Fila $1: falta el email o el nombre de la empresa"],
   [/^Linha (\d+): Email inválido \((.*)\)$/, "Row $1: invalid email ($2)", "Fila $1: email no válido ($2)"],
+  [/^Esta imagem já foi feita (\d+) vezes\. Escolha a que prefere ou retire-a\.$/, "This image has already been made $1 times. Choose the one you prefer or remove it.", "Esta imagen ya se ha hecho $1 veces. Elija la que prefiera o quítela."],
+  [/^O carrossel tem de ter de (\d+) a (\d+) imagens\.$/, "The carousel must have $1 to $2 images.", "El carrusel debe tener de $1 a $2 imágenes."],
   [/^Erro na linha (\d+): (.+)$/, "Error in row $1: $2", "Error en la fila $1: $2"],
 ];
 
