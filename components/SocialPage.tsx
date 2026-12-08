@@ -3,6 +3,7 @@
 // Social PR 1 (maqueta aprovada a 07/12/2026): fotos e vídeos enviados, texto a partir do que a IA vê,
 // escolha das redes e cada foto/vídeo no formato de cada rede.
 // Carrossel do Instagram (maqueta aprovada a 08/12/2026): components/SocialCarouselPanel.tsx.
+// Ideias em tendência (maqueta aprovada a 08/12/2026): components/SocialTrendsPanel.tsx.
 // Música sugerida (maqueta aprovada a 08/12/2026): components/SocialMusicBox.tsx.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
@@ -20,6 +21,7 @@ import SocialMediaPicker, { type MediaItem } from './SocialMediaPicker';
 import SocialMediaPreview from './SocialMediaPreview';
 import SocialCropDialog, { type CropView, type Trim } from './SocialCropDialog';
 import SocialCarouselPanel from './SocialCarouselPanel';
+import SocialTrendsPanel from './SocialTrendsPanel';
 import SocialMusicBox, { type MusicSuggestion } from './SocialMusicBox';
 import { MEDIA_LIMITS, NETWORK_MEDIA, formatDuration, mediaKind, normalizeMediaType, validateMediaFile, validateMediaSet } from '../shared/social-media';
 import { prepareVideoForUpload, probeMedia, putToSession } from '../utils/social-media-client';
@@ -32,7 +34,7 @@ interface SavedMedia { objectName: string; type: string; name: string }
 interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[]; media?: SavedMedia[]; mediaDescription?: string; carouselId?: number | null }
 const ALL_PLATFORMS: Platform[] = ['linkedin', 'twitter', 'instagram', 'facebook', 'tiktok'];
 const newId = () => Math.random().toString(36).slice(2, 10);
-interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean; carousel?: boolean }
+interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean; carousel?: boolean; trends?: { limit: number; used: number; remaining: number } }
 
 type T = (pt: string, en: string, es: string) => string;
 const tones = (t: T): { value: string; label: string }[] => [
@@ -130,6 +132,11 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   }, [api, establishmentId]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
+
+  // Só os contadores (tendências): não mexe no tom, na língua nem no histórico (revisor de PR, #133).
+  const refreshUsage = useCallback(async () => {
+    try { setUsage(await api('/api/social/usage')); } catch { /* os contadores voltam na próxima leitura */ }
+  }, [api]);
 
   // RJ-16.1: vindo de «Transformar em post» na Caixa de entrada, abre logo os textos criados.
   useEffect(() => {
@@ -418,6 +425,11 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       {section === 'create' && (
       <div className="grid lg:grid-cols-[1fr_250px] gap-5">
         <div className="space-y-4 min-w-0">
+          {!current && (
+            <SocialTrendsPanel api={api} language={language} establishmentId={establishmentId} remaining={usage?.trends ? usage.trends.remaining : null}
+              onUsed={refreshUsage} onGoToPlans={onGoToPlans}
+              onUseIdea={(text) => { setIdea(text.slice(0, IDEA_MAX)); requestAnimationFrame(() => document.getElementById('social-idea')?.focus()); }} />
+          )}
           {!current && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
               {usage?.mediaEnabled && <SocialMediaPicker items={media} disabled={busy !== null} onAdd={(f) => { void addFiles(f); }} onRemove={removeMedia} />}

@@ -12,10 +12,11 @@
 //   POST /api/social/carousel   -> carrossel do Instagram: plano das imagens (1 geração; Profissional e Agência)
 //   POST /api/social/carousel/:id/slides/:index/image -> uma imagem do carrossel (sem gastar gerações; até 3 vezes cada)
 //   GET  /api/social/carousel/:id -> carrossel guardado (para reabrir a partir do histórico)
+//   POST /api/social/trends     -> ideias em tendência (pesquisa Google; não gasta gerações; 3 no plano gratuito)
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
-import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, ne } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { db, pool } from "../db.js";
 import { establishments, reviews, socialGenerations, socialProfiles } from "../../shared/schema.js";
@@ -44,6 +45,8 @@ import {
   validateCarouselInput, type CarouselPlan,
 } from "../services/social-carousel-logic.js";
 import { profileHashtags } from "../services/social-seo.js";
+import { buildTrendsPrompt, groundingFrom, parseTrends, validateTrendsInput } from "../services/social-trends-logic.js";
+import { TRENDS_LIMITS, trendsQuota } from "../../shared/social-trends.js";
 
 const router = Router();
 
@@ -133,9 +136,9 @@ async function usage(userId: number) {
   const since = monthStartUtc();
   const minuteAgo = new Date(Date.now() - 60_000);
   const [month] = await db.select({ n: count() }).from(socialGenerations)
-    .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, since)));
+    .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, since), ne(socialGenerations.kind, "trends")));
   const [minute] = await db.select({ n: count() }).from(socialGenerations)
-    .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, minuteAgo)));
+    .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, minuteAgo), ne(socialGenerations.kind, "trends")));
   return { usedThisMonth: Number(month?.n || 0), usedLastMinute: Number(minute?.n || 0), periodStart: since };
 }
 
@@ -174,6 +177,8 @@ router.get("/usage", async (req: any, res) => {
     mediaEnabled: isMediaStoreConfigured(),
     // Carrossel do Instagram: só nos planos Profissional e Agência.
     carousel: carouselAllowed(req.user),
+    // Ideias em tendência: não gastam gerações; 3 no plano gratuito (-1 = sem limite mensal).
+    trends: await trendsUsage(req.user),
   });
 });
 
@@ -402,6 +407,89 @@ router.post("/image", async (req: any, res) => {
   } catch (error: any) {
     logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "image", error);
+  }
+});
+
+// ---- Ideias em tendência (maqueta aprovada a 08/12/2026) --------------------------------------
+
+const isFreePlan = (user: any) => normalizePlan(user?.subscriptionPlan || user?.selectedPlan) === "trial";
+const isAdminUser = (user: any) => !!(user?.isAdmin || user?.isSuperAdmin);
+
+/** Pesquisas de tendências feitas (mês, dia e último minuto). Não contam como gerações. */
+async function trendsCounts(userId: number) {
+  const { rows } = await pool.query(
+    // As falhadas contam para os travões por dia e por minuto (a pesquisa Google paga-se na mesma), mas
+    // não gastam as 3 do plano gratuito (revisor de PR, #133).
+    `SELECT count(*) FILTER (WHERE created_at >= $2 AND COALESCE(result->>'failed', '') <> 'true')::int AS month,
+            count(*) FILTER (WHERE created_at >= now() - interval '1 day')::int AS day,
+            count(*) FILTER (WHERE created_at >= now() - interval '1 minute')::int AS minute
+       FROM social_generations WHERE user_id = $1 AND kind = 'trends'`,
+    [userId, monthStartUtc()],
+  );
+  return { usedMonth: Number(rows[0]?.month || 0), usedDay: Number(rows[0]?.day || 0), usedMinute: Number(rows[0]?.minute || 0) };
+}
+
+async function trendsUsage(user: any) {
+  const c = await trendsCounts(user.id);
+  const free = isFreePlan(user) && !isAdminUser(user);
+  return { limit: free ? TRENDS_LIMITS.freePerMonth : -1, used: c.usedMonth, remaining: free ? Math.max(0, TRENDS_LIMITS.freePerMonth - c.usedMonth) : -1 };
+}
+
+router.post("/trends", async (req: any, res) => {
+  const input = validateTrendsInput(req.body);
+  if (input.ok === false) return res.status(400).json({ message: input.error });
+  const establishmentId = await resolveEstablishment(req.user.id, req.body?.establishmentId);
+  if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
+  // Reserva a pesquisa antes de chamar a IA e conta com ela: dois pedidos em paralelo não passam o limite.
+  const [reserved] = await db.insert(socialGenerations).values({
+    userId: req.user.id, kind: "trends", idea: input.value.sector || null, language: input.value.language, result: { pending: true },
+  }).returning({ id: socialGenerations.id });
+  // Recusada pelos limites: a reserva sai. A IA falhou: fica marcada como falhada (conta nos travões).
+  const logDb = (what: string) => (e: any) => console.error(`[social] tendências: ${what} falhou:`, e?.message || e);
+  const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'trends'", [reserved.id, req.user.id]).catch(logDb("retirar a reserva"));
+  const markFailed = () => pool.query(`UPDATE social_generations SET result = '{"failed":true}'::jsonb WHERE id = $1 AND user_id = $2 AND kind = 'trends'`, [reserved.id, req.user.id]).catch(logDb("marcar como falhada"));
+  let counts: Awaited<ReturnType<typeof trendsCounts>>;
+  try {
+    counts = await trendsCounts(req.user.id);
+  } catch (error: any) {
+    await markFailed(); // não gasta uma das 3 do plano gratuito
+    throw error;
+  }
+  // Os contadores já incluem esta pesquisa: compara-se como se ainda não existisse.
+  const quota = trendsQuota({ isFree: isFreePlan(req.user), isAdmin: isAdminUser(req.user), usedMonth: counts.usedMonth - 1, usedDay: counts.usedDay - 1, usedMinute: counts.usedMinute - 1 });
+  if (quota.allowed === false) {
+    await release();
+    const reason = (quota as { reason: string }).reason;
+    return res.status(429).json(reason === "free_limit"
+      ? { message: "Já usou as 3 pesquisas de tendências do plano gratuito. Nos planos pagos não há limite.", code: "trends_free_limit" }
+      : reason === "daily"
+        ? { message: "Chegou ao limite de 20 pesquisas de tendências em 24 horas. Tente mais tarde.", code: "trends_daily_limit" }
+        : { message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "trends_burst" });
+  }
+  const model = mainModel();
+  const started = Date.now();
+  try {
+    const seo = await seoContext(req.user, establishmentId);
+    const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
+      model,
+      contents: buildTrendsPrompt({ ...input.value, businessType: String(seo?.businessType || "") }),
+      config: { tools: [{ googleSearch: {} }], ...thinkingConfigFor(model) } as any,
+    }), ms));
+    const usage = usageFromResponse(run.value);
+    const parsed = parseTrends(run.value.text);
+    logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: run.attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
+    if (parsed.ok === false) {
+      await markFailed();
+      return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+    }
+    const grounding = groundingFrom(run.value);
+    await pool.query("UPDATE social_generations SET result = $3::jsonb WHERE id = $1 AND user_id = $2",
+      [reserved.id, req.user.id, JSON.stringify({ trends: parsed.value, ...input.value, sources: grounding.sources, queries: grounding.queries, model, usage })]);
+    res.json({ trends: parsed.value, sources: grounding.sources, queries: grounding.queries, searchSuggestions: grounding.searchSuggestions, remaining: quota.remaining });
+  } catch (error: any) {
+    await markFailed();
+    logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    return aiError(res, "trends", error);
   }
 });
 
