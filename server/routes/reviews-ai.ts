@@ -42,6 +42,9 @@ router.get("/pending", requireAuth, async (req: any, res) => {
     // reviews by the presence of an externalId (Google Business, etc.). This guarantees we
     // never surface draft/mock entries created from the manual "Generate" form, so the
     // UI only shows pending items that came from an actual connected platform.
+    const requestedEst = Number(req.query.establishmentId);
+    const establishmentFilter = Number.isInteger(requestedEst) && requestedEst > 0 ? requestedEst : null;
+
     const pendingRows = await db.select({
       responseId: responses.id,
       reviewId: responses.reviewId,
@@ -57,6 +60,8 @@ router.get("/pending", requireAuth, async (req: any, res) => {
       reviewText: reviews.reviewText,
       rating: reviews.rating,
       externalId: reviews.externalId,
+      // 08/12/2026: o cliente da agência a que a avaliação pertence, para a abrir no negócio certo.
+      establishmentId: reviews.establishmentId,
     }).from(responses)
       .innerJoin(reviews, eq(reviews.id, responses.reviewId))
       .where(and(
@@ -64,6 +69,8 @@ router.get("/pending", requireAuth, async (req: any, res) => {
         eq(responses.isPublished, false),
         isNotNull(reviews.externalId),
         ne(reviews.externalId, ""),
+        // Agência com um cliente escolhido: só as avaliações desse cliente.
+        ...(establishmentFilter ? [eq(reviews.establishmentId, establishmentFilter)] : []),
       ))
       .orderBy(desc(responses.createdAt))
       .limit(100);

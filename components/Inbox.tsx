@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Inbox as InboxIcon, Plus, RefreshCw, AlertCircle, AlertTriangle, CheckCircle, ExternalLink, Send, X, Star, ArrowLeft } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
@@ -14,10 +14,14 @@ import { useGenerateResponse } from '../services/geminiService';
 import ReviewToPostModal from './ReviewToPostModal';
 import { canTurnIntoPost } from '../shared/review-post';
 import { pick } from '../utils/i18n-core';
+import { createLatestGuard } from '../shared/latest-request';
 
 interface InboxProps {
   lang: Language;
   establishmentId?: number | null;
+  /** Avaliação a abrir logo (vinda de Plataformas). Mostra só essa até carregar em «Todas as avaliações». */
+  openReviewId?: number | null;
+  onOpenReviewHandled?: () => void;
 }
 
 interface InboxFilters {
@@ -119,11 +123,19 @@ function mapLanguage(lang: string | null): LanguageEnum {
   return code ? BY_CODE[code] : LanguageEnum.PT;
 }
 
-const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
+const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = null, onOpenReviewHandled }) => {
   const t = translations[lang].app.inbox;
   const [filters, setFilters] = useState<InboxFilters>({});
   const [page, setPage] = useState(1);
-  const [selectedReviewId, setSelectedReviewId] = useState<number | null>(null);
+  const [selectedReviewId, setSelectedReviewId] = useState<number | null>(openReviewId);
+  // Enquanto houver uma avaliação pedida de fora, a lista mostra só essa (pode não estar na página 1).
+  const [focusReviewId, setFocusReviewId] = useState<number | null>(openReviewId);
+  useEffect(() => {
+    if (openReviewId) {
+      setFocusReviewId(openReviewId);
+      setSelectedReviewId(openReviewId);
+    }
+  }, [openReviewId]);
   const [postFrom, setPostFrom] = useState<InboxItem | null>(null);
 
   const { getToken } = useAuth();
@@ -134,7 +146,9 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const inboxRequests = useRef(createLatestGuard());
   const fetchInbox = useCallback(async () => {
+    const requestId = inboxRequests.current.start();
     setLoading(true);
     try {
       const url = new URL('/api/inbox', window.location.origin);
@@ -144,6 +158,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
       if (filters.platform) url.searchParams.set('platform', filters.platform);
       if (filters.rating) url.searchParams.set('rating', String(filters.rating));
       if (establishmentId) url.searchParams.set('establishmentId', String(establishmentId));
+      if (focusReviewId) url.searchParams.set('reviewId', String(focusReviewId));
 
       const token = await getToken();
       const res = await fetch(url.toString(), {
@@ -153,18 +168,21 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
         throw new Error(`HTTP ${res.status}`);
       }
       const data: InboxResponse = await res.json();
+      // Um pedido mais recente (outro filtro, outra avaliação) já está a caminho: ignorar este.
+      if (!inboxRequests.current.isLatest(requestId)) return;
       setItems(data.items);
       setTotal(data.total);
       setError(null);
     } catch (e) {
+      if (!inboxRequests.current.isLatest(requestId)) return;
       console.error('fetchInbox failed:', e);
       setError(t.errorLoading);
       setItems([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (inboxRequests.current.isLatest(requestId)) setLoading(false);
     }
-  }, [page, filters.status, filters.platform, filters.rating, establishmentId, getToken, t.errorLoading]);
+  }, [page, filters.status, filters.platform, filters.rating, establishmentId, focusReviewId, getToken, t.errorLoading]);
 
   const {
     accept,
@@ -376,6 +394,15 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
 
   const selectedItem = items.find((it) => it.id === selectedReviewId) ?? null;
 
+  // «Todas as avaliações»: fecha a avaliação aberta e, se veio de Plataformas, volta à lista completa.
+  const showAllReviews = () => {
+    setSelectedReviewId(null);
+    if (focusReviewId) {
+      setFocusReviewId(null);
+      onOpenReviewHandled?.();
+    }
+  };
+
   const executePublish = useCallback(async (reviewId: number, responseId: number) => {
     setPendingPublish(null);
     setIsPublishing(true);
@@ -574,6 +601,16 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
         {/* Left column: filters + list. No telemóvel mostra a lista OU a avaliação escolhida. */}
         <div className={`w-full md:w-80 flex-shrink-0 flex-col gap-3 ${selectedItem ? 'hidden md:flex' : 'flex'}`}>
 
+          {focusReviewId && (
+            <button
+              type="button"
+              onClick={showAllReviews}
+              className="hidden md:flex items-center gap-1 text-sm font-medium text-brand-600"
+            >
+              <ArrowLeft size={16} aria-hidden /> {pick(lang, 'Ver todas as avaliações', 'See all reviews', 'Ver todas las reseñas')}
+            </button>
+          )}
+
           {/* Filters */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
             <select
@@ -706,7 +743,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId }) => {
             <div className="p-4 md:p-6 space-y-4">
               <button
                 type="button"
-                onClick={() => setSelectedReviewId(null)}
+                onClick={showAllReviews}
                 className="md:hidden flex items-center gap-1 text-sm font-medium text-brand-600"
               >
                 <ArrowLeft size={16} aria-hidden /> {pick(lang, 'Todas as avaliações', 'All reviews', 'Todas las reseñas')}

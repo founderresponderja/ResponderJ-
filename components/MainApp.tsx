@@ -36,6 +36,7 @@ import { PLAN_CAPABILITIES, normalizePlan } from '../shared/planCapabilities';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import { useSubscription } from '../hooks/useSubscription';
+import { clientForReview } from '../shared/inbox-focus';
 
 // Lazy load heavy tab components
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -113,7 +114,13 @@ const MainApp: React.FC<MainAppProps> = ({
   const helloName = greetingName(clerkUser?.firstName, clerkUser?.fullName, accountEmail);
   const { getToken } = useAuth();
   const [statsTab, setStatsTab] = useState<'reviews' | 'ai'>('reviews');
+  // Avaliação que Plataformas pede para abrir na Caixa de entrada.
+  const [inboxReviewId, setInboxReviewId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
+  // Sair da Caixa de entrada esquece a avaliação pedida por Plataformas.
+  useEffect(() => {
+    if (activeTab !== 'inbox') setInboxReviewId(null);
+  }, [activeTab]);
   const [reportOpen, setReportOpen] = useState(false); // RJ-5.6
   const [agencyClients, setAgencyClients] = useState<AgencyClient[]>([]);
   // RJ-5.8: o negócio escolhido fica guardado neste navegador.
@@ -127,6 +134,14 @@ const MainApp: React.FC<MainAppProps> = ({
   // Só vale um negócio da lista desta conta (Agência). Noutra conta no mesmo navegador, ou noutro
   // plano, o valor guardado é ignorado e o servidor usa o negócio principal.
   const selectedClientId = agencyClients.some((c) => c.id === storedClientId) ? storedClientId : null;
+
+  // Plataformas → Caixa de entrada. Na agência, a avaliação abre no cliente a que pertence:
+  // com outro cliente escolhido, a caixa filtrava por ele e aparecia vazia (revisão Graphify do #127).
+  const openReviewInInbox = (reviewId: number, establishmentId: number | null) => {
+    setSelectedClientId(clientForReview(selectedClientId, establishmentId, agencyClients.map((c) => c.id)));
+    setInboxReviewId(reviewId);
+    setActiveTab('inbox');
+  };
   const [agencyOverview, setAgencyOverview] = useState<Array<{
     clientId: number;
     clientName: string;
@@ -437,7 +452,7 @@ const MainApp: React.FC<MainAppProps> = ({
               )}
 
               {activeTab === 'inbox' && (
-                <InboxPage lang={lang} establishmentId={selectedClientId} />
+                <InboxPage lang={lang} establishmentId={selectedClientId} openReviewId={inboxReviewId} onOpenReviewHandled={() => setInboxReviewId(null)} />
               )}
 
               {activeTab === 'analytics' && (
@@ -463,7 +478,14 @@ const MainApp: React.FC<MainAppProps> = ({
                 </div>
               )}
               {activeTab === 'team' && isAgencyPlan && canManageTeam && <AgencyTeamManagement />}
-              {activeTab === 'platforms' && <PlatformList lang={lang} establishmentId={selectedClientId} planId={subscription.planId} />}
+              {activeTab === 'platforms' && (
+                <PlatformList
+                  lang={lang}
+                  establishmentId={selectedClientId}
+                  planId={subscription.planId}
+                  onOpenReview={openReviewInInbox}
+                />
+              )}
               {activeTab === 'business-profile' && <BusinessProfilePage />}
               {activeTab === 'agency' && isAgencyPlan && (
                 <div className="space-y-6">

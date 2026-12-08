@@ -75,6 +75,9 @@ router.get("/", requireAuth, async (req: any, res) => {
 
     const platformCond = platformFilter ? sql`AND r.platform = ${platformFilter}` : sql``;
     const ratingCond = ratingFilter ? sql`AND r.rating = ${ratingFilter}` : sql``;
+    // 08/12/2026: «Abrir na Caixa de entrada» (Plataformas) pede uma só avaliação, esteja em que página estiver.
+    const reviewIdFilter = Number(req.query.reviewId);
+    const reviewCond = Number.isInteger(reviewIdFilter) && reviewIdFilter > 0 ? sql`AND r.id = ${reviewIdFilter}` : sql``;
     const statusCond =
       statusFilter === "responded"
         ? sql`AND (resp.is_published = true OR r.external_response_text IS NOT NULL)`
@@ -95,7 +98,8 @@ router.get("/", requireAuth, async (req: any, res) => {
       WHERE r.establishment_id IN (${sql.join(estIds.map((id) => sql`${id}`), sql`, `)})
       ${platformCond}
       ${ratingCond}
-      ${statusCond}`;
+      ${statusCond}
+      ${reviewCond}`;
 
     const { rows } = await db.execute(sql`
       SELECT
