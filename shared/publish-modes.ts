@@ -16,6 +16,7 @@ const ASSISTED_URLS: Record<string, string> = {
 
 export const PLATFORM_LABELS: Record<string, string> = {
   google: "Google", facebook: "Facebook", tripadvisor: "TripAdvisor", booking: "Booking", instagram: "Instagram",
+  thefork: "TheFork", airbnb: "Airbnb", yelp: "Yelp", uber_eats: "Uber Eats", expedia: "Expedia",
 };
 
 export function isManualExternalId(externalId?: string | null): boolean {

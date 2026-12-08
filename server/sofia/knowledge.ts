@@ -27,12 +27,14 @@ export function plansKnowledge(): string {
 const CORE = `
 O QUE É O RESPONDER JÁ
 - Ajuda negócios a responder às reviews online com IA. A IA propõe respostas; a pessoa revê, aceita e publica.
-- Plataformas: hoje só o Google (perfil do negócio) está ligado. As outras (Facebook, Booking, TripAdvisor, etc.) aparecem como "Em breve" e ainda não funcionam. Não prometer datas.
+- Plataformas com ligação direta: o Google (Perfil da Empresa) importa as avaliações sozinho e publica a resposta pela app. O Facebook está pronto mas só abre conta a conta até a Meta aprovar a app; quem não o tiver ativo vê «Sem ligação direta».
+- Booking e TripAdvisor funcionam em «Modo assistido»: adiciona-se a avaliação na Caixa de entrada, a app prepara a resposta, copia-a e abre a página da plataforma para a colar; depois marca-se como publicada.
+- As restantes (TheFork, Airbnb, Yelp, Uber Eats, Expedia) não têm ligação direta: adiciona-se a avaliação à mão na Caixa de entrada e publica-se a resposta na própria plataforma. Não prometer datas para novas ligações.
 
 RESPOSTAS E CRÉDITOS
 - Na Caixa de entrada escolhe-se uma review e gera-se uma resposta (a IA escreve no idioma da review e trata a pessoa pelo primeiro nome).
 - "Refazer" pede outra versão (até 3 tentativas por review); "Editar" permite mudar o texto; "Descartar" apaga a proposta.
-- Gerar e refazer não gastam créditos. Só "Aceitar" gasta 1 crédito. Depois de aceite, a resposta pode ser publicada no Google.
+- Gerar e refazer não gastam créditos. Só "Aceitar" gasta 1 crédito. Depois de aceite, a resposta pode ser publicada no Google (ou no Facebook, quando ligado); nas outras plataformas, copia-se e cola-se na própria plataforma.
 - Os créditos são mensais, de acordo com o plano, e renovam no início de cada período.
 - Respostas automáticas (planos com essa funcionalidade): todas as noites, a app prepara respostas para as reviews novas. Ficam pendentes para revisão e só gastam crédito quando são aceites.
 

@@ -204,7 +204,7 @@ router.get("/customers/:id", async (req: any, res) => {
 function requireReason(req: any, res: any): string | null {
   const reason = String(req.body?.reason || "").trim();
   if (reason.length < 3) {
-    res.status(400).json({ message: "Indica o motivo (mínimo 3 caracteres)." });
+    res.status(400).json({ message: "Indique o motivo (mínimo 3 caracteres)." });
     return null;
   }
   return reason.slice(0, 500);

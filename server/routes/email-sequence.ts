@@ -22,7 +22,7 @@ export function setupEmailSequenceRoutes(app: any) {
         try {
             const { userId } = req.params;
             await emailSequenceService.createSequenceForUser(userId);
-            res.json({ success: true, message: `Sequence triggered for user ${userId}` });
+            res.json({ success: true, message: `Sequência de emails iniciada para o utilizador ${userId}.` });
         } catch (error: any) {
             res.status(500).json({ error: error.message });
         }

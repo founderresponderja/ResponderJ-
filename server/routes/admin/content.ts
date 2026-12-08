@@ -143,7 +143,7 @@ router.put('/pages/:id', async (req, res) => {
     res.json({
       success: true,
       data: mockPages[pageIndex],
-      message: "Conteúdo actualizado com sucesso"
+      message: "Conteúdo atualizado com sucesso"
     });
   } catch (error) {
     console.error("Erro ao actualizar página:", error);

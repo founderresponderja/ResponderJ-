@@ -54,7 +54,7 @@ router.get("/", requireAuth, async (req: any, res) => {
     res.json({ items: rows, total: Number((countRows[0] as any)?.total ?? 0), limit, offset });
   } catch (error) {
     console.error("Error fetching reviews:", error);
-    res.status(500).json({ message: "Error fetching reviews" });
+    res.status(500).json({ message: "Não foi possível carregar as avaliações." });
   }
 });
 
@@ -79,7 +79,7 @@ router.patch("/:id", requireAuth, async (req: any, res) => {
     res.json(updated);
   } catch (error) {
     console.error("Error updating review:", error);
-    res.status(500).json({ message: "Error updating review" });
+    res.status(500).json({ message: "Não foi possível guardar a avaliação." });
   }
 });
 

@@ -7,6 +7,8 @@ import {
   preparePublicChat, createPublicChatLimiter, publicSystemInstruction, clientIp, toPlainText, PUBLIC_CHAT_LIMITS,
 } from "../server/services/sofia-public.ts";
 import { PLANS, PLAN_KEYS } from "../shared/plans.ts";
+import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 
 test("mensagem acima do limite é recusada antes de chegar à IA (413)", () => {
   const r = preparePublicChat({ message: "a".repeat(PUBLIC_CHAT_LIMITS.maxMessageChars + 1), language: "pt" });
@@ -99,4 +101,38 @@ test("respostas sem marcação markdown (o chat mostra texto simples)", () => {
   assert.equal(toPlainText("o plano *Profissional* custa"), "o plano Profissional custa");
   assert.equal(toPlainText("1. Abra `Plataformas`"), "1. Abra Plataformas");
   assert.equal(toPlainText("10 * 2 = 20"), "10 * 2 = 20", "asterisco isolado fica");
+});
+
+// 08/12/2026 (handoff #3): as instruções tratavam o visitante por «tu» («carrega», «escreve», «pulsa»),
+// não davam o email da equipa e a rota Express (server/routes/ai-chat.ts) tinha outras instruções,
+// com «Gemini 2.5», «CRM» e suporte@responderja.com (endereço que não é nosso).
+test("Sofia pública: trata por você (PT) e usted (ES) e dá o email da equipa", () => {
+  const pt = publicSystemInstruction("pt");
+  assert.match(pt, /«você»/);
+  assert.doesNotMatch(pt, /\b(carrega em «Testar|escreve o email|Aceita os Termos|usa o menu|liga o Google)\b/);
+  const es = publicSystemInstruction("es");
+  assert.match(es, /«usted»/);
+  assert.doesNotMatch(es, /\b(pulsa|escribe el email|Acepta los|usa el menú|conecta Google)\b/);
+  for (const lang of ["pt", "en", "es"] as const) assert.ok(publicSystemInstruction(lang).includes("geral@responderja.pt"), lang);
+});
+
+test("rota Express da Sofia usa as instruções da Sofia pública, sem textos antigos", () => {
+  const src = readFileSync(new URL("../server/routes/ai-chat.ts", import.meta.url), "utf8");
+  assert.match(src, /preparePublicChat\(req\.body\)/);
+  assert.doesNotMatch(src, /És a Sofia|Gemini 2\.5|CRM|Sê concisa/);
+});
+
+test("nenhum texto do servidor ou do site indica o email errado suporte@responderja.com", () => {
+  const files = execSync("git ls-files server components api shared utils", { cwd: new URL("..", import.meta.url) }).toString().trim().split("\n");
+  const hits = files.filter((f) => /\.(ts|tsx)$/.test(f) && readFileSync(new URL(`../${f}`, import.meta.url), "utf8").includes("suporte@responderja.com"));
+  assert.deepEqual(hits, []);
+});
+
+test("mensagem de erro da Sofia num só sítio e com tradução", async () => {
+  const { SOFIA_DOWN } = await import("../server/services/sofia-public.ts");
+  const { translateMessage } = await import("../server/i18n/messages.ts");
+  assert.notEqual(translateMessage(SOFIA_DOWN, "en"), SOFIA_DOWN);
+  for (const f of ["api/index.ts", "server/routes/ai-chat.ts"]) {
+    assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /const SOFIA_DOWN =/, f);
+  }
 });

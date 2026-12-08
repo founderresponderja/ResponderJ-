@@ -76,3 +76,20 @@ test("conhecimento: preços vêm de shared/plans.ts e o backoffice só para oper
   assert.ok(knowledgeFor("agency_member").includes("AGÊNCIAS"));
   assert.match(knowledgeFor("operator"), /critical = Crítica \(1 dia/);
 });
+
+// 08/12/2026 (handoff #3): o conhecimento dizia que «só o Google» funcionava e que as outras plataformas
+// apareciam «Em breve». Hoje Booking e TripAdvisor estão em «Modo assistido», o Facebook abre conta a
+// conta e as restantes aceitam avaliações à mão (components/PlatformList.tsx).
+test("conhecimento: plataformas como estão no ecrã Plataformas", () => {
+  const k = knowledgeFor("customer");
+  assert.doesNotMatch(k, /hoje só o Google|"Em breve"|ainda não funcionam/);
+  assert.match(k, /Booking e TripAdvisor funcionam em «Modo assistido»/);
+  assert.match(k, /Facebook está pronto mas só abre conta a conta/);
+  assert.match(k, /à mão na Caixa de entrada/);
+});
+
+test("Sofia da app: regra de tratamento por você", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../server/routes/sofia.ts", import.meta.url), "utf8");
+  assert.match(src, /Trata a pessoa por «você» em português/);
+});

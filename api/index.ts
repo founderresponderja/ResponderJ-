@@ -5,7 +5,7 @@ import { ensureDatabaseConnection } from "../server/db.js";
 import { retryOnce, withTimeout } from "../server/utils/timeout.js";
 import { lazyGenAI, isGenAIConfigured, genAIConfig, mainModel, thinkingConfigFor } from "../server/services/genai-client.js";
 import { requestLang, translateMessage } from "../server/i18n/messages.js";
-import { preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
+import { SOFIA_DOWN, preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
 
 // RJ-8.3: a app é montada de novo em cada tentativa de arranque. Antes, se o arranque falhasse
 // (ex.: base de dados a acordar), a promessa falhada ficava guardada e TODOS os pedidos seguintes
@@ -153,7 +153,6 @@ async function initApp() {
   }
 }
 
-const SOFIA_DOWN = "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.";
 
 async function runStartupMigrations() {
   console.warn("[migrations] automatic startup migrations disabled");
