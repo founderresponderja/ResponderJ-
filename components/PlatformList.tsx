@@ -6,6 +6,7 @@ import { translations, Language } from '../utils/translations';
 import { useAuth, useUser } from '@clerk/clerk-react';
 import { notifyError, notifySuccess } from '../utils/notify';
 import { buildAuthHeaders } from '../utils/api';
+import { createLatestGuard } from '../shared/latest-request';
 
 type PlatformConnection = {
   connected: boolean;
@@ -87,7 +88,9 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     }
   };
 
+  const pendingRequests = React.useRef(createLatestGuard());
   const loadPending = React.useCallback(async () => {
+    const requestId = pendingRequests.current.start();
     if (!clerkUserId) {
       setPendingItems([]);
       return;
@@ -96,11 +99,14 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     // Agência: só as avaliações do cliente escolhido (antes vinham as de todos os clientes).
     const query = establishmentId ? `?establishmentId=${establishmentId}` : '';
     const response = await fetch(`/api/reviews-ai/pending${query}`, { headers });
+    // Trocou-se de cliente entretanto: a resposta deste pedido já não é a que está à vista.
+    if (!pendingRequests.current.isLatest(requestId)) return;
     if (!response.ok) {
       setPendingItems([]);
       return;
     }
     const data = await response.json();
+    if (!pendingRequests.current.isLatest(requestId)) return;
     setPendingItems(Array.isArray(data?.items) ? data.items : []);
   }, [clerkUserId, establishmentId, getToken]);
 

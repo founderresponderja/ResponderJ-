@@ -30,3 +30,23 @@ test("Plataformas pede só as avaliações pendentes do cliente escolhido", () =
   assert.match(r, /establishmentId: reviews\.establishmentId,/);
   assert.match(r, /establishmentFilter \? \[eq\(reviews\.establishmentId, establishmentFilter\)\] : \[\]/);
 });
+
+// 2.ª revisão Graphify do #127: pedidos antigos e lentos apagavam o resultado do mais recente.
+import { createLatestGuard } from "../shared/latest-request.ts";
+
+test("só o pedido mais recente conta", () => {
+  const g = createLatestGuard();
+  const umaAvaliacao = g.start();
+  const todas = g.start();
+  assert.equal(g.isLatest(umaAvaliacao), false);
+  assert.equal(g.isLatest(todas), true);
+});
+
+test("Caixa de entrada e Plataformas ignoram respostas de pedidos antigos", () => {
+  const inbox = read("components/Inbox.tsx");
+  assert.match(inbox, /const requestId = inboxRequests\.current\.start\(\);/);
+  assert.match(inbox, /if \(!inboxRequests\.current\.isLatest\(requestId\)\) return;\s*setItems\(data\.items\);/);
+  const plat = read("components/PlatformList.tsx");
+  assert.match(plat, /const requestId = pendingRequests\.current\.start\(\);/);
+  assert.match(plat, /if \(!pendingRequests\.current\.isLatest\(requestId\)\) return;\s*setPendingItems/);
+});

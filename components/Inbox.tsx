@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Inbox as InboxIcon, Plus, RefreshCw, AlertCircle, AlertTriangle, CheckCircle, ExternalLink, Send, X, Star, ArrowLeft } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
@@ -14,6 +14,7 @@ import { useGenerateResponse } from '../services/geminiService';
 import ReviewToPostModal from './ReviewToPostModal';
 import { canTurnIntoPost } from '../shared/review-post';
 import { pick } from '../utils/i18n-core';
+import { createLatestGuard } from '../shared/latest-request';
 
 interface InboxProps {
   lang: Language;
@@ -145,7 +146,9 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const inboxRequests = useRef(createLatestGuard());
   const fetchInbox = useCallback(async () => {
+    const requestId = inboxRequests.current.start();
     setLoading(true);
     try {
       const url = new URL('/api/inbox', window.location.origin);
@@ -165,16 +168,19 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
         throw new Error(`HTTP ${res.status}`);
       }
       const data: InboxResponse = await res.json();
+      // Um pedido mais recente (outro filtro, outra avaliação) já está a caminho: ignorar este.
+      if (!inboxRequests.current.isLatest(requestId)) return;
       setItems(data.items);
       setTotal(data.total);
       setError(null);
     } catch (e) {
+      if (!inboxRequests.current.isLatest(requestId)) return;
       console.error('fetchInbox failed:', e);
       setError(t.errorLoading);
       setItems([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (inboxRequests.current.isLatest(requestId)) setLoading(false);
     }
   }, [page, filters.status, filters.platform, filters.rating, establishmentId, focusReviewId, getToken, t.errorLoading]);
 
