@@ -6,6 +6,7 @@
 // Instagram, Facebook, TikTok); imagens em todos os planos, cada imagem conta como 1 geração.
 // A chave da IA fica sempre no servidor (antes vinha do browser: customApiKey).
 
+import { MUSIC_PLATFORMS, musicPromptLine, musicSchema, parseMusic, type MusicSuggestion } from "./social-music.js";
 import { SEO_RULES, enforceHashtags, localSeoLines, seoGuide } from "./social-seo.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { realBusinessName } from "../../shared/business-name.js";
@@ -189,7 +190,7 @@ Write ALL post copy in ${lang}. Hashtags also in ${lang}.
 Write posts ONLY for these platforms:
 ${platforms.map((p, i) => `${i + 1}. ${PLATFORM_GUIDE[p]}`).join("\n")}
 
-For each platform also write imagePrompt: a detailed image description IN ENGLISH (style, scene, light), with NO text or letters in the image; and imageDescription: the same image described in one or two sentences in ${lang}, for the person to read.${hasMedia ? " (The person already has their own media, so imagePrompt is only a fallback.)" : ""}`;
+For each platform also write imagePrompt: a detailed image description IN ENGLISH (style, scene, light), with NO text or letters in the image; and imageDescription: the same image described in one or two sentences in ${lang}, for the person to read.${hasMedia ? " (The person already has their own media, so imagePrompt is only a fallback.)" : ""}${platforms.some((p) => MUSIC_PLATFORMS.includes(p)) ? `\n${musicPromptLine(lang)}` : ""}`;
 }
 
 export const DRAFTS_SYSTEM_INSTRUCTION =
@@ -202,7 +203,13 @@ export function draftsResponseSchema(platforms: readonly SocialPlatform[] = SOCI
     properties: { content: { type: "STRING" }, imagePrompt: { type: "STRING" }, imageDescription: { type: "STRING" } },
     required: ["content", "imagePrompt"],
   };
-  const properties: Record<string, any> = Object.fromEntries(platforms.map((p) => [p, post]));
+  // Música sugerida: só Instagram, TikTok e Facebook (server/services/social-music.ts).
+  const withMusic = {
+    ...post,
+    properties: { ...post.properties, music: musicSchema },
+    required: [...post.required, "music"],
+  };
+  const properties: Record<string, any> = Object.fromEntries(platforms.map((p) => [p, MUSIC_PLATFORMS.includes(p) ? withMusic : post]));
   const required: string[] = [...platforms];
   if (withMedia) {
     properties.mediaDescription = { type: "STRING" };
@@ -221,6 +228,8 @@ export interface SocialDraft {
   aspectRatio: string;
   /** O texto passou o limite da rede e foi cortado. */
   truncated: boolean;
+  /** Música sugerida (só Instagram, TikTok e Facebook). */
+  music?: MusicSuggestion[];
 }
 
 /** Tira cercas ```json e texto antes/depois do objeto JSON. */
@@ -286,6 +295,7 @@ export function parseDraftsResponse(text: string | null | undefined, platforms: 
       content: fitted,
       imagePrompt: cleanText(item?.imagePrompt),
       imageDescription: cleanText(item?.imageDescription),
+      ...(MUSIC_PLATFORMS.includes(platform) ? { music: parseMusic(platform, item?.music) } : {}),
       aspectRatio: rules.aspectRatio,
       truncated: fitted !== content,
     });
