@@ -91,9 +91,13 @@ const SocialTrendsPanel: React.FC<Props> = ({ api, language, establishmentId, re
           {onGoToPlans && <button type="button" onClick={onGoToPlans} className="ml-2 underline font-semibold text-brand-700">{t('Ver planos', 'See plans', 'Ver planes')}</button>}
         </p>
       )}
-      {busy && <p className="sr-only" aria-live="polite">{t('A procurar tendências…', 'Searching for trends…', 'Buscando tendencias…')}</p>}
+      {/* Zona de avisos sempre presente: os leitores de ecrã só anunciam mudanças em zonas que já existiam. */}
+      <p className="sr-only" aria-live="polite">
+        {busy ? t('A procurar tendências…', 'Searching for trends…', 'Buscando tendencias…')
+          : found ? t(`${found.trends.length} tendências encontradas.`, `${found.trends.length} trends found.`, `${found.trends.length} tendencias encontradas.`) : ''}
+      </p>
       {found && (
-        <div aria-live="polite">
+        <div>
           <ul className="grid md:grid-cols-3 gap-3 mt-3">
             {found.trends.map((tr, i) => (
               <li key={i} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-col gap-1.5">

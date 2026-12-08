@@ -70,11 +70,13 @@ test("contagem das pesquisas no Postgres (PGlite): mês, dia e minuto; não cont
   const src = read("server/routes/social.ts");
   const sql = src.slice(src.indexOf("`SELECT count(*) FILTER"), src.indexOf("FROM social_generations WHERE user_id = $1 AND kind = 'trends'`") + "FROM social_generations WHERE user_id = $1 AND kind = 'trends'`".length).slice(1, -1);
   const db = new PGlite();
-  await db.exec(`CREATE TABLE social_generations (id serial primary key, user_id int, kind text, created_at timestamptz default now());
-    INSERT INTO social_generations (user_id, kind, created_at) VALUES (1,'trends',now()), (1,'trends',now() - interval '2 hours'), (1,'trends',now() - interval '3 days'), (1,'drafts',now()), (2,'trends',now());`);
+  await db.exec(`CREATE TABLE social_generations (id serial primary key, user_id int, kind text, result jsonb, created_at timestamptz default now());
+    INSERT INTO social_generations (user_id, kind, created_at) VALUES (1,'trends',now()), (1,'trends',now() - interval '2 hours'), (1,'trends',now() - interval '3 days'), (1,'drafts',now()), (2,'trends',now());
+    INSERT INTO social_generations (user_id, kind, result, created_at) VALUES (1,'trends','{"failed":true}',now());`);
   const monthStart = new Date(Date.now() - 10 * 86400000);
   const row: any = (await db.query(sql, [1, monthStart])).rows[0];
-  assert.deepEqual({ month: row.month, day: row.day, minute: row.minute }, { month: 3, day: 2, minute: 1 });
+  // A falhada não gasta as do plano gratuito (mês), mas conta nos travões (dia e minuto).
+  assert.deepEqual({ month: row.month, day: row.day, minute: row.minute }, { month: 3, day: 3, minute: 2 });
 });
 
 test("servidor: tendências não contam como gerações; reserva antes da IA; Google obrigatório no ecrã", () => {
@@ -90,4 +92,22 @@ test("servidor: tendências não contam como gerações; reserva antes da IA; Go
   assert.match(panel, /sandbox="allow-popups allow-popups-to-escape-sandbox"/, "sem scripts na moldura da Google");
   assert.match(panel, /rel="noopener noreferrer"/);
   assert.match(read("components/SocialPage.tsx"), /<SocialTrendsPanel /);
+});
+
+// Revisor de PR (#133): as pesquisas falhadas eram apagadas e não contavam para nenhum travão (chamadas
+// pagas sem fim); o tom e a língua voltavam aos do perfil; avisos para leitores de ecrã.
+test("falhas contam nos travões; o travão por dia vale para todos os planos", () => {
+  assert.equal(trendsQuota({ isFree: true, usedMonth: 0, usedDay: TRENDS_LIMITS.paidPerDay, usedMinute: 0 }).allowed, false);
+  const route = read("server/routes/social.ts").slice(read("server/routes/social.ts").indexOf('router.post("/trends"'));
+  const afterAi = route.slice(route.indexOf("requireGenAI()"), route.indexOf("// ---- Carrossel do Instagram"));
+  assert.doesNotMatch(afterAi, /await release\(\)/, "depois de chamar a IA a reserva já não sai");
+  assert.equal((afterAi.match(/await markFailed\(\)/g) || []).length, 2);
+});
+
+test("tendências: só os contadores voltam a ser lidos; zona de avisos sempre presente", () => {
+  const page = read("components/SocialPage.tsx");
+  assert.match(page, /onUsed=\{refreshUsage\}/);
+  assert.match(page, /const refreshUsage = useCallback\(async \(\) => \{\n\s+try \{ setUsage\(await api\('\/api\/social\/usage'\)\); \}/);
+  const panel = read("components/SocialTrendsPanel.tsx");
+  assert.match(panel, /<p className="sr-only" aria-live="polite">\n\s+\{busy \?/);
 });

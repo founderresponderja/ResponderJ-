@@ -131,6 +131,11 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
+  // Só os contadores (tendências): não mexe no tom, na língua nem no histórico (revisor de PR, #133).
+  const refreshUsage = useCallback(async () => {
+    try { setUsage(await api('/api/social/usage')); } catch { /* os contadores voltam na próxima leitura */ }
+  }, [api]);
+
   // RJ-16.1: vindo de «Transformar em post» na Caixa de entrada, abre logo os textos criados.
   useEffect(() => {
     let raw: string | null = null;
@@ -420,7 +425,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
         <div className="space-y-4 min-w-0">
           {!current && (
             <SocialTrendsPanel api={api} language={language} establishmentId={establishmentId} remaining={usage?.trends ? usage.trends.remaining : null}
-              onUsed={loadMeta} onGoToPlans={onGoToPlans}
+              onUsed={refreshUsage} onGoToPlans={onGoToPlans}
               onUseIdea={(text) => { setIdea(text.slice(0, IDEA_MAX)); requestAnimationFrame(() => document.getElementById('social-idea')?.focus()); }} />
           )}
           {!current && (

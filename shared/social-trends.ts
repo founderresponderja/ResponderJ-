@@ -23,7 +23,8 @@ export interface TrendSource { title: string; url: string }
 
 /**
  * Decisão do Luís (08/12/2026): as tendências não gastam gerações; todos os planos; no plano gratuito
- * (Experimental) só 3 pesquisas. Nos pagos há só travões contra abuso (a pesquisa Google tem custo).
+ * (Experimental) só 3 pesquisas por mês (o plano dura 7 dias). Em todos há travões contra abuso, que contam
+ * também as pesquisas falhadas (a pesquisa Google tem custo): 20 por dia e 3 por minuto.
  */
 export const TRENDS_LIMITS = { freePerMonth: 3, paidPerDay: 20, perMinute: 3 } as const;
 
@@ -34,6 +35,7 @@ export function trendsQuota(input: { isFree: boolean; isAdmin?: boolean; usedMon
   const remaining = input.isFree ? Math.max(0, TRENDS_LIMITS.freePerMonth - input.usedMonth) : -1;
   if (input.usedMinute >= TRENDS_LIMITS.perMinute) return { allowed: false, reason: "burst", remaining };
   if (input.isFree && input.usedMonth >= TRENDS_LIMITS.freePerMonth) return { allowed: false, reason: "free_limit", remaining: 0 };
-  if (!input.isFree && input.usedDay >= TRENDS_LIMITS.paidPerDay) return { allowed: false, reason: "daily", remaining };
+  // Travão por dia em todos os planos (conta também as pesquisas falhadas).
+  if (input.usedDay >= TRENDS_LIMITS.paidPerDay) return { allowed: false, reason: "daily", remaining };
   return { allowed: true, remaining: input.isFree ? remaining - 1 : -1 };
 }

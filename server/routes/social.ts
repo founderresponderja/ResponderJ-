@@ -418,7 +418,9 @@ const isAdminUser = (user: any) => !!(user?.isAdmin || user?.isSuperAdmin);
 /** Pesquisas de tendências feitas (mês, dia e último minuto). Não contam como gerações. */
 async function trendsCounts(userId: number) {
   const { rows } = await pool.query(
-    `SELECT count(*) FILTER (WHERE created_at >= $2)::int AS month,
+    // As falhadas contam para os travões por dia e por minuto (a pesquisa Google paga-se na mesma), mas
+    // não gastam as 3 do plano gratuito (revisor de PR, #133).
+    `SELECT count(*) FILTER (WHERE created_at >= $2 AND COALESCE(result->>'failed', '') <> 'true')::int AS month,
             count(*) FILTER (WHERE created_at >= now() - interval '1 day')::int AS day,
             count(*) FILTER (WHERE created_at >= now() - interval '1 minute')::int AS minute
        FROM social_generations WHERE user_id = $1 AND kind = 'trends'`,
@@ -442,7 +444,9 @@ router.post("/trends", async (req: any, res) => {
   const [reserved] = await db.insert(socialGenerations).values({
     userId: req.user.id, kind: "trends", idea: input.value.sector || null, language: input.value.language, result: { pending: true },
   }).returning({ id: socialGenerations.id });
+  // Recusada pelos limites: a reserva sai. A IA falhou: fica marcada como falhada (conta nos travões).
   const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'trends'", [reserved.id, req.user.id]).catch(() => undefined);
+  const markFailed = () => pool.query(`UPDATE social_generations SET result = '{"failed":true}'::jsonb WHERE id = $1 AND user_id = $2 AND kind = 'trends'`, [reserved.id, req.user.id]).catch(() => undefined);
   const counts = await trendsCounts(req.user.id);
   // Os contadores já incluem esta pesquisa: compara-se como se ainda não existisse.
   const quota = trendsQuota({ isFree: isFreePlan(req.user), isAdmin: isAdminUser(req.user), usedMonth: counts.usedMonth - 1, usedDay: counts.usedDay - 1, usedMinute: counts.usedMinute - 1 });
@@ -468,7 +472,7 @@ router.post("/trends", async (req: any, res) => {
     const parsed = parseTrends(run.value.text);
     logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: run.attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
     if (parsed.ok === false) {
-      await release();
+      await markFailed();
       return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
     }
     const grounding = groundingFrom(run.value);
@@ -476,7 +480,7 @@ router.post("/trends", async (req: any, res) => {
       [reserved.id, req.user.id, JSON.stringify({ trends: parsed.value, ...input.value, sources: grounding.sources, queries: grounding.queries, model, usage })]);
     res.json({ trends: parsed.value, sources: grounding.sources, queries: grounding.queries, searchSuggestions: grounding.searchSuggestions, remaining: quota.remaining });
   } catch (error: any) {
-    await release();
+    await markFailed();
     logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "trends", error);
   }
