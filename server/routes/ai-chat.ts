@@ -10,12 +10,10 @@
 import { Router } from "express";
 import { lazyGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
 import { rateLimitMiddleware } from "../performance-optimizations.js";
-import { preparePublicChat, toPlainText } from "../services/sofia-public.js";
+import { SOFIA_DOWN, preparePublicChat, toPlainText } from "../services/sofia-public.js";
 
 const router = Router();
 const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
-
-export const SOFIA_DOWN = "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.";
 
 router.post("/chat", rateLimitMiddleware(20, 60000), async (req, res) => {
   const prepared = preparePublicChat(req.body);

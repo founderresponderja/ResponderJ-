@@ -311,7 +311,9 @@ test("descrição do crédito ao aceitar: plataforma em vez de «unknown»", asy
   const billing: any = await import("../server/services/billing-logic.ts");
   assert.equal(billing.acceptChargeDescription({ platform: "google" }), "Resposta aceite (Google)");
   assert.equal(billing.acceptChargeDescription({ platform: "tripadvisor", memberEmail: "ana@x.pt" }), "Resposta aceite (TripAdvisor) por ana@x.pt");
-  assert.equal(billing.acceptChargeDescription({ platform: "thefork" }), "Resposta aceite (Thefork)");
+  assert.equal(billing.acceptChargeDescription({ platform: "thefork" }), "Resposta aceite (TheFork)");
+  assert.equal(billing.acceptChargeDescription({ platform: "uber_eats" }), "Resposta aceite (Uber Eats)");
+  assert.equal(billing.acceptChargeDescription({ platform: "nova_rede" }), "Resposta aceite (Nova rede)");
   assert.equal(billing.acceptChargeDescription({}), "Resposta aceite");
   const { readFileSync } = await import("node:fs");
   const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");

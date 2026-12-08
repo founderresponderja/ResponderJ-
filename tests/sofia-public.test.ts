@@ -127,3 +127,12 @@ test("nenhum texto do servidor ou do site indica o email errado suporte@responde
   const hits = files.filter((f) => /\.(ts|tsx)$/.test(f) && readFileSync(new URL(`../${f}`, import.meta.url), "utf8").includes("suporte@responderja.com"));
   assert.deepEqual(hits, []);
 });
+
+test("mensagem de erro da Sofia num só sítio e com tradução", async () => {
+  const { SOFIA_DOWN } = await import("../server/services/sofia-public.ts");
+  const { translateMessage } = await import("../server/i18n/messages.ts");
+  assert.notEqual(translateMessage(SOFIA_DOWN, "en"), SOFIA_DOWN);
+  for (const f of ["api/index.ts", "server/routes/ai-chat.ts"]) {
+    assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /const SOFIA_DOWN =/, f);
+  }
+});

@@ -12,6 +12,9 @@ export type ChatLanguage = "pt" | "en" | "es";
 /** Contacto da equipa (o mesmo da mensagem de boas-vindas em components/SofiaChat.tsx e dos Termos). */
 export const SUPPORT_EMAIL = "geral@responderja.pt";
 
+/** Erro mostrado quando a IA falha (api/index.ts e server/routes/ai-chat.ts); traduzido em server/i18n/messages.ts. */
+export const SOFIA_DOWN = "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.";
+
 export const PUBLIC_CHAT_LIMITS = {
   maxMessageChars: 1000,   // mensagem do visitante
   maxHistoryItems: 4,      // últimas mensagens enviadas como contexto

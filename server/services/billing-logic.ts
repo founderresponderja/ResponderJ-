@@ -279,7 +279,7 @@ export function acceptCost(creditsUsed: number | null | undefined): number {
  */
 export function acceptChargeDescription(input: { platform?: string | null; memberEmail?: string | null }): string {
   const key = String(input.platform || "").trim().toLowerCase();
-  const label = key ? PLATFORM_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1) : "";
+  const label = key ? PLATFORM_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1)).replace(/_/g, " ") : "";
   const by = input.memberEmail ? ` por ${input.memberEmail}` : "";
   return `Resposta aceite${label ? ` (${label})` : ""}${by}`;
 }
