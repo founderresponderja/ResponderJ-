@@ -135,7 +135,9 @@ const ComplaintDetail: React.FC<{
   };
 
   const printLetter = async () => {
-    await patch({ responseText: draft, ...fields });
+    // Só imprime o que ficou guardado (Graphify, PR #125): se guardar falhar, a pessoa vê o erro e tenta de novo.
+    const saved = await patch({ responseText: draft, ...fields });
+    if (!saved) return;
     const ok = printHtml(letterHtml({ businessName: item.businessName || '', consumerName: fields.consumerName, consumerAddress: fields.consumerAddress, reference: fields.reference || null, text: draft, date: new Date(), locale }));
     if (!ok) notifyError(t('O browser bloqueou a janela. Permita janelas para este site e tente outra vez.', 'The browser blocked the window. Allow pop-ups for this site and try again.', 'El navegador bloqueó la ventana. Permita ventanas emergentes para este sitio e inténtelo de nuevo.'));
   };

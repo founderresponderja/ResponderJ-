@@ -128,3 +128,37 @@ test("migração e esquema têm as mesmas colunas novas", () => {
     assert.match(schema, new RegExp(`"${col}"`), col);
   }
 });
+
+// Graphify, PR #125: a confirmação do Gmail chega quando só se acrescentou o endereço de
+// encaminhamento, antes de o filtro existir. Não pode pôr a ligação a verde.
+test("a confirmação do Gmail não prova a regra; uma reclamação real ou o teste provam", async () => {
+  const { provesForwardingRule } = await import("../server/services/complaint-logic.ts");
+  assert.equal(provesForwardingRule("confirmacao_reencaminhamento"), false);
+  assert.equal(provesForwardingRule("livro_reclamacoes"), true);
+  assert.equal(provesForwardingRule("teste_ligacao"), true);
+  // Confirmação reencaminhada por outra via: só o corpo a identifica.
+  const bodyOnly = detectComplaintSource({ from: "alguem@gmail.com", subject: "Fwd:", text: "Gmail Forwarding Confirmation - Receive Mail from x@gmail.com" });
+  assert.equal(bodyOnly, "confirmacao_reencaminhamento");
+  assert.equal(provesForwardingRule(bodyOnly), false);
+  const src = read("server/services/complaint-service.ts");
+  const store = src.slice(src.indexOf("export async function storeInboundComplaint"), src.indexOf("export async function sendComplaintDeadlineAlerts"));
+  // Graphify, revisão do #126: a confirmação também se reconhece pelo TEXTO do email, por isso a decisão
+  // tem de usar a fonte calculada depois de ler o corpo, e não só o remetente e o assunto.
+  const full = store.indexOf("const source: ComplaintSource = detectComplaintSource({ from: input.from, subject: input.subject, text })");
+  assert.ok(full > 0);
+  const updates = [...store.matchAll(/complaintsLastInboundAt: now/g)].map((m) => m.index!);
+  const testBranch = store.indexOf('if (early === "teste_ligacao")');
+  for (const u of updates) {
+    const inTestBranch = u > testBranch && u < store.indexOf("return { stored: false, reason: \"teste da ligação\" }");
+    assert.ok(inTestBranch || u > full, "a última chegada só se atualiza no teste ou depois de ler o corpo");
+  }
+  assert.match(store.slice(full), /if \(provesForwardingRule\(source\)\)/);
+});
+
+// Graphify, PR #125: se guardar o rascunho falhar, a carta não pode ser impressa com dados por guardar.
+test("a carta só é impressa depois de o rascunho ficar guardado", () => {
+  const src = read("components/ComplaintDetail.tsx");
+  const fn = src.slice(src.indexOf("const printLetter"), src.indexOf("const printProof"));
+  assert.match(fn, /const saved = await patch\(/);
+  assert.ok(fn.indexOf("if (!saved) return;") > 0 && fn.indexOf("if (!saved) return;") < fn.indexOf("printHtml("));
+});

@@ -8,7 +8,7 @@ import { sendMail } from "./mailer.js";
 import {
   complaintDueDate, complaintsAddress, deadlineAlertContent, deadlineAlertFor, detectComplaintSource,
   extractComplaintReference, newComplaintsToken, type ComplaintSource, type ComplaintStatus,
-  TEST_SENDER, detectComplaintKind, extractForwardingCode, findConsumerEmail, isOriginVerified, isTechnicalSource, needsMonthlyTest,
+  TEST_SENDER, detectComplaintKind, extractForwardingCode, findConsumerEmail, isOriginVerified, isTechnicalSource, needsMonthlyTest, provesForwardingRule,
 } from "./complaint-logic.js";
 
 const MAX_BODY = 20000;
@@ -50,11 +50,11 @@ export async function storeInboundComplaint(input: {
     .from(establishments).where(eq(establishments.complaintsToken, input.token));
   if (!est) return { stored: false, reason: "endereço desconhecido" };
   const now = new Date();
-  await db.update(establishments).set({ complaintsLastInboundAt: now }).where(eq(establishments.id, est.id));
+  const early = detectComplaintSource({ from: input.from, subject: input.subject });
 
   // O email de teste da ligação voltou: a regra no email do negócio funciona. Não é uma reclamação.
-  if (detectComplaintSource({ from: input.from }) === "teste_ligacao") {
-    await db.update(establishments).set({ complaintsTestReceivedAt: now }).where(eq(establishments.id, est.id));
+  if (early === "teste_ligacao") {
+    await db.update(establishments).set({ complaintsLastInboundAt: now, complaintsTestReceivedAt: now }).where(eq(establishments.id, est.id));
     return { stored: false, reason: "teste da ligação" };
   }
 
@@ -68,6 +68,8 @@ export async function storeInboundComplaint(input: {
   ).slice(0, MAX_BODY);
 
   const source: ComplaintSource = detectComplaintSource({ from: input.from, subject: input.subject, text });
+  // A confirmação do Gmail (reconhecida também pelo texto) não prova a regra: chega antes de o filtro existir.
+  if (provesForwardingRule(source)) await db.update(establishments).set({ complaintsLastInboundAt: now }).where(eq(establishments.id, est.id));
   const kind = source === "confirmacao_reencaminhamento" ? "reclamacao" : detectComplaintKind({ subject: input.subject, text });
   const receivedAt = email?.created_at ? new Date(email.created_at) : new Date();
   // Elogios e sugestões não têm prazo de resposta.
