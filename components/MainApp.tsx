@@ -36,6 +36,7 @@ import { PLAN_CAPABILITIES, normalizePlan } from '../shared/planCapabilities';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import { useSubscription } from '../hooks/useSubscription';
+import { clientForReview } from '../shared/inbox-focus';
 
 // Lazy load heavy tab components
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -133,6 +134,14 @@ const MainApp: React.FC<MainAppProps> = ({
   // Só vale um negócio da lista desta conta (Agência). Noutra conta no mesmo navegador, ou noutro
   // plano, o valor guardado é ignorado e o servidor usa o negócio principal.
   const selectedClientId = agencyClients.some((c) => c.id === storedClientId) ? storedClientId : null;
+
+  // Plataformas → Caixa de entrada. Na agência, a avaliação abre no cliente a que pertence:
+  // com outro cliente escolhido, a caixa filtrava por ele e aparecia vazia (revisão Graphify do #127).
+  const openReviewInInbox = (reviewId: number, establishmentId: number | null) => {
+    setSelectedClientId(clientForReview(selectedClientId, establishmentId, agencyClients.map((c) => c.id)));
+    setInboxReviewId(reviewId);
+    setActiveTab('inbox');
+  };
   const [agencyOverview, setAgencyOverview] = useState<Array<{
     clientId: number;
     clientName: string;
@@ -474,7 +483,7 @@ const MainApp: React.FC<MainAppProps> = ({
                   lang={lang}
                   establishmentId={selectedClientId}
                   planId={subscription.planId}
-                  onOpenReview={(reviewId) => { setInboxReviewId(reviewId); setActiveTab('inbox'); }}
+                  onOpenReview={openReviewInInbox}
                 />
               )}
               {activeTab === 'business-profile' && <BusinessProfilePage />}

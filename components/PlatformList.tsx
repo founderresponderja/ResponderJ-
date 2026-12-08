@@ -22,7 +22,7 @@ interface PlatformListProps {
   establishmentId?: number | null;
   planId?: string;
   /** Abre a avaliação na Caixa de entrada, onde se pode aceitar, refazer, editar ou descartar. */
-  onOpenReview?: (reviewId: number) => void;
+  onOpenReview?: (reviewId: number, establishmentId: number | null) => void;
 }
 
 const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, planId = "free", onOpenReview }) => {
@@ -93,14 +93,16 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       return;
     }
     const headers = await buildAuthHeaders({ getToken });
-    const response = await fetch('/api/reviews-ai/pending', { headers });
+    // Agência: só as avaliações do cliente escolhido (antes vinham as de todos os clientes).
+    const query = establishmentId ? `?establishmentId=${establishmentId}` : '';
+    const response = await fetch(`/api/reviews-ai/pending${query}`, { headers });
     if (!response.ok) {
       setPendingItems([]);
       return;
     }
     const data = await response.json();
     setPendingItems(Array.isArray(data?.items) ? data.items : []);
-  }, [clerkUserId, getToken]);
+  }, [clerkUserId, establishmentId, getToken]);
 
   React.useEffect(() => {
     loadPending();
@@ -379,7 +381,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                 {onOpenReview && item.reviewId ? (
                   <button
                     type="button"
-                    onClick={() => onOpenReview(Number(item.reviewId))}
+                    onClick={() => onOpenReview(Number(item.reviewId), item.establishmentId != null ? Number(item.establishmentId) : null)}
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
                   >
                     <MessageSquareText size={14} />

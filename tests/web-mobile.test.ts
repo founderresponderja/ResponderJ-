@@ -32,9 +32,10 @@ test("Plataformas: sem «chegam em breve» e títulos com maiúscula só no iní
 test("Plataformas não gera respostas soltas: abre a avaliação na Caixa de entrada", () => {
   const p = read("components/PlatformList.tsx");
   assert.doesNotMatch(p, /\/api\/generate-response/);
-  assert.match(p, /onOpenReview\(Number\(item\.reviewId\)\)/);
+  assert.match(p, /onOpenReview\(Number\(item\.reviewId\), item\.establishmentId != null \? Number\(item\.establishmentId\) : null\)/);
   const m = read("components/MainApp.tsx");
-  assert.match(m, /onOpenReview=\{\(reviewId\) => \{ setInboxReviewId\(reviewId\); setActiveTab\('inbox'\); \}\}/);
+  assert.match(m, /onOpenReview=\{openReviewInInbox\}/);
+  assert.match(m, /setSelectedClientId\(clientForReview\(selectedClientId, establishmentId,/);
   assert.match(m, /openReviewId=\{inboxReviewId\}/);
 });
 
