@@ -128,3 +128,25 @@ test("migração e esquema têm as mesmas colunas novas", () => {
     assert.match(schema, new RegExp(`"${col}"`), col);
   }
 });
+
+// Graphify, PR #125: a confirmação do Gmail chega quando só se acrescentou o endereço de
+// encaminhamento, antes de o filtro existir. Não pode pôr a ligação a verde.
+test("a confirmação do Gmail não prova a regra; uma reclamação real ou o teste provam", async () => {
+  const { provesForwardingRule } = await import("../server/services/complaint-logic.ts");
+  assert.equal(provesForwardingRule("confirmacao_reencaminhamento"), false);
+  assert.equal(provesForwardingRule("livro_reclamacoes"), true);
+  assert.equal(provesForwardingRule("teste_ligacao"), true);
+  const src = read("server/services/complaint-service.ts");
+  const store = src.slice(src.indexOf("export async function storeInboundComplaint"), src.indexOf("export async function sendComplaintDeadlineAlerts"));
+  const update = store.indexOf("complaintsLastInboundAt: now");
+  assert.ok(update > 0);
+  assert.match(store.slice(0, update), /if \(provesForwardingRule\(\w+\)\)\s*\{?\s*(await )?[^\n]*$/m, "só atualiza a última chegada quando prova a regra");
+});
+
+// Graphify, PR #125: se guardar o rascunho falhar, a carta não pode ser impressa com dados por guardar.
+test("a carta só é impressa depois de o rascunho ficar guardado", () => {
+  const src = read("components/ComplaintDetail.tsx");
+  const fn = src.slice(src.indexOf("const printLetter"), src.indexOf("const printProof"));
+  assert.match(fn, /const saved = await patch\(/);
+  assert.ok(fn.indexOf("if (!saved) return;") > 0 && fn.indexOf("if (!saved) return;") < fn.indexOf("printHtml("));
+});

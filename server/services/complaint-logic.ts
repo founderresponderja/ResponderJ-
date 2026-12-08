@@ -81,6 +81,12 @@ export function emailAddress(value: string): string {
 
 export const domainOf = (email: string) => emailAddress(email).split("@")[1] || "";
 
+/**
+ * O email prova que a regra de reencaminhamento funciona? A confirmação do Gmail NÃO prova: chega
+ * quando só se acrescentou o endereço de encaminhamento, antes de o filtro existir (Graphify, PR #125).
+ */
+export const provesForwardingRule = (source: ComplaintSource) => source !== "confirmacao_reencaminhamento";
+
 /** Elogios e sugestões também chegam pelo Livro de Reclamações; não têm prazo de resposta. */
 export function detectComplaintKind(input: { subject?: string; text?: string }): ComplaintKind {
   const head = `${input.subject || ""}\n${String(input.text || "").slice(0, 600)}`.toLowerCase();
