@@ -24,7 +24,8 @@ interface Props {
   caption: string;
   onCaption: (text: string) => void;
   carouselId: number | null;
-  onCreated: (id: number) => void;
+  /** O carrossel `id` foi criado para o rascunho `draftsId` (pode já não ser o rascunho aberto). */
+  onCreated: (draftsId: number, id: number) => void;
   remaining: number;
   limitReached: boolean;
   onUsageChange: () => void;
@@ -68,6 +69,9 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carouselId, draftsId]);
 
+  // Ao sair do painel (Nova ideia, Gerar de novo), o ciclo das imagens para (revisor de PR, #131).
+  useEffect(() => () => { run.current += 1; }, []);
+
   const patch = (i: number, p: Partial<Slide>) => setSlides((list) => list.map((s, k) => (k === i ? { ...s, ...p } : s)));
 
   const makeImage = async (carousel: number, i: number, token: number) => {
@@ -78,8 +82,8 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       patch(i, { status: 'done', image: { id: data.id, imageUrl: data.imageUrl, altText: data.altText }, attemptsLeft: data.attemptsLeft });
     } catch (e: any) {
       if (run.current !== token) return;
-      patch(i, { status: 'error', ...(e?.code === 'social_carousel_attempts' ? { attemptsLeft: 0 } : {}) });
-      if (e?.code === 'social_carousel_attempts') notifyError(e.message);
+      patch(i, { status: 'error', ...(e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls' ? { attemptsLeft: 0 } : {}) });
+      if (e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls') notifyError(e.message);
     }
   };
 
@@ -87,16 +91,19 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
     setPlanning(true);
     const token = ++run.current;
     try {
+      const forDrafts = draftsId;
       const data = await api('/api/social/carousel', { method: 'POST', body: JSON.stringify({ draftsId, idea, caption, hint, slides: count, language }) });
+      onUsageChange();
+      // Entretanto abriu-se outro rascunho: o carrossel fica ligado ao rascunho certo e este painel não lhe toca.
+      if (run.current !== token) { onCreated(forDrafts, data.id); return; }
       const list: Slide[] = (data.slides || []).map((s: any) => ({ overlayText: s.overlayText, description: s.description, image: null, status: 'waiting', attemptsLeft: data.attemptsPerSlide || 3 }));
       setSlides(list);
       setOrder(list.map((_, i) => i));
       setPos(0);
       setId(data.id);
       shown.current = { draftsId, id: data.id };
-      onCreated(data.id);
+      onCreated(forDrafts, data.id);
       onCaption(withSwipeHint(caption, language));
-      onUsageChange();
       setPlanning(false);
       // Uma de cada vez: cada pedido cabe no tempo da função e as imagens aparecem à medida que ficam prontas.
       for (let i = 0; i < list.length; i++) {
@@ -222,7 +229,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       <div className="flex flex-wrap gap-1.5 mt-2">
         <button type="button" onClick={() => { setOrder((o) => moveSlide(o, pos, -1)); go(-1); }} disabled={pos === 0} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40"><ChevronLeft size={12} aria-hidden /> {t('Mover', 'Move', 'Mover')}<span className="sr-only">{t(' para a esquerda', ' left', ' a la izquierda')}</span></button>
         <button type="button" onClick={() => { setOrder((o) => moveSlide(o, pos, 1)); go(1); }} disabled={pos >= n - 1} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40">{t('Mover', 'Move', 'Mover')}<span className="sr-only">{t(' para a direita', ' right', ' a la derecha')}</span> <ChevronRight size={12} aria-hidden /></button>
-        <button type="button" onClick={() => redo(order[pos])} disabled={!current || current.status === 'working' || current.attemptsLeft <= 0}
+        <button type="button" onClick={() => redo(order[pos])} disabled={!current || current.status === 'working' || current.status === 'waiting' || current.attemptsLeft <= 0}
           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-40">
           <RefreshCw size={12} aria-hidden /> {current?.status === 'error' ? t('Tentar outra vez', 'Try again', 'Intentar de nuevo') : t('Refazer', 'Redo', 'Rehacer')}
           {current && <span className="font-normal text-slate-500">({t(`${current.attemptsLeft} restantes`, `${current.attemptsLeft} left`, `${current.attemptsLeft} restantes`)})</span>}

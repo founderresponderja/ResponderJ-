@@ -20,7 +20,39 @@ export const CAROUSEL_LIMITS = {
   overlayMax: 40,
   /** Primeira imagem + 2 refazeres por imagem: trava o custo de um carrossel (10 × 3 = 30 imagens no máximo). */
   attemptsPerSlide: 3,
+  /**
+   * Teto de pedidos ao modelo de imagem por carrossel, que nunca se devolve (revisor de PR, #131):
+   * a tentativa de uma imagem volta quando a IA falha, mas a chamada pode ter sido paga (o tempo
+   * limite não cancela o pedido). Assim «Tentar outra vez» não fica sem fim.
+   */
+  callsPerSlide: 3,
 } as const;
+
+/** Pedidos ao modelo de imagem permitidos num carrossel de `slides` imagens. */
+export const carouselCallCap = (slides: number) => slides * CAROUSEL_LIMITS.callsPerSlide;
+
+// SQL das imagens do carrossel ($1 carrossel, $2 utilizador, $3 posição da imagem). Testado num Postgres
+// real (PGlite) em tests/social-carousel-sql.test.ts.
+
+/** Reserva uma tentativa da imagem e uma chamada do carrossel numa só instrução ($4 tentativas por imagem, $5 teto do carrossel). */
+export const RESERVE_IMAGE_SQL = `UPDATE social_generations
+    SET result = jsonb_set(
+      jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(COALESCE((result->'attempts'->>$3::int)::int, 0) + 1)),
+      '{calls}', to_jsonb(COALESCE((result->>'calls')::int, 0) + 1))
+  WHERE id = $1 AND user_id = $2 AND kind = 'carousel'
+    AND COALESCE((result->'attempts'->>$3::int)::int, 0) < $4
+    AND COALESCE((result->>'calls')::int, 0) < $5
+  RETURNING (result->'attempts'->>$3::int)::int AS used, (result->>'calls')::int AS calls`;
+
+/** A IA falhou: devolve a tentativa da imagem (as chamadas do carrossel não voltam). */
+export const GIVE_BACK_ATTEMPT_SQL = `UPDATE social_generations
+    SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0)))
+  WHERE id = $1 AND user_id = $2 AND kind = 'carousel'`;
+
+/** Grava a imagem feita na posição ($4 id da imagem). */
+export const SET_IMAGE_SQL = `UPDATE social_generations
+    SET result = jsonb_set(result, ARRAY['images', $3::text], to_jsonb($4::int))
+  WHERE id = $1 AND user_id = $2 AND kind = 'carousel'`;
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\u0000/g, "").replace(/\s+/g, " ").trim() : "");

@@ -97,7 +97,7 @@ test("servidor: plano conta 1 geração; imagens não contam mas têm limite por
   const image = src.slice(src.indexOf('router.post("/carousel/:id/slides/:index/image"'), src.indexOf("// Biblioteca «Imagens»"));
   assert.match(image, /carouselAllowed\(req\.user\)/);
   assert.doesNotMatch(image, /guard\(req, res\)|db\.insert\(socialGenerations\)/, "as imagens do carrossel não gastam gerações");
-  assert.match(image, /COALESCE\(\(result->'attempts'->>\$3::int\)::int, 0\) < \$4/, "tentativa reservada numa só instrução");
+  assert.match(image, /pool\.query\(RESERVE_IMAGE_SQL, \[row\.id, req\.user\.id, index, CAROUSEL_LIMITS\.attemptsPerSlide, carouselCallCap\(slides\.length\)\]\)/, "tentativa e teto do carrossel numa só instrução");
   assert.match(image, /loadCarousel\(req\.user\.id, req\.params\.id\)/, "só carrosséis da própria conta");
   assert.match(src, /carousel: carouselAllowed\(req\.user\)/);
 });
@@ -111,4 +111,17 @@ test("ecrã: opção «Carrossel» no Instagram, aviso de erros no texto das ima
   assert.match(panel, /Gerar carrossel · 1 geração/);
   assert.match(panel, /O carrossel do Instagram está nos planos Profissional e Agência/);
   assert.match(panel, /aria-roledescription/);
+});
+
+// Revisor de PR (#131): três falhas do painel.
+test("painel: mudar de rascunho, sair e imagens à espera", () => {
+  const panel = read("components/SocialCarouselPanel.tsx");
+  const create = panel.slice(panel.indexOf("const create = async"), panel.indexOf("const redo ="));
+  const afterPlan = create.slice(create.indexOf("await api('/api/social/carousel'"));
+  assert.ok(afterPlan.indexOf("if (run.current !== token)") < afterPlan.indexOf("setSlides("), "rascunho mudou durante o plano: não toca no painel");
+  assert.ok(afterPlan.indexOf("if (run.current !== token)") < afterPlan.indexOf("onCaption("), "nem na legenda do outro rascunho");
+  assert.match(create, /onCreated\(forDrafts, data\.id\)/, "o carrossel liga-se ao rascunho onde foi pedido");
+  assert.match(panel, /useEffect\(\(\) => \(\) => \{ run\.current \+= 1; \}, \[\]\);/, "ao sair, o ciclo das imagens para");
+  assert.match(panel, /current\.status === 'waiting'/, "«Refazer» desligado nas imagens à espera");
+  assert.match(read("components/SocialPage.tsx"), /c && c\.id === did \? \{ \.\.\.c, carouselId: cid \}/);
 });

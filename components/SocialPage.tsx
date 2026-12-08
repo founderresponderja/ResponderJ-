@@ -583,7 +583,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                         <SocialCarouselPanel api={api} allowed={!!usage?.carousel} draftsId={current.id} idea={current.idea} language={current.language}
                           caption={texts.instagram ?? carouselDraft.content} onCaption={(v) => setTexts((prev) => ({ ...prev, instagram: v }))}
                           carouselId={current.carouselId ?? null}
-                          onCreated={(cid) => { setCurrent((c) => (c ? { ...c, carouselId: cid } : c)); setHistory((h) => h.map((x) => (x.id === current.id ? { ...x, carouselId: cid } : x))); }}
+                          onCreated={(did, cid) => { setCurrent((c) => (c && c.id === did ? { ...c, carouselId: cid } : c)); setHistory((h) => h.map((x) => (x.id === did ? { ...x, carouselId: cid } : x))); }}
                           remaining={usage?.remaining ?? 0} limitReached={limitReached} onUsageChange={loadMeta} onGoToPlans={onGoToPlans} />
                       </div>
                     )}

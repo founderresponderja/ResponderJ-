@@ -40,7 +40,7 @@ import {
   signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
 import {
-  CAROUSEL_LIMITS, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
+  CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
   validateCarouselInput, type CarouselPlan,
 } from "../services/social-carousel-logic.js";
 
@@ -483,21 +483,16 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
   const slides: CarouselPlan["slides"] = result.slides || [];
   const index = Number(req.params.index);
   if (!Number.isInteger(index) || index < 0 || index >= slides.length) return res.status(400).json({ message: "Imagem do carrossel inválida." });
-  // Reserva a tentativa numa só instrução: dois pedidos em paralelo não passam o limite.
-  const reserved = await pool.query(
-    `UPDATE social_generations
-        SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(COALESCE((result->'attempts'->>$3::int)::int, 0) + 1))
-      WHERE id = $1 AND user_id = $2 AND kind = 'carousel' AND COALESCE((result->'attempts'->>$3::int)::int, 0) < $4
-      RETURNING (result->'attempts'->>$3::int)::int AS used`,
-    [row.id, req.user.id, index, CAROUSEL_LIMITS.attemptsPerSlide],
-  );
+  // Reserva a tentativa e uma chamada do carrossel numa só instrução: dois pedidos em paralelo não passam os limites.
+  const reserved = await pool.query(RESERVE_IMAGE_SQL, [row.id, req.user.id, index, CAROUSEL_LIMITS.attemptsPerSlide, carouselCallCap(slides.length)]);
   if (!reserved.rows.length) {
-    return res.status(429).json({ message: `Esta imagem já foi feita ${CAROUSEL_LIMITS.attemptsPerSlide} vezes. Escolha a que prefere ou retire-a.`, code: "social_carousel_attempts" });
+    const callsUsed = Number(result.calls || 0);
+    return res.status(429).json(callsUsed >= carouselCallCap(slides.length)
+      ? { message: "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.", code: "social_carousel_calls" }
+      : { message: `Esta imagem já foi feita ${CAROUSEL_LIMITS.attemptsPerSlide} vezes. Escolha a que prefere ou retire-a.`, code: "social_carousel_attempts" });
   }
   const used = Number(reserved.rows[0].used);
-  const giveBack = () => pool.query(
-    `UPDATE social_generations SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0)))
-      WHERE id = $1 AND user_id = $2`, [row.id, req.user.id, index]).catch(() => undefined);
+  const giveBack = () => pool.query(GIVE_BACK_ATTEMPT_SQL, [row.id, req.user.id, index]).catch(() => undefined);
   const language = row.language || "pt-PT";
   const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
   const started = Date.now();
@@ -526,10 +521,7 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
       [req.user.id, row.id, img.mime, img.bytes, altText],
     );
     const imageId = Number(rows[0].id);
-    await pool.query(
-      "UPDATE social_generations SET result = jsonb_set(result, ARRAY['images', $3::text], to_jsonb($4::int)) WHERE id = $1 AND user_id = $2",
-      [row.id, req.user.id, index, imageId],
-    );
+    await pool.query(SET_IMAGE_SQL, [row.id, req.user.id, index, imageId]);
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
     res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used) });
   } catch (error: any) {

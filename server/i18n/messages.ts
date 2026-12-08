@@ -308,6 +308,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "O carrossel do Instagram está nos planos Profissional e Agência.": ["The Instagram carousel is in the Professional and Agency plans.", "El carrusel de Instagram está en los planes Profesional y Agencia."],
   "Rascunho não encontrado.": ["Draft not found.", "Borrador no encontrado."],
   "Carrossel não encontrado.": ["Carousel not found.", "Carrusel no encontrado."],
+  "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.": ["This carousel has used all its image attempts. Create a new carousel.", "Este carrusel ya ha usado todos los intentos de imágenes. Cree un carrusel nuevo."],
   "Imagem do carrossel inválida.": ["Invalid carousel image.", "Imagen del carrusel no válida."],
   "A IA não devolveu imagem. Tente outra vez.": ["The AI didn't return an image. Please try again.", "La IA no ha devuelto ninguna imagen. Inténtelo de nuevo."],
 };
