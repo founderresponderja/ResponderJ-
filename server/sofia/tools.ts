@@ -23,6 +23,7 @@ function declarations(audience: SofiaAudience): any[] {
     account_summary: { description: "Resumo da conta: plano, créditos, período, estabelecimentos e estado das ligações às plataformas.", parameters: { type: "OBJECT", properties: {} } },
     unanswered_reviews: { description: "Reviews sem resposta publicada: total e as mais recentes.", parameters: { type: "OBJECT", properties: {
       limit: I("Quantas mostrar (1 a 10, por omissão 5)."), only_negative: { type: "BOOLEAN", description: "Só 1 e 2 estrelas." } } } },
+    complaints_connection: { description: "Ligação das reclamações de cada negócio: o endereço Responder Já para a regra de reencaminhamento, o estado (por_ligar, a_verificar, ligado, sem_resposta), o código de confirmação do Gmail se já chegou, e o email do dono (para onde vai o teste).", parameters: { type: "OBJECT", properties: {} } },
     navigate: { description: "Propor abrir um separador da app (a pessoa confirma com um clique).", parameters: { type: "OBJECT", properties: {
       destination: S("Separador.", { enum: Object.keys(destinationsFor(audience)) }) }, required: ["destination"] } },
     list_incidents: { description: "Lista de erros reportados (backoffice), já com a descrição do cliente e o motivo da classificação da IA: chega para analisar e propor reclassificações sem abrir cada erro.", parameters: { type: "OBJECT", properties: {
@@ -168,8 +169,31 @@ async function listTechnicalErrors() {
   return { errors: rows.map((r: any) => ({ ...r, message: clip(r.message, 200) })) };
 }
 
+/** Ligação das reclamações (só os negócios da própria pessoa). O endereço não é secreto para o dono. */
+async function complaintsConnection(ctx: SofiaContext): Promise<any> {
+  const { getOrCreateComplaintsAddress } = await import("../services/complaint-service.js");
+  const { connectionState } = await import("../services/complaint-logic.js");
+  const { rows } = await db.execute(sql`
+    SELECT e.id, e.name, e.complaints_forward_code AS code, e.complaints_last_inbound_at AS last_in,
+           e.complaints_test_sent_at AS test_sent, e.complaints_test_received_at AS test_back, u.email AS owner_email
+    FROM establishments e JOIN users u ON u.id = e.user_id WHERE e.user_id = ${ctx.user.id} ORDER BY e.id LIMIT 10`);
+  const items = [];
+  for (const r of rows as any[]) {
+    const d = (v: any) => (v ? new Date(v) : null);
+    items.push({
+      business: clip(r.name, 80),
+      address: await getOrCreateComplaintsAddress(Number(r.id)),
+      state: connectionState({ lastInboundAt: d(r.last_in), testSentAt: d(r.test_sent), testReceivedAt: d(r.test_back) }),
+      gmailConfirmationCode: r.code || null,
+      testGoesTo: r.owner_email,
+    });
+  }
+  return { businesses: items, filterFrom: "livroreclamacoes.pt OR portaldaqueixa.com OR teste-reclamacoes@responderja.pt" };
+}
+
 const READ_TOOLS: Record<string, (ctx: SofiaContext, args: any) => Promise<any>> = {
   account_summary: accountSummary,
+  complaints_connection: complaintsConnection,
   unanswered_reviews: unansweredReviews,
   list_incidents: listIncidents,
   get_incident: getIncident,

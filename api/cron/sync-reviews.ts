@@ -95,6 +95,16 @@ export default async function handler(req: Request, res: Response) {
     console.error("[cron] complaint alerts failed:", complaintDeadlines.error);
   }
 
+  // Reclamações (08/12/2026): teste mensal da regra de reencaminhamento no email de cada negócio.
+  let complaintTests: any = null;
+  try {
+    const { sendMonthlyConnectionTests } = await import("../../server/services/complaint-service.js");
+    complaintTests = await sendMonthlyConnectionTests({ deadline: started + 50000 });
+  } catch (err: any) {
+    complaintTests = { error: err?.message || "complaint tests failed" };
+    console.error("[cron] complaint tests failed:", complaintTests.error);
+  }
+
   let lifecycle: any = null;
   try {
     const { sendLifecycleEmails } = await import("../../server/services/lifecycle-emails.js");
@@ -130,7 +140,7 @@ export default async function handler(req: Request, res: Response) {
     await db.insert(adminAuditLog).values({
       actorUserId: null,
       action: "cron_sync",
-      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, aiVisibility, weeklyReports, durationMs: Date.now() - started },
+      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests, aiVisibility, weeklyReports, durationMs: Date.now() - started },
     });
   } catch (logErr: any) {
     console.error("[cron] could not record run:", logErr?.message);

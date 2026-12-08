@@ -187,10 +187,14 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
     }
   };
 
+  // Outros ecrãs podem abrir a Sofia já com uma pergunta (ex.: Reclamações → «Configurar com a Sofia»).
+  const sendRef = useRef<(preset: string) => void>(() => {});
   useEffect(() => {
-    const openFromDashboard = () => {
+    const openFromDashboard = (e: Event) => {
       setIsOpen(true);
       setIsMinimized(false);
+      const message = (e as CustomEvent<{ message?: string }>).detail?.message;
+      if (message) setTimeout(() => sendRef.current(message), 0);
     };
     window.addEventListener('sofia:open', openFromDashboard);
     return () => window.removeEventListener('sofia:open', openFromDashboard);
@@ -255,6 +259,8 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
       setIsLoading(false);
     }
   };
+  sendRef.current = (preset: string) => { void handleSendMessage(undefined, preset); };
+
 
   const avatarUrl = "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
 

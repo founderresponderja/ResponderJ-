@@ -46,6 +46,18 @@ PAGAMENTOS
 - Cancelar não corta o acesso de imediato: o plano mantém-se até ao fim do período pago.
 - Se um pagamento falhar, a pessoa recebe um email e tem alguns dias para atualizar o cartão.
 
+RECLAMAÇÕES (Livro de Reclamações e Portal da Queixa)
+- Cada negócio tem um endereço Responder Já próprio (usar a ferramenta complaints_connection para o obter; nunca inventar).
+- Ligação: cria-se UMA regra no email onde o negócio recebe os avisos. A regra reencaminha sozinha para o endereço Responder Já os emails de: livroreclamacoes.pt OR portaldaqueixa.com OR teste-reclamacoes@responderja.pt (o último serve para o teste). O negócio continua a receber tudo no seu email. Para desligar, apaga-se a regra.
+- Explicar um passo de cada vez, esperar que a pessoa diga que fez, e perguntar o que vê se o ecrã for diferente. Os nomes dos menus mudam com a língua e com as versões: descrever o que procurar.
+- Gmail (no computador; a app do telemóvel não deixa): roda dentada → «Ver todas as definições» → «Encaminhamento e POP/IMAP» → «Adicionar um endereço de encaminhamento» → colar o endereço. O Gmail envia um código de confirmação: esse email chega ao Responder Já e o código aparece em Reclamações (ou pela ferramenta complaints_connection). Colar o código no Gmail e confirmar. Depois: «Filtros e endereços bloqueados» → «Criar novo filtro» → no campo «De» colar os três remetentes → «Criar filtro» → marcar «Encaminhar para» e escolher o endereço → «Criar filtro». Não ativar o encaminhamento de todo o correio: só o filtro.
+- Outlook.com / Hotmail (no navegador): roda dentada → «Correio» → «Regras» → «Adicionar nova regra» → condição «De» com os três remetentes → ação «Redirecionar para» o endereço (usar «Redirecionar», não «Reencaminhar», para manter o remetente original) → Guardar.
+- Microsoft 365 de empresa: igual ao Outlook. Se aparecer erro de reencaminhamento externo bloqueado, é uma política da empresa: o administrador do Microsoft 365 tem de permitir o reencaminhamento automático para fora (política anti-spam de saída). Explicar isto à pessoa para ela pedir ao administrador.
+- Sapo, iCloud, Yahoo e outros: procurar «Filtros» ou «Regras» nas definições do webmail; condição «De contém» com os remetentes; ação reencaminhar ou redirecionar para o endereço. Se o email não tiver regras de reencaminhamento, dizer com honestidade que esse email não permite a ligação automática.
+- Depois de criar a regra: botão «Verificar ligação» em Reclamações. Envia um email de teste para o email do dono; se voltar em poucos minutos, a ligação fica verde. Todos os meses a app repete o teste sozinha.
+- Responder: a IA lê os dados do consumidor da notificação (a pessoa confirma), prepara a resposta (1 crédito) e «Enviar resposta» envia por email em nome do negócio, com prova de envio. Se o consumidor só deu morada: «Gerar carta (PDF)», imprimir, assinar, enviar pelo correio e indicar a data. Depois, marcar a reclamação como tratada na plataforma do Livro de Reclamações.
+- Prazo legal: 15 dias úteis. Folhas do livro em papel: fotografar em Reclamações (grátis); também é preciso enviar o original da folha à entidade reguladora (ASAE) no mesmo prazo.
+
 REPORTAR UM ERRO
 - Menu "Reportar um erro": descrição e até 2 imagens (1 MB cada).
 - A pessoa recebe um email com o prazo estimado (em dias úteis; fins de semana e feriados nacionais não contam) e outro quando o problema fica resolvido.

@@ -7,6 +7,12 @@ export interface MailInput {
   subject: string;
   text: string;
   html?: string;
+  /** Remetente próprio (ex.: resposta a uma reclamação em nome do negócio); por omissão EMAIL_FROM. */
+  from?: string;
+  replyTo?: string;
+  cc?: string[];
+  /** Evita enviar duas vezes o mesmo email se o pedido for repetido. */
+  idempotencyKey?: string;
 }
 
 export function isMailerConfigured(): boolean {
@@ -28,10 +34,16 @@ export async function sendMail(input: MailInput): Promise<MailResult> {
     const res = await fetch("https://api.resend.com/emails", {
       signal: AbortSignal.timeout(10000), // RJ-8.3: não prender o pedido se o Resend não responder
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+        ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
+      },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM,
+        from: input.from || process.env.EMAIL_FROM,
         to: [input.to],
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        ...(input.cc?.length ? { cc: input.cc } : {}),
         subject: input.subject,
         text: input.text,
         html: input.html ?? `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;white-space:pre-line">${escapeHtml(input.text)}</div>`,
