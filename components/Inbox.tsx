@@ -130,11 +130,16 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   const [selectedReviewId, setSelectedReviewId] = useState<number | null>(openReviewId);
   // Enquanto houver uma avaliação pedida de fora, a lista mostra só essa (pode não estar na página 1).
   const [focusReviewId, setFocusReviewId] = useState<number | null>(openReviewId);
+  // Negócio em que a avaliação pedida foi aberta: trocar de negócio depois disso desliga o foco
+  // (senão a caixa pedia o novo negócio e a avaliação antiga ao mesmo tempo e ficava vazia).
+  const focusEstablishmentRef = useRef(establishmentId);
   useEffect(() => {
     if (openReviewId) {
+      focusEstablishmentRef.current = establishmentId;
       setFocusReviewId(openReviewId);
       setSelectedReviewId(openReviewId);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openReviewId]);
   const [postFrom, setPostFrom] = useState<InboxItem | null>(null);
 
@@ -403,6 +408,15 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     }
   };
 
+  useEffect(() => {
+    if (focusReviewId && establishmentId !== focusEstablishmentRef.current) {
+      setFocusReviewId(null);
+      setSelectedReviewId(null);
+      onOpenReviewHandled?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [establishmentId]);
+
   const executePublish = useCallback(async (reviewId: number, responseId: number) => {
     setPendingPublish(null);
     setIsPublishing(true);
@@ -605,7 +619,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             <button
               type="button"
               onClick={showAllReviews}
-              className="hidden md:flex items-center gap-1 text-sm font-medium text-brand-600"
+              className="flex items-center gap-1 text-sm font-medium text-brand-600"
             >
               <ArrowLeft size={16} aria-hidden /> {pick(lang, 'Ver todas as avaliações', 'See all reviews', 'Ver todas las reseñas')}
             </button>

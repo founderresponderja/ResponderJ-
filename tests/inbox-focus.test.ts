@@ -50,3 +50,12 @@ test("Caixa de entrada e Plataformas ignoram respostas de pedidos antigos", () =
   assert.match(plat, /const requestId = pendingRequests\.current\.start\(\);/);
   assert.match(plat, /if \(!pendingRequests\.current\.isLatest\(requestId\)\) return;\s*setPendingItems/);
 });
+
+// Revisor de PR (08/12/2026): no telemóvel, trocar de cliente com uma avaliação aberta a partir de
+// Plataformas deixava a caixa vazia e sem botão para sair.
+test("trocar de negócio desliga a avaliação pedida e «Ver todas» aparece também no telemóvel", () => {
+  const s = read("components/Inbox.tsx");
+  assert.match(s, /if \(focusReviewId && establishmentId !== focusEstablishmentRef\.current\) \{\s*setFocusReviewId\(null\);/);
+  assert.match(s, /focusEstablishmentRef\.current = establishmentId;\s*setFocusReviewId\(openReviewId\);/);
+  assert.doesNotMatch(s, /onClick=\{showAllReviews\}\s*className="hidden md:flex/);
+});
