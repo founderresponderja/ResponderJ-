@@ -111,3 +111,12 @@ test("tendências: só os contadores voltam a ser lidos; zona de avisos sempre p
   const panel = read("components/SocialTrendsPanel.tsx");
   assert.match(panel, /<p className="sr-only" aria-live="polite">\n\s+\{busy \?/);
 });
+
+// Revisor de PR (#133, 2.ª volta): resultados antigos depois de uma falha; reserva pendente se a base de dados falhar.
+test("tendências: nova pesquisa limpa os resultados antigos; falhas da base de dados ficam registadas", () => {
+  const panel = read("components/SocialTrendsPanel.tsx");
+  assert.ok(panel.indexOf("setFound(null);") < panel.indexOf("await api('/api/social/trends'"));
+  const route = read("server/routes/social.ts").slice(read("server/routes/social.ts").indexOf('router.post("/trends"'));
+  assert.doesNotMatch(route.slice(0, route.indexOf("// ---- Carrossel")), /\.catch\(\(\) => undefined\)/, "sem erros calados");
+  assert.match(route, /counts = await trendsCounts\(req\.user\.id\);\n\s+\} catch \(error: any\) \{\n\s+await markFailed\(\);/);
+});

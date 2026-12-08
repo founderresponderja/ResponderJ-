@@ -445,9 +445,16 @@ router.post("/trends", async (req: any, res) => {
     userId: req.user.id, kind: "trends", idea: input.value.sector || null, language: input.value.language, result: { pending: true },
   }).returning({ id: socialGenerations.id });
   // Recusada pelos limites: a reserva sai. A IA falhou: fica marcada como falhada (conta nos travões).
-  const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'trends'", [reserved.id, req.user.id]).catch(() => undefined);
-  const markFailed = () => pool.query(`UPDATE social_generations SET result = '{"failed":true}'::jsonb WHERE id = $1 AND user_id = $2 AND kind = 'trends'`, [reserved.id, req.user.id]).catch(() => undefined);
-  const counts = await trendsCounts(req.user.id);
+  const logDb = (what: string) => (e: any) => console.error(`[social] tendências: ${what} falhou:`, e?.message || e);
+  const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'trends'", [reserved.id, req.user.id]).catch(logDb("retirar a reserva"));
+  const markFailed = () => pool.query(`UPDATE social_generations SET result = '{"failed":true}'::jsonb WHERE id = $1 AND user_id = $2 AND kind = 'trends'`, [reserved.id, req.user.id]).catch(logDb("marcar como falhada"));
+  let counts: Awaited<ReturnType<typeof trendsCounts>>;
+  try {
+    counts = await trendsCounts(req.user.id);
+  } catch (error: any) {
+    await markFailed(); // não gasta uma das 3 do plano gratuito
+    throw error;
+  }
   // Os contadores já incluem esta pesquisa: compara-se como se ainda não existisse.
   const quota = trendsQuota({ isFree: isFreePlan(req.user), isAdmin: isAdminUser(req.user), usedMonth: counts.usedMonth - 1, usedDay: counts.usedDay - 1, usedMinute: counts.usedMinute - 1 });
   if (quota.allowed === false) {
@@ -456,13 +463,13 @@ router.post("/trends", async (req: any, res) => {
     return res.status(429).json(reason === "free_limit"
       ? { message: "Já usou as 3 pesquisas de tendências do plano gratuito. Nos planos pagos não há limite.", code: "trends_free_limit" }
       : reason === "daily"
-        ? { message: "Chegou ao limite de pesquisas de tendências de hoje. Tente amanhã.", code: "trends_daily_limit" }
+        ? { message: "Chegou ao limite de 20 pesquisas de tendências em 24 horas. Tente mais tarde.", code: "trends_daily_limit" }
         : { message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "trends_burst" });
   }
-  const seo = await seoContext(req.user, establishmentId);
   const model = mainModel();
   const started = Date.now();
   try {
+    const seo = await seoContext(req.user, establishmentId);
     const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
       model,
       contents: buildTrendsPrompt({ ...input.value, businessType: String(seo?.businessType || "") }),

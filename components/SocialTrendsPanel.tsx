@@ -43,6 +43,8 @@ const SocialTrendsPanel: React.FC<Props> = ({ api, language, establishmentId, re
 
   const search = async () => {
     setBusy(true);
+    // Sem resultados antigos ao lado de um erro (nem «3 tendências encontradas» para o leitor de ecrã).
+    setFound(null);
     try {
       const data = await api('/api/social/trends', { method: 'POST', body: JSON.stringify({ network, sector, country, language, establishmentId }) });
       setFound(data);

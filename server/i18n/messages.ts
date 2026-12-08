@@ -314,7 +314,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "O setor tem mais de 60 caracteres.": ["The sector is longer than 60 characters.", "El sector tiene más de 60 caracteres."],
   "País inválido.": ["Invalid country.", "País no válido."],
   "Já usou as 3 pesquisas de tendências do plano gratuito. Nos planos pagos não há limite.": ["You have used the 3 trend searches of the free plan. Paid plans have no limit.", "Ya ha usado las 3 búsquedas de tendencias del plan gratuito. En los planes de pago no hay límite."],
-  "Chegou ao limite de pesquisas de tendências de hoje. Tente amanhã.": ["You have reached today's trend search limit. Try again tomorrow.", "Ha alcanzado el límite de búsquedas de tendencias de hoy. Inténtelo mañana."],
+  "Chegou ao limite de 20 pesquisas de tendências em 24 horas. Tente mais tarde.": ["You have reached the limit of 20 trend searches in 24 hours. Please try later.", "Ha alcanzado el límite de 20 búsquedas de tendencias en 24 horas. Inténtelo más tarde."],
   "A IA não encontrou tendências agora. Tente outra vez ou mude o setor.": ["The AI found no trends right now. Try again or change the sector.", "La IA no ha encontrado tendencias ahora. Inténtelo de nuevo o cambie el sector."],
   "A IA não devolveu imagem. Tente outra vez.": ["The AI didn't return an image. Please try again.", "La IA no ha devuelto ninguna imagen. Inténtelo de nuevo."],
 };
