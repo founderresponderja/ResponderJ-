@@ -1,7 +1,7 @@
 
 import type { Express } from "express";
 import { genAIConfig, mainModel } from "./services/genai-client.js";
-import { acceptCost, buildAcceptUpdate } from "./services/billing-logic.js";
+import { acceptCost, acceptChargeDescription, buildAcceptUpdate } from "./services/billing-logic.js";
 import { storage } from "./storage.js";
 import { realBusinessName } from "../shared/business-name.js";
 import { registerRouteGroups } from "./utils/route-registration.js";
@@ -532,7 +532,7 @@ export async function registerRoutes(app: any): Promise<void> {
         clients: rows,
       });
     } catch (error) {
-      res.status(500).json({ message: "Erro ao gerar overview da agência" });
+      res.status(500).json({ message: "Não foi possível gerar o resumo da agência." });
     }
   });
 
@@ -540,7 +540,7 @@ export async function registerRoutes(app: any): Promise<void> {
     try {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
-      if (!user) return res.status(404).json({ message: "User not found" });
+      if (!user) return res.status(404).json({ message: "Utilizador não encontrado." });
       
       const mappedUser = {
         ...user,
@@ -549,7 +549,7 @@ export async function registerRoutes(app: any): Promise<void> {
       };
       res.json(mappedUser);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch user" });
+      res.status(500).json({ message: "Não foi possível carregar a conta." });
     }
   });
 
@@ -627,7 +627,7 @@ export async function registerRoutes(app: any): Promise<void> {
       if (reviewIdRaw != null) {
         reviewIdInt = Number(reviewIdRaw);
         if (!Number.isInteger(reviewIdInt) || reviewIdInt <= 0) {
-          return res.status(400).json({ message: "reviewId inválido" });
+          return res.status(400).json({ message: "Avaliação inválida." });
         }
         const [owned] = await db
           .select({ establishment: establishments, authorName: reviews.authorName })
@@ -636,7 +636,7 @@ export async function registerRoutes(app: any): Promise<void> {
           .where(and(eq(reviews.id, reviewIdInt), eq(establishments.userId, Number(userId))))
           .limit(1);
         if (!owned) {
-          return res.status(404).json({ message: "Review não encontrada" });
+          return res.status(404).json({ message: "Avaliação não encontrada." });
         }
         reviewEstablishment = owned.establishment;
         reviewAuthorName = owned.authorName || null;
@@ -650,7 +650,7 @@ export async function registerRoutes(app: any): Promise<void> {
           .limit(1);
         if (existing) {
           return res.status(409).json({
-            message: "Esta review já tem uma resposta activa",
+            message: "Esta avaliação já tem uma resposta ativa.",
             responseId: existing.id,
           });
         }
@@ -704,9 +704,11 @@ export async function registerRoutes(app: any): Promise<void> {
         aiModel: effectiveGeminiModel,
         // RJ-4.3: a tabela responses não tem colunas sentiment/keywords; antes eram passados
         // no objeto e o Drizzle deitava-os fora em silêncio. Ficam em learning_meta.
+        responseType: responseType || "resposta",
         learningMeta: {
           // RJ-5.5: quem gerou (membro da equipa ou o próprio dono).
           generatedBy: Number(req.member?.id || userId),
+          platform: typeof platform === "string" ? platform : null,
           sentiment: aiResult.sentiment,
           reviewKeywords: aiResult.keywords,
           seoKeywords: aiResult.seoKeywords || [],
@@ -777,12 +779,12 @@ export async function registerRoutes(app: any): Promise<void> {
       const userId = req.user?.id || req.user?.claims?.sub;
 
       if (!userId || !responseId) {
-        return res.status(400).json({ message: "Invalid request" });
+        return res.status(400).json({ message: "Pedido inválido." });
       }
 
       const response = await storage.getAiResponse(responseId);
       if (!response) {
-        return res.status(404).json({ message: "Resposta não encontrada" });
+        return res.status(404).json({ message: "Resposta não encontrada." });
       }
       if (Number(response.userId) !== Number(userId)) {
         return res.status(403).json({ message: "Não autorizado" });
@@ -790,12 +792,19 @@ export async function registerRoutes(app: any): Promise<void> {
 
       if ((response.approvalStatus !== 'pending' && response.approvalStatus !== 'edited') || response.approvedAt) {
         return res.status(409).json({
-          message: `Resposta já está em estado '${response.approvalStatus}'`
+          message: "Esta resposta já foi aceite ou descartada."
         });
       }
 
       const creditCost = acceptCost(response.creditsUsed);
       const { update: updateFields } = buildAcceptUpdate(response as any, req.body?.responseText);
+      // Plataforma da avaliação (a tabela responses não a guarda); respostas sem avaliação usam a
+      // gravada em learningMeta ao gerar.
+      let platform: string | null = (response as any).learningMeta?.platform || null;
+      if (response.reviewId) {
+        const [rev] = await db.select({ platform: reviews.platform }).from(reviews).where(eq(reviews.id, Number(response.reviewId))).limit(1);
+        platform = rev?.platform || platform;
+      }
 
       // RJ-6.3: estado, débito e movimento numa só transação (antes eram 3 passos soltos e
       // dois pedidos em paralelo cobravam duas vezes a mesma resposta).
@@ -804,7 +813,7 @@ export async function registerRoutes(app: any): Promise<void> {
         userId: Number(userId),
         cost: creditCost,
         update: updateFields,
-        description: `Resposta aceite (${response.responseType || 'unknown'})${req.member ? ` por ${req.member.email}` : ''}`,
+        description: acceptChargeDescription({ platform, memberEmail: req.member?.email }),
       });
       if (!result.ok) {
         if (result.reason === "insufficient_credits") {
@@ -837,12 +846,12 @@ export async function registerRoutes(app: any): Promise<void> {
       const userId = req.user?.id || req.user?.claims?.sub;
 
       if (!userId || !responseId) {
-        return res.status(400).json({ message: "Invalid request" });
+        return res.status(400).json({ message: "Pedido inválido." });
       }
 
       const response = await storage.getAiResponse(responseId);
       if (!response) {
-        return res.status(404).json({ message: "Resposta não encontrada" });
+        return res.status(404).json({ message: "Resposta não encontrada." });
       }
       if (Number(response.userId) !== Number(userId)) {
         return res.status(403).json({ message: "Não autorizado" });
@@ -850,7 +859,7 @@ export async function registerRoutes(app: any): Promise<void> {
 
       if (response.approvalStatus !== 'pending' && response.approvalStatus !== 'edited') {
         return res.status(409).json({
-          message: `Resposta já está em estado '${response.approvalStatus}'`
+          message: "Esta resposta já foi aceite ou descartada."
         });
       }
 
@@ -877,12 +886,12 @@ export async function registerRoutes(app: any): Promise<void> {
       const userId = req.user?.id || req.user?.claims?.sub;
 
       if (!userId || !responseId) {
-        return res.status(400).json({ message: "Invalid request" });
+        return res.status(400).json({ message: "Pedido inválido." });
       }
 
       const response = await storage.getAiResponse(responseId);
       if (!response) {
-        return res.status(404).json({ message: "Resposta não encontrada" });
+        return res.status(404).json({ message: "Resposta não encontrada." });
       }
       if (Number(response.userId) !== Number(userId)) {
         return res.status(403).json({ message: "Não autorizado" });
@@ -890,14 +899,14 @@ export async function registerRoutes(app: any): Promise<void> {
 
       if (response.approvalStatus !== 'pending') {
         return res.status(409).json({
-          message: `Não é possível regenerar resposta em estado '${response.approvalStatus}'`
+          message: "Esta resposta já não pode ser refeita."
         });
       }
 
       const currentAttempts = response.attemptsCount || 1;
       if (currentAttempts >= 3) {
         return res.status(409).json({
-          message: "Limite de 3 tentativas atingido. Aceitar, editar ou descartar.",
+          message: "Limite de 3 tentativas atingido. Pode aceitar, editar ou descartar a resposta.",
           attemptsCount: currentAttempts,
         });
       }
@@ -912,7 +921,7 @@ export async function registerRoutes(app: any): Promise<void> {
 
       if (!response.originalMessage) {
         return res.status(409).json({
-          message: "Não é possível regenerar — comentário original não foi guardado para esta resposta. Crie uma nova resposta.",
+          message: "Não é possível refazer: o texto da avaliação não foi guardado com esta resposta. Crie uma nova resposta.",
         });
       }
 

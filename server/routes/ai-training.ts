@@ -21,7 +21,7 @@ router.post("/analyze", requireAuth, requireFeature("hasAgentTraining"), async (
     if (!canRunFullAnalysis) {
       return res.status(403).json({
         success: false,
-        message: "Análise completa disponível apenas nos planos Pro e superiores",
+        message: "Análise completa disponível apenas nos planos Profissional e Agência",
         code: "UPGRADE_REQUIRED"
       });
     }
@@ -190,14 +190,14 @@ router.get("/status", requireAuth, requireFeature("hasAgentTraining"), async (re
         status: hasAi ? "operational" : "configuration_required",
         message: hasAi 
           ? "Sistema de treino de IA operacional" 
-          : "GEMINI_API_KEY não configurada"
+          : "IA não configurada."
       }
     });
 
   } catch (error) {
     console.error("Erro ao verificar status:", error);
     res.status(500).json({ 
-      message: "Erro ao verificar status do sistema",
+      message: "Erro ao verificar o estado do sistema",
       error: error instanceof Error ? error.message : "Erro desconhecido"
     });
   }

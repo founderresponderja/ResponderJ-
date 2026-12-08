@@ -149,7 +149,7 @@ export function registerApiKeysGuideRoutes(app: any) {
     } catch (error) {
       console.error("Erro ao verificar status das API keys:", error);
       res.status(500).json({ 
-        message: "Erro ao verificar status",
+        message: "Erro ao verificar o estado",
         error: error instanceof Error ? error.message : "Erro desconhecido"
       });
     }
@@ -201,7 +201,7 @@ export function registerApiKeysGuideRoutes(app: any) {
 
       const info = apiKeyInfo[keyName];
       if (!info) {
-        return res.status(404).json({ message: "API key não encontrada" });
+        return res.status(404).json({ message: "Chave de API não encontrada" });
       }
 
       res.json(info);

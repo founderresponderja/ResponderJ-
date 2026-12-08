@@ -1,80 +1,43 @@
-
+/**
+ * Sofia da página inicial no servidor Express (desenvolvimento local e qualquer pedido que não passe
+ * pelo atalho de api/index.ts). Usa as MESMAS instruções, validação e limpeza de texto da Sofia
+ * pública (server/services/sofia-public.ts).
+ *
+ * Antes tinha instruções próprias, desatualizadas: tratava o visitante por «tu», anunciava um modelo
+ * de IA e funcionalidades que não existem e dava um email de suporte que não é o nosso
+ * (tests/sofia-public.test.ts).
+ */
 import { Router } from "express";
 import { lazyGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
-import { GoogleGenAI } from "@google/genai";
 import { rateLimitMiddleware } from "../performance-optimizations.js";
-import { plansSummary } from "../services/sofia-public.js";
-import { VAT_NOTE } from "../../shared/plans.js";
+import { preparePublicChat, toPlainText } from "../services/sofia-public.js";
 
 const router = Router();
-// Initialize Gemini with API Key from environment
 const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
 
-// Knowledge base and persona definition for Sofia
-const SOFIA_SYSTEM_INSTRUCTION = `
-És a Sofia, a assistente virtual do Responder Já.
-Objetivo: Ajudar PMEs a gerir reviews e usar a plataforma.
-
-INFO PLATAFORMA:
-${plansSummary("pt")}
-- ${VAT_NOTE.pt}: o preço mostrado é o preço final.
-- Funcionalidades: IA Gemini 2.5, Análise Sentimento, Automação, CRM.
-
-REGRAS:
-- Sê concisa, profissional e empática (PT-PT).
-- Usa emojis moderadamente (✨, 🚀).
-- Para suporte humano: suporte@responderja.com.
-- NÃO geras respostas para reviews aqui, ensinas a usar a ferramenta "Gerar Resposta".
-- Se te perguntarem sobre preços, resume os planos acima.
-`;
+export const SOFIA_DOWN = "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.";
 
 router.post("/chat", rateLimitMiddleware(20, 60000), async (req, res) => {
+  const prepared = preparePublicChat(req.body);
+  if (prepared.ok === false) {
+    const refused = prepared as { status: number; error: string };
+    return res.status(refused.status).json({ error: refused.error, message: refused.error });
+  }
   try {
-    const { message, history } = req.body;
-
-    if (!message) {
-      return res.status(400).json({ error: "Mensagem é obrigatória" });
-    }
-
-    // Prepare chat history context (limited to last 4 interactions for performance/tokens)
-    let chatContext = "";
-    if (history && Array.isArray(history)) {
-        const recentHistory = history.slice(-4); 
-        chatContext = recentHistory.map((msg: any) => 
-            `${msg.role === 'user' ? 'Utilizador' : 'Sofia'}: ${msg.content}`
-        ).join("\n");
-    }
-
-    const prompt = `
-      ${chatContext}
-      
-      Utilizador: ${message}
-      Sofia:
-    `;
-
     const response = await ai.models.generateContent({
       model: mainModel(),
-      contents: prompt,
+      contents: prepared.prompt,
       config: {
-        systemInstruction: SOFIA_SYSTEM_INSTRUCTION,
+        systemInstruction: prepared.systemInstruction,
         temperature: 0.7,
         maxOutputTokens: 1024,
         ...thinkingConfigFor(mainModel()),
-      }
+      },
     });
-
-    res.json({ 
-      response: response.text,
-      timestamp: new Date().toISOString()
-    });
-
+    res.json({ response: toPlainText(response.text || ""), timestamp: new Date().toISOString() });
   } catch (error: any) {
-    console.error("Erro na Sofia AI:", error);
-    // Graceful fallback
-    res.json({ 
-      response: "A Sofia está a processar muitos pedidos. Por favor, tente novamente em alguns segundos. 🚦",
-      timestamp: new Date().toISOString()
-    });
+    console.error("[sofia] erro da IA (rota Express):", error?.message || error);
+    res.status(500).json({ error: SOFIA_DOWN, message: SOFIA_DOWN });
   }
 });
 

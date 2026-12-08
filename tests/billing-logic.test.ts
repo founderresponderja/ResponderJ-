@@ -304,3 +304,18 @@ describe("IVA no checkout", () => {
     assert.equal(envFlag("false"), false);
   });
 });
+
+// 08/12/2026 (handoff #3): o movimento de créditos gravava «Resposta aceite (unknown)», porque usava
+// responseType, que nunca era preenchido. Agora diz a plataforma da avaliação.
+test("descrição do crédito ao aceitar: plataforma em vez de «unknown»", async () => {
+  const billing: any = await import("../server/services/billing-logic.ts");
+  assert.equal(billing.acceptChargeDescription({ platform: "google" }), "Resposta aceite (Google)");
+  assert.equal(billing.acceptChargeDescription({ platform: "tripadvisor", memberEmail: "ana@x.pt" }), "Resposta aceite (TripAdvisor) por ana@x.pt");
+  assert.equal(billing.acceptChargeDescription({ platform: "thefork" }), "Resposta aceite (Thefork)");
+  assert.equal(billing.acceptChargeDescription({}), "Resposta aceite");
+  const { readFileSync } = await import("node:fs");
+  const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(routes, /Resposta aceite \(\$\{response\.responseType \|\| 'unknown'\}\)/);
+  assert.match(routes, /description: acceptChargeDescription\(\{ platform, memberEmail: req\.member\?\.email \}\)/);
+  assert.match(routes, /responseType: responseType \|\| "resposta",\n\s+learningMeta: \{/, "o tipo de resposta passa a ser gravado");
+});

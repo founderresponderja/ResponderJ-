@@ -103,7 +103,7 @@ router.post("/", requireSuperAdmin, async (req: any, res) => {
     if (existing.isActive) return res.status(409).json({ message: "Essa conta já é operador." });
   }
   if (existing && !existing.isAdmin && !existing.isSuperAdmin && existing.stripeSubscriptionId) {
-    return res.status(409).json({ message: "Essa conta é de um cliente com subscrição paga. Usa outro email para o operador." });
+    return res.status(409).json({ message: "Essa conta é de um cliente com subscrição paga. Use outro email para o operador." });
   }
 
   let id: number;
@@ -140,13 +140,13 @@ router.post("/", requireSuperAdmin, async (req: any, res) => {
 // ---------------------------------------------------------------------------
 router.post("/:id/remove", requireSuperAdmin, async (req: any, res) => {
   const id = Number(req.params.id);
-  if (id === req.user.id) return res.status(400).json({ message: "Não podes remover a tua própria conta." });
+  if (id === req.user.id) return res.status(400).json({ message: "Não pode remover a sua própria conta." });
   const [op] = await db.select().from(users).where(eq(users.id, id));
   if (!op || !(op.isAdmin || op.isSuperAdmin)) return res.status(404).json({ message: "Operador não encontrado." });
   if (op.isSuperAdmin) return res.status(400).json({ message: "O super administrador não pode ser removido." });
   const open = await openTransfer();
   if (open && (open.toUserId === id || open.fromUserId === id)) {
-    return res.status(409).json({ message: "Há uma transferência em curso com este operador. Cancela-a primeiro." });
+    return res.status(409).json({ message: "Há uma transferência em curso com este operador. Cancele-a primeiro." });
   }
   await db.update(users).set({ isAdmin: false, isActive: false, role: "user", updatedAt: new Date() }).where(eq(users.id, id));
   await recordAdminAction(req, "operator_remove", { targetUserId: id, details: { email: op.email } });

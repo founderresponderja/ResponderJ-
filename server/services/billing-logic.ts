@@ -4,6 +4,7 @@
 // funções e só trata de ler e gravar.
 
 import { PLANS } from "../../shared/plans.js";
+import { PLATFORM_LABELS } from "../../shared/publish-modes.js";
 
 export type PaidPlan = "starter" | "pro" | "agency";
 export const PAID_PLANS: PaidPlan[] = ["starter", "pro", "agency"];
@@ -269,4 +270,16 @@ export function buildAcceptUpdate(
 export function acceptCost(creditsUsed: number | null | undefined): number {
   const n = Number(creditsUsed);
   return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+/**
+ * Descrição do movimento de créditos ao aceitar uma resposta (Faturação e backoffice).
+ * Antes usava `responseType`, que nunca era gravado, e todos os movimentos ficavam
+ * «Resposta aceite (unknown)». Agora diz a plataforma da avaliação.
+ */
+export function acceptChargeDescription(input: { platform?: string | null; memberEmail?: string | null }): string {
+  const key = String(input.platform || "").trim().toLowerCase();
+  const label = key ? PLATFORM_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1) : "";
+  const by = input.memberEmail ? ` por ${input.memberEmail}` : "";
+  return `Resposta aceite${label ? ` (${label})` : ""}${by}`;
 }

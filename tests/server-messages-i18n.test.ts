@@ -2,17 +2,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 import { MESSAGES, PATTERNS, requestLang, translateMessage } from "../server/i18n/messages.ts";
 import { localizeErrors } from "../server/i18n/localize.ts";
 
-const FILES = [
-  "server/routes/billing.ts", "server/routes/platform-integrations.ts", "server/routes/reviews-ai.ts",
-  "server/routes/social.ts", "server/routes/ai-visibility.ts", "server/routes/inbox.ts", "server/routes/push.ts",
-  "server/services/social-logic.ts", "server/services/review-post-logic.ts", "server/services/ai-visibility-logic.ts",
-  "server/routes/complaints.ts",
-];
+// 1.ª parte: pagamentos, plataformas e IA. 2.ª parte (08/12/2026): todos os ficheiros do servidor.
+const FILES = execSync("git ls-files server/routes.ts server/auth.ts server/storage.ts 'server/routes/*.ts' 'server/routes/**/*.ts' server/services/social-logic.ts server/services/review-post-logic.ts server/services/ai-visibility-logic.ts", { cwd: new URL("..", import.meta.url) })
+  .toString().trim().split("\n");
 // Respostas lidas por máquinas (Stripe, agendamento) e textos internos: não são para pessoas.
-const MACHINE = new Set(["Invalid webhook signature", "Webhook signature/secret em falta.", "Webhook processing error", "Sync not configured.", "Unauthorized.", "Pagamento falhado"]);
+const MACHINE = new Set(["Invalid webhook signature", "Webhook signature/secret em falta.", "Webhook processing error", "Sync not configured.", "Unauthorized.", "Pagamento falhado",
+  // Webhook de emails recebidos (server/routes/incidents.ts): responde ao Resend, não a pessoas.
+  "Assinatura inválida.", "JSON inválido.", "Email incompleto.", "Não foi possível guardar a reclamação.", "Não foi possível reencaminhar.", "Falha ao processar o email.",
+  // Registos internos (Saúde técnica) e resultado de ferramenta lido pela IA da Sofia.
+  "Rotas «12» não registadas: 12", "Sofia (app): 12", "Não foi possível consultar: 12", "Landing page admin route placeholder."]);
 
 function literals(src: string): string[] {
   const out: string[] = [];
@@ -22,7 +24,7 @@ function literals(src: string): string[] {
   return out.filter((s) => /\s/.test(s) && !MACHINE.has(s));
 }
 
-test("todas as mensagens de pagamentos, plataformas e IA têm tradução EN e ES", () => {
+test("todas as mensagens do servidor têm tradução EN e ES", () => {
   const missing: string[] = [];
   for (const f of FILES) {
     for (const msg of literals(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))) {
@@ -35,8 +37,9 @@ test("todas as mensagens de pagamentos, plataformas e IA têm tradução EN e ES
 test("sem inglês nem «tu» nas mensagens em português destas áreas", () => {
   for (const f of FILES) {
     for (const msg of literals(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))) {
-      assert.doesNotMatch(msg, /\b(Unauthorized|not found|required|Failed|Error|Internal)\b/, `${f}: ${msg}`);
-      assert.doesNotMatch(msg, /\b(Verifica|Contacta|Aprova|Escolhe|Tenta)\b/, `${f}: «${msg}» (tratamento por tu)`);
+      assert.doesNotMatch(msg, /\b(Unauthorized|not found|required|Failed|Error|Internal|Invalid|triggered)\b/, `${f}: ${msg}`);
+      assert.doesNotMatch(msg, /\bactiv[ao]\b|actualizad|em estado '/, `${f}: «${msg}» (grafia antiga ou estado técnico)`);
+      assert.doesNotMatch(msg, /\b(Verifica|Contacta|Aprova|Escolhe|Tenta|Usa|Indica|Cancela-a|podes|tua)(?![\wÀ-ú])/, `${f}: «${msg}» (tratamento por tu)`);
       assert.doesNotMatch(msg, /\b[Rr]eviews?\b/, `${f}: «${msg}» (no site diz-se «avaliação»)`);
     }
   }

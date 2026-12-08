@@ -433,7 +433,7 @@ export function generateApiKeyGuideHTML(): string {
 
         <div class="footer">
             <p><strong>Responder Já</strong> - Plataforma de Gestão de Comunicação Empresarial</p>
-            <p>Para suporte técnico: suporte@responderja.com</p>
+            <p>Para suporte técnico: geral@responderja.pt</p>
             <p style="font-size: 0.8em; margin-top: 10px;">
                 Este documento contém informações confidenciais. Mantenha as API keys seguras e nunca as partilhe.
             </p>
