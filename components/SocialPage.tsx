@@ -3,6 +3,7 @@
 // Social PR 1 (maqueta aprovada a 07/12/2026): fotos e vídeos enviados, texto a partir do que a IA vê,
 // escolha das redes e cada foto/vídeo no formato de cada rede.
 // Carrossel do Instagram (maqueta aprovada a 08/12/2026): components/SocialCarouselPanel.tsx.
+// Música sugerida (maqueta aprovada a 08/12/2026): components/SocialMusicBox.tsx.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { SOCIAL_OPEN_KEY } from './ReviewToPostModal';
@@ -19,13 +20,14 @@ import SocialMediaPicker, { type MediaItem } from './SocialMediaPicker';
 import SocialMediaPreview from './SocialMediaPreview';
 import SocialCropDialog, { type CropView, type Trim } from './SocialCropDialog';
 import SocialCarouselPanel from './SocialCarouselPanel';
+import SocialMusicBox, { type MusicSuggestion } from './SocialMusicBox';
 import { MEDIA_LIMITS, NETWORK_MEDIA, formatDuration, mediaKind, normalizeMediaType, validateMediaFile, validateMediaSet } from '../shared/social-media';
 import { prepareVideoForUpload, probeMedia, putToSession } from '../utils/social-media-client';
 // As regras dos ficheiros (shared/social-media.ts) escrevem em PT; as mesmas traduções do servidor servem aqui.
 import { translateMessage } from '../server/i18n/messages';
 
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
-interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean }
+interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean; music?: MusicSuggestion[] }
 interface SavedMedia { objectName: string; type: string; name: string }
 interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[]; media?: SavedMedia[]; mediaDescription?: string; carouselId?: number | null }
 const ALL_PLATFORMS: Platform[] = ['linkedin', 'twitter', 'instagram', 'facebook', 'tiktok'];
@@ -557,6 +559,8 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><RefreshCw size={14} aria-hidden /> {t('Gerar de novo', 'Generate again', 'Generar de nuevo')}</button>
                     </div>
                     {draft.truncated && <p className="text-xs text-amber-700 mt-2"><AlertTriangle size={12} className="inline mr-1" aria-hidden />{t(`O texto passava o limite do ${draft.label} e foi cortado.`, `The text went over the ${draft.label} limit and was cut.`, `El texto superaba el límite de ${draft.label} y se ha cortado.`)}</p>}
+                    {/* Música sugerida (maqueta aprovada a 08/12/2026): Instagram, TikTok e Facebook. */}
+                    {draft.music?.length ? <SocialMusicBox platform={draft.platform} label={draft.label} items={draft.music} /> : null}
                     {current.mediaDescription && (
                       <p className="mt-3 rounded-xl border border-brand-100 bg-brand-50 text-brand-700 px-3 py-2.5 text-xs leading-relaxed">
                         <strong>{t('O que a IA viu:', 'What the AI saw:', 'Lo que vio la IA:')}</strong> {current.mediaDescription} {t('O texto usa estes detalhes e a sua ideia.', 'The text uses these details and your idea.', 'El texto usa estos detalles y su idea.')}
