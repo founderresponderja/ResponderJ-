@@ -21,9 +21,11 @@ interface PlatformListProps {
   lang: Language;
   establishmentId?: number | null;
   planId?: string;
+  /** Abre a avaliação na Caixa de entrada, onde se pode aceitar, refazer, editar ou descartar. */
+  onOpenReview?: (reviewId: number) => void;
 }
 
-const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, planId = "free" }) => {
+const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, planId = "free", onOpenReview }) => {
   const t = translations[lang].app;
   const tr = useT();
   const { getToken } = useAuth();
@@ -32,7 +34,6 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
   const [loadingPlatform, setLoadingPlatform] = React.useState<string | null>(null);
   const [pendingItems, setPendingItems] = React.useState<any[]>([]);
   const [syncingGoogle, setSyncingGoogle] = React.useState(false);
-  const [generatingFor, setGeneratingFor] = React.useState<number | null>(null);
   const clerkUserId = user?.id;
 
   const hasAnyConnection = React.useMemo(
@@ -181,36 +182,6 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       notifySuccess(tr('Sincronização do Google concluída.', 'Google sync complete.', 'Sincronización de Google completada.'));
     } finally {
       setSyncingGoogle(false);
-    }
-  };
-
-  const handleGenerateResponse = async (item: any) => {
-    setGeneratingFor(item.responseId || item.reviewId || null);
-    try {
-      const clerkToken = await getToken();
-      const response = await fetch('/api/generate-response', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(clerkToken ? { Authorization: `Bearer ${clerkToken}` } : {}),
-        },
-        body: JSON.stringify({
-          platform: item.platform || 'google',
-          originalMessage: item.reviewText || item.responseText || '',
-          tone: item.tone || 'profissional',
-          businessProfileId: null,
-          responseType: 'resposta',
-          extraInstructions: '',
-        }),
-      });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        notifyError(payload?.message || tr('Falha ao gerar a resposta com IA.', 'Failed to generate the AI reply.', 'Error al generar la respuesta con IA.'));
-        return;
-      }
-      await loadPending();
-    } finally {
-      setGeneratingFor(null);
     }
   };
 
@@ -403,14 +374,18 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                   <span className="text-xs text-slate-500">{item.customerName || tr('Cliente', 'Customer', 'Cliente')}</span>
                 </div>
                 <p className="mb-3 text-sm text-slate-700 dark:text-slate-300">{item.reviewText || item.responseText || ''}</p>
-                <button
-                  onClick={() => handleGenerateResponse(item)}
-                  disabled={generatingFor === (item.responseId || item.reviewId)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
-                >
-                  <MessageSquareText size={14} />
-                  {generatingFor === (item.responseId || item.reviewId) ? tr('A gerar…', 'Generating…', 'Generando…') : tr('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')}
-                </button>
+                {/* 08/12/2026: antes gerava aqui outra resposta solta (sem ligação à avaliação, sem «Refazer»).
+                    A resposta já existe: abre-se na Caixa de entrada para a aceitar, refazer, editar ou descartar. */}
+                {onOpenReview && item.reviewId ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenReview(Number(item.reviewId))}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  >
+                    <MessageSquareText size={14} />
+                    {tr('Rever na Caixa de entrada', 'Review in the Inbox', 'Revisar en la Bandeja de entrada')}
+                  </button>
+                ) : null}
               </div>
             ))}
           </div>
