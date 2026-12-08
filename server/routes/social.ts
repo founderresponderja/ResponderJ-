@@ -9,6 +9,9 @@
 //   POST /api/social/media/upload-url -> Social PR 1: sessão para o browser enviar uma foto/vídeo ao Google Cloud
 //   GET  /api/social/media/url        -> endereço temporário para ler um ficheiro enviado (15 min)
 //   POST /api/social/from-review -> RJ-16.1: avaliação de 4-5 estrelas -> textos para as redes escolhidas (1 geração)
+//   POST /api/social/carousel   -> carrossel do Instagram: plano das imagens (1 geração; Profissional e Agência)
+//   POST /api/social/carousel/:id/slides/:index/image -> uma imagem do carrossel (sem gastar gerações; até 3 vezes cada)
+//   GET  /api/social/carousel/:id -> carrossel guardado (para reabrir a partir do histórico)
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
@@ -36,6 +39,10 @@ import {
   IMAGE_LINK_TTL_S, MEDIA_AI_BUDGET_MS, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
   signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
+import {
+  CAROUSEL_LIMITS, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
+  validateCarouselInput, type CarouselPlan,
+} from "../services/social-carousel-logic.js";
 
 const router = Router();
 
@@ -151,6 +158,8 @@ router.get("/usage", async (req: any, res) => {
     periodStart: u.periodStart.toISOString(),
     // Social PR 1: a zona de fotos e vídeos só aparece com o armazenamento configurado.
     mediaEnabled: isMediaStoreConfigured(),
+    // Carrossel do Instagram: só nos planos Profissional e Agência.
+    carousel: carouselAllowed(req.user),
   });
 });
 
@@ -380,6 +389,156 @@ router.post("/image", async (req: any, res) => {
   }
 });
 
+// ---- Carrossel do Instagram (maqueta aprovada a 08/12/2026) -----------------------------------
+
+const carouselNotInPlan = (res: any) => res.status(403).json({
+  message: "O carrossel do Instagram está nos planos Profissional e Agência.",
+  code: "social_carousel_plan",
+});
+
+/** Carrossel desta conta (null se não existir ou for de outra pessoa). */
+async function loadCarousel(userId: number, rawId: unknown) {
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const [row] = await db.select({ id: socialGenerations.id, language: socialGenerations.language, result: socialGenerations.result })
+    .from(socialGenerations)
+    .where(and(eq(socialGenerations.id, id), eq(socialGenerations.userId, userId), eq(socialGenerations.kind, "carousel")));
+  return row || null;
+}
+
+/** Endereços assinados das imagens já feitas (posição → imagem). */
+async function carouselImages(userId: number, imageIds: (number | null)[]) {
+  const ids = imageIds.filter((v): v is number => Number.isInteger(v));
+  if (!ids.length) return imageIds.map(() => null);
+  const { rows } = await pool.query("SELECT id, alt_text AS \"altText\" FROM social_images WHERE user_id = $1 AND id = ANY($2::int[])", [userId, ids]);
+  const byId = new Map(rows.map((r: any) => [Number(r.id), r]));
+  const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
+  return imageIds.map((id) => {
+    const r: any = id == null ? null : byId.get(Number(id));
+    return r ? { id: Number(r.id), imageUrl: signImageLink(Number(r.id), userId, expiresAt, imageSecret()), altText: r.altText || "" } : null;
+  });
+}
+
+const publicSlides = (plan: CarouselPlan) => plan.slides.map((s) => ({ overlayText: s.overlayText, description: s.description }));
+
+router.post("/carousel", async (req: any, res) => {
+  if (!carouselAllowed(req.user)) return carouselNotInPlan(res);
+  const input = validateCarouselInput(req.body);
+  if (input.ok === false) return res.status(400).json({ message: input.error });
+  // Rascunho (textos) a que o carrossel pertence: tem de ser desta conta.
+  let draftsId: number | null = null;
+  if (req.body?.draftsId != null) {
+    draftsId = Number(req.body.draftsId);
+    const [own] = Number.isInteger(draftsId) ? await db.select({ id: socialGenerations.id }).from(socialGenerations)
+      .where(and(eq(socialGenerations.id, draftsId), eq(socialGenerations.userId, req.user.id), eq(socialGenerations.kind, "drafts"))) : [];
+    if (!own) return res.status(404).json({ message: "Rascunho não encontrado." });
+  }
+  if (!(await guard(req, res))) return;
+  const model = mainModel();
+  const started = Date.now();
+  let attempts = 1;
+  try {
+    const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
+      model,
+      contents: buildCarouselPlanPrompt(input.value),
+      config: { responseMimeType: "application/json", responseSchema: carouselPlanSchema(input.value.slides) as any, ...thinkingConfigFor(model) },
+    }), ms));
+    attempts = run.attempts;
+    const usage = usageFromResponse(run.value);
+    const plan = parseCarouselPlan(run.value.text || "", input.value.slides);
+    logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: plan.ok, error: plan.ok === false ? plan.error : undefined });
+    if (plan.ok === false) return res.status(502).json({ message: plan.error, code: "ai_bad_output" });
+    const n = input.value.slides;
+    const [row] = await db.insert(socialGenerations).values({
+      userId: req.user.id, kind: "carousel", idea: input.value.idea, language: input.value.language,
+      result: { ...plan.value, aspectRatio: CAROUSEL_LIMITS.aspectRatio, images: Array(n).fill(null), attempts: Array(n).fill(0), draftsId, model, usage },
+    }).returning({ id: socialGenerations.id });
+    if (draftsId) {
+      await pool.query("UPDATE social_generations SET result = jsonb_set(COALESCE(result, '{}'::jsonb), '{carouselId}', to_jsonb($1::int)) WHERE id = $2 AND user_id = $3", [row.id, draftsId, req.user.id]);
+    }
+    res.json({ id: row.id, aspectRatio: CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide, slides: publicSlides(plan.value) });
+  } catch (error: any) {
+    logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    return aiError(res, "carousel", error);
+  }
+});
+
+router.get("/carousel/:id", async (req: any, res) => {
+  const row = await loadCarousel(req.user.id, req.params.id);
+  if (!row) return res.status(404).json({ message: "Carrossel não encontrado." });
+  const result = (row.result || {}) as any;
+  const plan = { style: result.style || "", slides: result.slides || [] } as CarouselPlan;
+  const images = await carouselImages(req.user.id, result.images || []);
+  res.json({
+    id: row.id, aspectRatio: result.aspectRatio || CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide,
+    slides: publicSlides(plan).map((s, i) => ({ ...s, image: images[i] || null, attempts: Number(result.attempts?.[i] || 0) })),
+  });
+});
+
+router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
+  if (!carouselAllowed(req.user)) return carouselNotInPlan(res);
+  const row = await loadCarousel(req.user.id, req.params.id);
+  if (!row) return res.status(404).json({ message: "Carrossel não encontrado." });
+  const result = (row.result || {}) as any;
+  const slides: CarouselPlan["slides"] = result.slides || [];
+  const index = Number(req.params.index);
+  if (!Number.isInteger(index) || index < 0 || index >= slides.length) return res.status(400).json({ message: "Imagem do carrossel inválida." });
+  // Reserva a tentativa numa só instrução: dois pedidos em paralelo não passam o limite.
+  const reserved = await pool.query(
+    `UPDATE social_generations
+        SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(COALESCE((result->'attempts'->>$3::int)::int, 0) + 1))
+      WHERE id = $1 AND user_id = $2 AND kind = 'carousel' AND COALESCE((result->'attempts'->>$3::int)::int, 0) < $4
+      RETURNING (result->'attempts'->>$3::int)::int AS used`,
+    [row.id, req.user.id, index, CAROUSEL_LIMITS.attemptsPerSlide],
+  );
+  if (!reserved.rows.length) {
+    return res.status(429).json({ message: `Esta imagem já foi feita ${CAROUSEL_LIMITS.attemptsPerSlide} vezes. Escolha a que prefere ou retire-a.`, code: "social_carousel_attempts" });
+  }
+  const used = Number(reserved.rows[0].used);
+  const giveBack = () => pool.query(
+    `UPDATE social_generations SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0)))
+      WHERE id = $1 AND user_id = $2`, [row.id, req.user.id, index]).catch(() => undefined);
+  const language = row.language || "pt-PT";
+  const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
+  const started = Date.now();
+  let attempts = 1;
+  try {
+    const prompt = buildCarouselImagePrompt({ style: result.style || "" }, slides[index], index, slides.length, language);
+    const run = await withAiRetry((ms) => withTimeout(getImageClient().models.generateContent({
+      model,
+      contents: buildImagePromptWithAlt(prompt, language),
+      config: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: CAROUSEL_LIMITS.aspectRatio } } as any,
+    }), ms));
+    attempts = run.attempts;
+    const response: any = run.value;
+    const usage = usageFromResponse(response);
+    const parts = response?.candidates?.[0]?.content?.parts || [];
+    const image = decodeImagePart(parts.find((p: any) => p?.inlineData?.data));
+    logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: image.ok, error: image.ok === false ? image.error : undefined });
+    if (image.ok === false) {
+      await giveBack();
+      return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra vez.", code: "ai_no_image" });
+    }
+    const img = image as { mime: string; bytes: Buffer };
+    const altText = slides[index].description || altTextFromParts(parts, slides[index].imagePrompt);
+    const { rows } = await pool.query(
+      "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+      [req.user.id, row.id, img.mime, img.bytes, altText],
+    );
+    const imageId = Number(rows[0].id);
+    await pool.query(
+      "UPDATE social_generations SET result = jsonb_set(result, ARRAY['images', $3::text], to_jsonb($4::int)) WHERE id = $1 AND user_id = $2",
+      [row.id, req.user.id, index, imageId],
+    );
+    const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
+    res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used) });
+  } catch (error: any) {
+    await giveBack();
+    logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    return aiError(res, "carousel image", error);
+  }
+});
+
 // Biblioteca «Imagens» (maqueta aprovada a 30/11/2026): as imagens do utilizador, mais recentes primeiro.
 router.get("/images", async (req: any, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 60, 1), 200);
@@ -445,6 +604,7 @@ router.get("/history", async (req: any, res) => {
   res.json(rows.map((r) => ({
     ...r,
     drafts: (r.result as any)?.drafts || [],
+    carouselId: (r.result as any)?.carouselId ?? null,
     media: (r.result as any)?.media || [],
     mediaDescription: (r.result as any)?.mediaDescription || "",
     result: undefined,

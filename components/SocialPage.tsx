@@ -2,6 +2,7 @@
 // ideia. Maqueta aprovada a 30/11/2026 (Responder-Ja-Social-maqueta.png). Servidor: server/routes/social.ts.
 // Social PR 1 (maqueta aprovada a 07/12/2026): fotos e vídeos enviados, texto a partir do que a IA vê,
 // escolha das redes e cada foto/vídeo no formato de cada rede.
+// Carrossel do Instagram (maqueta aprovada a 08/12/2026): components/SocialCarouselPanel.tsx.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { SOCIAL_OPEN_KEY } from './ReviewToPostModal';
@@ -17,6 +18,7 @@ import { defaultsAfterProfileSave } from '../shared/social-defaults';
 import SocialMediaPicker, { type MediaItem } from './SocialMediaPicker';
 import SocialMediaPreview from './SocialMediaPreview';
 import SocialCropDialog, { type CropView, type Trim } from './SocialCropDialog';
+import SocialCarouselPanel from './SocialCarouselPanel';
 import { MEDIA_LIMITS, NETWORK_MEDIA, formatDuration, mediaKind, normalizeMediaType, validateMediaFile, validateMediaSet } from '../shared/social-media';
 import { prepareVideoForUpload, probeMedia, putToSession } from '../utils/social-media-client';
 // As regras dos ficheiros (shared/social-media.ts) escrevem em PT; as mesmas traduções do servidor servem aqui.
@@ -25,10 +27,10 @@ import { translateMessage } from '../server/i18n/messages';
 type Platform = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok';
 interface Draft { platform: Platform; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean }
 interface SavedMedia { objectName: string; type: string; name: string }
-interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[]; media?: SavedMedia[]; mediaDescription?: string }
+interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[]; media?: SavedMedia[]; mediaDescription?: string; carouselId?: number | null }
 const ALL_PLATFORMS: Platform[] = ['linkedin', 'twitter', 'instagram', 'facebook', 'tiktok'];
 const newId = () => Math.random().toString(36).slice(2, 10);
-interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean }
+interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean; carousel?: boolean }
 
 type T = (pt: string, en: string, es: string) => string;
 const tones = (t: T): { value: string; label: string }[] => [
@@ -83,6 +85,8 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Record<string, string>>({});
   const [imageAlts, setImageAlts] = useState<Record<string, string>>({});
+  // Instagram: «Uma imagem» (como antes) ou «Carrossel».
+  const [igMode, setIgMode] = useState<'image' | 'carousel'>('image');
   const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | 'export' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [translateTo, setTranslateTo] = useState('en');
@@ -179,6 +183,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
 
   const openItem = (item: HistoryItem) => {
     setCurrent(item);
+    setIgMode(item.carouselId ? 'carousel' : 'image');
     setTexts(Object.fromEntries(item.drafts.map((d) => [d.platform, d.content])));
     setImages({});
     setError(null);
@@ -259,6 +264,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   };
 
   const draft = current?.drafts.find((d) => d.platform === tab);
+  // Carrossel: só a partir de uma ideia (com fotos enviadas, fica para o PR seguinte) e com texto para o Instagram.
+  const carouselDraft = current && !current.media?.length && (current.idea || '').trim().length >= 3
+    ? current.drafts.find((d) => d.platform === 'instagram' && !!d.imagePrompt) : undefined;
   const text = texts[tab] ?? '';
   const count = text.length;
   const over = count > MAX_CHARS[tab];
@@ -406,7 +414,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
 
       {section === 'create' && (
       <div className="grid lg:grid-cols-[1fr_250px] gap-5">
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           {!current && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
               {usage?.mediaEnabled && <SocialMediaPicker items={media} disabled={busy !== null} onAdd={(f) => { void addFiles(f); }} onRemove={removeMedia} />}
@@ -519,7 +527,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                 ))}
               </div>
               {draft && (
-                <div role="tabpanel" className="grid md:grid-cols-[1fr_240px] gap-5 pt-4">
+                <div role="tabpanel" className={`grid gap-5 pt-4 ${tab === 'instagram' && igMode === 'carousel' && carouselDraft ? 'md:grid-cols-[1fr_300px]' : 'md:grid-cols-[1fr_240px]'}`}>
                   <div>
                     <label htmlFor="social-text" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t(`Texto do ${draft.label} (pode editar)`, `${draft.label} text (you can edit it)`, `Texto de ${draft.label} (puede editarlo)`)}</label>
                     <textarea id="social-text" rows={10} value={text} onChange={(e) => setTexts((prev) => ({ ...prev, [tab]: e.target.value }))}
@@ -559,6 +567,27 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                       baseName={safeName(current.idea || media[0].name, 30)} onAdjust={setCropItemId} />
                   ) : (
                   <div>
+                    {carouselDraft && (
+                      <div role="radiogroup" aria-label={t('Imagem do Instagram', 'Instagram image', 'Imagen de Instagram')}
+                        className={`${tab === 'instagram' ? 'flex' : 'hidden'} rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden mb-2.5 text-xs font-semibold`}>
+                        {(['image', 'carousel'] as const).map((m) => (
+                          <button key={m} type="button" role="radio" aria-checked={igMode === m} onClick={() => setIgMode(m)}
+                            className={`flex-1 py-1.5 ${igMode === m ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}>
+                            {m === 'image' ? t('Uma imagem', 'One image', 'Una imagen') : t('Carrossel', 'Carousel', 'Carrusel')}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {carouselDraft && (
+                      <div className={tab === 'instagram' && igMode === 'carousel' ? '' : 'hidden'}>
+                        <SocialCarouselPanel api={api} allowed={!!usage?.carousel} draftsId={current.id} idea={current.idea} language={current.language}
+                          caption={texts.instagram ?? carouselDraft.content} onCaption={(v) => setTexts((prev) => ({ ...prev, instagram: v }))}
+                          carouselId={current.carouselId ?? null}
+                          onCreated={(cid) => { setCurrent((c) => (c ? { ...c, carouselId: cid } : c)); setHistory((h) => h.map((x) => (x.id === current.id ? { ...x, carouselId: cid } : x))); }}
+                          remaining={usage?.remaining ?? 0} limitReached={limitReached} onUsageChange={loadMeta} onGoToPlans={onGoToPlans} />
+                      </div>
+                    )}
+                    <div className={tab === 'instagram' && igMode === 'carousel' && carouselDraft ? 'hidden' : ''}>
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('Imagem', 'Image', 'Imagen')} ({draft.aspectRatio})</p>
                     {!draft.imagePrompt && !images[tab] ? (
                       <p className="text-xs text-slate-500">{t('Post feito a partir de uma avaliação: use a imagem com as estrelas, descarregada quando o criou.', 'Post made from a review: use the image with the stars, downloaded when you created it.', 'Post creado a partir de una reseña: use la imagen con las estrellas, descargada al crearlo.')}</p>
@@ -574,6 +603,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                       </div>
                     )}
                     {(draft.imageDescription || draft.imagePrompt) && <p className="text-[11px] text-slate-500 mt-2 leading-snug"><strong>{t('Descrição da imagem:', 'Image description:', 'Descripción de la imagen:')}</strong> {draft.imageDescription || draft.imagePrompt}</p>}
+                    </div>
                   </div>
                   )}
                 </div>

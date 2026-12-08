@@ -7,7 +7,7 @@ import { MESSAGES, PATTERNS, requestLang, translateMessage } from "../server/i18
 import { localizeErrors } from "../server/i18n/localize.ts";
 
 // 1.ª parte: pagamentos, plataformas e IA. 2.ª parte (08/12/2026): todos os ficheiros do servidor.
-const FILES = execSync("git ls-files server/routes.ts server/auth.ts server/storage.ts 'server/routes/*.ts' 'server/routes/**/*.ts' server/services/social-logic.ts server/services/review-post-logic.ts server/services/ai-visibility-logic.ts", { cwd: new URL("..", import.meta.url) })
+const FILES = execSync("git ls-files server/routes.ts server/auth.ts server/storage.ts 'server/routes/*.ts' 'server/routes/**/*.ts' server/services/social-logic.ts server/services/social-carousel-logic.ts server/services/review-post-logic.ts server/services/ai-visibility-logic.ts", { cwd: new URL("..", import.meta.url) })
   .toString().trim().split("\n");
 // Respostas lidas por máquinas (Stripe, agendamento) e textos internos: não são para pessoas.
 const MACHINE = new Set(["Invalid webhook signature", "Webhook signature/secret em falta.", "Webhook processing error", "Sync not configured.", "Unauthorized.", "Pagamento falhado",
