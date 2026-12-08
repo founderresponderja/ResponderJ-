@@ -89,3 +89,29 @@ test("Agência: o perfil base não recebe as palavras-chave de um cliente", () =
   assert.match(fn, /if \(establishmentId === null && isAgencyUser\(user\)\) return null;/);
   assert.match(fn, /eq\(establishments\.userId, user\.id\)/);
 });
+
+// Revisor de PR (#132, 2.ª volta): hashtags no fim da linha sem pontuação antes ficavam como palavras
+// soltas («#lisboa cafe bolo») e linhas que ficavam vazias deixavam linhas em branco a mais.
+test("fim da linha: sequência de hashtags sai inteira, também sem pontuação antes", () => {
+  const cases: [string, number, string][] = [
+    ["Obrigado a todos #lisboa #cafe #bolo", 1, "Obrigado a todos #lisboa"],
+    ["Email: reservas@casa.pt #lisboa #porto #faro", 1, "Email: reservas@casa.pt #lisboa"],
+    ["Hoje há fado 🎶 no #BairroAlto 🇵🇹 #fado #lisboa #musica", 2, "Hoje há fado 🎶 no #BairroAlto 🇵🇹 #fado"],
+    ["Ótimo dia 👍🏽 #lisboa #cafe", 1, "Ótimo dia 👍🏽 #lisboa"],
+    ["Texto: #a #b #c", 1, "Texto: #a"],
+    ["Preço 5€ #a #b #c", 1, "Preço 5€ #a"],
+    ["Texto\n\n#a, #b, #c, #d", 1, "Texto\n\n#a"],
+    ["Venha connosco em #Lisboa", 0, "Venha connosco em Lisboa"],
+    ["Linha\n\n#a #b\n\n#c #d\n\nPS: até já", 2, "Linha\n\n#a #b\n\nPS: até já"],
+    ["Um\n\n\nDois #a #b", 1, "Um\n\n\nDois #a"],
+    ["Visite menu#pratos e #lisboa", 0, "Visite menu#pratos e lisboa"],
+  ];
+  for (const [input, max, expected] of cases) assert.equal(enforceHashtags(input, max).text, expected, input);
+});
+
+test("Agência: a guarda do perfil base vem antes de ler a base de dados", async () => {
+  const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+  const fn = src.slice(src.indexOf("async function seoContext"), src.indexOf("async function ownedEstablishments"));
+  // A guarda vem antes de qualquer leitura da base de dados.
+  assert.ok(fn.indexOf("isAgencyUser(user)) return null") < fn.indexOf("db.select"));
+});

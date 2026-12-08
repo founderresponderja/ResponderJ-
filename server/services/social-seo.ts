@@ -68,7 +68,6 @@ export function localSeoLines(seo: { keywords?: unknown; businessType?: unknown 
  */
 const TAG_BODY = String.raw`((?=[\p{N}\p{M}_]*\p{L})[\p{L}\p{N}\p{M}_]+)`;
 const HASHTAG = new RegExp(String.raw`(?<![\p{L}\p{N}\p{M}_&#/.:=?@\-])#` + TAG_BODY, "gu");
-const WHOLE_TAG = new RegExp(String.raw`^#` + TAG_BODY + "$", "u");
 
 /** Hashtags do texto, pela ordem (sem o «#»). */
 export function hashtagsOf(text: string): string[] {
@@ -84,33 +83,31 @@ export function profileHashtags(raw: unknown): string[] {
  * Deixa no máximo `max` hashtags: tira as repetidas (sem contar maiúsculas) e, se ainda forem de mais,
  * as últimas, primeiro as que não são do perfil (as do perfil têm prioridade, mas o máximo da rede ganha:
  * o Instagram pode recusar a 6.ª). Só mexe nas hashtags (revisor de PR, #132):
- *  - no bloco de hashtags do fim do texto, a hashtag sai inteira;
- *  - no meio de uma frase, sai só o «#» e a palavra fica;
- *  - o resto do texto (espaços, pontuação, links) fica como estava.
+ *  - hashtags no fim de uma linha (2 ou mais seguidas, ou 1 depois de algo que não é letra: pontuação,
+ *    emoji, €) saem inteiras;
+ *  - no meio de uma frase («com #cafe em») sai só o «#» e a palavra fica;
+ *  - o resto do texto (espaços, pontuação, links, indentação) fica como estava; as linhas que ficam
+ *    vazias saem, sem deixar linhas em branco a mais.
  */
 export function enforceHashtags(text: string, max: number, keep: string[] = []): { text: string; removed: string[] } {
   const source = String(text || "");
   const lines = source.split("\n");
-  // Bloco final: as últimas linhas (ignorando as vazias) só com hashtags.
-  let blockStart = lines.length;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const tokens = lines[i].trim().split(/\s+/).filter(Boolean);
-    if (!tokens.length) { if (blockStart === i + 1) { blockStart = i; continue; } break; }
-    if (tokens.every((t) => WHOLE_TAG.test(t))) blockStart = i; else break;
-  }
-  // Fim de linha: hashtags seguidas depois de pontuação final ou de um emoji («Obrigado! #lisboa») contam
-  // como bloco (saem inteiras); no meio da frase («com #cafe em») sai só o «#».
-  const tailStart = (l: string): number => {
-    const re = new RegExp(String.raw`(?:^|[.!?…)»"'\p{Extended_Pictographic}\uFE0F])(\s*(?:#` + TAG_BODY.slice(1, -1) + String.raw`\s*)+)$`, "u");
-    const m = l.match(re);
-    return m && m.index !== undefined ? m.index + m[0].length - m[1].length : -1;
-  };
-  type Occ = { tag: string; line: number; whole: boolean };
-  const occs: Occ[] = [];
-  lines.forEach((l, i) => {
-    const tail = i >= blockStart ? 0 : tailStart(l);
-    for (const m of l.matchAll(HASHTAG)) occs.push({ tag: m[1], line: i, whole: i >= blockStart || (tail >= 0 && (m.index ?? 0) >= tail) });
+  const RUN = new RegExp(String.raw`(?:#` + TAG_BODY + String.raw`[ \t]*[,.;]?[ \t]*)+$`, "u");
+  // Sequência de hashtags no fim de cada linha (pode ser a linha toda) e se sai inteira.
+  const runs = lines.map((l) => {
+    const body = l.replace(/\r$/, "");
+    const m = body.match(RUN);
+    if (!m || m.index === undefined) return null;
+    const prefix = body.slice(0, m.index);
+    if (prefix && !/\s$/.test(prefix)) return null; // «menu#pratos»: não é hashtag
+    const tags = [...m[0].matchAll(HASHTAG)].length;
+    const before = prefix.trimEnd();
+    const whole = tags >= 2 || !before || /[^\p{L}\p{N}\p{M}]$/u.test(before);
+    return whole ? { at: m.index, prefix } : null;
   });
+  type Occ = { tag: string; whole: boolean };
+  const occs: Occ[] = [];
+  lines.forEach((l, i) => { for (const m of l.matchAll(HASHTAG)) occs.push({ tag: m[1], whole: !!runs[i] && (m.index ?? 0) >= runs[i]!.at }); });
 
   const keepSet = new Set(keep.map((k) => k.toLowerCase()));
   const drop = new Set<number>();
@@ -126,29 +123,37 @@ export function enforceHashtags(text: string, max: number, keep: string[] = []):
 
   const removed: string[] = [];
   let n = 0;
-  const emptied = new Set<number>(); // linhas do bloco que ficaram sem hashtags
+  const emptied = new Set<number>();
   const out = lines.map((l, i) => {
-    if (i >= blockStart) {
-      const tokens = l.trim().split(/\s+/).filter(Boolean);
-      if (!tokens.length) return l;
-      const left = tokens.filter(() => { const d = drop.has(n); if (d) removed.push(occs[n].tag); n += 1; return !d; });
-      if (!left.length) emptied.add(i);
-      return left.length === tokens.length ? l : left.join(" ");
+    const run = runs[i];
+    const cr = l.endsWith("\r") ? "\r" : "";
+    const body = cr ? l.slice(0, -1) : l;
+    const head = run ? body.slice(0, run.at) : body;
+    // Meio da frase: sai só o «#».
+    const editedHead = head.replace(HASHTAG, (all, tag) => { const d = drop.has(n); n += 1; if (!d) return all; removed.push(tag); return tag; });
+    if (!run) return editedHead + cr;
+    const tail = body.slice(run.at);
+    const tokens = [...tail.matchAll(new RegExp(String.raw`#` + TAG_BODY + "([,.;]?)", "gu"))];
+    const left: string[] = [];
+    for (const t of tokens) { const d = drop.has(n); if (d) removed.push(t[1]); else left.push(`#${t[1]}${t[2]}`); n += 1; }
+    if (left.length === tokens.length) return editedHead + tail + cr;
+    if (!left.length) {
+      const rest = editedHead.trimEnd();
+      if (!rest) emptied.add(i);
+      return rest + cr;
     }
-    let cut = false;
-    const edited = l.replace(HASHTAG, (all, tag) => {
-      const o = occs[n]; const d = drop.has(n); n += 1;
-      if (!d) return all;
-      removed.push(tag);
-      if (o.whole) { cut = true; return "\u0000"; }
-      return tag;
-    });
-    // Hashtags do fim da linha que saíram: tira-as com o espaço antes, sem mexer no resto da linha.
-    return cut ? edited.replace(/[ \t]*\u0000/g, "").replace(/[ \t]+$/, (sp) => (l.endsWith(sp) ? sp : "")) : edited;
+    return editedHead + left.join(" ").replace(/[,;]$/, "") + cr;
   });
-  // Só saem as linhas do bloco que ficaram vazias e as linhas em branco que sobrarem no fim.
-  const kept2 = out.filter((_, i) => !emptied.has(i));
-  while (kept2.length > 1 && !kept2[kept2.length - 1].trim() && emptied.size) kept2.pop();
-  const result = kept2.join("\n");
-  return { text: result, removed };
+  // Linhas que ficaram vazias saem; se ficarem duas linhas em branco seguidas, fica só uma.
+  const result: string[] = [];
+  let lastIdx = -1;
+  out.forEach((l, i) => {
+    if (emptied.has(i)) return;
+    const removedBetween = [...emptied].some((e) => e > lastIdx && e < i);
+    if (!l.trim() && result.length && !result[result.length - 1].trim() && removedBetween) return;
+    result.push(l);
+    lastIdx = i;
+  });
+  while (emptied.size && result.length && !result[result.length - 1].trim()) result.pop();
+  return { text: result.join("\n"), removed };
 }
