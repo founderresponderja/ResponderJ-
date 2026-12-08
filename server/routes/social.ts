@@ -43,6 +43,7 @@ import {
   CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, carouselCallsLeft, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
   validateCarouselInput, type CarouselPlan,
 } from "../services/social-carousel-logic.js";
+import { profileHashtags } from "../services/social-seo.js";
 
 const router = Router();
 
@@ -74,6 +75,14 @@ const logGeneration = (e: Parameters<typeof generationLogLine>[0]) => console.lo
 const NO_USAGE: AiUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
 
 // ---- Perfil ----------------------------------------------------------------------------------
+
+/** SEO local (hashtags e SEO, 08/12/2026): palavras-chave e tipo do negócio pedido, ou do primeiro da conta. */
+async function seoContext(userId: number, establishmentId: number | null) {
+  const rows = await db.select({ id: establishments.id, keywords: establishments.keywords, type: establishments.type })
+    .from(establishments).where(eq(establishments.userId, userId)).orderBy(establishments.id);
+  const est = establishmentId === null ? rows[0] : rows.find((e) => e.id === establishmentId);
+  return est ? { keywords: est.keywords || [], businessType: est.type || "" } : null;
+}
 
 async function ownedEstablishments(userId: number) {
   return db.select({ id: establishments.id, name: establishments.name, logoUrl: establishments.logoUrl, brandTone: establishments.brandTone })
@@ -228,16 +237,17 @@ router.post("/generate", async (req: any, res) => {
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, establishmentId);
+    const seo = await seoContext(req.user.id, establishmentId);
     const started = Date.now();
     let attempts = 1;
     const withMedia = media.length > 0;
     // O Gemini lê as fotos e o vídeo diretamente do Google Cloud Storage (gs://), sem passarem pela Vercel.
     const contents = withMedia
       ? [{ role: "user", parts: [
-        { text: buildDraftsPrompt(input.value, profile) },
+        { text: buildDraftsPrompt(input.value, profile, seo) },
         ...media.map((m) => ({ fileData: { fileUri: gsUri(m.objectName), mimeType: m.type } })),
       ] }]
-      : buildDraftsPrompt(input.value, profile);
+      : buildDraftsPrompt(input.value, profile, seo);
     try {
       const run = await withAiRetry((ms) => withTimeout(requireGenAI().models.generateContent({
         model,
@@ -252,7 +262,7 @@ router.post("/generate", async (req: any, res) => {
       attempts = run.attempts;
       const response = run.value;
       const usage = usageFromResponse(response);
-      const parsed = parseDraftsResponse(response.text, platforms);
+      const parsed = parseDraftsResponse(response.text, platforms, profileHashtags(profile.hashtags));
       logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
       if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
       const mediaDescription = withMedia ? parseMediaDescription(response.text) : "";
@@ -286,6 +296,7 @@ router.post("/from-review", async (req: any, res) => {
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, review.establishmentId);
+    const seo = await seoContext(req.user.id, review.establishmentId);
     const customer = customerDisplayName(review.authorName, input.value.nameMode);
     const tone = input.value.tone || (profile.tone as any) || "warm";
     const started = Date.now();
@@ -294,7 +305,7 @@ router.post("/from-review", async (req: any, res) => {
       contents: buildReviewPostPrompt({
         reviewText: String(review.reviewText), rating: Number(review.rating), customer, platform: review.platform,
         networks: input.value.networks, language: input.value.language, tone,
-      }, profile),
+      }, profile, seo),
       config: {
         systemInstruction: DRAFTS_SYSTEM_INSTRUCTION,
         responseMimeType: "application/json",
@@ -303,7 +314,7 @@ router.post("/from-review", async (req: any, res) => {
       },
     }), ms));
     const usage = usageFromResponse(run.value);
-    const parsed = parseReviewPostResponse(run.value.text, input.value.networks);
+    const parsed = parseReviewPostResponse(run.value.text, input.value.networks, profileHashtags(profile.hashtags));
     logGeneration({ kind: "review_post", model, userId: req.user.id, ms: Date.now() - started, attempts: run.attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
     if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
     // Fica nas «Gerações anteriores» como as outras (kind drafts), com a origem guardada.
