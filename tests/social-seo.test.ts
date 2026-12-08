@@ -105,6 +105,14 @@ test("fim da linha: sequência de hashtags sai inteira, também sem pontuação 
     ["Linha\n\n#a #b\n\n#c #d\n\nPS: até já", 2, "Linha\n\n#a #b\n\nPS: até já"],
     ["Um\n\n\nDois #a #b", 1, "Um\n\n\nDois #a"],
     ["Visite menu#pratos e #lisboa", 0, "Visite menu#pratos e lisboa"],
+    // 3.ª volta do revisor
+    ["Reserve em casa.pt/#reservas #lisboa #cafe #bolo", 1, "Reserve em casa.pt/#reservas #lisboa"],
+    ["Visite menu#pratos #a #b", 1, "Visite menu#pratos #a"],
+    ["Texto#a #b #c", 1, "Texto#a #b"],
+    ["Texto #a#b #c #d", 1, "Texto #a#b"],
+    ["Texto #a.#b #c", 1, "Texto #a.#b c"],
+    ["#a #b\n\nTexto", 0, "Texto"],
+    ["Olá\r\n\r\n#a #b", 0, "Olá"],
   ];
   for (const [input, max, expected] of cases) assert.equal(enforceHashtags(input, max).text, expected, input);
 });

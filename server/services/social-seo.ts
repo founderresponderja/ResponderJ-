@@ -92,14 +92,15 @@ export function profileHashtags(raw: unknown): string[] {
 export function enforceHashtags(text: string, max: number, keep: string[] = []): { text: string; removed: string[] } {
   const source = String(text || "");
   const lines = source.split("\n");
-  const RUN = new RegExp(String.raw`(?:#` + TAG_BODY + String.raw`[ \t]*[,.;]?[ \t]*)+$`, "u");
+  // Sequência no fim da linha: cada hashtag começa no início ou depois de um espaço e acaba em espaço,
+  // vírgula/ponto + espaço, ou no fim (assim «casa.pt/#reservas» e «#a#b» não contam; revisor, #132).
+  const RUN = new RegExp(String.raw`(?<=^|\s)(?:#` + TAG_BODY + String.raw`[,.;]?(?:[ \t]+|$))+$`, "u");
   // Sequência de hashtags no fim de cada linha (pode ser a linha toda) e se sai inteira.
   const runs = lines.map((l) => {
     const body = l.replace(/\r$/, "");
     const m = body.match(RUN);
     if (!m || m.index === undefined) return null;
     const prefix = body.slice(0, m.index);
-    if (prefix && !/\s$/.test(prefix)) return null; // «menu#pratos»: não é hashtag
     const tags = [...m[0].matchAll(HASHTAG)].length;
     const before = prefix.trimEnd();
     const whole = tags >= 2 || !before || /[^\p{L}\p{N}\p{M}]$/u.test(before);
@@ -133,7 +134,8 @@ export function enforceHashtags(text: string, max: number, keep: string[] = []):
     const editedHead = head.replace(HASHTAG, (all, tag) => { const d = drop.has(n); n += 1; if (!d) return all; removed.push(tag); return tag; });
     if (!run) return editedHead + cr;
     const tail = body.slice(run.at);
-    const tokens = [...tail.matchAll(new RegExp(String.raw`#` + TAG_BODY + "([,.;]?)", "gu"))];
+    // As mesmas hashtags que HASHTAG conta (todas começam depois de um espaço), pela mesma ordem.
+    const tokens = [...tail.matchAll(new RegExp(String.raw`(?<=^|\s)#` + TAG_BODY + "([,.;]?)", "gu"))];
     const left: string[] = [];
     for (const t of tokens) { const d = drop.has(n); if (d) removed.push(t[1]); else left.push(`#${t[1]}${t[2]}`); n += 1; }
     if (left.length === tokens.length) return editedHead + tail + cr;
@@ -154,6 +156,18 @@ export function enforceHashtags(text: string, max: number, keep: string[] = []):
     result.push(l);
     lastIdx = i;
   });
-  while (emptied.size && result.length && !result[result.length - 1].trim()) result.pop();
-  return { text: result.join("\n"), removed };
+  if (emptied.size) {
+    while (result.length && !result[result.length - 1].trim()) result.pop();
+    // Hashtags na primeira linha que saíram todas: o texto não começa com uma linha em branco.
+    if ([...emptied].some((e) => e < lastIdxOfFirstContent(out, emptied))) while (result.length && !result[0].trim()) result.shift();
+  }
+  // Sem «\r» solto no fim (quebras de linha do Windows).
+  const joined = result.join("\n");
+  return { text: emptied.size ? joined.replace(/(?:\r?\n|\r)+$/, "") : joined, removed };
+}
+
+/** Índice da primeira linha com texto que ficou no resultado. */
+function lastIdxOfFirstContent(out: string[], emptied: Set<number>): number {
+  const i = out.findIndex((l, k) => !emptied.has(k) && l.trim());
+  return i === -1 ? out.length : i;
 }
