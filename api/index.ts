@@ -72,6 +72,8 @@ async function initApp() {
     // RJ-5.6: webhook de email do Resend (assinatura sobre o corpo cru) e reportes com até 2 imagens.
     app.use("/api/incidents/inbound-email", express.raw({ type: "*/*", limit: "1mb" }));
     app.use("/api/incidents", express.json({ limit: "4mb" }));
+    // Reclamações: foto da folha em papel (reduzida no browser; até ~1 MB em base64).
+    app.use("/api/complaints/paper", express.json({ limit: "4mb" }));
     app.use(express.json({ limit: "1mb" }));
     app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 

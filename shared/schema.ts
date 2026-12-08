@@ -143,6 +143,11 @@ export const establishments = pgTable("establishments", {
   platformIds: jsonb("platform_ids"), 
   // RJ-13.1: código do endereço de reclamações (reclamacoes-<código>@suporte.responderja.pt).
   complaintsToken: text("complaints_token").unique(),
+  // Ligação das reclamações por regra no email do negócio (migrations/20261208_01).
+  complaintsForwardCode: text("complaints_forward_code"),
+  complaintsLastInboundAt: timestamp("complaints_last_inbound_at", { withTimezone: true }),
+  complaintsTestSentAt: timestamp("complaints_test_sent_at", { withTimezone: true }),
+  complaintsTestReceivedAt: timestamp("complaints_test_received_at", { withTimezone: true }),
   // RJ-16.3: página pública de pedido de avaliações (/avaliar/<código>), ligações e mensagem.
   reviewPageToken: text("review_page_token").unique(),
   reviewLinks: jsonb("review_links").$type<Record<string, string>>(),
@@ -719,6 +724,21 @@ export const complaints = pgTable("complaints", {
   status: text("status").notNull().default("nova"),
   responseText: text("response_text"),
   respondedAt: timestamp("responded_at", { withTimezone: true }),
+  // Maqueta de 08/12/2026 (migrations/20261208_01): tipo, origem, dados do consumidor e prova de resposta.
+  kind: text("kind").notNull().default("reclamacao"),
+  originVerified: boolean("origin_verified").notNull().default(false),
+  consumerName: text("consumer_name"),
+  consumerEmail: text("consumer_email"),
+  consumerAddress: text("consumer_address"),
+  complaintDate: date("complaint_date", { mode: "date" }),
+  extractedAt: timestamp("extracted_at", { withTimezone: true }),
+  replyChannel: text("reply_channel"),
+  replyTo: text("reply_to"),
+  replySentAt: timestamp("reply_sent_at", { withTimezone: true }),
+  replyEmailId: text("reply_email_id"),
+  letterSentAt: timestamp("letter_sent_at", { withTimezone: true }),
+  platformMarkedAt: timestamp("platform_marked_at", { withTimezone: true }),
+  regulatorSentAt: timestamp("regulator_sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({

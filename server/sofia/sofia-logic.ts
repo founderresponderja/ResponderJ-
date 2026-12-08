@@ -32,7 +32,7 @@ export const AUDIENCE_LABEL: Record<SofiaAudience, string> = {
 
 export const isBackofficeAudience = (a: SofiaAudience) => a === "operator" || a === "super_admin";
 
-const CUSTOMER_TOOLS = ["account_summary", "unanswered_reviews", "navigate"];
+const CUSTOMER_TOOLS = ["account_summary", "unanswered_reviews", "complaints_connection", "navigate"];
 const BACKOFFICE_TOOLS = [
   "list_incidents", "get_incident", "find_customer", "list_technical_errors", "navigate",
   "propose_reclassify_incident", "propose_assign_incident_to_me", "propose_add_incident_note", "propose_resolve_incident",
@@ -53,6 +53,7 @@ export const APP_DESTINATIONS: Record<string, string> = {
   agency: "Clientes da agência",
   privacy: "Privacidade e dados",
   analytics: "Análises",
+  complaints: "Reclamações (Livro de Reclamações e Portal da Queixa)",
 };
 export const BACKOFFICE_DESTINATIONS: Record<string, string> = {
   incidents: "Erros reportados",

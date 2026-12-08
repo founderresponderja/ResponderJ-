@@ -9,6 +9,7 @@ const FILES = [
   "server/routes/billing.ts", "server/routes/platform-integrations.ts", "server/routes/reviews-ai.ts",
   "server/routes/social.ts", "server/routes/ai-visibility.ts", "server/routes/inbox.ts", "server/routes/push.ts",
   "server/services/social-logic.ts", "server/services/review-post-logic.ts", "server/services/ai-visibility-logic.ts",
+  "server/routes/complaints.ts",
 ];
 // Respostas lidas por máquinas (Stripe, agendamento) e textos internos: não são para pessoas.
 const MACHINE = new Set(["Invalid webhook signature", "Webhook signature/secret em falta.", "Webhook processing error", "Sync not configured.", "Unauthorized.", "Pagamento falhado"]);
