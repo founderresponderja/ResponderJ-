@@ -38,7 +38,10 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
   }, [api]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    api('/api/social/videos').then((d) => setVideos((d?.videos || []).filter((v: LibraryVideo) => !!v.url))).catch(() => setVideos([]));
+    api('/api/social/videos').then((d) => setVideos((d?.videos || []).filter((v: LibraryVideo) => !!v.url))).catch((e: any) => {
+      setVideos([]);
+      notifyError(e?.message || t('Não foi possível carregar os vídeos.', 'Could not load the videos.', 'No se pudieron cargar los vídeos.'));
+    });
   }, [api]);
 
   const downloadVideo = async (v: LibraryVideo) => {

@@ -44,6 +44,18 @@ const SocialVideoPanel: React.FC<Props> = ({ api, video, draftsId, network, idea
   apiRef.current = api;
   onUsageRef.current = onUsageChange;
 
+  // Ao abrir (outro post, «Imagens» e volta, outro cliente): retoma o vídeo deste post e rede.
+  useEffect(() => {
+    if (!video.enabled || !video.allowed) return;
+    apiRef.current(`/api/social/video?draftsId=${draftsId}&network=${encodeURIComponent(network)}`)
+      .then((d: any) => {
+        if (!alive.current || !d?.video || d.video.failed) return;
+        if (d.video.aspectRatio === '16:9' || d.video.aspectRatio === '9:16') setAspect(d.video.aspectRatio);
+        setJob((j) => j ?? d.video);
+      })
+      .catch(() => { /* sem vídeo anterior: o painel começa vazio */ });
+  }, [draftsId, network, video.enabled, video.allowed]);
+
   // Enquanto o vídeo não está pronto, pergunta ao servidor (que avança as partes no Google).
   useEffect(() => {
     if (!job || job.done || job.failed) return;

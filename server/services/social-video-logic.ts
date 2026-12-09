@@ -32,15 +32,31 @@ export function validateVideoInput(body: any): Result<VideoInput> {
 }
 
 /**
+ * Um vídeo que não acabou ao fim de 1 hora (o prazo de cada parte é 20 min) deixa de contar,
+ * mesmo que ninguém volte a abrir o ecrã para o dar como falhado (revisor de PR, #137).
+ */
+export const VIDEO_STUCK_MINUTES = 60;
+
+/** O vídeo só se liga com o bucket e a IA por conta de serviço (projeto): com a chave do Agent
+ * Platform, o SDK da Google recusa escolher a região do Veo e todos os vídeos falhariam. */
+export function videoConfigured(input: { mediaStore: boolean; configured: boolean; options: any }): boolean {
+  const o = input.options || {};
+  return input.mediaStore && input.configured && !!o.vertexai && !!o.project && !o.apiKey;
+}
+
+/**
  * Gerações gastas no mês: textos, imagens e carrosséis contam 1; um vídeo conta VIDEO_LIMITS.cost,
  * exceto se falhou; as tendências não contam. `videos` = vídeos do mês que não falharam.
  * $1 = conta, $2 = início do mês. Testado com PostgreSQL real (tests/social-video-sql.test.ts).
  */
 export const MONTH_USAGE_SQL = `SELECT
     COALESCE(SUM(CASE WHEN kind = 'trends' THEN 0
-                      WHEN kind = 'video' THEN (CASE WHEN result->>'status' = 'failed' THEN 0 ELSE ${VIDEO_LIMITS.cost} END)
+                      WHEN kind = 'video' THEN (CASE WHEN result->>'status' = 'failed' THEN 0
+                                                     WHEN result->>'status' <> 'done' AND created_at < now() - interval '${VIDEO_STUCK_MINUTES} minutes' THEN 0
+                                                     ELSE ${VIDEO_LIMITS.cost} END)
                       ELSE 1 END), 0)::int AS used,
-    (COUNT(*) FILTER (WHERE kind = 'video' AND COALESCE(result->>'status', '') <> 'failed'))::int AS videos
+    (COUNT(*) FILTER (WHERE kind = 'video' AND COALESCE(result->>'status', '') <> 'failed'
+                     AND (result->>'status' = 'done' OR created_at >= now() - interval '${VIDEO_STUCK_MINUTES} minutes')))::int AS videos
   FROM social_generations WHERE user_id = $1 AND created_at >= $2`;
 
 /**

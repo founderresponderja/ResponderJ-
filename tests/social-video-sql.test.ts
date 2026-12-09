@@ -52,3 +52,13 @@ test("avançar o estado: só um pedido ganha; outra conta e outro estado não me
   assert.equal(r.status, "extending");
   assert.equal(r.op1, "a", "os outros campos ficam");
 });
+
+test("revisor #137: um vídeo parado há mais de 1 hora deixa de contar, mesmo sem ninguém abrir o ecrã", async () => {
+  const { add, usage } = await setup();
+  await add("video", { status: "part1" }, 1, "now() - interval '2 hours'");
+  await add("video", { status: "done" }, 1, "now() - interval '2 hours'");
+  await add("video", { status: "part2" }, 1, "now() - interval '10 minutes'");
+  const u = await usage();
+  assert.equal(u.used, 2 * VIDEO_LIMITS.cost, "o pronto e o que está a ser feito agora");
+  assert.equal(u.videos, 2);
+});

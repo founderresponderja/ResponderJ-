@@ -95,3 +95,24 @@ test("ecrã: o relógio que pergunta pelo vídeo não recomeça a cada desenho d
   assert.match(effect, /apiRef\.current\(/);
   assert.doesNotMatch(effect, /await api\(/);
 });
+
+test("revisor #137: só liga com bucket e conta de serviço; com a chave do Agent Platform fica desligado", async () => {
+  const { videoConfigured } = await import("../server/services/social-video-logic.ts");
+  const sa = { vertexai: true, project: "amplia", location: "europe-west4", googleAuthOptions: {} };
+  assert.equal(videoConfigured({ mediaStore: true, configured: true, options: sa }), true);
+  assert.equal(videoConfigured({ mediaStore: false, configured: true, options: sa }), false, "sem bucket");
+  assert.equal(videoConfigured({ mediaStore: true, configured: true, options: { vertexai: true, apiKey: "k" } }), false, "chave: o SDK recusa a região");
+  assert.equal(videoConfigured({ mediaStore: true, configured: true, options: { apiKey: "k" } }), false, "AI Studio não grava no bucket");
+});
+
+test("revisor #137: o vídeo avança fora do painel e uma falha a ler a operação chega ao prazo", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+  const videos = src.slice(src.indexOf('router.get("/videos"'), src.indexOf('router.get("/images"'));
+  assert.match(videos, /advanceVideo\(/, "abrir «Imagens» faz avançar os vídeos");
+  const adv = src.slice(src.indexOf("async function advanceVideo"), src.indexOf("const IN_PROGRESS"));
+  const catchBlock = adv.slice(adv.indexOf("} catch"), adv.indexOf("const action"));
+  assert.doesNotMatch(catchBlock, /return/, "o erro não salta o prazo de nextVideoAction");
+  const panel = readFileSync(new URL("../components/SocialVideoPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /\/api\/social\/video\?draftsId=/, "o painel retoma o vídeo ao abrir");
+});
