@@ -802,7 +802,7 @@ async function advanceVideo(userId: number, row: any): Promise<any> {
       op = null;
     }
   }
-  const action = nextVideoAction({ status, startedAt, op });
+  const action = nextVideoAction({ status, startedAt, createdAt: new Date(row.createdAt), op });
   const bucket = mediaBucket() || "";
   const folder = String(r.folder || "");
   const fail = (reason: string, from: VideoStatus) => pool.query(ADVANCE_VIDEO_SQL, [row.id, userId, from, JSON.stringify({ status: "failed", reason })]);
@@ -870,7 +870,8 @@ router.get("/videos", async (req: any, res) => {
     .where(and(eq(socialGenerations.userId, req.user.id), eq(socialGenerations.kind, "video"), gte(socialGenerations.createdAt, new Date(Date.now() - 30 * 86_400_000))))
     .orderBy(desc(socialGenerations.createdAt)).limit(60);
   // Os que ainda estão a ser feitos avançam aqui (no máximo 3 por abertura, para não demorar).
-  const advanced = await Promise.all(rows.map((r: any, i: number) => (IN_PROGRESS(r) && i < 3 ? advanceVideo(req.user.id, r) : r)));
+  const toAdvance = new Set(rows.filter(IN_PROGRESS).slice(0, 3).map((r: any) => r.id));
+  const advanced = await Promise.all(rows.map((r: any) => (toAdvance.has(r.id) ? advanceVideo(req.user.id, r) : r)));
   res.json({ videos: advanced.filter((r: any) => (r.result as any)?.status === "done").map(publicVideo) });
 });
 

@@ -116,3 +116,18 @@ test("revisor #137: o vídeo avança fora do painel e uma falha a ler a operaç�
   const panel = readFileSync(new URL("../components/SocialVideoPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /\/api\/social\/video\?draftsId=/, "o painel retoma o vídeo ao abrir");
 });
+
+test("revisor #137: um vídeo abandonado há mais de 1 hora não acaba mais tarde (não volta a contar nem paga a extensão)", async () => {
+  const { VIDEO_STUCK_MINUTES } = await import("../server/services/social-video-logic.ts");
+  const createdAt = new Date("2026-12-09T10:00:00Z");
+  const now = new Date(createdAt.getTime() + (VIDEO_STUCK_MINUTES + 1) * 60_000);
+  const op = { done: true, uris: ["gs://a/x.mp4"] };
+  assert.deepEqual(nextVideoAction({ status: "part1", startedAt: createdAt, createdAt, now, op }), { type: "fail", reason: "stale" });
+  assert.deepEqual(nextVideoAction({ status: "part2", startedAt: createdAt, createdAt, now, op }), { type: "fail", reason: "stale" });
+  const soon = new Date(createdAt.getTime() + 5 * 60_000);
+  assert.deepEqual(nextVideoAction({ status: "part1", startedAt: createdAt, createdAt, now: soon, op }), { type: "extend", clipUri: "gs://a/x.mp4" });
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+  assert.match(src, /nextVideoAction\(\{ status, startedAt, createdAt: new Date\(row\.createdAt\), op \}\)/);
+  assert.match(src, /rows\.filter\(IN_PROGRESS\)\.slice\(0, 3\)/, "3 dos vídeos em curso, não 3 dos mais recentes");
+});

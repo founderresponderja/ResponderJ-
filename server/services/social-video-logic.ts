@@ -138,8 +138,12 @@ export type VideoAction =
   | { type: "fail"; reason: "ai_error" | "blocked" | "stale" | "no_video" };
 
 /** O que fazer a seguir, dado o estado guardado e o que a Google diz da operação em curso. */
-export function nextVideoAction(input: { status: VideoStatus; startedAt: Date; now?: Date; op: VideoOperationView | null }): VideoAction {
+export function nextVideoAction(input: { status: VideoStatus; startedAt: Date; createdAt?: Date; now?: Date; op: VideoOperationView | null }): VideoAction {
   const now = input.now ?? new Date();
+  // Igual ao MONTH_USAGE_SQL: passada 1 hora o vídeo já não conta, por isso não pode acabar mais tarde
+  // e voltar a contar (nem pedir uma extensão paga). Revisor de PR, #137.
+  if (input.status !== "done" && input.status !== "failed" && input.createdAt
+    && now.getTime() - input.createdAt.getTime() > VIDEO_STUCK_MINUTES * 60_000) return { type: "fail", reason: "stale" };
   const stale = now.getTime() - input.startedAt.getTime() > VIDEO_LIMITS.staleMinutes * 60_000;
   if (input.status !== "part1" && input.status !== "part2") return stale && input.status === "extending" ? { type: "fail", reason: "stale" } : { type: "wait" };
   const op = input.op;
