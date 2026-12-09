@@ -19,7 +19,7 @@ const pages = [
   { path: '/blog', title: 'Blog | Responder Já', description: 'Artigos sobre avaliações online, Livro de Reclamações e reputação para micro, pequenas e médias empresas.',
     body: `<h1>Blog do Responder Já</h1><ul>${articles.map((a) => `<li><a href="/blog/${a.slug}">${esc(a.title)}</a>: ${esc(a.description)}</li>`).join('')}</ul>` },
   ...articles.map((a) => ({ path: `/blog/${a.slug}`, title: `${a.title} | Responder Já`, description: a.description,
-    body: `<article><h1>${esc(a.title)}</h1>${a.content.map((p) => `<p>${esc(p)}</p>`).join('')}</article>` })),
+    body: `<article><h1>${esc(a.title)}</h1>${a.content.map((p) => (p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`)).join('')}</article>` })),
   { path: '/about', title: 'Sobre o Responder Já | Amplia Solutions', description: 'O Responder Já é um produto da Amplia Solutions para responder a avaliações, reclamações e manter as redes sociais com a ajuda da IA.',
     body: '<h1>Sobre o Responder Já</h1><p>O Responder Já é um produto da Amplia Solutions.</p>' },
   { path: '/privacy', title: 'Política de Privacidade | Responder Já', description: 'Como o Responder Já trata os dados pessoais, de acordo com o RGPD.', body: '<h1>Política de Privacidade</h1>' },
