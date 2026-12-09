@@ -88,6 +88,21 @@ async function token(): Promise<string> {
 
 let policyApplied: Promise<void> | null = null;
 
+/**
+ * Erro da configuração do bucket, com o que é preciso para o resolver: a conta que a app usa,
+ * o bucket e a mensagem da Google (nada disto é secreto). Sem isto, o 1.º teste em produção
+ * (09/12/2026) deu 403 e não se sabia se era a conta, o bucket ou o papel.
+ */
+export function bucketPolicyError(input: { status: number; googleMessage?: unknown; clientEmail?: unknown; bucket: string }): string {
+  const google = typeof input.googleMessage === "string" ? input.googleMessage.replace(/\s+/g, " ").slice(0, 300) : "";
+  return [
+    `Configuração do bucket falhou (${input.status}). A conta de serviço precisa da função «Administrador do Storage» neste bucket.`,
+    `Conta: ${typeof input.clientEmail === "string" && input.clientEmail ? input.clientEmail : "?"}`,
+    `Bucket: ${input.bucket}`,
+    ...(google ? [`Google: ${google}`] : []),
+  ].join(" · ");
+}
+
 /** Aplica o CORS e a regra dos 30 dias uma vez por arranque (idempotente). */
 export function ensureBucketPolicy(): Promise<void> {
   policyApplied ??= (async () => {
@@ -98,7 +113,10 @@ export function ensureBucketPolicy(): Promise<void> {
       headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
       body: JSON.stringify(bucketPolicy(allowedOrigins())),
     });
-    if (!res.ok) throw new Error(`Configuração do bucket falhou (${res.status}). A conta de serviço precisa da função «Administrador do Storage» neste bucket.`);
+    if (!res.ok) {
+      const body: any = await res.json().catch(() => ({}));
+      throw new Error(bucketPolicyError({ status: res.status, googleMessage: body?.error?.message, clientEmail: credentials()?.client_email, bucket }));
+    }
   })().catch((error) => {
     policyApplied = null;
     throw error;
