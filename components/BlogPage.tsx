@@ -127,7 +127,7 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
       <PageHero
         onBack={article ? () => { window.location.href = '/blog'; } : onBack}
         icon={Newspaper}
-        title="Blog"
+        title={article ? article.title : 'Blog'}
         subtitle={t('Guias práticos para responder às avaliações e cuidar da reputação do seu negócio.', 'Practical guides to replying to reviews and looking after your business reputation.', 'Guías prácticas para responder a las reseñas y cuidar la reputación de su negocio.') + (ptOnly ? ` ${ptOnly}` : '')}
       />
 
@@ -135,7 +135,6 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
         <article className="py-16">
           <div className="max-w-3xl mx-auto px-4">
             <p className="text-sm font-bold uppercase tracking-wider text-brand-600 mb-3">Blog · {t(`${article.readTime} de leitura`, `${article.readTime} read`, `${article.readTime} de lectura`)}</p>
-            <h1 className="text-4xl md:text-5xl font-bold mb-4" lang="pt-PT">{article.title}</h1>
             <p className="text-lg text-slate-600 dark:text-slate-300 mb-8" lang="pt-PT">{article.description}</p>
             <img src={article.coverImage} alt="" className="w-full h-64 md:h-80 object-cover rounded-2xl mb-10 shadow-sm" loading="lazy" decoding="async" />
             <div className="space-y-5 text-lg leading-relaxed text-slate-700 dark:text-slate-300" lang="pt-PT">
