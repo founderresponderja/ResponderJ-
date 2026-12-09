@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
-const siteUrl = 'https://responder-ja.vercel.app';
+// Domínio principal: responderja.pt redireciona para www (ver domínios do projeto na Vercel).
+const siteUrl = 'https://www.responderja.pt';
 const publicDir = path.join(process.cwd(), 'public');
 const blogSlugs = [
   'como-responder-reviews-negativas-google',
@@ -11,7 +12,6 @@ const blogSlugs = [
 
 const publicPages = ['/', '/blog', '/about', '/privacy', '/terms', '/cookies', '/acessibilidade'];
 const urls = [...publicPages, ...blogSlugs.map((slug) => `/blog/${slug}`)];
-const now = new Date().toISOString();
 
 function ensurePublicDir() {
   if (!fs.existsSync(publicDir)) {
@@ -21,15 +21,10 @@ function ensurePublicDir() {
 
 function generateSitemap() {
   const urlEntries = urls
-    .map(
-      (url) => `
-  <url>
-    <loc>${siteUrl}${url}</loc>
-    <lastmod>${now}</lastmod>
-    <changefreq>${url.startsWith('/blog/') ? 'monthly' : 'weekly'}</changefreq>
-    <priority>${url === '/' ? '1.0' : url.startsWith('/blog/') ? '0.8' : '0.7'}</priority>
-  </url>`,
-    )
+    // Só <loc>: o Google ignora changefreq e priority, e uma lastmod igual em todas as páginas
+    // (a data da compilação) leva-o a desconfiar dela.
+    .map((url) => `
+  <url><loc>${siteUrl}${url}</loc></url>`)
     .join('');
 
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/migrate.mjs --auto && node scripts/generate-seo-assets.mjs && vite build",
+    "build": "node scripts/migrate.mjs --auto && node scripts/generate-seo-assets.mjs && vite build && node scripts/prerender-static.mjs",
     "preview": "vite preview",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
