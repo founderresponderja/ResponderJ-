@@ -72,7 +72,7 @@ test("próximo passo: espera, extensão, fim e falhas", () => {
 
 test("resposta do SDK da Google → forma simples", () => {
   const v = viewOperation({ done: true, response: { generatedVideos: [{ video: { uri: "gs://a/b.mp4" } }], raiMediaFilteredCount: 0 } });
-  assert.deepEqual(v, { done: true, error: null, uris: ["gs://a/b.mp4"], filtered: 0 });
+  assert.deepEqual(v, { done: true, error: null, uris: ["gs://a/b.mp4"], filtered: 0, filteredReasons: [] });
   assert.equal(viewOperation({ done: true, error: { message: "x" } }).error, "x");
   assert.deepEqual(viewOperation(undefined).uris, []);
 });
@@ -130,4 +130,17 @@ test("revisor #137: um vídeo abandonado há mais de 1 hora não acaba mais tard
   const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
   assert.match(src, /nextVideoAction\(\{ status, startedAt, createdAt: new Date\(row\.createdAt\), op \}\)/);
   assert.match(src, /rows\.filter\(IN_PROGRESS\)\.slice\(0, 3\)/, "3 dos vídeos em curso, não 3 dos mais recentes");
+});
+
+test("falha do vídeo: os registos guardam o que a Google disse (1.º teste em produção só dizia «ai_error»)", async () => {
+  const { videoFailDetail } = await import("../server/services/social-video-logic.ts");
+  const op = viewOperation({ done: true, error: { code: 7, message: "Permission denied on bucket" } });
+  assert.equal(op.error, "7 Permission denied on bucket");
+  assert.equal(videoFailDetail("ai_error", op), "ai_error · 7 Permission denied on bucket");
+  const blocked = viewOperation({ done: true, response: { raiMediaFilteredCount: 1, raiMediaFilteredReasons: ["celebridade"] } });
+  assert.equal(videoFailDetail("blocked", blocked), "blocked · filtrado: celebridade");
+  assert.equal(videoFailDetail("stale", null), "stale");
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+  assert.match(src, /error: detail \}\);/, "o registo leva o detalhe");
 });

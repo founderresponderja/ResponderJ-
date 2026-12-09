@@ -50,7 +50,7 @@ import {
 } from "../services/social-carousel-logic.js";
 import { GenerateVideosOperation } from "@google/genai";
 import {
-  ADVANCE_VIDEO_SQL, MONTH_USAGE_SQL, videoConfigured, VIDEO_FAIL_MESSAGES, VIDEO_NEGATIVE_PROMPT, buildExtendPrompt, buildVideoPrompt,
+  ADVANCE_VIDEO_SQL, MONTH_USAGE_SQL, videoConfigured, videoFailDetail, VIDEO_FAIL_MESSAGES, VIDEO_NEGATIVE_PROMPT, buildExtendPrompt, buildVideoPrompt,
   nextVideoAction, validateVideoInput, videoFolder, videoObjectFromUri, viewOperation,
 } from "../services/social-video-logic.js";
 import { VIDEO_LIMITS, videoMonthlyCap, videoProgress, videoQuota, type VideoStatus } from "../../shared/social-video.js";
@@ -807,8 +807,9 @@ async function advanceVideo(userId: number, row: any): Promise<any> {
   const folder = String(r.folder || "");
   const fail = (reason: string, from: VideoStatus) => pool.query(ADVANCE_VIDEO_SQL, [row.id, userId, from, JSON.stringify({ status: "failed", reason })]);
   if (action.type === "fail") {
-    await fail(action.reason, status);
-    logGeneration({ kind: status === "part1" ? "video_clip" : "video_extend", model: videoModel(), userId, ms: Date.now() - new Date(r.startedAt || row.createdAt).getTime(), attempts: 1, usage: NO_USAGE, ok: false, error: action.reason });
+    const detail = videoFailDetail(action.reason, op);
+    await pool.query(ADVANCE_VIDEO_SQL, [row.id, userId, status, JSON.stringify({ status: "failed", reason: action.reason, detail })]);
+    logGeneration({ kind: status === "part1" ? "video_clip" : "video_extend", model: videoModel(), userId, ms: Date.now() - new Date(r.startedAt || row.createdAt).getTime(), attempts: 1, usage: NO_USAGE, ok: false, error: detail });
   } else if (action.type === "extend") {
     const clip = videoObjectFromUri(action.clipUri, bucket, folder);
     if (!clip) {
