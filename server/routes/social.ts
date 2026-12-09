@@ -13,6 +13,9 @@
 //   POST /api/social/carousel/:id/slides/:index/image -> uma imagem do carrossel (sem gastar gerações; até 3 vezes cada)
 //   GET  /api/social/carousel/:id -> carrossel guardado (para reabrir a partir do histórico)
 //   POST /api/social/trends     -> ideias em tendência (pesquisa Google; não gasta gerações; 3 no plano gratuito)
+//   POST /api/social/video      -> vídeo com IA (Veo, ~15 s; 5 gerações; Profissional e Agência; precisa do bucket)
+//   GET  /api/social/video/:id  -> estado do vídeo (o ecrã pergunta de 10 em 10 s; avança as partes no Google)
+//   GET  /api/social/videos     -> vídeos prontos (para «Imagens»)
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
@@ -29,7 +32,7 @@ import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
 import {
   DEFAULT_IMAGE_MODEL, DRAFTS_SYSTEM_INSTRUCTION, buildDraftsPrompt, buildImagePrompt, buildTranslatePrompt,
-  SOCIAL_LANGUAGES, checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, parseMediaDescription, socialMonthlyLimit,
+  BURST_PER_MINUTE, SOCIAL_LANGUAGES, checkSocialQuota, draftsResponseSchema, monthStartUtc, parseDraftsResponse, parseMediaDescription, socialMonthlyLimit,
   validateGenerateInput, validateImageInput, validateTranslateInput,
   validateProfilePatch, mergeProfiles, profileFromBusiness, withBusinessDefaults, PROFILE_FIELDS, type SocialProfileFields,
 } from "../services/social-logic.js";
@@ -44,6 +47,13 @@ import {
   CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, carouselCallsLeft, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
   validateCarouselInput, type CarouselPlan,
 } from "../services/social-carousel-logic.js";
+import { GenerateVideosOperation } from "@google/genai";
+import {
+  ADVANCE_VIDEO_SQL, MONTH_USAGE_SQL, VIDEO_FAIL_MESSAGES, VIDEO_NEGATIVE_PROMPT, buildExtendPrompt, buildVideoPrompt,
+  nextVideoAction, validateVideoInput, videoFolder, videoObjectFromUri, viewOperation,
+} from "../services/social-video-logic.js";
+import { VIDEO_LIMITS, videoMonthlyCap, videoProgress, videoQuota, type VideoStatus } from "../../shared/social-video.js";
+import { mediaBucket } from "../services/social-media-store.js";
 import { profileHashtags } from "../services/social-seo.js";
 import { buildTrendsPrompt, groundingFrom, parseTrends, validateTrendsInput } from "../services/social-trends-logic.js";
 import { TRENDS_LIMITS, trendsQuota } from "../../shared/social-trends.js";
@@ -135,17 +145,17 @@ async function effectiveProfile(user: any, establishmentId: number | null): Prom
 async function usage(userId: number) {
   const since = monthStartUtc();
   const minuteAgo = new Date(Date.now() - 60_000);
-  const [month] = await db.select({ n: count() }).from(socialGenerations)
-    .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, since), ne(socialGenerations.kind, "trends")));
+  // Pesado: um vídeo conta 5 gerações (MONTH_USAGE_SQL).
+  const { rows: [month] } = await pool.query(MONTH_USAGE_SQL, [userId, since]);
   const [minute] = await db.select({ n: count() }).from(socialGenerations)
     .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, minuteAgo), ne(socialGenerations.kind, "trends")));
-  return { usedThisMonth: Number(month?.n || 0), usedLastMinute: Number(minute?.n || 0), periodStart: since };
+  return { usedThisMonth: Number(month?.used || 0), videosThisMonth: Number(month?.videos || 0), usedLastMinute: Number(minute?.n || 0), periodStart: since };
 }
 
 async function guard(req: any, res: any): Promise<{ limit: number } | null> {
   const limit = socialMonthlyLimit(req.user);
   const u = await usage(req.user.id);
-  const check = checkSocialQuota({ limit, ...u });
+  const check = checkSocialQuota({ limit, usedThisMonth: u.usedThisMonth, usedLastMinute: u.usedLastMinute });
   if (!check.allowed) {
     res.status(429).json(check.reason === "burst"
       ? { message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "social_burst" }
@@ -179,6 +189,8 @@ router.get("/usage", async (req: any, res) => {
     carousel: carouselAllowed(req.user),
     // Ideias em tendência: não gastam gerações; 3 no plano gratuito (-1 = sem limite mensal).
     trends: await trendsUsage(req.user),
+    // Vídeo com IA (Veo): Profissional e Agência; só aparece com o bucket ligado.
+    video: videoUsage(req.user, u.videosThisMonth),
   });
 });
 
@@ -640,6 +652,198 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
 });
 
 // Biblioteca «Imagens» (maqueta aprovada a 30/11/2026): as imagens do utilizador, mais recentes primeiro.
+// ---- Vídeo com IA (Veo) ------------------------------------------------------------------------
+
+const DEFAULT_VIDEO_MODEL = "veo-3.1-fast-generate-001";
+const videoModel = () => process.env.SOCIAL_VIDEO_MODEL || DEFAULT_VIDEO_MODEL;
+
+/** O Veo grava no bucket (gs://), por isso precisa do Agent Platform (Vertex) e do bucket do Social. */
+function isVideoConfigured(): boolean {
+  const cfg = genAIConfig();
+  return isMediaStoreConfigured() && cfg.configured && !!(cfg.options as any).vertexai;
+}
+
+/** O Veo só existe em algumas regiões; SOCIAL_VIDEO_LOCATION muda-a sem mexer no código. */
+let videoClient: GoogleGenAI | null = null;
+function getVideoClient(): GoogleGenAI {
+  if (videoClient) return videoClient;
+  const cfg = genAIConfig();
+  videoClient = new GoogleGenAI({ ...(cfg.options as any), location: process.env.SOCIAL_VIDEO_LOCATION || "us-central1" });
+  return videoClient;
+}
+
+function videoUsage(user: any, videosThisMonth: number) {
+  const cap = videoMonthlyCap(user);
+  return {
+    enabled: isVideoConfigured(),
+    allowed: cap !== 0,
+    cap,
+    used: videosThisMonth,
+    remaining: cap === -1 ? -1 : Math.max(0, cap - videosThisMonth),
+    cost: VIDEO_LIMITS.cost,
+  };
+}
+
+const startClip = (input: { prompt: string; aspectRatio: string; folder: string }) => getVideoClient().models.generateVideos({
+  model: videoModel(),
+  prompt: input.prompt,
+  config: {
+    numberOfVideos: 1, durationSeconds: VIDEO_LIMITS.clipSeconds, aspectRatio: input.aspectRatio, resolution: VIDEO_LIMITS.resolution,
+    generateAudio: true, negativePrompt: VIDEO_NEGATIVE_PROMPT, outputGcsUri: gsUri(`${input.folder}part1/`),
+  },
+});
+
+const startExtend = (input: { prompt: string; clipUri: string; folder: string }) => getVideoClient().models.generateVideos({
+  model: videoModel(),
+  prompt: input.prompt,
+  video: { uri: input.clipUri, mimeType: "video/mp4" },
+  config: { numberOfVideos: 1, generateAudio: true, negativePrompt: VIDEO_NEGATIVE_PROMPT, outputGcsUri: gsUri(`${input.folder}part2/`) },
+});
+
+async function readOperation(name: string) {
+  const op = new GenerateVideosOperation();
+  op.name = name;
+  return viewOperation(await withTimeout(getVideoClient().operations.getVideosOperation({ operation: op }), 20_000));
+}
+
+const videoNotInPlan = (res: any) => res.status(403).json({ message: "O vídeo com IA está nos planos Profissional e Agência.", code: "social_video_plan" });
+
+router.post("/video", async (req: any, res) => {
+  if (!isVideoConfigured()) return res.status(503).json({ message: "O vídeo com IA ainda não está disponível.", code: "video_not_configured" });
+  if (videoMonthlyCap(req.user) === 0) return videoNotInPlan(res);
+  const input = validateVideoInput(req.body);
+  if (input.ok === false) return res.status(400).json({ message: input.error });
+  const folder = videoFolder(req.user.id, randomUUID());
+  // Reserva antes de chamar a IA: dois pedidos em paralelo não passam o limite. Conta já 5 gerações.
+  const [reserved] = await db.insert(socialGenerations).values({
+    userId: req.user.id, kind: "video", idea: input.value.idea, language: input.value.language,
+    result: { status: "part1", pending: true, network: input.value.network, aspectRatio: input.value.aspectRatio, hint: input.value.hint, draftsId: input.value.draftsId, folder, model: videoModel(), startedAt: new Date().toISOString() },
+  }).returning({ id: socialGenerations.id });
+  const logDb = (what: string) => (e: any) => console.error(`[social] vídeo: ${what} falhou:`, e?.message || e);
+  const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'video'", [reserved.id, req.user.id]).catch(logDb("retirar a reserva"));
+  const markFailed = (reason: string) => pool.query(`UPDATE social_generations SET result = result || jsonb_build_object('status', 'failed', 'reason', $3::text) WHERE id = $1 AND user_id = $2 AND kind = 'video'`, [reserved.id, req.user.id, reason]).catch(logDb("marcar como falhado"));
+  try {
+    const u = await usage(req.user.id);
+    // Os contadores já incluem este vídeo: compara-se como se ainda não existisse.
+    const quota = videoQuota({ cap: videoMonthlyCap(req.user), videosThisMonth: u.videosThisMonth - 1, generationLimit: socialMonthlyLimit(req.user), generationsUsed: u.usedThisMonth - VIDEO_LIMITS.cost });
+    if (quota.allowed === false || u.usedLastMinute - 1 >= BURST_PER_MINUTE) {
+      await release();
+      if (quota.allowed === false && quota.reason === "plan") return videoNotInPlan(res);
+      if (quota.allowed === false && quota.reason === "videos") return res.status(429).json({ message: "Chegou ao limite de vídeos do seu plano este mês.", code: "social_video_limit" });
+      if (quota.allowed === false) return res.status(429).json({ message: `Não tem gerações suficientes este mês (um vídeo gasta ${VIDEO_LIMITS.cost}).`, code: "social_monthly_limit" });
+      return res.status(429).json({ message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "social_burst" });
+    }
+  } catch (error: any) {
+    await release();
+    throw error;
+  }
+  const started = Date.now();
+  try {
+    const op = await withTimeout(startClip({ prompt: buildVideoPrompt(input.value), aspectRatio: input.value.aspectRatio, folder }), 30_000);
+    if (!op?.name) throw new Error("operação sem nome");
+    await pool.query(ADVANCE_VIDEO_SQL, [reserved.id, req.user.id, "part1", JSON.stringify({ op1: op.name, pending: false })]);
+    res.json({ id: reserved.id, status: "part1", ...videoProgress("part1"), pollSeconds: VIDEO_LIMITS.pollSeconds });
+  } catch (error: any) {
+    await markFailed("ai_error");
+    logGeneration({ kind: "video_clip", model: videoModel(), userId: req.user.id, ms: Date.now() - started, attempts: 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    return aiError(res, "vídeo", error);
+  }
+});
+
+async function loadVideo(userId: number, id: unknown) {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) return null;
+  const [row] = await db.select().from(socialGenerations)
+    .where(and(eq(socialGenerations.id, n), eq(socialGenerations.userId, userId), eq(socialGenerations.kind, "video")));
+  return row || null;
+}
+
+/** Endereço de leitura (15 min) do vídeo final, só se for da pasta deste vídeo. */
+function videoUrl(result: any): string | null {
+  const bucket = mediaBucket();
+  if (!bucket || !result?.objectName) return null;
+  const objectName = videoObjectFromUri(`gs://${bucket}/${result.objectName}`, bucket, String(result.folder || ""));
+  return objectName ? readUrlFor(objectName) : null;
+}
+
+const publicVideo = (row: any) => {
+  const r = (row.result || {}) as any;
+  const status = String(r.status || "failed") as VideoStatus;
+  return {
+    id: row.id, status, ...videoProgress(status), aspectRatio: r.aspectRatio || "9:16", network: r.network || null,
+    createdAt: row.createdAt, idea: row.idea || "",
+    url: status === "done" ? videoUrl(r) : null,
+    message: status === "failed" ? VIDEO_FAIL_MESSAGES[r.reason] || VIDEO_FAIL_MESSAGES.ai_error : null,
+  };
+};
+
+router.get("/video/:id", async (req: any, res) => {
+  const row = await loadVideo(req.user.id, req.params.id);
+  if (!row) return res.status(404).json({ message: "Vídeo não encontrado." });
+  const r = (row.result || {}) as any;
+  const status = String(r.status) as VideoStatus;
+  if (status === "done" || status === "failed" || !isVideoConfigured()) return res.json(publicVideo(row));
+  const opName = status === "part1" ? r.op1 : status === "part2" ? r.op2 : null;
+  let op = null;
+  if (opName) {
+    try {
+      op = await readOperation(String(opName));
+    } catch (error: any) {
+      console.error("[social] vídeo: ler a operação falhou:", error?.message || error);
+      return res.json(publicVideo(row)); // tenta outra vez no próximo pedido
+    }
+  }
+  const startedAt = new Date(r.phaseAt || r.startedAt || row.createdAt);
+  const action = nextVideoAction({ status, startedAt, op });
+  const bucket = mediaBucket() || "";
+  const folder = String(r.folder || "");
+  const fail = async (reason: string, from: VideoStatus) => {
+    await pool.query(ADVANCE_VIDEO_SQL, [row.id, req.user.id, from, JSON.stringify({ status: "failed", reason })]);
+  };
+  if (action.type === "fail") {
+    await fail(action.reason, status);
+    logGeneration({ kind: status === "part1" ? "video_clip" : "video_extend", model: videoModel(), userId: req.user.id, ms: Date.now() - new Date(r.startedAt || row.createdAt).getTime(), attempts: 1, usage: NO_USAGE, ok: false, error: action.reason });
+  } else if (action.type === "extend") {
+    const clip = videoObjectFromUri(action.clipUri, bucket, folder);
+    if (!clip) {
+      await fail("no_video", "part1");
+    } else {
+      // Só um pedido pede a extensão: os outros perdem esta corrida e continuam à espera.
+      const claim = await pool.query(ADVANCE_VIDEO_SQL, [row.id, req.user.id, "part1", JSON.stringify({ status: "extending", clipObject: clip, phaseAt: new Date().toISOString() })]);
+      if (claim.rowCount) {
+        const started = Date.now();
+        try {
+          const op2 = await withTimeout(startExtend({ prompt: buildExtendPrompt({ idea: row.idea || "", hint: r.hint || "" }), clipUri: gsUri(clip), folder }), 30_000);
+          if (!op2?.name) throw new Error("operação sem nome");
+          await pool.query(ADVANCE_VIDEO_SQL, [row.id, req.user.id, "extending", JSON.stringify({ status: "part2", op2: op2.name })]);
+          // Clipe de 8 s pronto (tempo desde o pedido); a extensão regista-se quando acabar.
+          logGeneration({ kind: "video_clip", model: videoModel(), userId: req.user.id, ms: Date.now() - startedAt.getTime(), attempts: 1, usage: NO_USAGE, ok: true });
+        } catch (error: any) {
+          await fail("ai_error", "extending");
+          logGeneration({ kind: "video_extend", model: videoModel(), userId: req.user.id, ms: Date.now() - started, attempts: 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+        }
+      }
+    }
+  } else if (action.type === "finish") {
+    const finalObject = videoObjectFromUri(action.uri, bucket, folder);
+    if (!finalObject) await fail("no_video", "part2");
+    else {
+      await pool.query(ADVANCE_VIDEO_SQL, [row.id, req.user.id, "part2", JSON.stringify({ status: "done", objectName: finalObject, doneAt: new Date().toISOString() })]);
+      logGeneration({ kind: "video_extend", model: videoModel(), userId: req.user.id, ms: Date.now() - startedAt.getTime(), attempts: 1, usage: NO_USAGE, ok: true });
+    }
+  }
+  const fresh = await loadVideo(req.user.id, row.id);
+  res.json(publicVideo(fresh || row));
+});
+
+router.get("/videos", async (req: any, res) => {
+  if (!isMediaStoreConfigured()) return res.json({ videos: [] });
+  const rows = await db.select().from(socialGenerations)
+    .where(and(eq(socialGenerations.userId, req.user.id), eq(socialGenerations.kind, "video"), gte(socialGenerations.createdAt, new Date(Date.now() - 30 * 86_400_000))))
+    .orderBy(desc(socialGenerations.createdAt)).limit(60);
+  res.json({ videos: rows.filter((r: any) => (r.result as any)?.status === "done").map(publicVideo) });
+});
+
 router.get("/images", async (req: any, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 60, 1), 200);
   const { rows } = await pool.query(

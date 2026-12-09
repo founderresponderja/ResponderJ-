@@ -7,7 +7,9 @@ import { Copy, Download, Loader2 } from 'lucide-react';
 import { notifyError, notifySuccess } from '../utils/notify';
 import { downloadBlob, fetchBytes, makeZip } from '../utils/zip';
 import { extensionFor, historyCsv, safeName, type ExportHistoryItem } from '../shared/social-export';
+import { videoFileName } from '../shared/social-video';
 
+interface LibraryVideo { id: number; url: string | null; aspectRatio: string; network: string | null; idea: string; createdAt: string }
 interface LibraryImage { id: number; url: string; mime: string; altText: string | null; aspectRatio: string | null; network: string | null; createdAt: string }
 
 const ASPECT_CLASS: Record<string, string> = { '1:1': 'aspect-square', '4:3': 'aspect-[4/3]', '16:9': 'aspect-video', '9:16': 'aspect-[9/16]' };
@@ -21,7 +23,9 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
   const [images, setImages] = useState<LibraryImage[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [busy, setBusy] = useState<null | 'zip' | 'csv' | number>(null);
+  const [busy, setBusy] = useState<null | 'zip' | 'csv' | number | string>(null);
+  // Vídeos com IA (Veo): ficam no bucket 30 dias; a lista vem à parte e falha em silêncio.
+  const [videos, setVideos] = useState<LibraryVideo[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -33,6 +37,23 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
     }
   }, [api]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    api('/api/social/videos').then((d) => setVideos((d?.videos || []).filter((v: LibraryVideo) => !!v.url))).catch(() => setVideos([]));
+  }, [api]);
+
+  const downloadVideo = async (v: LibraryVideo) => {
+    if (!v.url) return;
+    setBusy(`v${v.id}`);
+    try {
+      const res = await fetch(v.url);
+      if (!res.ok) throw new Error(t('O vídeo não está disponível. Abra outra vez esta página.', 'The video is not available. Open this page again.', 'El vídeo no está disponible. Abra otra vez esta página.'));
+      downloadBlob(await res.blob(), videoFileName(v.idea));
+    } catch (e: any) {
+      notifyError(e?.message || t('Não foi possível descarregar o vídeo.', 'Could not download the video.', 'No se pudo descargar el vídeo.'));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const toggle = (id: number) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -118,6 +139,30 @@ export default function SocialImagesPanel({ api }: { api: (path: string, init?: 
           </li>
         ))}
       </ul>
+
+      {videos.length > 0 && (
+        <>
+          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 pt-2">{t('Vídeos com IA', 'AI videos', 'Vídeos con IA')} <span className="font-normal text-xs text-slate-500">· {t('guardados durante 30 dias', 'kept for 30 days', 'guardados durante 30 días')}</span></h3>
+          <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {videos.map((v) => (
+              <li key={v.id} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
+                {/* Vídeo da IA sem fala (só som ambiente): não há legendas a dar. */}
+                {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                <video src={v.url || undefined} controls playsInline preload="metadata"
+                  aria-label={t(`Vídeo gerado por IA: ${v.idea}`, `AI-generated video: ${v.idea}`, `Vídeo generado por IA: ${v.idea}`)}
+                  className={`w-full rounded-lg bg-black ${v.aspectRatio === '16:9' ? 'aspect-video' : 'aspect-[9/16]'}`} />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  <button type="button" className={btn} onClick={() => downloadVideo(v)} disabled={busy !== null}
+                    aria-label={t(`Descarregar o vídeo de ${day(v.createdAt)}`, `Download the video from ${day(v.createdAt)}`, `Descargar el vídeo del ${day(v.createdAt)}`)}>
+                    {busy === `v${v.id}` ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} {t('Descarregar (MP4)', 'Download (MP4)', 'Descargar (MP4)')}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1.5">{[v.network, v.aspectRatio, day(v.createdAt)].filter(Boolean).join(' · ')}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

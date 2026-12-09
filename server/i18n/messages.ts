@@ -308,6 +308,17 @@ export const MESSAGES: Record<string, [string, string]> = {
   "O carrossel do Instagram está nos planos Profissional e Agência.": ["The Instagram carousel is in the Professional and Agency plans.", "El carrusel de Instagram está en los planes Profesional y Agencia."],
   "Rascunho não encontrado.": ["Draft not found.", "Borrador no encontrado."],
   "Carrossel não encontrado.": ["Carousel not found.", "Carrusel no encontrado."],
+  // Vídeo com IA (Veo), 09/12/2026.
+  "O vídeo com IA está nos planos Profissional e Agência.": ["AI video is in the Professional and Agency plans.", "El vídeo con IA está en los planes Profesional y Agencia."],
+  "O vídeo com IA ainda não está disponível.": ["AI video is not available yet.", "El vídeo con IA aún no está disponible."],
+  "Chegou ao limite de vídeos do seu plano este mês.": ["You've reached your plan's video limit for this month.", "Ha alcanzado el límite de vídeos de su plan este mes."],
+  "Vídeo não encontrado.": ["Video not found.", "Vídeo no encontrado."],
+  "Escreva a ideia do post antes de pedir o vídeo.": ["Write the post idea before requesting the video.", "Escriba la idea del post antes de pedir el vídeo."],
+  "O vídeo só existe para Instagram, TikTok e Facebook.": ["Video is only available for Instagram, TikTok and Facebook.", "El vídeo solo existe para Instagram, TikTok y Facebook."],
+  "A IA não conseguiu fazer o vídeo. Não gastou gerações. Tente outra vez.": ["The AI couldn't make the video. No generations were used. Please try again.", "La IA no pudo hacer el vídeo. No gastó generaciones. Inténtelo de nuevo."],
+  "A IA recusou este vídeo pelas regras de segurança da Google. Não gastou gerações. Mude a ideia ou o que deve mostrar.": ["The AI refused this video under Google's safety rules. No generations were used. Change the idea or what it should show.", "La IA rechazó este vídeo por las normas de seguridad de Google. No gastó generaciones. Cambie la idea o lo que debe mostrar."],
+  "O vídeo demorou demasiado. Não gastou gerações. Tente outra vez.": ["The video took too long. No generations were used. Please try again.", "El vídeo tardó demasiado. No gastó generaciones. Inténtelo de nuevo."],
+  "A IA não devolveu nenhum vídeo. Não gastou gerações. Tente outra vez.": ["The AI returned no video. No generations were used. Please try again.", "La IA no devolvió ningún vídeo. No gastó generaciones. Inténtelo de nuevo."],
   "Este carrossel já usou todas as tentativas de imagens. Crie um carrossel novo.": ["This carousel has used all its image attempts. Create a new carousel.", "Este carrusel ya ha usado todos los intentos de imágenes. Cree un carrusel nuevo."],
   "Imagem do carrossel inválida.": ["Invalid carousel image.", "Imagen del carrusel no válida."],
   // Ideias em tendência (08/12/2026)
@@ -321,6 +332,8 @@ export const MESSAGES: Record<string, [string, string]> = {
 
 /** Mensagens com números ou nomes no meio. */
 export const PATTERNS: Array<[RegExp, string, string]> = [
+  [/^Não tem gerações suficientes este mês \(um vídeo gasta (\d+)\)\.$/, "You don't have enough generations left this month (a video uses $1).", "No tiene generaciones suficientes este mes (un vídeo gasta $1)."],
+  [/^O que o vídeo deve mostrar: no máximo (\d+) caracteres\.$/, "What the video should show: up to $1 characters.", "Lo que debe mostrar el vídeo: como máximo $1 caracteres."],
   [/^A cidade tem mais de (\d+) caracteres\.$/, "The city is longer than $1 characters.", "La ciudad tiene más de $1 caracteres."],
   [/^A descrição tem mais de (\d+) caracteres\.$/, "The description is longer than $1 characters.", "La descripción tiene más de $1 caracteres."],
   [/^A ideia tem mais de (\d+) caracteres\.$/, "The idea is longer than $1 characters.", "La idea tiene más de $1 caracteres."],
