@@ -319,15 +319,12 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <p className="text-brand-600 dark:text-brand-300 text-base md:text-lg mb-6">
             {tr('Para micro, pequenas e médias empresas', 'For micro, small and medium-sized businesses', 'Para micro, pequeñas y medianas empresas')}
           </p>
-          <h1 className="text-5xl md:text-7xl font-normal tracking-tight leading-[1.05] text-slate-900 dark:text-white max-w-4xl mb-8">
-            {tr('O seu negócio é outro.', 'You have a business to run.', 'Su negocio es otro.')}{' '}
-            {tr('As avaliações e as reclamações respondem-se', 'Reviews and complaints get answered', 'Las reseñas y las reclamaciones se responden')}{' '}
-            <span className="text-brand-600 dark:text-brand-300">{tr('em minutos.', 'in minutes.', 'en minutos.')}</span>
+          <h1 className="text-4xl md:text-6xl font-normal tracking-tight leading-[1.05] text-slate-900 dark:text-white max-w-4xl mb-8">
+            {t.heroTitle}{' '}
+            <span className="text-brand-600 dark:text-brand-300">{t.heroHighlight}</span>
           </h1>
           <p className="text-lg md:text-xl text-slate-500 dark:text-slate-300 max-w-2xl leading-relaxed mb-10">
-            {tr('A IA prepara as respostas às avaliações, às reclamações e os posts para as redes. Revê, aprova e volta ao que interessa.',
-                'AI drafts the replies to reviews and complaints, and the posts for social media. You review, approve and get back to what matters.',
-                'La IA prepara las respuestas a las reseñas y reclamaciones, y los posts para las redes. Usted revisa, aprueba y vuelve a lo que importa.')}
+            {t.heroDesc}
           </p>
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-16">
             <button onClick={onNavigateToLogin}
