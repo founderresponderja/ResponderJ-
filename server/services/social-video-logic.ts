@@ -129,6 +129,20 @@ export interface VideoOperationView {
   uris: string[];
   /** Quantos vídeos a Google filtrou por segurança. */
   filtered?: number;
+  /** Motivos dados pela Google para filtrar (quando os dá). */
+  filteredReasons?: string[];
+}
+
+/**
+ * Texto para os registos quando um vídeo falha: o motivo nosso e o que a Google disse.
+ * Sem isto, o 1.º teste em produção (09/12/2026) só deixou «ai_error» e não se sabia porquê.
+ * Fica só nos registos e na linha (campo «detail»); o cliente vê a mensagem simples.
+ */
+export function videoFailDetail(reason: string, op: VideoOperationView | null): string {
+  const parts = [reason];
+  if (op?.error) parts.push(op.error);
+  if (op?.filteredReasons?.length) parts.push(`filtrado: ${op.filteredReasons.join("; ")}`);
+  return parts.join(" · ").replace(/\s+/g, " ").slice(0, 500);
 }
 
 export type VideoAction =
@@ -166,8 +180,9 @@ export function viewOperation(op: any): VideoOperationView {
   const videos: any[] = op?.response?.generatedVideos || [];
   return {
     done: !!op?.done,
-    error: op?.error ? String(op.error?.message || JSON.stringify(op.error)) : null,
+    error: op?.error ? [op.error?.code, op.error?.message || JSON.stringify(op.error)].filter((x) => x !== undefined && x !== null && x !== "").join(" ") : null,
     uris: videos.map((v) => String(v?.video?.uri || "")).filter(Boolean),
     filtered: Number(op?.response?.raiMediaFilteredCount || 0),
+    filteredReasons: Array.isArray(op?.response?.raiMediaFilteredReasons) ? op.response.raiMediaFilteredReasons.map(String) : [],
   };
 }
