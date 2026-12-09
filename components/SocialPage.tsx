@@ -21,6 +21,8 @@ import SocialMediaPicker, { type MediaItem } from './SocialMediaPicker';
 import SocialMediaPreview from './SocialMediaPreview';
 import SocialCropDialog, { type CropView, type Trim } from './SocialCropDialog';
 import SocialCarouselPanel from './SocialCarouselPanel';
+import SocialVideoPanel, { type VideoUsage } from './SocialVideoPanel';
+import { VIDEO_NETWORKS } from '../shared/social-video';
 import SocialTrendsPanel from './SocialTrendsPanel';
 import SocialMusicBox, { type MusicSuggestion } from './SocialMusicBox';
 import { MEDIA_LIMITS, NETWORK_MEDIA, formatDuration, mediaKind, normalizeMediaType, validateMediaFile, validateMediaSet } from '../shared/social-media';
@@ -34,7 +36,7 @@ interface SavedMedia { objectName: string; type: string; name: string }
 interface HistoryItem { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Draft[]; media?: SavedMedia[]; mediaDescription?: string; carouselId?: number | null }
 const ALL_PLATFORMS: Platform[] = ['linkedin', 'twitter', 'instagram', 'facebook', 'tiktok'];
 const newId = () => Math.random().toString(36).slice(2, 10);
-interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean; carousel?: boolean; trends?: { limit: number; used: number; remaining: number } }
+interface Usage { used: number; limit: number; remaining: number; periodStart: string; mediaEnabled?: boolean; carousel?: boolean; video?: VideoUsage; trends?: { limit: number; used: number; remaining: number } }
 
 type T = (pt: string, en: string, es: string) => string;
 const tones = (t: T): { value: string; label: string }[] => [
@@ -90,7 +92,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const [images, setImages] = useState<Record<string, string>>({});
   const [imageAlts, setImageAlts] = useState<Record<string, string>>({});
   // Instagram: «Uma imagem» (como antes) ou «Carrossel».
-  const [igMode, setIgMode] = useState<'image' | 'carousel'>('image');
+  const [igMode, setIgMode] = useState<'image' | 'carousel' | 'video'>('image');
   const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | 'export' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [translateTo, setTranslateTo] = useState('en');
@@ -277,6 +279,11 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   // Carrossel: só a partir de uma ideia (com fotos enviadas, fica para o PR seguinte) e com texto para o Instagram.
   const carouselDraft = current && !current.media?.length && (current.idea || '').trim().length >= 3
     ? current.drafts.find((d) => d.platform === 'instagram' && !!d.imagePrompt) : undefined;
+  // Vídeo com IA: Instagram, TikTok e Facebook, a partir de uma ideia, com o bucket ligado.
+  const videoReady = !!usage?.video?.enabled && !!current && !current.media?.length && (current.idea || '').trim().length >= 3;
+  const videoTab = videoReady && (VIDEO_NETWORKS as readonly string[]).includes(tab);
+  const mediaModes = ['image', ...(tab === 'instagram' && carouselDraft ? ['carousel'] : []), ...(videoTab ? ['video'] : [])] as ('image' | 'carousel' | 'video')[];
+  const mode = mediaModes.includes(igMode) ? igMode : 'image';
   const text = texts[tab] ?? '';
   const count = text.length;
   const over = count > MAX_CHARS[tab];
@@ -542,7 +549,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                 ))}
               </div>
               {draft && (
-                <div role="tabpanel" className={`grid gap-5 pt-4 ${tab === 'instagram' && igMode === 'carousel' && carouselDraft ? 'md:grid-cols-[1fr_300px]' : 'md:grid-cols-[1fr_240px]'}`}>
+                <div role="tabpanel" className={`grid gap-5 pt-4 ${mode !== 'image' ? 'md:grid-cols-[1fr_300px]' : 'md:grid-cols-[1fr_240px]'}`}>
                   <div>
                     <label htmlFor="social-text" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t(`Texto do ${draft.label} (pode editar)`, `${draft.label} text (you can edit it)`, `Texto de ${draft.label} (puede editarlo)`)}</label>
                     <textarea id="social-text" rows={10} value={text} onChange={(e) => setTexts((prev) => ({ ...prev, [tab]: e.target.value }))}
@@ -584,19 +591,19 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                       baseName={safeName(current.idea || media[0].name, 30)} onAdjust={setCropItemId} />
                   ) : (
                   <div>
-                    {carouselDraft && (
-                      <div role="radiogroup" aria-label={t('Imagem do Instagram', 'Instagram image', 'Imagen de Instagram')}
-                        className={`${tab === 'instagram' ? 'flex' : 'hidden'} rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden mb-2.5 text-xs font-semibold`}>
-                        {(['image', 'carousel'] as const).map((m) => (
-                          <button key={m} type="button" role="radio" aria-checked={igMode === m} onClick={() => setIgMode(m)}
-                            className={`flex-1 py-1.5 ${igMode === m ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}>
-                            {m === 'image' ? t('Uma imagem', 'One image', 'Una imagen') : t('Carrossel', 'Carousel', 'Carrusel')}
+                    {mediaModes.length > 1 && (
+                      <div role="radiogroup" aria-label={t(`Imagem ou vídeo do ${draft.label}`, `${draft.label} image or video`, `Imagen o vídeo de ${draft.label}`)}
+                        className="flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden mb-2.5 text-xs font-semibold">
+                        {mediaModes.map((m) => (
+                          <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setIgMode(m)}
+                            className={`flex-1 py-1.5 ${mode === m ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}>
+                            {m === 'image' ? t('Imagem', 'Image', 'Imagen') : m === 'carousel' ? t('Carrossel', 'Carousel', 'Carrusel') : t('Vídeo', 'Video', 'Vídeo')}
                           </button>
                         ))}
                       </div>
                     )}
                     {carouselDraft && (
-                      <div className={tab === 'instagram' && igMode === 'carousel' ? '' : 'hidden'}>
+                      <div className={tab === 'instagram' && mode === 'carousel' ? '' : 'hidden'}>
                         <SocialCarouselPanel api={api} allowed={!!usage?.carousel} draftsId={current.id} idea={current.idea} language={current.language}
                           caption={texts.instagram ?? carouselDraft.content} onCaption={(v) => setTexts((prev) => ({ ...prev, instagram: v }))}
                           carouselId={current.carouselId ?? null}
@@ -604,7 +611,17 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                           remaining={usage?.remaining ?? 0} limitReached={limitReached} onUsageChange={loadMeta} onGoToPlans={onGoToPlans} />
                       </div>
                     )}
-                    <div className={tab === 'instagram' && igMode === 'carousel' && carouselDraft ? 'hidden' : ''}>
+                    {videoReady && current && usage?.video && VIDEO_NETWORKS.map((net) => {
+                      const d = current.drafts.find((x) => x.platform === net);
+                      return d ? (
+                        <div key={`${current.id}-${net}`} className={tab === net && mode === 'video' ? '' : 'hidden'}>
+                          <SocialVideoPanel api={api} video={usage.video!} draftsId={current.id} network={net} idea={current.idea || ''}
+                            caption={texts[net] ?? d.content} language={current.language} remaining={usage.remaining}
+                            onUsageChange={loadMeta} onGoToPlans={onGoToPlans} />
+                        </div>
+                      ) : null;
+                    })}
+                    <div className={mode !== 'image' ? 'hidden' : ''}>
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('Imagem', 'Image', 'Imagen')} ({draft.aspectRatio})</p>
                     {!draft.imagePrompt && !images[tab] ? (
                       <p className="text-xs text-slate-500">{t('Post feito a partir de uma avaliação: use a imagem com as estrelas, descarregada quando o criou.', 'Post made from a review: use the image with the stars, downloaded when you created it.', 'Post creado a partir de una reseña: use la imagen con las estrellas, descargada al crearlo.')}</p>

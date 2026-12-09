@@ -32,3 +32,18 @@ Custo de referência: armazenamento Standard em Frankfurt a 0,023 USD por GB por
 
 ## Ficheiros
 `shared/social-media.ts` (regras e cortes) · `server/services/social-media-store.ts` (Google Cloud Storage) · `server/routes/social.ts` · `utils/social-media-client.ts` (browser) · `components/SocialMediaPicker.tsx`, `SocialMediaPreview.tsx`, `SocialCropDialog.tsx` · `tests/social-media.test.ts`.
+
+## Vídeo com IA (Veo) — decisões do Luís a 09/12/2026
+
+- Modelo Veo 3.1 Fast (`veo-3.1-fast-generate-001`; muda com `SOCIAL_VIDEO_MODEL`). ~1,50 USD por vídeo.
+- 1 vídeo = 5 gerações. Só Profissional (4 vídeos por mês) e Agência (15). Um vídeo falhado não gasta.
+- ~15 s numa só cena: clipe de 8 s + extensão de 7 s, 720p, som ambiente sem voz. 9:16 (Reels, TikTok) ou 16:9.
+- Instagram, TikTok e Facebook. Fica no bucket 30 dias e aparece também em «Imagens».
+- Liga-se sozinho quando o bucket estiver ligado (`SOCIAL_MEDIA_BUCKET`) e a IA for o Agent Platform.
+- Região do Veo: `SOCIAL_VIDEO_LOCATION` (por omissão `us-central1`, onde o Veo existe). O vídeo é feito
+  nessa região e gravado no bucket na UE.
+
+Como funciona: `POST /api/social/video` reserva o vídeo e pede o clipe; o ecrã pergunta
+`GET /api/social/video/:id` de 10 em 10 s e o servidor avança as partes no Google (só um pedido
+consegue pedir a extensão). Ficheiros: `shared/social-video.ts`, `server/services/social-video-logic.ts`,
+`components/SocialVideoPanel.tsx`. Testes: `tests/social-video.test.ts`, `tests/social-video-sql.test.ts`.
