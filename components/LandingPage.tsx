@@ -6,6 +6,7 @@ import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import PricingSection from './PricingSection';
+import { latestArticle } from './BlogPage';
 import { goToLegalId } from './PublicChrome';
 import { Logo, RJSymbol } from './Logo';
 
@@ -399,6 +400,25 @@ const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Último artigo do blog: muda sozinho com cada artigo novo (latestArticle em BlogPage.tsx). */}
+      {(() => {
+        const a = latestArticle();
+        return (
+          <section className="py-16 border-b border-slate-200 dark:border-slate-800">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-[180px_1fr_auto] gap-6 md:items-center">
+              <p className="text-brand-600 dark:text-brand-300">{tr('Do nosso blog', 'From our blog', 'De nuestro blog')}</p>
+              <div lang="pt-PT">
+                <h2 className="text-2xl md:text-3xl font-normal text-slate-900 dark:text-white mb-2">{a.title}</h2>
+                <p className="text-slate-500 dark:text-slate-400 max-w-3xl">{a.description}</p>
+              </div>
+              <a href={`/blog/${a.slug}`} className="justify-self-start md:justify-self-end rounded-xl border-2 border-slate-900 dark:border-white px-6 py-3 text-slate-900 dark:text-white hover:bg-slate-900 hover:text-white dark:hover:bg-white dark:hover:text-slate-900 transition-colors">
+                {tr('Ler o artigo', 'Read the article', 'Leer el artículo')}<span className="sr-only">: {a.title}</span>
+              </a>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* How it Works */}
       <section className="py-24 bg-slate-50 dark:bg-slate-900/50">
