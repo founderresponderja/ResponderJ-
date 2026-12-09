@@ -38,9 +38,9 @@ export const translations = {
       }
     },
     landing: {
-      heroTitle: "Responda às avaliações em minutos,",
-      heroHighlight: "no tom do seu negócio",
-      heroDesc: "A IA da Google escreve a resposta às avaliações do Google, Booking, TripAdvisor e outras, na língua do cliente. Ligação direta ao Perfil da Empresa no Google; nas restantes, basta colar a avaliação. Nada é publicado sem a sua aprovação.",
+      heroTitle: "Já tem clientes, fornecedores e contas para tratar.",
+      heroHighlight: "As avaliações, as reclamações e as redes, deixe-as connosco.",
+      heroDesc: "Responder a quem o avalia e manter as redes ativas conta, mas não é o seu ofício. O Responder Já prepara as respostas e os posts com IA; revê, aprova em minutos e volta ao seu trabalho.",
       ctaPrimary: "Começar agora - 7 dias grátis",
       pricingTitle: "Planos e preços",
       pricingDesc: "Preços por mês, sem fidelização. IVA não aplicável (art. 53.º do CIVA)."
@@ -259,9 +259,9 @@ export const translations = {
       }
     },
     landing: {
-      heroTitle: "Reply to reviews in minutes,",
-      heroHighlight: "in your business's tone",
-      heroDesc: "Google's AI writes replies to reviews on Google, Booking, TripAdvisor and more, in the customer's language. Direct connection to your Google Business Profile; for the others, just paste the review. Nothing is posted without your approval.",
+      heroTitle: "You already have customers, suppliers and accounts to handle.",
+      heroHighlight: "Leave reviews, complaints and social media to us.",
+      heroDesc: "Replying to reviews and keeping your social media active matters, but it isn't your trade. Responder Já drafts the replies and posts with AI; you review, approve in minutes and get back to work.",
       ctaPrimary: "Start Free Trial",
       pricingTitle: "Plans and pricing",
       pricingDesc: "Monthly prices, no lock-in. VAT not applicable (art. 53 of the Portuguese VAT Code)."
@@ -480,9 +480,9 @@ export const translations = {
       }
     },
     landing: {
-      heroTitle: "Responda a las reseñas en minutos,",
-      heroHighlight: "en el tono de su negocio",
-      heroDesc: "La IA de Google escribe la respuesta a las reseñas de Google, Booking, TripAdvisor y otras, en el idioma del cliente. Conexión directa con su Perfil de Empresa en Google; en las demás, basta con pegar la reseña. Nada se publica sin su aprobación.",
+      heroTitle: "Ya tiene clientes, proveedores y cuentas que atender.",
+      heroHighlight: "Las reseñas, las reclamaciones y las redes, déjelas en nuestras manos.",
+      heroDesc: "Responder a quien le valora y mantener las redes activas importa, pero no es su oficio. Responder Já prepara las respuestas y los posts con IA; usted revisa, aprueba en minutos y vuelve a su trabajo.",
       ctaPrimary: "Probar Gratis Ahora",
       pricingTitle: "Planes y precios",
       pricingDesc: "Precios mensuales, sin permanencia. IVA no aplicable (art. 53.º del CIVA portugués)."

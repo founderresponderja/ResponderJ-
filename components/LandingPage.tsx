@@ -7,7 +7,7 @@ import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import PricingSection from './PricingSection';
 import { goToLegalId } from './PublicChrome';
-import { Logo } from './Logo';
+import { Logo, RJSymbol } from './Logo';
 
 interface LandingPageProps {
   onNavigateToLogin: () => void;
@@ -263,11 +263,11 @@ const LandingPage: React.FC<LandingPageProps> = ({
   return (
     <div className="min-h-screen bg-white dark:bg-slate-950 font-sans text-slate-900 dark:text-white transition-colors duration-300 overflow-x-hidden animate-fade-in">
       {/* Navbar */}
-      <nav className="fixed w-full z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-all duration-300">
+      <nav className="fixed w-full z-50 bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 transition-all duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center">
           <button type="button" aria-label={tr('Responder Já — voltar ao início da página', 'Responder Já — back to the top of the page', 'Responder Já — volver al inicio de la página')} className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
             <Logo className="w-8 h-8 group-hover:rotate-12 transition-transform duration-300" />
-            <span className="text-xl font-bold text-slate-900 dark:text-white bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-purple-600">Responder Já</span>
+            <span className="text-xl text-slate-900 dark:text-white">Responder Já</span>
           </button>
           <div className="flex items-center gap-4">
             {/* Controls */}
@@ -301,7 +301,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               </button>
               <button 
                 onClick={onNavigateToLogin}
-                className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-full font-semibold text-sm transition-all shadow-md hover:shadow-lg hover:shadow-brand-500/20 hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2"
+                className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-full font-semibold text-sm transition-all shadow-md hover:shadow-lg hover:shadow-brand-500/20 flex items-center gap-2"
               >
                 {tn.startFree} <ArrowRight size={14} />
               </button>
@@ -310,56 +310,92 @@ const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[600px] bg-gradient-to-tr from-brand-500/20 to-purple-500/20 rounded-full blur-[120px] -z-10 animate-pulse-slow"></div>
-        
-        <div className="max-w-5xl mx-auto px-4 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-sm font-medium mb-8 animate-fade-in-up hover:border-brand-300 transition-colors shadow-sm">
-            <Sparkles size={14} className="text-brand-500" />
-            <span className="bg-gradient-to-r from-brand-600 to-purple-600 bg-clip-text text-transparent font-bold">{copy.badgePrefix}</span> {copy.badgeText}
-          </div>
-          
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-slate-900 dark:text-white mb-8 leading-tight animate-fade-in-up" style={{animationDelay: '0.1s'}}>
-            {t.heroTitle} <br/>
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-blue-600 to-purple-600">{t.heroHighlight}</span>
+      {/* Hero (dez. 2026): título grande à esquerda, símbolo da marca recortado, ecrã real da caixa de entrada. Sem gradientes nem efeitos. */}
+      <section className="relative pt-32 lg:pt-44 overflow-hidden">
+        <div aria-hidden className="hidden lg:block absolute top-24 -right-24 w-[440px] h-[440px]">
+          <RJSymbol size={440} />
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <p className="text-brand-600 dark:text-brand-300 text-base md:text-lg mb-6">
+            {tr('Para micro, pequenas e médias empresas', 'For micro, small and medium-sized businesses', 'Para micro, pequeñas y medianas empresas')}
+          </p>
+          <h1 className="text-4xl md:text-6xl font-normal tracking-tight leading-[1.05] text-slate-900 dark:text-white max-w-4xl mb-8">
+            {t.heroTitle}{' '}
+            <span className="text-brand-600 dark:text-brand-300">{t.heroHighlight}</span>
           </h1>
-          
-          <p className="text-xl text-slate-600 dark:text-slate-300 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up" style={{animationDelay: '0.2s'}}>
+          <p className="text-lg md:text-xl text-slate-500 dark:text-slate-300 max-w-2xl leading-relaxed mb-10">
             {t.heroDesc}
           </p>
-          
-          <div className="flex flex-col sm:flex-row justify-center gap-4 mb-16 animate-fade-in-up" style={{animationDelay: '0.3s'}}>
-            <button 
-              onClick={onNavigateToLogin}
-              className="group flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all shadow-xl hover:shadow-brand-500/25 hover:-translate-y-1 active:translate-y-0"
-            >
-              {t.ctaPrimary}
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-16">
+            <button onClick={onNavigateToLogin}
+              className="bg-slate-900 hover:bg-slate-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-900 px-8 py-4 rounded-xl text-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+              {tr('Experimentar 7 dias grátis', 'Try it free for 7 days', 'Probar 7 días gratis')}
             </button>
-            <button 
-              onClick={onNavigateToAbout}
-              className="flex items-center justify-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 px-8 py-4 rounded-xl font-bold text-lg transition-all hover:-translate-y-1 active:translate-y-0 shadow-sm"
-            >
-              <Info size={20} />
-              {copy.learnMore}
-            </button>
+            <span className="text-slate-500 dark:text-slate-400">{copy.noCard}.</span>
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto border-t border-slate-200 dark:border-slate-800 pt-12 animate-fade-in-up" style={{animationDelay: '0.4s'}}>
-            {[
-                // RJ-4.5: antes "15h+ poupadas", "15+ plataformas" e "4.9/5 de rating" — números sem base.
-                // 30/11/2026: «3 propostas» não era verdade: gera 1 resposta e pode refazer até 3 vezes.
-                { val: lang === "en" ? "Up to 3" : lang === "es" ? "Hasta 3" : "Até 3", label: copy.stats[0] },
-                { val: "PT · EN · ES", label: copy.stats[1] },
-                { val: "Google", label: copy.stats[2] },
-                { val: lang === "en" ? "7 days" : lang === "es" ? "7 días" : "7 dias", label: copy.stats[3] },
-            ].map((stat, i) => (
-                <div key={i} className="text-center group cursor-default">
-                    <p className="text-3xl font-bold text-slate-900 dark:text-white mb-1 group-hover:text-brand-600 transition-colors">{stat.val}</p>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{stat.label}</p>
+        {/* Ecrã da caixa de entrada, a entrar na faixa escura */}
+        <div className="relative">
+          <div aria-hidden className="absolute inset-x-0 bottom-0 top-1/3 bg-brand-800" />
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <figure className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden grid md:grid-cols-[220px_1fr]">
+              <figcaption className="sr-only">{tr('Exemplo da caixa de entrada do Responder Já com uma reclamação e duas avaliações.', 'Example of the Responder Já inbox with one complaint and two reviews.', 'Ejemplo de la bandeja de entrada de Responder Já con una reclamación y dos reseñas.')}</figcaption>
+              <div aria-hidden className="hidden md:block bg-slate-50 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-4 space-y-1 text-sm">
+                <div className="flex items-center gap-2 mb-4 text-slate-900 dark:text-white"><RJSymbol size={22} /> Responder Já</div>
+                {[tr('Caixa de entrada', 'Inbox', 'Bandeja de entrada'), tr('Avaliações', 'Reviews', 'Reseñas'), tr('Reclamações', 'Complaints', 'Reclamaciones'), tr('Redes sociais', 'Social media', 'Redes sociales'), tr('Painel', 'Dashboard', 'Panel')].map((l, i) => (
+                  <div key={l} className={`px-3 py-2 rounded-lg ${i === 0 ? 'bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-200' : 'text-slate-500'}`}>{l}</div>
+                ))}
+              </div>
+              <div aria-hidden className="p-4 sm:p-6">
+                <div className="flex items-baseline gap-3 mb-4">
+                  <span className="text-xl text-slate-900 dark:text-white">{tr('Caixa de entrada', 'Inbox', 'Bandeja de entrada')}</span>
+                  <span className="text-sm text-slate-500">{tr('3 por tratar', '3 to handle', '3 pendientes')}</span>
                 </div>
-            ))}
+                <ul className="space-y-3">
+                  {[
+                    { src: tr('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones'), txt: tr('A conta veio com um prato que não pedimos.', 'The bill had a dish we did not order.', 'La cuenta traía un plato que no pedimos.'), tag: tr('Faltam 6 dias úteis', '6 working days left', 'Quedan 6 días hábiles'), cls: 'bg-amber-100 text-amber-800' },
+                    { src: tr('Google · 2 estrelas', 'Google · 2 stars', 'Google · 2 estrellas'), txt: tr('Esperámos 40 minutos pela mesa com reserva.', 'We waited 40 minutes for a booked table.', 'Esperamos 40 minutos por la mesa reservada.'), tag: tr('Rascunho pronto', 'Draft ready', 'Borrador listo'), cls: 'bg-brand-50 text-brand-700' },
+                    { src: tr('Google · 5 estrelas', 'Google · 5 stars', 'Google · 5 estrellas'), txt: tr('O melhor arroz de pato da zona, e o serviço…', 'The best duck rice around, and the service…', 'El mejor arroz con pato de la zona, y el servicio…'), tag: tr('Passar a post', 'Turn into a post', 'Convertir en post'), cls: 'bg-slate-100 text-slate-700' },
+                  ].map((row) => (
+                    <li key={row.src} className="border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div><p className="text-xs text-slate-500">{row.src}</p><p className="text-slate-900 dark:text-white">{row.txt}</p></div>
+                      <span className={`self-start sm:self-center text-xs px-3 py-1 rounded-full whitespace-nowrap ${row.cls}`}>{row.tag}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      {/* Faixa escura: o que chega à caixa de entrada (blocos de tamanhos diferentes) */}
+      <section id="livro-reclamacoes" className="bg-brand-800 text-white pt-16 pb-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl md:text-4xl font-normal mb-10 max-w-3xl">{tr('Uma caixa de entrada para tudo o que os clientes dizem.', 'One inbox for everything your customers say.', 'Una bandeja de entrada para todo lo que dicen sus clientes.')}</h2>
+          <div className="grid lg:grid-cols-[1.55fr_1fr] gap-6">
+            <article className="bg-brand-700/60 rounded-2xl p-8">
+              <p className="text-amber-400 mb-3">{tr('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}</p>
+              <h3 className="text-3xl font-normal mb-4">{tr('O prazo conta-se sozinho.', 'The deadline counts itself.', 'El plazo se cuenta solo.')}</h3>
+              <p className="text-brand-100 leading-relaxed max-w-xl mb-8">{tr('Reencaminhe os emails do Livro de Reclamações Eletrónico e do Portal da Queixa. Cada reclamação aparece com os dias úteis que faltam dos 15 que a lei dá e um rascunho de resposta.', 'Forward the emails from the electronic Complaints Book (Livro de Reclamações) and Portal da Queixa. Each complaint shows how many of the 15 legal working days are left, with a draft reply.', 'Reenvíe los emails del Libro de Reclamaciones Electrónico y del Portal da Queixa. Cada reclamación muestra cuántos de los 15 días hábiles que da la ley quedan, con un borrador de respuesta.')}</p>
+              <div aria-hidden className="flex gap-1.5 mb-3">
+                {Array.from({ length: 15 }, (_, i) => <span key={i} className={`h-10 flex-1 max-w-[34px] rounded-md ${i < 9 ? 'bg-amber-400' : 'bg-brand-600'}`} />)}
+              </div>
+              <p className="text-sm text-brand-100">{tr('Exemplo: 9 de 15 dias úteis passados', 'Example: 9 of 15 working days gone', 'Ejemplo: 9 de 15 días hábiles transcurridos')}</p>
+            </article>
+            <div className="grid gap-6">
+              <article className="bg-slate-100 text-slate-900 rounded-2xl p-8">
+                <p className="text-brand-600 mb-3">{tr('Avaliações', 'Reviews', 'Reseñas')}</p>
+                <h3 className="text-2xl font-normal mb-3">Google, Booking, TripAdvisor</h3>
+                <p className="text-slate-500">{tr('Na língua do cliente. Publica só o que aprovar.', 'In the customer\'s language. Only what you approve gets posted.', 'En el idioma del cliente. Solo se publica lo que aprueba.')}</p>
+              </article>
+              <article className="bg-slate-100 text-slate-900 rounded-2xl p-8">
+                <p className="text-brand-600 mb-3">{tr('Redes sociais', 'Social media', 'Redes sociales')}</p>
+                <h3 className="text-2xl font-normal mb-3">{tr('Uma foto, cinco redes', 'One photo, five networks', 'Una foto, cinco redes')}</h3>
+                <p className="text-slate-500">Instagram, Facebook, LinkedIn, X {tr('e', 'and', 'y')} TikTok.</p>
+              </article>
+            </div>
           </div>
         </div>
       </section>
@@ -377,14 +413,14 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <div className="grid md:grid-cols-4 gap-8">
             {steps.map((item, i) => (
               <div key={i} className="relative text-center group">
-                <div className="w-16 h-16 mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 relative z-10 group-hover:shadow-md">
+                <div className="w-16 h-16 mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-center mb-6 transition-all duration-300 relative z-10">
                   <item.icon className="w-8 h-8 text-brand-600 dark:text-brand-400" />
                   <div className="absolute -top-2 -right-2 w-6 h-6 bg-brand-600 text-white rounded-full flex items-center justify-center text-xs font-bold border-2 border-white dark:border-slate-800">
                     {item.step}
                   </div>
                 </div>
                 {i !== steps.length - 1 && (
-                  <div className="hidden md:block absolute top-8 left-1/2 w-full h-0.5 bg-gradient-to-r from-slate-200 to-transparent dark:from-slate-700 -z-0"></div>
+                  <div className="hidden md:block absolute top-8 left-1/2 w-full h-0.5 bg-slate-200 dark:bg-slate-700 -z-0"></div>
                 )}
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2 group-hover:text-brand-600 transition-colors">{item.title}</h3>
                 <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -411,12 +447,10 @@ const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             {features.map((feature, i) => (
-              <div key={i} className="group p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-200 dark:hover:border-brand-800 hover:shadow-xl hover:shadow-brand-500/5 transition-all duration-300 relative overflow-hidden">
-                {/* Decorative blob on hover */}
-                <div className="absolute top-0 right-0 w-32 h-32 bg-brand-500/5 rounded-bl-full translate-x-full -translate-y-full group-hover:translate-x-0 group-hover:translate-y-0 transition-transform duration-500"></div>
+              <div key={i} className="group p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-200 dark:hover:border-brand-800 transition-all duration-300 relative overflow-hidden">
 
                 <div className="flex items-start justify-between mb-6 relative z-10">
-                  <div className="w-12 h-12 bg-brand-50 dark:bg-brand-900/20 rounded-xl flex items-center justify-center text-brand-600 dark:text-brand-400 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+                  <div className="w-12 h-12 bg-brand-50 dark:bg-brand-900/20 rounded-xl flex items-center justify-center text-brand-600 dark:text-brand-400 transition-transform duration-300">
                     <feature.icon size={24} />
                   </div>
                   <span className="px-2.5 py-1 rounded-md bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-100 dark:border-slate-700">
@@ -443,31 +477,6 @@ const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Livro de Reclamações: obrigatório para quem tem atendimento ao público, com prazo legal de resposta. */}
-      <section id="livro-reclamacoes" className="py-20 bg-brand-800 text-white">
-        <div className="max-w-6xl mx-auto px-4 grid lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-brand-100 text-sm font-medium mb-4">
-              <BookOpenCheck size={14} aria-hidden /> {tr('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}
-            </p>
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">{tr('Responda às reclamações dentro do prazo', 'Answer complaints on time', 'Responda a las reclamaciones dentro del plazo')}</h2>
-            <p className="text-lg text-brand-100">{tr('O Livro de Reclamações Eletrónico e o Portal da Queixa avisam por email. O Responder Já junta esses avisos, conta os 15 dias úteis que a lei dá para responder e prepara o rascunho com a IA.', 'The electronic Complaints Book (Livro de Reclamações) and Portal da Queixa send notices by email. Responder Já gathers them, counts the 15 working days the law allows for a reply and drafts it with AI.', 'El Libro de Reclamaciones Electrónico y el Portal da Queixa avisan por email. Responder Já reúne esos avisos, cuenta los 15 días hábiles que da la ley para responder y prepara el borrador con la IA.')}</p>
-          </div>
-          <ol className="space-y-4">
-            {[
-              { icon: Mail, text: tr('Reencaminhe para o Responder Já os emails dos avisos (uma regra no Gmail, uma vez).', 'Forward the notice emails to Responder Já (one Gmail rule, once).', 'Reenvíe a Responder Já los emails de aviso (una regla en Gmail, una sola vez).') },
-              { icon: CalendarClock, text: tr('Cada reclamação aparece com o último dia para responder.', 'Each complaint shows the last day to reply.', 'Cada reclamación aparece con el último día para responder.') },
-              { icon: Bot, text: tr('A IA prepara o rascunho. Revê, responde na plataforma e marca como respondida.', 'The AI drafts the reply. You review it, answer on the platform and mark it as answered.', 'La IA prepara el borrador. Usted lo revisa, responde en la plataforma y la marca como respondida.') },
-            ].map(({ icon: Icon, text }, k) => (
-              <li key={k} className="flex gap-4 items-start bg-white/10 rounded-2xl p-5">
-                <span className="w-10 h-10 shrink-0 rounded-xl bg-white text-brand-700 flex items-center justify-center"><Icon size={20} aria-hidden /></span>
-                <span className="text-white/90">{text}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       {/* Benefits Section */}
       <section className="py-24 bg-slate-50 dark:bg-slate-900/50">
         <div className="max-w-6xl mx-auto px-4">
@@ -477,7 +486,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
-            <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
+            <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300">
               <div className="w-16 h-16 mx-auto bg-brand-100 dark:bg-brand-900/30 rounded-2xl flex items-center justify-center text-brand-600 dark:text-brand-400 mb-6">
                 <TrendingUp size={32} />
               </div>
@@ -485,20 +494,20 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <p className="text-slate-500 dark:text-slate-400">{tr('As respostas aparecem por baixo das avaliações no Google. Mostram como trata os clientes, também quando algo corre mal.', 'Replies appear under reviews on Google. They show how you treat customers, including when something goes wrong.', 'Las respuestas aparecen bajo las reseñas en Google. Muestran cómo trata a los clientes, también cuando algo sale mal.')}</p>
             </div>
 
-            <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
-              <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 mb-6">
+            <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300">
+              <div className="w-16 h-16 mx-auto bg-brand-100 dark:bg-brand-900/30 rounded-2xl flex items-center justify-center text-brand-600 dark:text-brand-400 mb-6">
                 <Clock size={32} />
               </div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Menos tempo ao teclado', 'Less time typing', 'Menos tiempo escribiendo')}</h3>
               <p className="text-slate-500 dark:text-slate-400">{tr('A IA escreve o rascunho, em português, inglês ou espanhol. Só tem de rever e aprovar.', 'The AI writes the draft, in Portuguese, English or Spanish. You just review and approve.', 'La IA escribe el borrador, en portugués, inglés o español. Solo tiene que revisar y aprobar.')}</p>
             </div>
 
-            <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300 hover:-translate-y-1">
-              <div className="w-16 h-16 mx-auto bg-purple-100 dark:bg-purple-900/30 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400 mb-6">
+            <div className="text-center p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-all duration-300">
+              <div className="w-16 h-16 mx-auto bg-amber-100 dark:bg-amber-900/30 rounded-2xl flex items-center justify-center text-amber-700 dark:text-amber-400 mb-6">
                 <Award size={32} />
               </div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{tr('Clientes ouvidos', 'Customers heard', 'Clientes escuchados')}</h3>
-              <p className="text-slate-500 dark:text-slate-400">{tr('Clientes sentem-se ouvidos com respostas rápidas e profissionais.', 'Customers feel heard with fast, professional replies.', 'Los clientes se sienten escuchados con respuestas rápidas y profesionales.')}</p>
+              <p className="text-slate-500 dark:text-slate-400">{tr('Uma resposta no próprio dia mostra a quem reclamou que alguém leu o que escreveu.', 'A same-day reply shows the person who complained that someone read what they wrote.', 'Una respuesta el mismo día muestra a quien se quejó que alguien leyó lo que escribió.')}</p>
             </div>
           </div>
         </div>
@@ -510,7 +519,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
       </div>
       
       {/* CTA Bottom */}
-      <section className="py-24 bg-gradient-to-br from-brand-900 via-brand-800 to-purple-900 text-white relative overflow-hidden">
+      <section className="py-24 bg-brand-900 text-white relative overflow-hidden">
         <div className="max-w-4xl mx-auto px-4 text-center relative z-10">
           <h2 className="text-4xl md:text-5xl font-bold mb-6">{copy.ctaTitle}</h2>
           <p className="text-xl text-brand-100 mb-10 max-w-2xl mx-auto">
@@ -519,14 +528,14 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             <button 
               onClick={onNavigateToLogin}
-              className="bg-white text-brand-900 hover:bg-brand-50 px-8 py-4 rounded-xl text-lg font-bold shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-2"
+              className="bg-white text-brand-900 hover:bg-brand-50 px-8 py-4 rounded-xl text-lg font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2"
             >
               <Zap size={20} />
               {copy.ctaPrimary}
             </button>
             <button 
               onClick={onNavigateToAbout}
-              className="bg-brand-800/50 backdrop-blur-sm border border-brand-700 text-white hover:bg-brand-800 px-8 py-4 rounded-xl text-lg font-bold transition-all hover:-translate-y-1"
+              className="bg-brand-800/50 border border-brand-700 text-white hover:bg-brand-800 px-8 py-4 rounded-xl text-lg font-bold transition-all"
             >
               {copy.ctaSecondary}
             </button>
