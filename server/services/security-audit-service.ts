@@ -4,6 +4,7 @@ import { isEncrypted, getEncryptionInfo } from '../encryption.js';
 import { db } from '../db.js';
 import { users, corporateSocialAccounts } from '../../shared/schema.js';
 import { eq, sql } from 'drizzle-orm';
+import { resolveGenAIConfig } from './genai-config.js';
 
 export interface SecurityAuditResult {
   timestamp: Date;
@@ -333,11 +334,26 @@ export class SecurityAuditService {
     const details: string[] = [];
     let score = 100;
 
-    const criticalKeys = ['GEMINI_API_KEY', 'STRIPE_SECRET_KEY', 'RESEND_API_KEY'];
+    const criticalKeys = ['STRIPE_SECRET_KEY', 'RESEND_API_KEY'];
     const optionalKeys = ['FACEBOOK_CLIENT_SECRET', 'GOOGLE_CLIENT_SECRET', 'INSTAGRAM_CLIENT_SECRET'];
 
     let missingCritical = 0;
     let missingOptional = 0;
+
+    // IA: credenciais da Agent Platform (a chave pré-paga do AI Studio foi retirada a 10/12/2026).
+    const genai = resolveGenAIConfig();
+    if (!genai.configured) {
+      missingCritical++;
+      issues.push({
+        severity: 'high',
+        category: 'apiKeys',
+        description: 'Credenciais da IA (Agent Platform) não configuradas',
+        impact: 'Funcionalidade principal pode não funcionar',
+        fix: 'Configurar GOOGLE_CLOUD_PROJECT e GOOGLE_SERVICE_ACCOUNT_JSON (ou AGENT_PLATFORM_API_KEY)'
+      });
+    } else {
+      details.push(`✅ IA: ${genai.description}`);
+    }
 
     // Verificar chaves críticas
     criticalKeys.forEach(key => {
@@ -368,7 +384,7 @@ export class SecurityAuditService {
     // Calcular score
     score -= (missingCritical * 20) + (missingOptional * 5);
 
-    details.push(`Chaves críticas: ${criticalKeys.length - missingCritical}/${criticalKeys.length}`);
+    details.push(`Chaves críticas: ${criticalKeys.length + 1 - missingCritical}/${criticalKeys.length + 1}`);
     details.push(`Chaves opcionais: ${optionalKeys.length - missingOptional}/${optionalKeys.length}`);
 
     const status = score >= 85 ? 'secure' : score >= 70 ? 'warning' : 'critical';

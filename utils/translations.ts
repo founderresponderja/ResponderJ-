@@ -56,8 +56,7 @@ export const translations = {
         users: "utilizador",
         usersPlural: "utilizadores",
         dashboard: "Painel de SEO e estatísticas",
-        support: "Suporte técnico prioritário",
-        api: "API & integrações"
+        support: "Suporte técnico prioritário"
       },
       cta: {
         current: "Plano atual",
@@ -194,9 +193,6 @@ export const translations = {
         businessType: "Tipo de negócio",
         region: "Região",
         rating: "Avaliação",
-        types: {
-          service: "Serviços"
-        },
         frames: {
           month: "Último mês",
         }
@@ -277,8 +273,7 @@ export const translations = {
         users: "user",
         usersPlural: "users",
         dashboard: "SEO & Analytics Dashboard",
-        support: "Priority Support",
-        api: "API Access"
+        support: "Priority Support"
       },
       cta: {
         current: "Current Plan",
@@ -415,9 +410,6 @@ export const translations = {
         businessType: "Business Type",
         region: "Region",
         rating: "Rating",
-        types: {
-          service: "Services"
-        },
         frames: {
           month: "Last Month",
         }
@@ -498,8 +490,7 @@ export const translations = {
         users: "usuario",
         usersPlural: "usuarios",
         dashboard: "Panel de Análisis SEO",
-        support: "Soporte Prioritario",
-        api: "Acceso API"
+        support: "Soporte Prioritario"
       },
       cta: {
         current: "Plan Actual",
@@ -636,9 +627,6 @@ export const translations = {
         businessType: "Tipo de Negocio",
         region: "Región",
         rating: "Valoración",
-        types: {
-          service: "Servicios"
-        },
         frames: {
           month: "Último Mes",
         }

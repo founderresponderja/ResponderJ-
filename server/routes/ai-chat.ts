@@ -13,7 +13,7 @@ import { rateLimitMiddleware } from "../performance-optimizations.js";
 import { SOFIA_DOWN, preparePublicChat, toPlainText } from "../services/sofia-public.js";
 
 const router = Router();
-const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
+const ai = lazyGenAI; // cliente único (Agent Platform)
 
 router.post("/chat", rateLimitMiddleware(20, 60000), async (req, res) => {
   const prepared = preparePublicChat(req.body);

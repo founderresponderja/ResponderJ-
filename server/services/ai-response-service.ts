@@ -19,7 +19,7 @@ const GEMINI_FALLBACK_MODEL = fallbackModel();
 // RJ-8.3: limites de tempo (a função da Vercel tem 30 s no total).
 const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 17000;
 const GEMINI_FALLBACK_TIMEOUT_MS = Number(process.env.GEMINI_FALLBACK_TIMEOUT_MS) || 9000;
-// Cliente único: AI Studio (pré-pago) ou Agent Platform (pós-pago), conforme as variáveis na Vercel.
+// Cliente único: Agent Platform (pós-pago), conforme as variáveis na Vercel.
 const geminiClient = getGenAI();
 
 
@@ -90,7 +90,7 @@ const PLATFORM_CONFIGS: Record<string, any> = {
 export const aiResponseService = {
   async callGemini(messages: Array<{ role: "system" | "user"; content: string }>, temperature = 0.7, asJson: boolean | Record<string, any> = false): Promise<GeminiResponseLike> {
     if (!geminiClient) {
-      throw new Error("IA não configurada (GEMINI_PROVIDER e credenciais na Vercel).");
+      throw new Error("IA não configurada (credenciais da Agent Platform na Vercel).");
     }
 
     const systemMessage = messages.find((m) => m.role === "system")?.content || "";
@@ -152,7 +152,7 @@ export const aiResponseService = {
     asJson: boolean | Record<string, any> = false,
   ): Promise<string> {
     if (!geminiClient) {
-      throw new Error("IA não configurada (GEMINI_PROVIDER e credenciais na Vercel).");
+      throw new Error("IA não configurada (credenciais da Agent Platform na Vercel).");
     }
     const geminiData = await this.callGemini(messages, temperature, asJson);
     return geminiData.text?.trim() || "";

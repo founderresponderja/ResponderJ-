@@ -102,7 +102,7 @@ test("revisor #137: só liga com bucket e conta de serviço; com a chave do Agen
   assert.equal(videoConfigured({ mediaStore: true, configured: true, options: sa }), true);
   assert.equal(videoConfigured({ mediaStore: false, configured: true, options: sa }), false, "sem bucket");
   assert.equal(videoConfigured({ mediaStore: true, configured: true, options: { vertexai: true, apiKey: "k" } }), false, "chave: o SDK recusa a região");
-  assert.equal(videoConfigured({ mediaStore: true, configured: true, options: { apiKey: "k" } }), false, "AI Studio não grava no bucket");
+  assert.equal(videoConfigured({ mediaStore: true, configured: true, options: { apiKey: "k" } }), false, "chave sem vertexai não grava no bucket");
 });
 
 test("revisor #137: o vídeo avança fora do painel e uma falha a ler a operação chega ao prazo", async () => {

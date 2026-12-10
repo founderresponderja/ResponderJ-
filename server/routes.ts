@@ -38,7 +38,6 @@ import { registerSecurityDashboardRoutes } from "./routes/security-dashboard.js"
 import { registerSystemRoutes } from "./routes/system.js";
 import { setupEmailSequenceRoutes } from './routes/email-sequence.js';
 import { registerAnalyticsRoutes } from "./routes/analytics.js"; 
-import { registerApiKeysGuideRoutes } from "./routes/api-keys-guide.js"; 
 import { registerAutomationRoutes } from "./routes/automation.js"; 
 import { registerBillingRoutes } from "./routes/billing.js"; 
 import { registerContentRoutes } from "./routes/content.js"; 
@@ -987,7 +986,6 @@ export async function registerRoutes(app: any): Promise<void> {
     { name: "reviews-ai", register: () => app.use("/api/reviews-ai", reviewsAiRouter) },
     { name: "inbox", register: () => app.use("/api/inbox", inboxRouter) },
     { name: "analytics", register: () => registerAnalyticsRoutes(app) },
-    { name: "api-keys-guide", register: () => registerApiKeysGuideRoutes(app) },
     { name: "automation", register: () => registerAutomationRoutes(app) },
     { name: "billing", register: () => registerBillingRoutes(app) },
     { name: "content", register: () => registerContentRoutes(app) },
