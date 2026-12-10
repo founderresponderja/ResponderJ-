@@ -41,7 +41,7 @@ export function bucketPolicy(origins: string[]) {
 }
 
 let creds: { client_email: string; private_key: string } | null = null;
-let cachedToken: { value: string; expiresAt: number } | null = null;
+const cachedTokens = new Map<string, { value: string; expiresAt: number }>();
 
 function credentials() {
   if (creds) return creds;
@@ -55,7 +55,11 @@ export function isMediaStoreConfigured(): boolean {
   return !!mediaBucket() && !!credentials();
 }
 
+// Envios e leituras: só read_write. A configuração do bucket (CORS e regra dos 30 dias, buckets.patch)
+// exige full_control; com read_write a Google responde 403 «Provided scope(s) are not authorized»
+// mesmo com o papel «Administrador do Storage» (1.º envio em produção, 10/12/2026).
 const STORAGE_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write";
+const STORAGE_ADMIN_SCOPE = "https://www.googleapis.com/auth/devstorage.full_control";
 
 /**
  * Pedido de acesso da conta de serviço (JWT RS256, fluxo «service account» da Google). Sem
@@ -68,8 +72,9 @@ export function serviceAccountAssertion(input: { clientEmail: string; privateKey
   return `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(input.privateKey, "base64url")}`;
 }
 
-async function token(): Promise<string> {
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
+async function token(scope: string = STORAGE_SCOPE): Promise<string> {
+  const cached = cachedTokens.get(scope);
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.value;
   const c = credentials();
   if (!c) throw new Error("Armazenamento não configurado (GOOGLE_SERVICE_ACCOUNT_JSON).");
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -77,13 +82,14 @@ async function token(): Promise<string> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: serviceAccountAssertion({ clientEmail: c.client_email, privateKey: c.private_key, scope: STORAGE_SCOPE }),
+      assertion: serviceAccountAssertion({ clientEmail: c.client_email, privateKey: c.private_key, scope }),
     }),
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(`Sem acesso ao Google Cloud Storage (${res.status}).`);
-  cachedToken = { value: String(data.access_token), expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000 };
-  return cachedToken.value;
+  const fresh = { value: String(data.access_token), expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000 };
+  cachedTokens.set(scope, fresh);
+  return fresh.value;
 }
 
 let policyApplied: Promise<void> | null = null;
@@ -110,7 +116,7 @@ export function ensureBucketPolicy(): Promise<void> {
     if (!bucket) throw new Error("Falta SOCIAL_MEDIA_BUCKET.");
     const res = await fetch(`${API}/storage/v1/b/${encodeURIComponent(bucket)}?fields=name`, {
       method: "PATCH",
-      headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${await token(STORAGE_ADMIN_SCOPE)}`, "Content-Type": "application/json" },
       body: JSON.stringify(bucketPolicy(allowedOrigins())),
     });
     if (!res.ok) {
