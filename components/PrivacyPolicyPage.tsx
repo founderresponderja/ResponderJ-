@@ -68,8 +68,8 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
 
             <h2>5. Inteligência artificial</h2>
             <ul>
-              <li>Os textos das avaliações, o perfil do negócio, as perguntas à assistente Sofia e as fotos e vídeos enviados no módulo Redes sociais são enviados aos modelos Gemini da Google (Google Cloud) para preparar respostas, textos para redes sociais e estatísticas. Nas fotos e vídeos, a IA descreve o que vê para escrever o texto do post.</li>
-              <li>Os vídeos criados por IA são feitos pelo modelo Veo da Google, a partir do texto do pedido e do perfil do negócio (não usa as fotos nem os vídeos enviados pelo cliente). O Veo só existe na região dos Estados Unidos (us-central1), por isso esse texto é tratado lá. O vídeo pronto fica guardado na União Europeia (Frankfurt).</li>
+              <li>Os textos das avaliações, o perfil do negócio, as perguntas à assistente Sofia e as fotos e vídeos enviados no módulo Redes sociais são enviados aos modelos Gemini da Google (Google Cloud) para preparar respostas, textos para redes sociais e estatísticas. Nas fotos e vídeos, a IA descreve o que vê (e, nos vídeos, o que ouve) para escrever o texto do post.</li>
+              <li>Os vídeos criados por IA são feitos pelo modelo Veo da Google, a partir da ideia, do texto do post (que pode descrever o que a IA viu nas fotos) e da indicação do que o vídeo deve mostrar. O Veo não recebe as fotos nem os vídeos enviados pelo cliente. Corre na região dos Estados Unidos (us-central1), por isso esses textos são tratados lá. O vídeo pronto fica guardado na União Europeia (Frankfurt).</li>
               <li>A Google trata estes dados como nosso subcontratante e não os usa para treinar os seus modelos. Nós também não os usamos para treinar modelos de IA.</li>
               <li>As respostas preparadas por IA só são publicadas depois de aprovadas por uma pessoa do negócio cliente.</li>
               <li>A Sofia identifica-se como assistente de IA na primeira mensagem.</li>
@@ -80,7 +80,8 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Conta, avaliações e respostas:</strong> enquanto a conta existir. Ao apagar a conta, são apagados de imediato, salvo o que a lei obriga a guardar.</li>
               <li><strong>Contas gratuitas sem acesso há 12 meses:</strong> apagadas, com aviso por email 30 dias antes.</li>
               <li><strong>Imagens criadas no módulo Redes sociais:</strong> 12 meses. <strong>Testes de Visibilidade na IA:</strong> 24 meses.</li>
-              <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo.</li>
+              <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo, também quando a conta é apagada antes disso (até lá, ninguém lhes consegue aceder).</li>
+              <li><strong>Textos criados no módulo Redes sociais:</strong> enquanto a conta existir, incluindo a descrição das fotos e vídeos feita pela IA e o nome dos ficheiros enviados.</li>
               <li><strong>Erros técnicos:</strong> 90 dias. <strong>Registo de emails enviados:</strong> 12 meses. <strong>Registo de ações de administração:</strong> 24 meses.</li>
               <li><strong>Faturação:</strong> 10 anos, por obrigação fiscal.</li>
               <li><strong>Marketing:</strong> até à retirada do consentimento.</li>

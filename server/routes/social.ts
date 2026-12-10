@@ -663,7 +663,8 @@ function isVideoConfigured(): boolean {
   return videoConfigured({ mediaStore: isMediaStoreConfigured(), configured: cfg.configured, options: cfg.options });
 }
 
-/** O Veo só existe em algumas regiões; SOCIAL_VIDEO_LOCATION muda-a sem mexer no código. */
+/** O Veo só existe em algumas regiões; SOCIAL_VIDEO_LOCATION muda-a sem mexer no código.
+ *  A Política de Privacidade (versão 2026-12-10) diz us-central1: mudar a região obriga a mudar a política. */
 let videoClient: GoogleGenAI | null = null;
 function getVideoClient(): GoogleGenAI {
   if (videoClient) return videoClient;
