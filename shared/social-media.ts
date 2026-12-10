@@ -53,6 +53,15 @@ export function mediaKind(type: string): MediaKind | null {
 
 export const extensionForType = (type: string) => TYPE_TO_EXT[type] || "bin";
 
+/**
+ * «accept» do campo de ficheiro. Num ecrã tátil fica sem filtro: com só tipos de imagem e vídeo, o
+ * Chrome no Android abre o seletor de fotos do sistema e não deixa escolher um ficheiro (Luís,
+ * 10/12/2026). O tipo é validado depois em validateMediaFile, por isso nada passa sem ser visto.
+ */
+export function mediaInputAccept(coarsePointer: boolean): string | undefined {
+  return coarsePointer ? undefined : [...PHOTO_TYPES, ".heic", ".heif", ...VIDEO_TYPES, ".mov"].join(",");
+}
+
 /** Valida um ficheiro isolado. A duração é medida no browser; o servidor volta a ver tamanho e tipo. */
 export function validateMediaFile(file: MediaFileInfo): Result<{ kind: MediaKind; type: string }> {
   const type = normalizeMediaType(file.name, file.type);

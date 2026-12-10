@@ -99,7 +99,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   // Social PR 1: fotos e vídeos, redes escolhidas, cortes por rede e trecho do vídeo.
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [platformMode, setPlatformMode] = useState<'all' | 'choose'>('all');
-  const [chosen, setChosen] = useState<Platform[]>(ALL_PLATFORMS);
+  const [chosen, setChosen] = useState<Platform[]>([]);
   const [views, setViews] = useState<Record<string, CropView>>({});
   const [trims, setTrims] = useState<Record<string, Trim>>({});
   const [cropItemId, setCropItemId] = useState<string | null>(null);
