@@ -53,6 +53,15 @@ export function mediaKind(type: string): MediaKind | null {
 
 export const extensionForType = (type: string) => TYPE_TO_EXT[type] || "bin";
 
+/**
+ * «accept» do campo de ficheiro. Num ecrã tátil fica sem filtro: com só tipos de imagem e vídeo, o
+ * Chrome no Android abre o seletor de fotos do sistema e não deixa escolher um ficheiro (Luís,
+ * 10/12/2026). O tipo é validado depois em validateMediaFile, por isso nada passa sem ser visto.
+ */
+export function mediaInputAccept(coarsePointer: boolean): string | undefined {
+  return coarsePointer ? undefined : [...PHOTO_TYPES, ".heic", ".heif", ...VIDEO_TYPES, ".mov"].join(",");
+}
+
 /** Valida um ficheiro isolado. A duração é medida no browser; o servidor volta a ver tamanho e tipo. */
 export function validateMediaFile(file: MediaFileInfo): Result<{ kind: MediaKind; type: string }> {
   const type = normalizeMediaType(file.name, file.type);
@@ -80,7 +89,8 @@ export function validateMediaSet(files: { type: string; name?: string }[]): Resu
     const kind = mediaKind(normalizeMediaType(f.name || "", f.type));
     if (kind === "photo") photos += 1;
     else if (kind === "video") videos += 1;
-    else return { ok: false, error: "Há um ficheiro que não é foto nem vídeo." };
+    // Com o nome, a mesma frase de validateMediaFile (diz o ficheiro e os formatos aceites).
+    else return { ok: false, error: f.name ? `«${f.name}» não pode ser usado. Envie fotos JPG, PNG, HEIC ou WebP, ou vídeos MP4 ou MOV.` : "Há um ficheiro que não é foto nem vídeo." };
   }
   if (videos > MEDIA_LIMITS.maxVideos) return { ok: false, error: "Só pode usar 1 vídeo por post." };
   if (videos > 0 && photos > 0) return { ok: false, error: "Use até 10 fotos ou 1 vídeo por post, não os dois." };

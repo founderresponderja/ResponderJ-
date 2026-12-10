@@ -2,7 +2,7 @@
 import React, { useRef, useState } from 'react';
 import { Film, Loader2, Upload, X } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { MEDIA_LIMITS, formatDuration, type MediaKind } from '../shared/social-media';
+import { MEDIA_LIMITS, formatDuration, mediaInputAccept, type MediaKind } from '../shared/social-media';
 
 export interface MediaItem {
   id: string;
@@ -33,6 +33,8 @@ const SocialMediaPicker: React.FC<{
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  // Ecrã tátil: sem filtro no campo, para o Android mostrar «Ficheiros» além da câmara e da galeria.
+  const [coarsePointer] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
   const take = (list: FileList | null) => { if (list?.length) onAdd(Array.from(list)); };
 
   return (
@@ -60,7 +62,7 @@ const SocialMediaPicker: React.FC<{
               `Fotos JPG, PNG, HEIC o WebP hasta ${MEDIA_LIMITS.photoMaxBytes / MB} MB · vídeos MP4 o MOV hasta ${MEDIA_LIMITS.videoMaxSeconds / 60} min. Los archivos van directamente de su navegador a un almacenamiento privado y se borran a los ${MEDIA_LIMITS.retentionDays} días.`)}
           </p>
         </div>
-        <input ref={input} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,video/quicktime,.mov"
+        <input ref={input} type="file" multiple hidden accept={mediaInputAccept(coarsePointer)}
           aria-labelledby="social-media-label" onChange={(e) => { take(e.target.files); e.target.value = ''; }} />
       </div>
 
