@@ -48,8 +48,10 @@ test("Agent Platform pedido mas sem credenciais: não cai para o pré-pago", () 
   assert.equal(c.configured, false);
 });
 
-test("GOOGLE_GENAI_USE_VERTEXAI=true também ativa a Agent Platform", () => {
-  assert.equal(resolveGenAIConfig({ GOOGLE_GENAI_USE_VERTEXAI: "true", AGENT_PLATFORM_API_KEY: "ap" }).provider, "agent-platform");
+test("a chave da Agent Platform chega sozinha (sem GEMINI_PROVIDER)", () => {
+  const c = resolveGenAIConfig({ AGENT_PLATFORM_API_KEY: "ap" });
+  assert.equal(c.configured, true);
+  assert.deepEqual(c.options, { vertexai: true, apiKey: "ap" });
 });
 
 import { resolveModel, thinkingConfigFor, DEFAULT_MODEL } from "../server/services/genai-config.ts";

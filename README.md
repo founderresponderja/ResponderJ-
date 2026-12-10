@@ -31,12 +31,13 @@ Precisa de Node.js 22 ou mais recente.
 
 ```bash
 npm install
-cp .env.example .env.local   # preencher; os valores de produção estão na Vercel
-npm run dev                  # interface em http://localhost:3000
+npm run dev                  # só a interface, em http://localhost:3000
 npm test                     # testes (node:test)
 npm run typecheck            # verificação de tipos (tsc)
 npm run lint:a11y            # regras de acessibilidade dos ecrãs
 ```
+
+Em local só corre a interface: não há servidor da API e os pedidos a `/api` não respondem. A API testa-se na pré-visualização que a Vercel cria para cada PR. `.env.example` lista as variáveis que a Vercel precisa, com exemplos.
 
 `npm run build` corre as migrações da base de dados antes de compilar. Não o use com uma `DATABASE_URL` de produção no seu computador. Depois de um `vite build` local, reponha a pasta `public/` com `git checkout -- public/`.
 
@@ -68,4 +69,4 @@ Em `docs/`:
 
 ## Segredos
 
-Nenhuma chave vai para o repositório nem para o código do browser. Os valores estão nas variáveis da Vercel. `.env.example` só tem nomes e exemplos.
+Nenhuma chave secreta vai para o repositório nem para o código do browser. Só as chaves públicas de propósito (`VITE_CLERK_PUBLISHABLE_KEY` e `VITE_STRIPE_PUBLISHABLE_KEY`) chegam ao browser. Os valores estão nas variáveis da Vercel. `.env.example` só tem nomes e exemplos.
