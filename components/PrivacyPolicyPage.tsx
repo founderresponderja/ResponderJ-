@@ -9,7 +9,7 @@ interface PrivacyPolicyPageProps {
 const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 30 de novembro de 2026 (versão 2026-11-30)" />
+      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 10 de dezembro de 2026 (versão 2026-12-10)" />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -55,6 +55,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Perfil do negócio:</strong> nome, tom de voz, orientações para as respostas, contactos e hashtags indicados pelo cliente.</li>
               <li><strong>Faturação:</strong> identificadores de cliente e dados das transações, tratados pelo prestador de pagamentos.</li>
               <li><strong>Telemóvel:</strong> identificador para notificações, se o cliente as ligar na app.</li>
+              <li><strong>Fotos e vídeos:</strong> os ficheiros que o cliente envia no módulo Redes sociais e os vídeos criados por IA a pedido dele. Podem mostrar pessoas, sítios ou outros dados que o cliente escolha incluir.</li>
             </ul>
 
             <h2>4. Finalidades e bases legais</h2>
@@ -67,7 +68,8 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
 
             <h2>5. Inteligência artificial</h2>
             <ul>
-              <li>Os textos das avaliações, o perfil do negócio e as perguntas à assistente Sofia são enviados aos modelos Gemini da Google (Google Cloud) para preparar respostas, textos para redes sociais e estatísticas.</li>
+              <li>Os textos das avaliações, o perfil do negócio, as perguntas à assistente Sofia e as fotos e vídeos enviados no módulo Redes sociais são enviados aos modelos Gemini da Google (Google Cloud) para preparar respostas, textos para redes sociais e estatísticas. Nas fotos e vídeos, a IA descreve o que vê para escrever o texto do post.</li>
+              <li>Os vídeos criados por IA são feitos pelo modelo Veo da Google, a partir do texto do pedido e do perfil do negócio (não usa as fotos nem os vídeos enviados pelo cliente). O Veo só existe na região dos Estados Unidos (us-central1), por isso esse texto é tratado lá. O vídeo pronto fica guardado na União Europeia (Frankfurt).</li>
               <li>A Google trata estes dados como nosso subcontratante e não os usa para treinar os seus modelos. Nós também não os usamos para treinar modelos de IA.</li>
               <li>As respostas preparadas por IA só são publicadas depois de aprovadas por uma pessoa do negócio cliente.</li>
               <li>A Sofia identifica-se como assistente de IA na primeira mensagem.</li>
@@ -78,6 +80,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Conta, avaliações e respostas:</strong> enquanto a conta existir. Ao apagar a conta, são apagados de imediato, salvo o que a lei obriga a guardar.</li>
               <li><strong>Contas gratuitas sem acesso há 12 meses:</strong> apagadas, com aviso por email 30 dias antes.</li>
               <li><strong>Imagens criadas no módulo Redes sociais:</strong> 12 meses. <strong>Testes de Visibilidade na IA:</strong> 24 meses.</li>
+              <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo.</li>
               <li><strong>Erros técnicos:</strong> 90 dias. <strong>Registo de emails enviados:</strong> 12 meses. <strong>Registo de ações de administração:</strong> 24 meses.</li>
               <li><strong>Faturação:</strong> 10 anos, por obrigação fiscal.</li>
               <li><strong>Marketing:</strong> até à retirada do consentimento.</li>
@@ -86,7 +89,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             <h2>7. Subcontratantes</h2>
             <p>Recorremos a estes prestadores, com contratos que incluem cláusulas de proteção de dados:</p>
             <ul>
-              <li><strong>Google Cloud (Google Ireland Limited):</strong> inteligência artificial (Gemini), na União Europeia; a criação de imagens usa a região global da Google.</li>
+              <li><strong>Google Cloud (Google Ireland Limited):</strong> inteligência artificial (Gemini), na União Europeia; a criação de imagens usa a região global da Google e a criação de vídeos (Veo) a região dos Estados Unidos. Armazenamento das fotos e vídeos do módulo Redes sociais em Frankfurt (Alemanha).</li>
               <li><strong>Vercel Inc.:</strong> alojamento do site e do servidor. O servidor corre em Dublin (Irlanda); as páginas públicas passam pela rede de distribuição global da Vercel. Empresa sediada nos Estados Unidos.</li>
               <li><strong>Neon:</strong> base de dados (centro de dados em Londres, Reino Unido).</li>
               <li><strong>Clerk Inc.:</strong> autenticação e gestão de sessões (Estados Unidos).</li>

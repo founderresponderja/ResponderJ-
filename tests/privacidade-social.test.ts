@@ -1,0 +1,22 @@
+// Política de Privacidade 2026-12-10: fotos e vídeos do Social (aprovada pelo Luís a 10/12/2026).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { LEGAL_VERSIONS } from "../shared/legal-versions.ts";
+import { MEDIA_LIMITS } from "../shared/social-media.ts";
+
+const page = readFileSync(new URL("../components/PrivacyPolicyPage.tsx", import.meta.url), "utf8");
+
+test("nova versão da Privacidade obriga a nova aceitação e bate certo com a data da página", () => {
+  assert.equal(LEGAL_VERSIONS.privacy, "2026-12-10");
+  assert.match(page, /versão 2026-12-10/);
+});
+
+test("a política descreve fotos, vídeos, o Veo nos EUA e os 30 dias", () => {
+  assert.match(page, /<strong>Fotos e vídeos:<\/strong>/);
+  assert.match(page, /modelo Veo da Google/);
+  assert.match(page, /us-central1/);
+  assert.match(page, /Frankfurt/);
+  assert.equal(MEDIA_LIMITS.retentionDays, 30, "se o prazo mudar, a política tem de mudar também");
+  assert.match(page, /no módulo Redes sociais:<\/strong> 30 dias/);
+});
