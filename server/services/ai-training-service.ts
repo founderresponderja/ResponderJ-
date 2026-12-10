@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { lazyGenAI, mainModel } from "./genai-client.js";
 
-const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
+const ai = lazyGenAI; // cliente único (Agent Platform)
 
 export const aiTrainingService = {
   async performCompleteAnalysis(limit: number) {

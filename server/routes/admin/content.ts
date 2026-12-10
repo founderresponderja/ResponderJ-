@@ -6,7 +6,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 // Note: requireAuth will be handled by the main routes.ts file
 
 const router = Router();
-const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
+const ai = lazyGenAI; // cliente único (Agent Platform)
 
 // Mock data para demonstração - seria substituído por dados reais de uma base de dados
 const mockPages = [

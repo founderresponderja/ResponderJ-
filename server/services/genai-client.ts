@@ -1,4 +1,4 @@
-// Um só sítio onde se cria o cliente do Gemini (AI Studio ou Agent Platform; ver genai-config.ts).
+// Um só sítio onde se cria o cliente do Gemini (Agent Platform; ver genai-config.ts).
 import { GoogleGenAI } from "@google/genai";
 import { resolveGenAIConfig, resolveModel, thinkingConfigFor } from "./genai-config.js";
 
@@ -10,10 +10,10 @@ export function genAIConfig() {
 
 /** Modelo principal (GEMINI_MODEL) e de reserva (GEMINI_FALLBACK_MODEL), já ajustados ao serviço. */
 export function mainModel(): string {
-  return resolveModel(process.env.GEMINI_MODEL, resolveGenAIConfig().provider);
+  return resolveModel(process.env.GEMINI_MODEL);
 }
 export function fallbackModel(): string {
-  return resolveModel(process.env.GEMINI_FALLBACK_MODEL, resolveGenAIConfig().provider, mainModel());
+  return resolveModel(process.env.GEMINI_FALLBACK_MODEL, mainModel());
 }
 export { thinkingConfigFor };
 
@@ -34,7 +34,7 @@ export function getGenAI(): GoogleGenAI | null {
 /** Para ficheiros que precisam sempre de um objeto: falha com mensagem clara no momento do pedido. */
 export function requireGenAI(): GoogleGenAI {
   const client = getGenAI();
-  if (!client) throw new Error("IA não configurada: defina GEMINI_PROVIDER=agent-platform e as credenciais na Vercel.");
+  if (!client) throw new Error("IA não configurada: defina GOOGLE_CLOUD_PROJECT e GOOGLE_SERVICE_ACCOUNT_JSON na Vercel.");
   return client;
 }
 

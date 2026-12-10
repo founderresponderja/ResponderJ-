@@ -15,7 +15,7 @@ let initialized = false;
 let initializing: Promise<void> | null = null;
 let initMs: number | null = null;
 const instanceStartedAt = Date.now();
-const ai = lazyGenAI; // cliente único (AI Studio ou Agent Platform)
+const ai = lazyGenAI; // cliente único (Agent Platform)
 
 // Sofia da página inicial: validação, limite de pedidos e preços em server/services/sofia-public.ts.
 const allowPublicChat = createPublicChatLimiter();

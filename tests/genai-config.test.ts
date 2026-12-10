@@ -1,4 +1,4 @@
-// Escolha entre AI Studio (pré-pago) e Agent Platform (pós-pago).
+// IA só pela Agent Platform (pós-paga). O AI Studio (pré-pago) foi retirado a 10/12/2026.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveGenAIConfig } from "../server/services/genai-config.ts";
@@ -9,10 +9,19 @@ test("sem nada: não configurado", () => {
   assert.equal(resolveGenAIConfig({}).configured, false);
 });
 
-test("por omissão continua a chave do AI Studio", () => {
-  const c = resolveGenAIConfig({ GEMINI_API_KEY: "k" });
-  assert.equal(c.provider, "ai-studio");
-  assert.deepEqual(c.options, { apiKey: "k" });
+test("a chave do AI Studio (pré-pago) já não liga a IA", () => {
+  for (const env of [{ GEMINI_API_KEY: "k" }, { API_KEY: "k" }]) {
+    const c = resolveGenAIConfig(env);
+    assert.equal(c.configured, false);
+    assert.deepEqual(c.options, {});
+  }
+});
+
+test("a conta de serviço chega, sem precisar de GEMINI_PROVIDER", () => {
+  const c = resolveGenAIConfig({ GOOGLE_CLOUD_PROJECT: "proj", GOOGLE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa) });
+  assert.equal(c.provider, "agent-platform");
+  assert.equal(c.configured, true);
+  assert.equal(c.options.vertexai, true);
 });
 
 test("Agent Platform com chave própria (não usa a do AI Studio)", () => {
@@ -39,8 +48,10 @@ test("Agent Platform pedido mas sem credenciais: não cai para o pré-pago", () 
   assert.equal(c.configured, false);
 });
 
-test("GOOGLE_GENAI_USE_VERTEXAI=true também ativa a Agent Platform", () => {
-  assert.equal(resolveGenAIConfig({ GOOGLE_GENAI_USE_VERTEXAI: "true", AGENT_PLATFORM_API_KEY: "ap" }).provider, "agent-platform");
+test("a chave da Agent Platform chega sozinha (sem GEMINI_PROVIDER)", () => {
+  const c = resolveGenAIConfig({ AGENT_PLATFORM_API_KEY: "ap" });
+  assert.equal(c.configured, true);
+  assert.deepEqual(c.options, { vertexai: true, apiKey: "ap" });
 });
 
 import { resolveModel, thinkingConfigFor, DEFAULT_MODEL } from "../server/services/genai-config.ts";
@@ -52,10 +63,10 @@ test("conta de serviço tem prioridade sobre a chave e a região por omissão é
 });
 
 test("na Agent Platform, nomes Gemini 2.5 (retirados) passam ao modelo atual", () => {
-  assert.equal(resolveModel("gemini-2.5-flash", "agent-platform"), DEFAULT_MODEL);
-  assert.equal(resolveModel("", "agent-platform"), DEFAULT_MODEL);
-  assert.equal(resolveModel("gemini-3.6-flash", "agent-platform"), "gemini-3.6-flash");
-  assert.equal(resolveModel("gemini-2.5-flash", "ai-studio"), "gemini-2.5-flash");
+  assert.equal(resolveModel("gemini-2.5-flash"), DEFAULT_MODEL);
+  assert.equal(resolveModel(""), DEFAULT_MODEL);
+  assert.equal(resolveModel("gemini-3.6-flash"), "gemini-3.6-flash");
+  assert.equal(resolveModel("", "gemini-3.6-pro"), "gemini-3.6-pro");
 });
 
 test("pensamento em nível baixo só nos modelos Gemini 3", () => {
