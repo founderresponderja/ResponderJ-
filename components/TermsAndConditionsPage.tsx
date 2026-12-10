@@ -9,7 +9,7 @@ interface TermsAndConditionsPageProps {
 const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack }) => {
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 3 de dezembro de 2026 (versão 2026-12-03)" />
+      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 10 de dezembro de 2026 (versão 2026-12-10)" />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -74,6 +74,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
               <li>Garantir base legal para o tratamento dos dados pessoais que carrega no Serviço, incluindo os das avaliações dos seus clientes.</li>
               <li>Não contornar limites técnicos, mecanismos de segurança ou políticas de utilização.</li>
               <li>Ao publicar avaliações de clientes nas redes sociais, usar só o primeiro nome e a inicial, salvo acordo do cliente, e confirmar que a avaliação é pública.</li>
+              <li>Só enviar fotos e vídeos que pode usar, com autorização das pessoas que lá aparecem quando a lei a exija, e não enviar imagens de menores sem autorização de quem tem as responsabilidades parentais.</li>
             </ul>
 
             <h2>7. Proteção de dados e subcontratação</h2>
@@ -86,7 +87,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
               <li>aplica as medidas de segurança descritas na Política de Privacidade;</li>
               <li>recorre apenas aos subcontratantes listados na Política de Privacidade e informa o Utilizador de alterações;</li>
               <li>apoia o Utilizador na resposta aos pedidos dos titulares e na notificação de violações de dados;</li>
-              <li>apaga os dados quando a conta é apagada, salvo obrigação legal de conservação.</li>
+              <li>apaga os dados quando a conta é apagada, salvo obrigação legal de conservação. As fotos e os vídeos do módulo Redes sociais são apagados automaticamente ao fim de 30 dias, mesmo que a conta seja apagada antes.</li>
             </ul>
             <p>O restante tratamento de dados está descrito na Política de Privacidade.</p>
 
