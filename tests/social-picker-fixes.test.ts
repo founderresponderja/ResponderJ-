@@ -20,8 +20,8 @@ test("computador: o campo de ficheiro continua a filtrar fotos e vídeos aceites
 
 test("o campo de ficheiro usa mediaInputAccept e não um «accept» fixo", () => {
   const src = readFileSync(new URL("../components/SocialMediaPicker.tsx", import.meta.url), "utf8");
-  assert.match(src, /accept=\{mediaInputAccept\(/);
-  assert.doesNotMatch(src, /accept="image\//);
+  // O campo da galeria/ficheiros (ref={input}); o da câmara (ref={camera}) pode filtrar, porque só abre a câmara.
+  assert.match(src, /ref=\{input\}[^>]*accept=\{mediaInputAccept\(coarsePointer\)\}/);
 });
 
 test("«Escolher» começa sem nenhuma rede marcada", () => {

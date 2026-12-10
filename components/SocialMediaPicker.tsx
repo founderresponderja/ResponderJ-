@@ -1,6 +1,6 @@
 // Redes sociais · zona de envio de fotos e vídeos (Social PR 1, maqueta aprovada a 07/12/2026).
 import React, { useRef, useState } from 'react';
-import { Film, Loader2, Upload, X } from 'lucide-react';
+import { Camera, Film, Loader2, Upload, X } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { MEDIA_LIMITS, formatDuration, mediaInputAccept, type MediaKind } from '../shared/social-media';
 
@@ -32,6 +32,7 @@ const SocialMediaPicker: React.FC<{
 }> = ({ items, disabled, onAdd, onRemove }) => {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   // Ecrã tátil: sem filtro no campo, para o Android mostrar «Ficheiros» além da câmara e da galeria.
   const [coarsePointer] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
@@ -49,20 +50,34 @@ const SocialMediaPicker: React.FC<{
         onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) take(e.dataTransfer.files); }}
         className={`rounded-xl border-[1.5px] border-dashed px-4 py-3.5 flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left ${over ? 'border-brand-500 bg-brand-100' : 'border-brand-200 bg-brand-50 dark:bg-slate-800/50'}`}
       >
-        <span className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-brand-200 grid place-items-center text-brand-600 shrink-0"><Upload size={18} aria-hidden /></span>
-        <div className="flex-1">
+        <span className="hidden w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-brand-200 sm:grid place-items-center text-brand-600 shrink-0"><Upload size={18} aria-hidden /></span>
+        <div className="flex-1 w-full">
+          {/* Computador: arrastar ou escolher (sem mudanças). */}
           <button type="button" disabled={disabled} onClick={() => input.current?.click()} aria-describedby="social-media-hint"
-            className="font-semibold text-sm text-slate-900 dark:text-white disabled:opacity-50">
-            <span className="hidden sm:inline">{t('Arraste para aqui ou ', 'Drag here or ', 'Arrastre aquí o ')}<span className="underline text-brand-700">{t('escolha do computador', 'choose from your computer', 'elija del ordenador')}</span></span>
-            <span className="sm:hidden">{t('Tirar foto, gravar vídeo ou escolher da galeria', 'Take a photo, record a video or choose from the gallery', 'Hacer una foto, grabar un vídeo o elegir de la galería')}</span>
+            className="hidden sm:inline font-semibold text-sm text-slate-900 dark:text-white disabled:opacity-50">
+            {t('Arraste para aqui ou ', 'Drag here or ', 'Arrastre aquí o ')}<span className="underline text-brand-700">{t('escolha do computador', 'choose from your computer', 'elija del ordenador')}</span>
           </button>
-          <p id="social-media-hint" className="text-xs text-slate-500 mt-0.5">
+          {/* Telemóvel: dois botões a sério (maqueta aprovada a 10/12/2026). */}
+          <div className="sm:hidden flex flex-col gap-2">
+            <button type="button" disabled={disabled} onClick={() => input.current?.click()} aria-describedby="social-media-hint"
+              className="min-h-[48px] w-full rounded-xl bg-brand-600 border border-brand-600 text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 disabled:opacity-50">
+              <Upload size={18} aria-hidden />{t('Carregar fotos ou vídeos', 'Upload photos or videos', 'Subir fotos o vídeos')}
+            </button>
+            <button type="button" disabled={disabled} onClick={() => camera.current?.click()} aria-describedby="social-media-hint"
+              className="min-h-[48px] w-full rounded-xl bg-white dark:bg-slate-900 border-[1.5px] border-brand-600 text-brand-700 dark:text-brand-300 font-semibold text-[15px] inline-flex items-center justify-center gap-2 disabled:opacity-50">
+              <Camera size={18} aria-hidden />{t('Tirar foto ou gravar vídeo', 'Take a photo or record a video', 'Hacer una foto o grabar un vídeo')}
+            </button>
+          </div>
+          <p id="social-media-hint" className="text-xs text-slate-500 mt-2.5 sm:mt-0.5">
             {t(`Fotos JPG, PNG, HEIC ou WebP até ${MEDIA_LIMITS.photoMaxBytes / MB} MB · vídeos MP4 ou MOV até ${formatDuration(MEDIA_LIMITS.videoMaxSeconds)}. Os ficheiros vão diretamente do seu navegador para o armazenamento, de forma privada, e são apagados ao fim de ${MEDIA_LIMITS.retentionDays} dias.`,
               `JPG, PNG, HEIC or WebP photos up to ${MEDIA_LIMITS.photoMaxBytes / MB} MB · MP4 or MOV videos up to ${MEDIA_LIMITS.videoMaxSeconds / 60} min. Files go straight from your browser to private storage and are deleted after ${MEDIA_LIMITS.retentionDays} days.`,
               `Fotos JPG, PNG, HEIC o WebP hasta ${MEDIA_LIMITS.photoMaxBytes / MB} MB · vídeos MP4 o MOV hasta ${MEDIA_LIMITS.videoMaxSeconds / 60} min. Los archivos van directamente de su navegador a un almacenamiento privado y se borran a los ${MEDIA_LIMITS.retentionDays} días.`)}
           </p>
         </div>
         <input ref={input} type="file" multiple hidden accept={mediaInputAccept(coarsePointer)}
+          aria-labelledby="social-media-label" onChange={(e) => { take(e.target.files); e.target.value = ''; }} />
+        {/* Câmara do telemóvel: «capture» abre-a logo, sem passar pela galeria. */}
+        <input ref={camera} type="file" hidden capture="environment" accept="image/*,video/*"
           aria-labelledby="social-media-label" onChange={(e) => { take(e.target.files); e.target.value = ''; }} />
       </div>
 
