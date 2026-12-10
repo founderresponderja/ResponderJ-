@@ -89,7 +89,8 @@ export function validateMediaSet(files: { type: string; name?: string }[]): Resu
     const kind = mediaKind(normalizeMediaType(f.name || "", f.type));
     if (kind === "photo") photos += 1;
     else if (kind === "video") videos += 1;
-    else return { ok: false, error: "Há um ficheiro que não é foto nem vídeo." };
+    // Com o nome, a mesma frase de validateMediaFile (diz o ficheiro e os formatos aceites).
+    else return { ok: false, error: f.name ? `«${f.name}» não pode ser usado. Envie fotos JPG, PNG, HEIC ou WebP, ou vídeos MP4 ou MOV.` : "Há um ficheiro que não é foto nem vídeo." };
   }
   if (videos > MEDIA_LIMITS.maxVideos) return { ok: false, error: "Só pode usar 1 vídeo por post." };
   if (videos > 0 && photos > 0) return { ok: false, error: "Use até 10 fotos ou 1 vídeo por post, não os dois." };

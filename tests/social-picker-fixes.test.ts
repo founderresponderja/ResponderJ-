@@ -28,3 +28,10 @@ test("«Escolher» começa sem nenhuma rede marcada", () => {
   const src = readFileSync(new URL("../components/SocialPage.tsx", import.meta.url), "utf8");
   assert.match(src, /const \[chosen, setChosen\] = useState<Platform\[\]>\(\[\]\)/);
 });
+
+test("ficheiro não aceite no conjunto (ex.: PDF escolhido em «Ficheiros» no telemóvel): a mensagem diz qual é e que formatos servem", async () => {
+  const { validateMediaSet } = await import("../shared/social-media.ts");
+  const r = validateMediaSet([{ name: "foto.jpg", type: "image/jpeg" }, { name: "fatura.pdf", type: "application/pdf" }]);
+  assert.equal(r.ok, false);
+  assert.equal(r.ok === false && r.error, "«fatura.pdf» não pode ser usado. Envie fotos JPG, PNG, HEIC ou WebP, ou vídeos MP4 ou MOV.");
+});
