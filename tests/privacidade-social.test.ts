@@ -19,6 +19,8 @@ test("a política descreve fotos, vídeos, o Veo nos EUA e os 30 dias", () => {
   assert.match(page, /texto do post \(que pode descrever o que a IA viu nas fotos\)/);
   assert.doesNotMatch(page, /Veo[^<]*perfil do negócio/, "o Veo não recebe o perfil (buildVideoPrompt)");
   assert.match(page, /Textos criados no módulo Redes sociais:<\/strong> enquanto a conta existir/);
+  assert.doesNotMatch(page, /ninguém lhes consegue aceder/, "endereços assinados valem 15 min e o projeto Google lê o bucket");
+  assert.match(page, /o que vê \(e, nos vídeos, o que ouve\)/);
   const social = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
   assert.match(social, /SOCIAL_VIDEO_LOCATION \|\| "us-central1"/, "se a região mudar, a política tem de mudar");
   assert.match(page, /Frankfurt/);

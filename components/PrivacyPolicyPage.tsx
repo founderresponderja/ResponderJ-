@@ -80,7 +80,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Conta, avaliações e respostas:</strong> enquanto a conta existir. Ao apagar a conta, são apagados de imediato, salvo o que a lei obriga a guardar.</li>
               <li><strong>Contas gratuitas sem acesso há 12 meses:</strong> apagadas, com aviso por email 30 dias antes.</li>
               <li><strong>Imagens criadas no módulo Redes sociais:</strong> 12 meses. <strong>Testes de Visibilidade na IA:</strong> 24 meses.</li>
-              <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo, também quando a conta é apagada antes disso (até lá, ninguém lhes consegue aceder).</li>
+              <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo, também quando a conta é apagada antes disso (até lá, deixam de estar acessíveis pela conta e pelo Serviço).</li>
               <li><strong>Textos criados no módulo Redes sociais:</strong> enquanto a conta existir, incluindo a descrição das fotos e vídeos feita pela IA e o nome dos ficheiros enviados.</li>
               <li><strong>Erros técnicos:</strong> 90 dias. <strong>Registo de emails enviados:</strong> 12 meses. <strong>Registo de ações de administração:</strong> 24 meses.</li>
               <li><strong>Faturação:</strong> 10 anos, por obrigação fiscal.</li>
