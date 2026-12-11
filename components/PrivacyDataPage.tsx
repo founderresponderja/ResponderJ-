@@ -79,7 +79,7 @@ const PrivacyDataPage: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || t('Não foi possível apagar a conta.', 'Could not delete the account.', 'No se pudo eliminar la cuenta.'));
-      notifySuccess(t('A sua conta e os seus dados foram apagados.', 'Your account and data have been deleted.', 'Su cuenta y sus datos se han eliminado.') + ' ' + t('As fotos e os vídeos das Redes sociais saem do armazenamento até 30 dias depois do envio.', 'Social media photos and videos leave storage up to 30 days after upload.', 'Las fotos y los vídeos de Redes sociales salen del almacenamiento hasta 30 días después del envío.'));
+      notifySuccess(t('A sua conta e os seus dados foram apagados.', 'Your account and data have been deleted.', 'Su cuenta y sus datos se han eliminado.'));
       await signOut().catch(() => {});
       window.location.href = '/';
     } catch (error: any) {
@@ -161,7 +161,7 @@ const PrivacyDataPage: React.FC = () => {
               <li>{t('As respostas já publicadas no Google ou no Facebook continuam lá; pode apagá-las antes, na Caixa de entrada.', 'Replies already published on Google or Facebook stay there; you can delete them first, in the Inbox.', 'Las respuestas ya publicadas en Google o Facebook siguen allí; puede borrarlas antes, en la Bandeja de entrada.')}</li>
               <li>{t('Se for dono de uma agência, a agência e o acesso dos membros da equipa também são apagados.', 'If you own an agency, the agency and the team members’ access are deleted too.', 'Si es propietario de una agencia, la agencia y el acceso de los miembros del equipo también se eliminan.')}</li>
               {/* Fotos e vídeos do Social: regra lifecycle do bucket (MEDIA_LIMITS.retentionDays), não apagados com a conta. */}
-              <li>{t('As fotos e os vídeos das Redes sociais deixam de estar acessíveis de imediato e são apagados automaticamente até 30 dias depois de terem sido enviados.', 'Social media photos and videos stop being accessible immediately and are deleted automatically up to 30 days after they were uploaded.', 'Las fotos y los vídeos de Redes sociales dejan de estar accesibles de inmediato y se eliminan automáticamente hasta 30 días después de haberse enviado.')}</li>
+              <li>{t('As fotos e os vídeos das Redes sociais, enviados ou criados com IA, deixam de estar acessíveis pela conta e são apagados automaticamente ao fim de 30 dias, contados desde que foram enviados ou criados.', 'Social media photos and videos, uploaded or created with AI, stop being accessible through the account and are deleted automatically after 30 days, counted from when they were uploaded or created.', 'Las fotos y los vídeos de Redes sociales, enviados o creados con IA, dejan de estar accesibles desde la cuenta y se eliminan automáticamente al cabo de 30 días, contados desde que se enviaron o crearon.')}</li>
             </ul>
           </div>
           <label htmlFor="privacy-confirm-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">

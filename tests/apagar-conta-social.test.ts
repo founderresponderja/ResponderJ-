@@ -9,13 +9,13 @@ const page = readFileSync(new URL("../components/PrivacyDataPage.tsx", import.me
 
 test("apagar a conta avisa dos 30 dias das fotos e vídeos (PT/EN/ES)", () => {
   assert.equal(MEDIA_LIMITS.retentionDays, 30, "se o prazo mudar, o ecrã de apagar a conta tem de mudar também");
-  assert.match(page, /As fotos e os vídeos das Redes sociais deixam de estar acessíveis de imediato e são apagados automaticamente até 30 dias depois de terem sido enviados\./);
-  assert.match(page, /Social media photos and videos stop being accessible immediately and are deleted automatically up to 30 days after they were uploaded\./);
-  assert.match(page, /Las fotos y los vídeos de Redes sociales dejan de estar accesibles de inmediato y se eliminan automáticamente hasta 30 días después de haberse enviado\./);
+  assert.match(page, /As fotos e os vídeos das Redes sociais, enviados ou criados com IA, deixam de estar acessíveis pela conta e são apagados automaticamente ao fim de 30 dias, contados desde que foram enviados ou criados\./);
+  assert.match(page, /Social media photos and videos, uploaded or created with AI, stop being accessible through the account and are deleted automatically after 30 days, counted from when they were uploaded or created\./);
+  assert.match(page, /Las fotos y los vídeos de Redes sociales, enviados o creados con IA, dejan de estar accesibles desde la cuenta y se eliminan automáticamente al cabo de 30 días, contados desde que se enviaron o crearon\./);
 });
 
-test("a mensagem de conta apagada repete o aviso dos 30 dias (PT/EN/ES)", () => {
-  assert.match(page, /As fotos e os vídeos das Redes sociais saem do armazenamento até 30 dias depois do envio\./);
-  assert.match(page, /Social media photos and videos leave storage up to 30 days after upload\./);
-  assert.match(page, /Las fotos y los vídeos de Redes sociales salen del almacenamiento hasta 30 días después del envío\./);
+test("o aviso não promete prazo nem acesso que o código não garante", () => {
+  // A regra lifecycle da Google é assíncrona (pode passar do dia 30) e um URL assinado já entregue vale 15 min.
+  assert.doesNotMatch(page, /até 30 dias|up to 30 days|hasta 30 días/);
+  assert.doesNotMatch(page, /acessíveis de imediato|accessible immediately|accesibles de inmediato/);
 });
