@@ -37,13 +37,19 @@ export async function withAiRetry<T>(
   const now = opts.now ?? Date.now;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const deadline = now() + (opts.budgetMs ?? SOCIAL_AI_BUDGET_MS);
+  /** O erro leva quantas tentativas foram feitas (`aiAttempts`), para o ecrã o dizer. */
+  const tag = (error: any, n: number) => { if (error && typeof error === "object") error.aiAttempts = n; return error; };
   try {
     return { value: await attempt(deadline - now()), attempts: 1 };
   } catch (error) {
     const waitMs = opts.waitMs ?? 1500;
-    if (!isTransientAiError(error) || deadline - now() - waitMs < SOCIAL_RETRY_MIN_MS) throw error;
+    if (!isTransientAiError(error) || deadline - now() - waitMs < SOCIAL_RETRY_MIN_MS) throw tag(error, 1);
     await sleep(waitMs);
-    return { value: await attempt(deadline - now()), attempts: 2 };
+    try {
+      return { value: await attempt(deadline - now()), attempts: 2 };
+    } catch (again) {
+      throw tag(again, 2);
+    }
   }
 }
 
