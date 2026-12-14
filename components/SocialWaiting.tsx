@@ -40,7 +40,7 @@ export function SocialRetryError({ message, attempts, onRetry, disabled }: { mes
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onRetry} disabled={disabled}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 bg-white text-brand-700 text-xs font-semibold disabled:opacity-50">
-          ↻ {t('Tentar outra vez', 'Try again', 'Intentar de nuevo')}
+          ↻ {t('Tentar outra vez', 'Try again', 'Intentar de nuevo')} · {t('1 geração', '1 generation', '1 generación')}
         </button>
       </div>
     </div>

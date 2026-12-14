@@ -34,8 +34,35 @@ test("ecrã: segundos reais, barra sem percentagem, aviso aos 25 s e «Tentar ou
   assert.match(waiting, /t\('Tentar outra vez', 'Try again', 'Intentar de nuevo'\)/);
   assert.match(waiting, /A app já tentou \$\{attempts\} vezes\./);
   assert.match(page, /generateSeconds >= SLOW_AFTER_S/);
-  assert.match(page, /<SocialRetryError message=\{error\.message\} attempts=\{error\.attempts\} onRetry=\{generate\}/);
-  assert.match(page, /<SocialRetryError message=\{imageErrors\[tab\]\.message\} attempts=\{imageErrors\[tab\]\.attempts\} onRetry=\{makeImage\}/);
+  assert.match(page, /<SocialRetryError message=\{error\.message\} attempts=\{error\.attempts\} onRetry=\{\(\) => \{ retryFocus\.current = true; void generate\(\); \}\}/);
+  assert.match(page, /<SocialRetryError message=\{imageErrors\[tab\]\.message\} attempts=\{imageErrors\[tab\]\.attempts\} onRetry=\{\(\) => \{ retryFocus\.current = true; void makeImage\(\); \}\}/);
   assert.match(page, /if \(typeof data\?\.attempts === 'number'\) err\.attempts = data\.attempts;/);
   assert.doesNotMatch(page, /notifyError\(e\?\.message \|\| t\('Não foi possível gerar a imagem\./, "a falha da imagem já não é só um aviso que desaparece");
+});
+
+// Revisão do PR #151.
+test("o erro de imagem de um post não passa para outro post", () => {
+  const page = read("components/SocialPage.tsx");
+  const open = page.slice(page.indexOf("const openItem"), page.indexOf("const openItem") + 400);
+  assert.match(open, /setImageErrors\(\{\}\)/);
+  assert.match(page, /onClick=\{\(\) => \{ setCurrent\(null\); setError\(null\); setImageErrors\(\{\}\);/);
+});
+
+test("leitor de ecrã: os segundos não são lidos a cada segundo; o aviso dos 25 s é anunciado; o foco não se perde", () => {
+  const page = read("components/SocialPage.tsx");
+  assert.match(page, /<span role="status">\{t\('A criar a imagem…'/);
+  assert.doesNotMatch(page, /role="status"[^>]*>[^<]*\{imageSeconds\}/);
+  assert.match(page, /<div role="status">\s*\{generateSeconds >= SLOW_AFTER_S/);
+  assert.match(page, /\(busy === 'generate' \? generateStatusRef\.current : imageStatusRef\.current\)\?\.focus\(\)/);
+});
+
+test("o aviso dos 25 s não promete uma segunda tentativa que pode não acontecer", () => {
+  const page = read("components/SocialPage.tsx");
+  assert.doesNotMatch(page, /a app tenta outra vez sozinha/);
+});
+
+test("repetir diz que custa 1 geração; imagem que falha a guardar não conta", () => {
+  assert.match(read("components/SocialWaiting.tsx"), /t\('Tentar outra vez', 'Try again', 'Intentar de nuevo'\)\} · \{t\('1 geração'/);
+  const route = read("server/routes/social.ts");
+  assert.match(route, /catch \(saveError\) \{[\s\S]*?db\.delete\(socialGenerations\)\.where\(and\(eq\(socialGenerations\.id, gen\.id\), eq\(socialGenerations\.userId, req\.user\.id\)\)\)/);
 });

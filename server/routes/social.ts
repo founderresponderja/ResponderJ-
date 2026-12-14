@@ -412,10 +412,17 @@ router.post("/image", async (req: any, res) => {
       userId: req.user.id, kind: "image", idea: input.value.prompt, language,
       result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, ms: Date.now() - started, altText, network },
     }).returning({ id: socialGenerations.id });
-    const { rows } = await pool.query(
-      "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-      [req.user.id, gen.id, img.mime, img.bytes, altText],
-    );
+    let rows: any[];
+    try {
+      ({ rows } = await pool.query(
+        "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [req.user.id, gen.id, img.mime, img.bytes, altText],
+      ));
+    } catch (saveError) {
+      // Sem imagem guardada não se conta a geração: o ecrã diz «Não foi descontada nenhuma geração».
+      await db.delete(socialGenerations).where(and(eq(socialGenerations.id, gen.id), eq(socialGenerations.userId, req.user.id))).catch(() => {});
+      throw saveError;
+    }
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
     res.json({ id: rows[0].id, imageUrl: signImageLink(rows[0].id, req.user.id, expiresAt, imageSecret()), altText });
   } catch (error: any) {
