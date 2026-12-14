@@ -8,10 +8,17 @@ import { SubscriptionProvider } from '../../hooks/useSubscription';
 
 const now = new Date().toISOString();
 const review = (id: number, rating: number, text: string, extra: any = {}) => ({ id, platform: 'google', external_id: 'g' + id, author_name: 'Rui Matos', rating, review_text: text, language: 'pt', sentiment: rating >= 4 ? 'positive' : 'negative', keywords: [], review_date: now, external_response_text: null, external_response_at: null, created_at: now, response_id: null, response_text: null, is_published: null, published_at: null, approval_status: null, attempts_count: 0, response_tone: null, response_language: null, establishment_id: 1, establishment_name: 'O Pátio', ...extra });
+// Reclamação do livro eletrónico já respondida, à espera de ser marcada na plataforma (mostra «Falta 1 passo»).
+const complaint = { id: 7, establishmentId: 1, source: 'livro_reclamacoes', kind: 'reclamacao', status: 'respondida', legalDeadline: true, originVerified: true, fromEmail: 'nao-responder@livroreclamacoes.pt', subject: 'Nova reclamação', reference: 'ROR00000000099999901', receivedAt: now, dueAt: now, businessDaysLeft: 10, responseText: 'Lamentamos a espera.', respondedAt: now, replySentAt: now, platformMarkedAt: null, consumerName: 'Maria Teste', consumerEmail: 'maria@example.com', consumerAddress: null, complaintDate: now, extracted: true, extractedAt: now, replyChannel: 'email', replyTo: 'maria@example.com', body: 'O atendimento demorou muito.', preview: 'O atendimento demorou muito.', businessName: 'O Pátio' };
 const FIX: Array<[RegExp, any]> = [
   [/\/api\/account\/preferences/, { emailNotifications: true }],
   [/\/api\/inbox/, { items: [review(1, 5, 'Comida excelente e serviço muito simpático.'), review(2, 2, 'Demorou muito.', { response_id: 9, response_text: 'Lamentamos a espera.', approval_status: 'pending' })], page: 1, pageSize: 20, total: 2 }],
   [/\/api\/platforms\/status/, { platforms: [{ platform: 'google', connected: true, lastSyncAt: now }], connections: [] }],
+  // Reclamações: endereço de reencaminhamento já ligado e uma reclamação do livro eletrónico (dados fictícios).
+  [/\/api\/complaints\/address/, { establishmentId: 1, address: 'reclamacoes-abc123@suporte.responderja.pt', ownerEmail: 'ana@exemplo.pt', forwardCode: 'abc123', lastInboundAt: now, testSentAt: now, testReceivedAt: now, state: 'ligado' }],
+  [/\/api\/complaints\/\d+\/delivery/, { lastEvent: null }],
+  [/\/api\/complaints\/\d+$/, complaint],
+  [/\/api\/complaints(\?|$)/, { items: [complaint], total: 1 }],
   [/\/api\/business-profile/, { id: 1, name: 'O Pátio', businessType: 'restaurant', city: 'Lisboa' }],
   [/\/api\/establishments/, [{ id: 1, name: 'O Pátio' }]],
   [/\/api\/social\/profile/, { establishmentId: null, base: {}, own: null, business: {}, effective: {}, sources: {} }],

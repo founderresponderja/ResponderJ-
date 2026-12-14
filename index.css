@@ -59,3 +59,8 @@ html, body, #root {
 :where(.dark) .text-slate-500 {
   color: #A39B8F;
 }
+
+/* Controlos nativos (calendário, seta do select, barras) com as cores do modo escuro (revisão do PR #156). */
+.dark {
+  color-scheme: dark;
+}

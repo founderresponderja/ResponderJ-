@@ -259,7 +259,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       </p>
       {current && <p className="mt-2 text-[11px] text-slate-500 leading-snug"><strong>{t('Texto alternativo:', 'Alt text:', 'Texto alternativo:')}</strong> {current.image?.altText || current.description}</p>}
       <button type="button" onClick={download} disabled={zipping || doneCount === 0}
-        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 font-semibold hover:bg-brand-50 disabled:opacity-50">
+        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30 disabled:opacity-50">
         {zipping ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} {t('Descarregar carrossel (ZIP)', 'Download carousel (ZIP)', 'Descargar carrusel (ZIP)')}
       </button>
       <p className="mt-1 text-[11px] text-slate-500">{t('Imagens numeradas pela ordem, o texto e o texto alternativo de cada imagem. No Instagram: «+» → «Publicação», escolha as imagens pela mesma ordem e cole o texto.', 'Images numbered in order, the text and the alt text of each image. On Instagram: «+» → «Post», pick the images in the same order and paste the text.', 'Imágenes numeradas por orden, el texto y el texto alternativo de cada imagen. En Instagram: «+» → «Publicación», elija las imágenes en el mismo orden y pegue el texto.')}</p>

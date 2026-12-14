@@ -127,7 +127,7 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
           <canvas ref={canvas} className="w-full max-w-[240px] aspect-square rounded-xl" role="img" aria-label={`${'★'.repeat(Number(review.rating) || 0)} “${quote}” ${signature}`} />
           <div className="text-xs text-slate-500 space-y-2">
             <p>{t('Imagem com as estrelas e a frase da avaliação, sem gastar gerações. O texto do post é escrito no tom do perfil, com as hashtags do perfil (1 geração).', 'An image with the stars and the review quote, at no generation cost. The post text is written in the profile tone, with the profile hashtags (1 generation).', 'Imagen con las estrellas y la frase de la reseña, sin gastar generaciones. El texto del post se escribe en el tono del perfil, con sus hashtags (1 generación).')}</p>
-            <button type="button" onClick={download} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold"><Download size={14} aria-hidden /> {t('Descarregar imagem', 'Download image', 'Descargar imagen')}</button>
+            <button type="button" onClick={download} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold"><Download size={14} aria-hidden /> {t('Descarregar imagem', 'Download image', 'Descargar imagen')}</button>
           </div>
         </div>
 
@@ -139,7 +139,7 @@ const ReviewToPostModal: React.FC<{ review: Review; onClose: () => void }> = ({ 
           <button type="button" onClick={create} disabled={busy || !networks.length} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 disabled:opacity-50">
             {busy && <Loader2 size={14} className="animate-spin" aria-hidden />} {t('Criar o post · 1 geração', 'Create the post · 1 generation', 'Crear el post · 1 generación')}
           </button>
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-brand-600 text-brand-700 text-sm font-semibold">{t('Cancelar', 'Cancel', 'Cancelar')}</button>
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-sm font-semibold">{t('Cancelar', 'Cancel', 'Cancelar')}</button>
         </div>
       </DialogPanel>
     </div>

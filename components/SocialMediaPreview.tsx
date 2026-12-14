@@ -119,7 +119,7 @@ const SocialMediaPreview: React.FC<{
         <p className="text-xs text-amber-700 mt-2">{t('Este navegador não consegue cortar vídeos. Pode descarregar o vídeo original. Para os cortes, use uma versão recente do Chrome, do Edge, do Safari ou do Firefox.', 'This browser cannot crop videos. You can download the original video. For crops, use a recent Chrome, Edge, Safari or Firefox.', 'Este navegador no puede recortar vídeos. Puede descargar el vídeo original. Para los recortes, use una versión reciente de Chrome, Edge, Safari o Firefox.')}</p>
       )}
       <button type="button" onClick={download} disabled={!!working || !items.some((i) => i.url)}
-        className="mt-2 w-full inline-flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50 disabled:opacity-50">
+        className="mt-2 w-full inline-flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30 disabled:opacity-50">
         {working ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />}
         {video ? t(`Descarregar vídeo do ${net.label}`, `Download ${net.label} video`, `Descargar vídeo de ${net.label}`) : t(`Descarregar ${items.length > 1 ? 'fotos' : 'foto'} do ${net.label}`, `Download ${net.label} ${items.length > 1 ? 'photos' : 'photo'}`, `Descargar ${items.length > 1 ? 'fotos' : 'foto'} de ${net.label}`)}
       </button>

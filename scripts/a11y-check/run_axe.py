@@ -12,8 +12,12 @@ AXE = open(os.path.join(ROOT, 'node_modules/axe-core/axe.min.js')).read()
 TAGS = "['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']"
 RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}});return r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,nodes:v.nodes.slice(0,3).map(n=>n.html.slice(0,160))}))}" % TAGS
 PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/login', '/register', '/blog']
-# 14/12/2026: «Reclamações», «Pedir avaliações» e «Extensão» passaram a separadores (antes eram botões).
-TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing', 'complaints', 'review-requests', 'extension']
+# Separadores que a Sofia pode abrir (MainApp: evento «sofia:navigate»).
+TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing']
+# Os outros abrem-se a carregar no botão do menu (só no computador, onde o menu está à vista).
+# O script confirma que o ecrã ativo é o pedido antes de correr o axe (revisão do PR #155).
+NAV = ['Reclamações', 'Pedir avaliações', 'Extensão de Chrome']
+NEW_MANUAL = 'Nova resposta manual'
 DARK = "()=>document.documentElement.classList.add('dark')"
 
 def serve(directory, port):
@@ -48,6 +52,30 @@ def main():
                 pg.wait_for_timeout(2000)
                 if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
+            if w == 1280:
+                for label in NAV:
+                    pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                    pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500)
+                    current = pg.locator('[aria-current="page"]').first.inner_text()
+                    if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
+                    if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                    check(pg, results, f'app:{label} ({sfx})')
+                    if label == 'Reclamações':
+                        # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
+                        pg.get_by_text('O atendimento demorou muito.').first.click(); pg.wait_for_timeout(1200)
+                        steps = pg.get_by_role('button', name='Ver passos')
+                        if steps.count(): steps.first.click(); pg.wait_for_timeout(500)
+                        if pg.get_by_text('Falta 1 passo').count() == 0: raise SystemExit('O detalhe da reclamação não abriu.')
+                        check(pg, results, f'app:Reclamações, detalhe ({sfx})')
+                    pg.close()
+            if w == 1280:
+                # Janelas que só aparecem depois de um clique (revisão do PR #155: a gaveta ficava branca no escuro).
+                for tab, role, button, name in [('inbox', 'button', NEW_MANUAL, 'gaveta «Nova resposta manual»'), ('social', 'tab', 'Perfil e contas', 'Social «Perfil e contas»')]:
+                    pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                    pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1500)
+                    pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
+                    if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                    check(pg, results, f'app:{name} ({sfx})'); pg.close()
             # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
             for text in ['Comida excelente', 'Demorou muito']:
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)

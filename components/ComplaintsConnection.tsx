@@ -39,7 +39,8 @@ const ComplaintsConnection: React.FC<{
     ligado: { label: t('Regra de email ligada', 'Email rule connected', 'Regla de email conectada'), cls: 'bg-emerald-50 text-emerald-800' },
     sem_resposta: { label: t('O teste não voltou', 'The test did not come back', 'La prueba no ha vuelto'), cls: 'bg-red-50 text-red-700' },
   };
-  const badge = stateBadge[info.state];
+  // Um estado desconhecido não pode deitar abaixo o ecrã inteiro (visto na verificação de 14/12/2026).
+  const badge = stateBadge[info.state] ?? stateBadge.por_ligar;
 
   const providers: { key: Provider; label: string }[] = [
     { key: 'gmail', label: 'Gmail' },
@@ -50,7 +51,7 @@ const ComplaintsConnection: React.FC<{
   ];
 
   const Link: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 ml-1 px-2.5 py-1 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50">
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 ml-1 px-2.5 py-1 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30">
       {children} <ExternalLink size={12} aria-hidden />
     </a>
   );
@@ -58,7 +59,7 @@ const ComplaintsConnection: React.FC<{
   const filterStep = (
     <>
       <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[12px] break-all">{FILTER_FROM}</code>
-      <button type="button" onClick={() => onCopy(FILTER_FROM, t('Remetentes copiados.', 'Senders copied.', 'Remitentes copiados.'))} className="ml-1 text-xs text-brand-700 underline">{t('copiar', 'copy', 'copiar')}</button>
+      <button type="button" onClick={() => onCopy(FILTER_FROM, t('Remetentes copiados.', 'Senders copied.', 'Remitentes copiados.'))} className="ml-1 text-xs text-brand-700 dark:text-brand-300 underline">{t('copiar', 'copy', 'copiar')}</button>
       <span className="block text-xs text-slate-500 mt-0.5">{t('O terceiro endereço serve para o teste do último passo.', 'The third address is for the test in the last step.', 'La tercera dirección sirve para la prueba del último paso.')}</span>
     </>
   );
@@ -68,7 +69,7 @@ const ComplaintsConnection: React.FC<{
       <>{t('No computador (a app do telemóvel não deixa), abra o Gmail → Definições → «Encaminhamento e POP/IMAP» → «Adicionar um endereço de encaminhamento» e cole o endereço.', 'On a computer (the phone app does not allow it), open Gmail → Settings → «Forwarding and POP/IMAP» → «Add a forwarding address» and paste the address.', 'En el ordenador (la app del móvil no lo permite), abra Gmail → Configuración → «Reenvío y correo POP/IMAP» → «Añadir una dirección de reenvío» y pegue la dirección.')}<Link href="https://mail.google.com/mail/u/0/#settings/fwdandpop">{t('Abrir no Gmail', 'Open in Gmail', 'Abrir en Gmail')}</Link></>,
       <>{t('O Gmail pede um código de confirmação. Ele chega aqui:', 'Gmail asks for a confirmation code. It arrives here:', 'Gmail pide un código de confirmación. Llega aquí:')}{' '}
         {info.forwardCode
-          ? <><code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">{info.forwardCode}</code> <button type="button" onClick={() => onCopy(info.forwardCode!, t('Código copiado.', 'Code copied.', 'Código copiado.'))} className="text-xs text-brand-700 underline">{t('copiar', 'copy', 'copiar')}</button> <span className="text-xs text-emerald-700">✓ {t('recebido', 'received', 'recibido')}</span></>
+          ? <><code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">{info.forwardCode}</code> <button type="button" onClick={() => onCopy(info.forwardCode!, t('Código copiado.', 'Code copied.', 'Código copiado.'))} className="text-xs text-brand-700 dark:text-brand-300 underline">{t('copiar', 'copy', 'copiar')}</button> <span className="text-xs text-emerald-700 dark:text-emerald-400">✓ {t('recebido', 'received', 'recibido')}</span></>
           : <span className="text-xs text-slate-500">{t('(ainda não chegou — atualize daqui a um minuto)', '(not here yet — refresh in a minute)', '(aún no ha llegado — actualice dentro de un minuto)')} <button type="button" onClick={onRefresh} className="underline">{t('atualizar', 'refresh', 'actualizar')}</button></span>}
         <span className="block text-xs text-slate-500 mt-0.5">{t('Cole-o no Gmail e confirme. Não ative o encaminhamento de todo o correio: só o filtro do passo seguinte.', 'Paste it into Gmail and confirm. Do not turn on forwarding for all mail: only the filter in the next step.', 'Péguelo en Gmail y confirme. No active el reenvío de todo el correo: solo el filtro del paso siguiente.')}</span></>,
       <>{t('Em «Filtros e endereços bloqueados» → «Criar novo filtro», no campo «De» cole:', 'In «Filters and Blocked Addresses» → «Create a new filter», in the «From» field paste:', 'En «Filtros y direcciones bloqueadas» → «Crear un filtro nuevo», en el campo «De» pegue:')} {filterStep}
@@ -118,7 +119,7 @@ const ComplaintsConnection: React.FC<{
               {info.state === 'ligado' ? <CheckCircle2 size={12} aria-hidden /> : <span className="w-2 h-2 rounded-full bg-current" aria-hidden />} {badge.label}
             </span>
             {info.state === 'ligado' && (
-              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-xs text-brand-700 underline">
+              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-xs text-brand-700 dark:text-brand-300 underline">
                 {open ? t('Esconder passos', 'Hide steps', 'Ocultar pasos') : t('Ver passos', 'Show steps', 'Ver pasos')}
               </button>
             )}

@@ -189,13 +189,13 @@ const ComplaintDetail: React.FC<{
                 {busy === 'extract' && <span className="ml-2 font-normal text-slate-500"><Loader2 size={12} className="inline animate-spin mr-1" aria-hidden />{t('a ler…', 'reading…', 'leyendo…')}</span>}
               </legend>
               <div className="grid sm:grid-cols-[140px_1fr] gap-x-3 gap-y-2 items-center text-sm">
-                <label htmlFor="c-name" className="text-slate-600">{t('Consumidor', 'Consumer', 'Consumidor')}</label>
+                <label htmlFor="c-name" className="text-slate-600 dark:text-slate-300">{t('Consumidor', 'Consumer', 'Consumidor')}</label>
                 <input id="c-name" className={fieldCls} value={fields.consumerName} onChange={(e) => setFields({ ...fields, consumerName: e.target.value })} />
-                <label htmlFor="c-email" className="text-slate-600">{t('Responder por email', 'Reply by email', 'Responder por email')}</label>
+                <label htmlFor="c-email" className="text-slate-600 dark:text-slate-300">{t('Responder por email', 'Reply by email', 'Responder por email')}</label>
                 <input id="c-email" type="email" className={fieldCls} value={fields.consumerEmail} onChange={(e) => setFields({ ...fields, consumerEmail: e.target.value })} placeholder={t('(não indicado)', '(not given)', '(no indicado)')} />
-                <label htmlFor="c-addr" className="text-slate-600">{t('Morada', 'Postal address', 'Dirección postal')}</label>
+                <label htmlFor="c-addr" className="text-slate-600 dark:text-slate-300">{t('Morada', 'Postal address', 'Dirección postal')}</label>
                 <input id="c-addr" className={fieldCls} value={fields.consumerAddress} onChange={(e) => setFields({ ...fields, consumerAddress: e.target.value })} placeholder={t('(não indicada)', '(not given)', '(no indicada)')} />
-                <label htmlFor="c-ref" className="text-slate-600">{t('N.º da reclamação', 'Complaint no.', 'N.º de reclamación')}</label>
+                <label htmlFor="c-ref" className="text-slate-600 dark:text-slate-300">{t('N.º da reclamação', 'Complaint no.', 'N.º de reclamación')}</label>
                 <input id="c-ref" className={fieldCls} value={fields.reference} onChange={(e) => setFields({ ...fields, reference: e.target.value })} />
               </div>
             </fieldset>
@@ -204,7 +204,7 @@ const ComplaintDetail: React.FC<{
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="complaint-reply" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('A sua resposta', 'Your reply', 'Su respuesta')}</label>
-                  <button type="button" onClick={generate} disabled={busy !== null} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 hover:bg-brand-50 disabled:opacity-60">
+                  <button type="button" onClick={generate} disabled={busy !== null} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-900/30 disabled:opacity-60">
                     {busy === 'draft' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} />} {t('Preparar com IA (1 crédito)', 'Draft with AI (1 credit)', 'Preparar con IA (1 crédito)')}
                   </button>
                 </div>
@@ -226,7 +226,7 @@ const ComplaintDetail: React.FC<{
                     <Save size={14} aria-hidden /> {t('Guardar rascunho', 'Save draft', 'Guardar borrador')}
                   </button>
                   <button type="button" onClick={() => patch({ status: 'arquivada' }, t('Arquivada.', 'Archived.', 'Archivada.'))} disabled={busy !== null || item.status === 'arquivada'}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <Archive size={14} aria-hidden /> {t('Arquivar', 'Archive', 'Archivar')}
                   </button>
                 </div>
@@ -237,7 +237,7 @@ const ComplaintDetail: React.FC<{
                 </p>
                 {fields.consumerAddress.trim() && (
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <label htmlFor="c-letter" className="text-slate-600">{t('Carta enviada pelo correio a', 'Letter posted on', 'Carta enviada por correo el')}</label>
+                    <label htmlFor="c-letter" className="text-slate-600 dark:text-slate-300">{t('Carta enviada pelo correio a', 'Letter posted on', 'Carta enviada por correo el')}</label>
                     <input id="c-letter" type="date" className={`${fieldCls} w-auto`} value={letterDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setLetterDate(e.target.value)} />
                     <button type="button" disabled={busy !== null} onClick={() => patch({ responseText: draft, ...fields, letterSentAt: letterDate }, t('Registado como respondida por carta.', 'Recorded as answered by letter.', 'Registrada como respondida por carta.'))}
                       className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">{t('Registar envio da carta', 'Record letter sent', 'Registrar envío de la carta')}</button>
@@ -248,7 +248,7 @@ const ComplaintDetail: React.FC<{
 
             {answered && (
               <div className="space-y-3">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-3 py-2 text-sm">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200 px-3 py-2 text-sm">
                   <CheckCircle2 size={14} className="inline mr-1" aria-hidden />
                   {item.replyChannel === 'carta'
                     ? t(`Respondida por carta, enviada a ${day(item.letterSentAt)}.`, `Answered by letter, posted on ${day(item.letterSentAt)}.`, `Respondida por carta, enviada el ${day(item.letterSentAt)}.`)
@@ -267,15 +267,15 @@ const ComplaintDetail: React.FC<{
                     {t('Para', 'To', 'Para')}: {item.replyTo}{ownerEmail ? ` · ${t('Cópia', 'Copy', 'Copia')}: ${ownerEmail}` : ''}<br />
                     {t('Data e hora', 'Date and time', 'Fecha y hora')}: {when(item.replySentAt)} ({t('hora de Lisboa', 'Lisbon time', 'hora de Lisboa')})<br />
                     {t('Entrega', 'Delivery', 'Entrega')}: {delivery === 'delivered' ? t('entregue ao servidor de email do destinatário', 'delivered to the recipient\'s mail server', 'entregado al servidor de correo del destinatario') : delivery || t('enviado', 'sent', 'enviado')}<br />
-                    <button type="button" onClick={printProof} className="underline text-brand-700 mt-1">{t('Descarregar a resposta e a prova (PDF)', 'Download the reply and proof (PDF)', 'Descargar la respuesta y la prueba (PDF)')}</button>
+                    <button type="button" onClick={printProof} className="underline text-brand-700 dark:text-brand-300 mt-1">{t('Descarregar a resposta e a prova (PDF)', 'Download the reply and proof (PDF)', 'Descargar la respuesta y la prueba (PDF)')}</button>
                   </div>
                 )}
                 {isComplaint && item.source !== 'livro_papel' && sourceUrl && !item.platformMarkedAt && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-3 py-2 text-sm">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200 px-3 py-2 text-sm">
                     <b>{t('Falta 1 passo: marcar como tratada na plataforma.', '1 step left: mark it as handled on the platform.', 'Falta 1 paso: marcarla como tratada en la plataforma.')}</b>{' '}
                     {t('Abra a reclamação na plataforma, escolha «Tratar» e mude o estado; pode anexar o PDF da resposta.', 'Open the complaint on the platform, choose «Tratar» and change the status; you can attach the reply PDF.', 'Abra la reclamación en la plataforma, elija «Tratar» y cambie el estado; puede adjuntar el PDF de la respuesta.')}
                     <div className="flex gap-2 mt-2">
-                      <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold"><ExternalLink size={12} aria-hidden /> {t('Abrir a plataforma', 'Open the platform', 'Abrir la plataforma')}</a>
+                      <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold"><ExternalLink size={12} aria-hidden /> {t('Abrir a plataforma', 'Open the platform', 'Abrir la plataforma')}</a>
                       <button type="button" onClick={() => patch({ platformMarked: true }, t('Registado.', 'Recorded.', 'Registrado.'))} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold">{t('Já marquei como tratada', 'I have marked it as handled', 'Ya la marqué como tratada')}</button>
                     </div>
                   </div>
