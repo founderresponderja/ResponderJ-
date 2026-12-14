@@ -1002,7 +1002,8 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                       key={n}
                       type="button"
                       onClick={() => setManualRating(n)}
-                      aria-label={t.manualRatingStars.replace('{n}', String(n))}
+                      aria-pressed={manualRating === n}
+                      aria-label={n === 1 ? t.manualRatingStar : t.manualRatingStars.replace('{n}', String(n))}
                       className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
                     >
                       <Star
