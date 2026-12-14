@@ -57,7 +57,7 @@ test("a caixa de reclamações lê os PDF anexados e guarda os dados da ficha", 
   const { attachmentsText } = await import("../server/services/complaint-attachments.ts");
   const bytes = minimalPdf(LRE_SHEET_LINES);
   const text = await attachmentsText(
-    [
+    async () => [
       { filename: "ROR00000000099999901.pdf", content_type: "application/pdf", size: bytes.length, download_url: "https://x/1" },
       { filename: "foto.jpg", content_type: "image/jpeg", size: 10, download_url: "https://x/2" },
     ],
@@ -73,4 +73,22 @@ test("a caixa de reclamações lê os PDF anexados e guarda os dados da ficha", 
   assert.match(service, /reference: lre\?\.reference \?\?/);
   const webhook = readFileSync(new URL("../server/routes/incidents.ts", import.meta.url), "utf8");
   assert.match(webhook, /fetchAttachments: async \(id\) =>/, "o webhook passa os anexos à caixa de reclamações");
+});
+
+test("se a lista de anexos falhar, a reclamação diz que os anexos não foram lidos", async () => {
+  const { attachmentsText } = await import("../server/services/complaint-attachments.ts");
+  const text = await attachmentsText(async () => { throw new Error("429"); }, async () => null);
+  assert.match(text, /Anexos: não foi possível ler/);
+});
+
+test("o PDF é fechado depois de lido (memória da função) e o download tem tempo-limite", () => {
+  const pdfText = readFileSync(new URL("../server/services/pdf-text.ts", import.meta.url), "utf8");
+  assert.match(pdfText, /finally \{[\s\S]*loadingTask\.destroy\(\)/);
+  const webhook = readFileSync(new URL("../server/routes/incidents.ts", import.meta.url), "utf8");
+  assert.match(webhook, /fetch\(url, \{ signal: AbortSignal\.timeout\(15_000\) \}\)/);
+});
+
+test("nenhum número ROR fora dos inventados no código", () => {
+  const logic = readFileSync(new URL("../server/services/complaint-logic.ts", import.meta.url), "utf8");
+  for (const m of logic.matchAll(/ROR\d{12,20}/g)) assert.match(m[0], /^ROR0+9{5,}\d\d$/);
 });

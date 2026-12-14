@@ -71,7 +71,7 @@ export async function storeInboundComplaint(input: {
   const emailText = maskIdentityDocument(String(email?.text || "").trim()
     || html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim());
   const attached = input.fetchAttachments && input.download
-    ? await attachmentsText(await input.fetchAttachments(input.emailId).catch(() => []), input.download)
+    ? await attachmentsText(() => input.fetchAttachments!(input.emailId), input.download)
     : "";
   const text = [emailText, attached].filter(Boolean).join("\n\n").slice(0, MAX_BODY);
   const lre = parseLreSheet(attached) ?? parseLreSheet(emailText);

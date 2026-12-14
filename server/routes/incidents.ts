@@ -106,7 +106,7 @@ router.post("/inbound-email", async (req: any, res) => {
         fetchEmail: (id) => resendGet(`/emails/receiving/${encodeURIComponent(id)}`),
         fetchAttachments: async (id) => ((await resendGet(`/emails/receiving/${encodeURIComponent(id)}/attachments`))?.data || []),
         download: async (url) => {
-          const file = await fetch(url);
+          const file = await fetch(url, { signal: AbortSignal.timeout(15_000) });
           return file.ok ? new Uint8Array(await file.arrayBuffer()) : null;
         },
       });

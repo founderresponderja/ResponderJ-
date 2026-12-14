@@ -53,7 +53,7 @@ export function detectComplaintSource(input: { from?: string; subject?: string; 
   return "outro";
 }
 
-/** Número de uma reclamação do Livro de Reclamações Eletrónico (ex.: ROR00000000044559718). */
+/** Número de uma reclamação do Livro de Reclamações Eletrónico (ex.: ROR00000000099999901). */
 const LRE_REFERENCE_RE = /\bROR\d{12,20}\b/g;
 
 /** Números ROR do texto que não são a «reclamação associada» (a anterior, que esta reclamação cita). */

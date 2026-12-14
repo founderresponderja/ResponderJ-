@@ -9,12 +9,20 @@ export type InboundAttachment = { filename?: string; content_type?: string; size
  * Um anexo que falhe não impede guardar a reclamação: fica anotado no texto.
  */
 export async function attachmentsText(
-  list: InboundAttachment[],
+  fetchList: () => Promise<InboundAttachment[]>,
   download: (url: string) => Promise<Uint8Array | null>,
 ): Promise<string> {
+  let list: InboundAttachment[];
+  try {
+    list = await fetchList();
+  } catch (error: any) {
+    // A reclamação é guardada na mesma (não se perde), mas fica escrito que os anexos não foram lidos.
+    console.error("[complaints] lista de anexos falhou:", error?.message);
+    return "--- Anexos: não foi possível ler (abra o email original para ver se há uma ficha em PDF) ---";
+  }
   const parts: string[] = [];
   let read = 0;
-  for (const a of list) {
+  for (const a of Array.isArray(list) ? list : []) {
     const name = String(a?.filename || "anexo.pdf").slice(0, 120);
     if (!looksLikePdf(String(a?.content_type || ""), name)) continue;
     if (read >= MAX_PDF_ATTACHMENTS || Number(a?.size || 0) > MAX_PDF_BYTES || !a?.download_url) {

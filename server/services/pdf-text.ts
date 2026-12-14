@@ -17,8 +17,9 @@ export function looksLikePdf(contentType: string, filename: string, bytes?: Uint
 /** Texto do PDF, uma linha por bloco. Devolve null se não for possível ler (PDF digitalizado, protegido ou grande). */
 export async function pdfToText(bytes: Uint8Array): Promise<string | null> {
   if (!bytes.length || bytes.length > MAX_PDF_BYTES) return null;
+  let pdf: Awaited<ReturnType<typeof getDocumentProxy>> | null = null;
   try {
-    const pdf = await withTimeout(getDocumentProxy(new Uint8Array(bytes)), 8_000, "abrir PDF");
+    pdf = await withTimeout(getDocumentProxy(new Uint8Array(bytes)), 8_000, "abrir PDF");
     if (pdf.numPages > MAX_PDF_PAGES) return null;
     const { text } = await withTimeout(extractText(pdf, { mergePages: true }), 8_000, "ler PDF");
     const clean = String(text || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
@@ -26,5 +27,8 @@ export async function pdfToText(bytes: Uint8Array): Promise<string | null> {
   } catch (error: any) {
     console.error("[complaints] PDF ilegível:", error?.message);
     return null;
+  } finally {
+    // Sem isto, cada PDF fica na memória da função enquanto ela estiver ativa (revisão do PR #149).
+    await pdf?.loadingTask.destroy().catch(() => {});
   }
 }
