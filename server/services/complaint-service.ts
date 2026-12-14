@@ -9,7 +9,9 @@ import {
   complaintDueDate, complaintsAddress, deadlineAlertContent, deadlineAlertFor, detectComplaintSource,
   extractComplaintReference, newComplaintsToken, type ComplaintSource, type ComplaintStatus,
   TEST_SENDER, detectComplaintKind, extractForwardingCode, findConsumerEmail, isOriginVerified, isTechnicalSource, needsMonthlyTest, provesForwardingRule,
+  maskIdentityDocument, parseLreSheet,
 } from "./complaint-logic.js";
+import { attachmentsText, type InboundAttachment } from "./complaint-attachments.js";
 
 const MAX_BODY = 20000;
 
@@ -45,6 +47,9 @@ export async function storeInboundComplaint(input: {
   from: string;
   subject: string;
   fetchEmail: (emailId: string) => Promise<{ text?: string; html?: string; created_at?: string; authentication?: { dkim?: string; dmarc?: string } }>;
+  /** Anexos do email (só os PDF são lidos). Opcional para quem não tem anexos. */
+  fetchAttachments?: (emailId: string) => Promise<InboundAttachment[]>;
+  download?: (url: string) => Promise<Uint8Array | null>;
 }): Promise<{ stored: boolean; id?: number; reason?: string }> {
   const [est] = await db.select({ id: establishments.id, userId: establishments.userId })
     .from(establishments).where(eq(establishments.complaintsToken, input.token));
@@ -63,9 +68,13 @@ export async function storeInboundComplaint(input: {
 
   const email = await input.fetchEmail(input.emailId);
   const html = String(email?.html || "");
-  const text = (String(email?.text || "").trim()
-    || html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim()
-  ).slice(0, MAX_BODY);
+  const emailText = maskIdentityDocument(String(email?.text || "").trim()
+    || html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim());
+  const attached = input.fetchAttachments && input.download
+    ? await attachmentsText(() => input.fetchAttachments!(input.emailId), input.download)
+    : "";
+  const text = [emailText, attached].filter(Boolean).join("\n\n").slice(0, MAX_BODY);
+  const lre = parseLreSheet(attached) ?? parseLreSheet(emailText);
 
   const source: ComplaintSource = detectComplaintSource({ from: input.from, subject: input.subject, text });
   // A confirmação do Gmail (reconhecida também pelo texto) não prova a regra: chega antes de o filtro existir.
@@ -85,12 +94,15 @@ export async function storeInboundComplaint(input: {
     source,
     kind,
     originVerified: isOriginVerified({ from: input.from, authentication: email?.authentication }),
-    consumerEmail: kind === "reclamacao" && source !== "confirmacao_reencaminhamento" ? findConsumerEmail(text, [input.from]) : null,
+    consumerName: lre?.consumerName ?? null,
+    consumerEmail: kind === "reclamacao" && source !== "confirmacao_reencaminhamento" ? (lre?.consumerEmail ?? findConsumerEmail(text, [input.from])) : null,
+    consumerAddress: lre?.consumerAddress ?? null,
+    complaintDate: lre?.complaintDate ? new Date(lre.complaintDate) : null,
     inboundEmailId: input.emailId,
     fromEmail: input.from.slice(0, 320),
     subject: input.subject.slice(0, 500) || null,
     body: text || "(email sem texto)",
-    reference: extractComplaintReference(`${input.subject}\n${text}`),
+    reference: lre?.reference ?? extractComplaintReference(`${input.subject}\n${text}`),
     receivedAt: Number.isNaN(receivedAt.getTime()) ? new Date() : receivedAt,
     dueAt,
     status: source === "confirmacao_reencaminhamento" ? "arquivada" : "nova",

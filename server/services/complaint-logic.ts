@@ -45,17 +45,35 @@ export function detectComplaintSource(input: { from?: string; subject?: string; 
   if (from.includes("forwarding-noreply@google.com") || /gmail forwarding confirmation|confirmação de encaminhamento do gmail/.test(all)) {
     return "confirmacao_reencaminhamento";
   }
-  if (all.includes("livroreclamacoes.pt") || all.includes("livro de reclamações") || all.includes("livro de reclamacoes")) {
+  // O PDF da reclamação (ficha do LRE) não diz «livroreclamacoes.pt», mas tem o número ROR.
+  if (all.includes("livroreclamacoes.pt") || all.includes("livro de reclamações") || all.includes("livro de reclamacoes") || /\bror\d{12,20}\b/.test(all)) {
     return "livro_reclamacoes";
   }
   if (all.includes("portaldaqueixa") || all.includes("portal da queixa")) return "portal_queixa";
   return "outro";
 }
 
-/** Número da reclamação, se o texto o tiver (ex.: "Reclamação n.º 12345/2026"). */
+/** Número de uma reclamação do Livro de Reclamações Eletrónico (ex.: ROR00000000099999901). */
+const LRE_REFERENCE_RE = /\bROR\d{12,20}\b/g;
+
+/** Números ROR do texto que não são a «reclamação associada» (a anterior, que esta reclamação cita). */
+function lreReferences(text: string): string[] {
+  const out: string[] = [];
+  for (const m of String(text || "").matchAll(LRE_REFERENCE_RE)) {
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0);
+    if (!/associada\s*:?\s*$/i.test(before)) out.push(m[0]);
+  }
+  return out;
+}
+
+/** Número da reclamação, se o texto o tiver (ex.: "Reclamação n.º 12345/2026" ou "NÚMERO DA RECLAMAÇÃO ROR…"). */
 export function extractComplaintReference(text: string): string | null {
-  const m = String(text || "").match(/reclama[çc][ãa]o\s*(?:n\.?\s*[ºo°]|n[ºo°]|n\.º|número|numero|nr\.?|#)\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.]{3,30})/i);
-  return m ? m[1].replace(/[.\-\/]+$/, "") : null;
+  const src = String(text || "");
+  const lre = src.match(/n[úu]mero da reclama[çc][ãa]o\s*:?\s*(ROR\d{12,20})\b/i);
+  if (lre) return lre[1].toUpperCase();
+  const m = src.match(/reclama[çc][ãa]o\s*(?:n\.?\s*[ºo°]|n[ºo°]|n\.º|número|numero|nr\.?|#)\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.]{3,30})/i);
+  if (m) return m[1].replace(/[.\-\/]+$/, "");
+  return lreReferences(src)[0] ?? null;
 }
 
 /** Código de confirmação que o Gmail envia ao ativar o reencaminhamento. */
@@ -246,4 +264,64 @@ export function deadlineAlertContent(input: {
     subject: `${input.alert === "ultrapassado" ? "Prazo ultrapassado" : "Prazo a terminar"}: ${origem}${ref} (${input.businessName})`,
     text: `Olá,\n\nTem uma ${origem}${ref} por responder em ${input.businessName}: ${quando} (último dia: ${data}).\n\n${legal}\n\nAbra a caixa de reclamações para preparar a resposta:\n${input.baseUrl}/reclamacoes\n\nResponder Já`,
   };
+}
+
+/**
+ * Ficha do Livro de Reclamações Eletrónico (PDF que o fornecedor descarrega ou recebe), já em texto:
+ * uma etiqueta por linha seguida do valor. Lê só o que serve para responder; o resto fica no texto.
+ */
+export type LreFields = {
+  reference: string | null;
+  associatedReference: string | null;
+  consumerName: string | null;
+  consumerEmail: string | null;
+  consumerAddress: string | null;
+  complaintDate: string | null;
+};
+
+const LRE_LABELS = /^(N[ÚU]MERO DA RECLAMA[ÇC][ÃA]O|DADOS DO RECLAMANTE|PRIMEIRO NOME|[ÚU]LTIMO NOME|NACIONALIDADE|NIF|CART[ÃA]O DE CIDAD[ÃA]O.*|PASSAPORTE.*|DOCUMENTO DE IDENTIFICA[ÇC][ÃA]O.*|BILHETE DE IDENTIDADE.*|EMAIL|TELEFONE M[ÓO]VEL|TELEFONE FIXO|ARRUAMENTO|PORTA|ANDAR|C[ÓO]DIGO POSTAL|LOCALIDADE|PA[ÍI]S|AUTORIZO|SETOR DE ATIVIDADE.*|IDENTIFICA[ÇC][ÃA]O DO FORNECEDOR|RECLAMA[ÇC][ÃA]O|RECLAMA[ÇC][ÃA]O ASSOCIADA|DATA\/HORA|ASSUNTO\/MOTIVO.*|ANEXOS.*)$/i;
+
+/** O texto parece uma ficha do LRE (número ROR e dados do reclamante). */
+export const isLreSheet = (text: string) => /\bROR\d{12,20}\b/.test(String(text || "")) && /DADOS DO RECLAMANTE/i.test(String(text || ""));
+
+export function parseLreSheet(text: string): LreFields | null {
+  const src = String(text || "");
+  if (!isLreSheet(src)) return null;
+  const lines = src.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  /** Valor na linha a seguir à etiqueta, se essa linha não for outra etiqueta. */
+  const value = (label: RegExp): string | null => {
+    const i = lines.findIndex((l) => label.test(l));
+    if (i < 0 || i + 1 >= lines.length || LRE_LABELS.test(lines[i + 1])) return null;
+    return lines[i + 1];
+  };
+  const first = value(/^PRIMEIRO NOME$/i);
+  const last = value(/^[ÚU]LTIMO NOME$/i);
+  const email = value(/^EMAIL$/i);
+  const street = [value(/^ARRUAMENTO$/i), value(/^PORTA$/i), value(/^ANDAR$/i)].filter(Boolean).join(", ");
+  const town = [value(/^C[ÓO]DIGO POSTAL$/i), value(/^LOCALIDADE$/i)].filter(Boolean).join(" ");
+  const assoc = src.match(/RECLAMA[ÇC][ÃA]O ASSOCIADA\s*:?\s*(ROR\d{12,20})/i);
+  const when = src.match(/DATA\/HORA\s*(\d{4}-\d{2}-\d{2})/i);
+  return {
+    reference: extractComplaintReference(src),
+    associatedReference: assoc ? assoc[1].toUpperCase() : null,
+    consumerName: [first, last].filter(Boolean).join(" ") || null,
+    consumerEmail: email && isValidEmail(email) ? email.toLowerCase() : null,
+    consumerAddress: [street, town].filter(Boolean).join(", ") || null,
+    complaintDate: when ? when[1] : null,
+  };
+}
+
+/**
+ * RGPD (minimização): o número do documento de identificação do reclamante não serve para responder,
+ * por isso não é guardado. Troca a linha a seguir à etiqueta (Cartão de Cidadão, passaporte…).
+ */
+export function maskIdentityDocument(text: string): string {
+  const lines = String(text || "").split(/\r?\n/);
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (!/cart[ãa]o de cidad[ãa]o|passaporte|bilhete de identidade|documento de identifica[çc][ãa]o/i.test(lines[i])) continue;
+    let j = i + 1;
+    while (j < lines.length && !lines[j].trim()) j++;
+    if (j < lines.length && /^\s*[A-Z0-9][A-Z0-9 \-]{4,24}\s*$/i.test(lines[j]) && /\d{4}/.test(lines[j])) lines[j] = "[número do documento não guardado]";
+  }
+  return lines.join("\n");
 }
