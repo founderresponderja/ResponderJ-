@@ -14,8 +14,9 @@ interface PricingSectionProps {
 
 // Preços, respostas e utilizadores vêm de shared/plans.ts (a mesma fonte do servidor e do Stripe).
 const NAME_KEY: Record<string, string> = { trial: 'trial', starter: 'regular', pro: 'pro', agency: 'agency' };
-const plans: (Plan & { analytics: boolean; prioritySupport: boolean })[] = (['trial', 'starter', 'pro', 'agency'] as const).map((id) => ({
+const plans: (Plan & { analytics: boolean; prioritySupport: boolean; socialGenerations: number; videos: number })[] = (['trial', 'starter', 'pro', 'agency'] as const).map((id) => ({
   id, price: PLANS[id].priceEur, credits: PLANS[id].monthlyResponses, users: PLANS[id].users, nameKey: NAME_KEY[id],
+  socialGenerations: PLANS[id].monthlySocialGenerations, videos: PLANS[id].socialVideosPerMonth,
   highlight: id === 'starter', analytics: PLANS[id].features.hasAnalytics, prioritySupport: id === 'pro' || id === 'agency',
 }));
 
@@ -71,6 +72,21 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
                     <strong>{plan.credits}</strong> {t.features.responses}
                   </span>
                 </div>
+                {/* Maqueta aprovada a 14/12/2026: redes sociais e vídeo com IA, de shared/plans.ts. */}
+                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <Check size={16} className="text-brand-500 flex-shrink-0" />
+                  <span>
+                    <strong>{plan.socialGenerations}</strong> {t.features.socialGenerations}
+                  </span>
+                </div>
+                {plan.videos > 0 && (
+                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    <Check size={16} className="text-brand-500 flex-shrink-0" />
+                    <span>
+                      <strong>{plan.videos}</strong> {t.features.aiVideos}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <Check size={16} className="text-brand-500 flex-shrink-0" />
                   <span>

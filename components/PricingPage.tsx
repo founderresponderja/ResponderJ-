@@ -1,5 +1,6 @@
 import React from 'react';
-import { useT } from '../utils/i18n';
+import { useLang, useT } from '../utils/i18n';
+import { VIDEO_LIMITS } from '../shared/social-video';
 import { Check, Loader2 } from 'lucide-react';
 import { PlanId } from '../types';
 import { PLANS, PLAN_KEYS, formatPriceEur } from '../shared/plans';
@@ -10,18 +11,24 @@ interface PricingPageProps {
   error?: string | null;
 }
 
-// RJ-2.1: textos e preços vêm de shared/plans.ts (a mesma tabela que o servidor usa).
-const plans = PLAN_KEYS.map((key) => ({
-  id: key as PlanId,
-  title: PLANS[key].label,
-  priceLabel: formatPriceEur(PLANS[key].priceEur),
-  subtitle: PLANS[key].marketing.subtitle,
-  features: PLANS[key].marketing.bullets,
-  highlight: PLANS[key].marketing.highlight ?? false,
-}));
+// RJ-2.1: textos e preços vêm de shared/plans.ts (a mesma tabela que o servidor usa), na língua da app.
+const plansFor = (lang: string) => PLAN_KEYS.map((key) => {
+  const m = PLANS[key].marketing;
+  const text = lang === 'en' ? m.en : lang === 'es' ? m.es : m;
+  return {
+    id: key as PlanId,
+    title: PLANS[key].label,
+    priceLabel: formatPriceEur(PLANS[key].priceEur),
+    subtitle: text.subtitle,
+    features: text.bullets,
+    highlight: m.highlight ?? false,
+  };
+});
 
 const PricingPage: React.FC<PricingPageProps> = ({ isLoading, onSelectPlan, error }) => {
   const t = useT();
+  const plans = plansFor(useLang());
+  const hasVideo = PLAN_KEYS.some((key) => PLANS[key].socialVideosPerMonth > 0);
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex items-center justify-center p-6">
       <div className="w-full max-w-6xl">
@@ -58,6 +65,17 @@ const PricingPage: React.FC<PricingPageProps> = ({ isLoading, onSelectPlan, erro
             </div>
           ))}
         </div>
+
+        {hasVideo && (
+          <p className="mt-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
+            <strong>{t('Vídeo com IA:', 'AI video:', 'Vídeo con IA:')}</strong>{' '}
+            {t(
+              `cerca de ${VIDEO_LIMITS.totalSeconds} segundos, ${VIDEO_LIMITS.resolution}, vertical (9:16) ou horizontal (16:9), com som ambiente e sem voz, para Instagram, TikTok e Facebook. Cada vídeo gasta ${VIDEO_LIMITS.cost} das gerações do mês; um vídeo que falha não gasta nada.`,
+              `about ${VIDEO_LIMITS.totalSeconds} seconds, ${VIDEO_LIMITS.resolution}, vertical (9:16) or horizontal (16:9), with ambient sound and no voice, for Instagram, TikTok and Facebook. Each video uses ${VIDEO_LIMITS.cost} of the month's generations; a video that fails uses nothing.`,
+              `unos ${VIDEO_LIMITS.totalSeconds} segundos, ${VIDEO_LIMITS.resolution}, vertical (9:16) u horizontal (16:9), con sonido ambiente y sin voz, para Instagram, TikTok y Facebook. Cada vídeo gasta ${VIDEO_LIMITS.cost} de las generaciones del mes; un vídeo que falla no gasta nada.`,
+            )}
+          </p>
+        )}
 
         {error ? (
           <p className="text-red-600 dark:text-red-400 text-sm mt-4 text-center">{error}</p>
