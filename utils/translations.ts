@@ -53,6 +53,8 @@ export const translations = {
       agency: "Agência",
       features: {
         responses: "respostas IA inteligentes",
+        socialGenerations: "gerações para redes sociais/mês",
+        aiVideos: "vídeos com IA/mês (cerca de 15 s)",
         users: "utilizador",
         usersPlural: "utilizadores",
         dashboard: "Painel de SEO e estatísticas",
@@ -270,6 +272,8 @@ export const translations = {
       agency: "Agency",
       features: {
         responses: "AI smart responses",
+        socialGenerations: "social media generations/month",
+        aiVideos: "AI videos/month (about 15 s)",
         users: "user",
         usersPlural: "users",
         dashboard: "SEO & Analytics Dashboard",
@@ -487,6 +491,8 @@ export const translations = {
       agency: "Agencia",
       features: {
         responses: "respuestas IA",
+        socialGenerations: "generaciones para redes sociales/mes",
+        aiVideos: "vídeos con IA/mes (unos 15 s)",
         users: "usuario",
         usersPlural: "usuarios",
         dashboard: "Panel de Análisis SEO",

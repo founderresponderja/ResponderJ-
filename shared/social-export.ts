@@ -34,7 +34,7 @@ export function safeName(s: string, max = 40): string {
   return base || "post";
 }
 
-/** Ficheiros de texto do ZIP «Exportar os 5 posts»: um .txt por rede, com o texto editado. */
+/** Ficheiros de texto do ZIP «Exportar os N posts»: um .txt por rede, com o texto editado. */
 export function postTextFiles(idea: string, drafts: ExportDraft[], texts: Record<string, string>): Array<{ name: string; text: string }> {
   const prefix = safeName(idea, 30);
   return drafts.map((d) => ({ name: `${prefix}-${safeName(d.label, 12)}.txt`, text: texts[d.platform] ?? d.content }));
