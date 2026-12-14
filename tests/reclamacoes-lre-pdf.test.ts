@@ -70,7 +70,7 @@ test("a caixa de reclamações lê os PDF anexados e guarda os dados da ficha", 
 
   const service = readFileSync(new URL("../server/services/complaint-service.ts", import.meta.url), "utf8");
   assert.match(service, /consumerName: lre\?\.consumerName/);
-  assert.match(service, /reference: lre\?\.reference \?\?/);
+  assert.match(service, /const reference = lre\?\.reference \?\? extractComplaintReference/);
   const webhook = readFileSync(new URL("../server/routes/incidents.ts", import.meta.url), "utf8");
   assert.match(webhook, /fetchAttachments: async \(id\) =>/, "o webhook passa os anexos à caixa de reclamações");
 });

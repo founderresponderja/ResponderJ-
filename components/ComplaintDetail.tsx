@@ -63,6 +63,8 @@ const ComplaintDetail: React.FC<{
   const [delivery, setDelivery] = useState<string | null>(null);
   const [letterDate, setLetterDate] = useState(new Date().toISOString().slice(0, 10));
   const technical = item.source === 'confirmacao_reencaminhamento' || item.source === 'teste_ligacao';
+  // Registada à mão (folha em papel ou ficha do livro eletrónico em PDF): não veio por email.
+  const manual = !item.fromEmail;
   const isComplaint = item.kind === 'reclamacao';
 
   // A IA lê os dados do consumidor da notificação na primeira vez que a reclamação é aberta (grátis).
@@ -164,10 +166,10 @@ const ComplaintDetail: React.FC<{
           {deadlineBadge}
         </div>
         <p className="text-xs text-slate-500">
-          {item.source === 'livro_papel' ? t('Folha em papel', 'Paper sheet', 'Hoja en papel') : item.fromEmail} · {t('recebida a', 'received on', 'recibida el')} {day(item.receivedAt)}
+          {item.source === 'livro_papel' ? t('Folha em papel', 'Paper sheet', 'Hoja en papel') : manual ? t('Ficha do livro eletrónico (PDF), registada à mão', 'Electronic book sheet (PDF), recorded by hand', 'Hoja del libro electrónico (PDF), registrada a mano') : item.fromEmail} · {t('recebida a', 'received on', 'recibida el')} {day(item.receivedAt)}
           {item.dueAt ? ` · ${t('último dia', 'last day', 'último día')} ${day(item.dueAt)}${item.legalDeadline ? t(' (prazo legal de 15 dias úteis)', ' (15-working-day legal deadline)', ' (plazo legal de 15 días hábiles)') : t(' (prazo recomendado)', ' (recommended deadline)', ' (plazo recomendado)')}` : ''}
         </p>
-        {!technical && TRUSTED_SOURCES.includes(item.source) && (
+        {!technical && !manual && TRUSTED_SOURCES.includes(item.source) && (
           item.originVerified
             ? <span className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full mt-1"><CheckCircle2 size={12} aria-hidden /> {t(`Veio da plataforma ${sourceName}`, `Came from the ${sourceName} platform`, `Vino de la plataforma ${sourceName}`)}</span>
             : <p className="text-xs rounded-lg border border-amber-200 bg-amber-50 text-amber-800 px-2.5 py-1.5 mt-1"><AlertTriangle size={12} className="inline mr-1" aria-hidden />{t('Não foi possível confirmar que este email veio da plataforma. Confirme que é verdadeiro antes de responder.', 'We could not confirm this email came from the platform. Check it is genuine before replying.', 'No se pudo confirmar que este email vino de la plataforma. Confirme que es auténtico antes de responder.')}</p>
@@ -183,7 +185,7 @@ const ComplaintDetail: React.FC<{
           <>
             <fieldset>
               <legend className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {item.source === 'livro_papel' ? t('Dados do consumidor', 'Consumer details', 'Datos del consumidor') : t('Confirme os dados que a IA leu da notificação', 'Check the details the AI read from the notice', 'Confirme los datos que la IA leyó del aviso')}
+                {manual ? t('Dados do consumidor', 'Consumer details', 'Datos del consumidor') : t('Confirme os dados que a IA leu da notificação', 'Check the details the AI read from the notice', 'Confirme los datos que la IA leyó del aviso')}
                 {busy === 'extract' && <span className="ml-2 font-normal text-slate-500"><Loader2 size={12} className="inline animate-spin mr-1" aria-hidden />{t('a ler…', 'reading…', 'leyendo…')}</span>}
               </legend>
               <div className="grid sm:grid-cols-[140px_1fr] gap-x-3 gap-y-2 items-center text-sm">

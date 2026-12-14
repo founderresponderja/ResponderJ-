@@ -9,7 +9,7 @@ import {
   complaintDueDate, complaintsAddress, deadlineAlertContent, deadlineAlertFor, detectComplaintSource,
   extractComplaintReference, newComplaintsToken, type ComplaintSource, type ComplaintStatus,
   TEST_SENDER, detectComplaintKind, extractForwardingCode, findConsumerEmail, isOriginVerified, isTechnicalSource, needsMonthlyTest, provesForwardingRule,
-  maskIdentityDocument, parseLreSheet,
+  isLreReference, maskIdentityDocument, parseLreSheet,
 } from "./complaint-logic.js";
 import { attachmentsText, type InboundAttachment } from "./complaint-attachments.js";
 
@@ -77,6 +77,24 @@ export async function storeInboundComplaint(input: {
   const lre = parseLreSheet(attached) ?? parseLreSheet(emailText);
 
   const source: ComplaintSource = detectComplaintSource({ from: input.from, subject: input.subject, text });
+  const reference = lre?.reference ?? extractComplaintReference(`${input.subject}\n${text}`);
+
+  // A mesma reclamação do livro eletrónico (mesmo ROR) já está na caixa, registada à mão a partir do PDF
+  // ou vinda noutro email: não criar outra (avisos de prazo a dobrar). Junta-se o email à que existe.
+  if (reference && isLreReference(reference)) {
+    const [same] = await db.select({ id: complaints.id, inboundEmailId: complaints.inboundEmailId }).from(complaints)
+      .where(and(eq(complaints.establishmentId, est.id), sql`upper(${complaints.reference}) = ${reference.toUpperCase()}`));
+    if (same) {
+      if (!same.inboundEmailId) {
+        await db.update(complaints).set({
+          inboundEmailId: input.emailId, fromEmail: input.from.slice(0, 320), subject: input.subject.slice(0, 500) || null,
+          originVerified: isOriginVerified({ from: input.from, authentication: email?.authentication }), updatedAt: new Date(),
+        }).where(eq(complaints.id, same.id));
+      }
+      await db.update(establishments).set({ complaintsLastInboundAt: now }).where(eq(establishments.id, est.id));
+      return { stored: false, id: same.id, reason: "já registada" };
+    }
+  }
   // A confirmação do Gmail (reconhecida também pelo texto) não prova a regra: chega antes de o filtro existir.
   if (provesForwardingRule(source)) await db.update(establishments).set({ complaintsLastInboundAt: now }).where(eq(establishments.id, est.id));
   const kind = source === "confirmacao_reencaminhamento" ? "reclamacao" : detectComplaintKind({ subject: input.subject, text });
@@ -102,7 +120,7 @@ export async function storeInboundComplaint(input: {
     fromEmail: input.from.slice(0, 320),
     subject: input.subject.slice(0, 500) || null,
     body: text || "(email sem texto)",
-    reference: lre?.reference ?? extractComplaintReference(`${input.subject}\n${text}`),
+    reference,
     receivedAt: Number.isNaN(receivedAt.getTime()) ? new Date() : receivedAt,
     dueAt,
     status: source === "confirmacao_reencaminhamento" ? "arquivada" : "nova",

@@ -13,7 +13,7 @@
 // POST   /api/complaints/paper              -> guarda a reclamação em papel confirmada
 
 import { Router } from "express";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { complaints, establishments } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
@@ -21,7 +21,7 @@ import { storage } from "../storage.js";
 import { getOrCreateComplaintsAddress, sendConnectionTest } from "../services/complaint-service.js";
 import {
   COMPLAINT_STATUSES, EXTRACTION_INSTRUCTION, EXTRACTION_SCHEMA, buildReplyEmail, complaintDueDate, connectionState,
-  isLegalDeadline, isValidEmail, parseExtraction, type ComplaintKind, type ComplaintSource, type ComplaintStatus,
+  isLegalDeadline, isLreReference, isValidEmail, maskIdentityDocument, parseExtraction, parseLreSheet, type ComplaintKind, type ComplaintSource, type ComplaintStatus,
 } from "../services/complaint-logic.js";
 import { users } from "../../shared/schema.js";
 import { sendMail } from "../services/mailer.js";
@@ -30,6 +30,7 @@ import { withTimeout } from "../utils/timeout.js";
 import { createHash } from "node:crypto";
 import { businessDaysLeft } from "../../shared/business-days.js";
 import { REVIEW_LANGUAGE_PROMPT, detectReviewLanguage } from "../../shared/review-languages.js";
+import { looksLikePdf, pdfToText } from "../services/pdf-text.js";
 
 const router = Router();
 
@@ -291,6 +292,35 @@ router.post("/paper/read", requireAuth, async (req: any, res) => {
   res.json(fields);
 });
 
+/** Ficha do Livro de Reclamações Eletrónico em PDF (cabe no limite de 4 MB do pedido, em base64). */
+export const MAX_LRE_PDF_BASE64 = 3_900_000;
+
+// RJ-13.1 (maqueta aprovada a 14/12/2026): ficha do LRE em PDF, lida no servidor sem IA. O PDF não é guardado.
+router.post("/paper/pdf", requireAuth, async (req: any, res) => {
+  const owned = await ownedEstablishmentIds(Number(req.user.id));
+  const id = Number(req.body?.establishmentId) || owned[0];
+  if (!id || !owned.includes(id)) return res.status(404).json({ message: "Negócio não encontrado." });
+  const data = String(req.body?.pdf || "");
+  if (!data || data.length > MAX_LRE_PDF_BASE64 || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+    return res.status(400).json({ message: "PDF inválido ou maior do que 2,8 MB." });
+  }
+  const bytes = new Uint8Array(Buffer.from(data, "base64"));
+  if (!looksLikePdf("application/pdf", "ficha.pdf", bytes)) return res.status(400).json({ message: "O ficheiro não é um PDF." });
+  const text = await pdfToText(bytes);
+  if (!text) return res.status(422).json({ message: "Não foi possível ler o PDF. Preencha à mão." });
+  const masked = maskIdentityDocument(text);
+  const lre = parseLreSheet(masked);
+  res.json({
+    isLre: !!lre,
+    reference: lre?.reference || "",
+    complaintDate: lre?.complaintDate || "",
+    consumerName: lre?.consumerName || "",
+    consumerEmail: lre?.consumerEmail || "",
+    consumerAddress: lre?.consumerAddress || "",
+    text: masked.slice(0, 20000),
+  });
+});
+
 router.post("/paper", requireAuth, async (req: any, res) => {
   const userId = Number(req.user.id);
   const owned = await ownedEstablishmentIds(userId);
@@ -302,9 +332,19 @@ router.post("/paper", requireAuth, async (req: any, res) => {
   if (Number.isNaN(date.getTime()) || date.getTime() > Date.now() + 86400_000) return res.status(400).json({ message: "Data da reclamação inválida." });
   const email = String(req.body?.consumerEmail || "").trim().toLowerCase();
   if (email && !isValidEmail(email)) return res.status(400).json({ message: "Email do consumidor inválido." });
+  // Livro eletrónico (PDF): não há original para enviar à entidade reguladora; o prazo é o mesmo.
+  const source: ComplaintSource = req.body?.electronic === true ? "livro_reclamacoes" : "livro_papel";
+  const typed = String(req.body?.reference || "").trim().slice(0, 40);
+  // Só o número ROR do livro eletrónico é único; as folhas em papel podem repetir números entre livros.
+  const reference = isLreReference(typed) ? typed.toUpperCase() : typed || null;
+  if (source === "livro_reclamacoes" && reference && isLreReference(reference)) {
+    const [dup] = await db.select({ id: complaints.id }).from(complaints)
+      .where(and(eq(complaints.establishmentId, id), sql`upper(${complaints.reference}) = ${reference}`));
+    if (dup) return res.status(409).json({ message: "Esta reclamação já está registada.", id: dup.id });
+  }
   const [row] = await db.insert(complaints).values({
-    establishmentId: id, userId, source: "livro_papel", kind: "reclamacao", originVerified: false,
-    body: text.slice(0, 20000), reference: String(req.body?.reference || "").trim().slice(0, 40) || null,
+    establishmentId: id, userId, source, kind: "reclamacao", originVerified: false,
+    body: maskIdentityDocument(text).slice(0, 20000), reference,
     consumerName: String(req.body?.consumerName || "").trim().slice(0, 120) || null,
     consumerEmail: email || null,
     consumerAddress: String(req.body?.consumerAddress || "").trim().slice(0, 300) || null,
