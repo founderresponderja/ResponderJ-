@@ -4,7 +4,7 @@
 // sai da app (email com prova de envio, ou carta em PDF) e as folhas em papel entram por fotografia.
 import React, { useCallback, useEffect, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
-import { AlertTriangle, Camera, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Plus, RefreshCw } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
@@ -144,7 +144,7 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
             <p className="text-sm text-slate-500">{t(`${openCount} por responder · ${items.length} no total`, `${openCount} to answer · ${items.length} in total`, `${openCount} por responder · ${items.length} en total`)}</p>
             {conn && (
               <button type="button" onClick={() => setPaperOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50">
-                <Camera size={13} aria-hidden /> {t('Fotografar folha do livro em papel', 'Photograph a paper complaint sheet', 'Fotografiar hoja del libro en papel')}
+                <Plus size={13} aria-hidden /> {t('Registar reclamação', 'Record a complaint', 'Registrar reclamación')}
               </button>
             )}
           </div>
