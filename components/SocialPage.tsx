@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { SOCIAL_OPEN_KEY } from './ReviewToPostModal';
 import { Copy, Download, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
+import { SLOW_AFTER_S, SocialRetryError, WorkingBar, useElapsedSeconds } from './SocialWaiting';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
@@ -94,7 +95,19 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   // Instagram: «Uma imagem» (como antes) ou «Carrossel».
   const [igMode, setIgMode] = useState<'image' | 'carousel' | 'video'>('image');
   const [busy, setBusy] = useState<'generate' | 'image' | 'translate' | 'export' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const generateSeconds = useElapsedSeconds(busy === 'generate');
+  const imageSeconds = useElapsedSeconds(busy === 'image');
+  // «Tentar outra vez» desaparece ao carregar: o foco vai para a mensagem de espera (teclado e leitor de ecrã).
+  const retryFocus = useRef(false);
+  const generateStatusRef = useRef<HTMLParagraphElement>(null);
+  const imageStatusRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!retryFocus.current || (busy !== 'generate' && busy !== 'image')) return;
+    retryFocus.current = false;
+    (busy === 'generate' ? generateStatusRef.current : imageStatusRef.current)?.focus();
+  }, [busy]);
+  const [error, setError] = useState<{ message: string; attempts?: number } | null>(null);
+  const [imageErrors, setImageErrors] = useState<Record<string, { message: string; attempts?: number }>>({});
   const [translateTo, setTranslateTo] = useState('en');
   // Social PR 1: fotos e vídeos, redes escolhidas, cortes por rede e trecho do vídeo.
   const [media, setMedia] = useState<MediaItem[]>([]);
@@ -114,6 +127,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
     if (!res.ok) {
       const err: any = new Error(data?.message || t('O pedido falhou.', 'The request failed.', 'La solicitud ha fallado.'));
       err.code = data?.code;
+      if (typeof data?.attempts === 'number') err.attempts = data.attempts;
       if (typeof data?.callsLeft === 'number') err.callsLeft = data.callsLeft;
       throw err;
     }
@@ -198,6 +212,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
     setIgMode(item.carouselId ? 'carousel' : 'image');
     setTexts(Object.fromEntries(item.drafts.map((d) => [d.platform, d.content])));
     setImages({});
+    setImageErrors({});
     setError(null);
     if (item.drafts.length && !item.drafts.some((d) => d.platform === tab)) setTab(item.drafts[0].platform);
     if (item.media?.length) {
@@ -269,7 +284,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       await loadMeta();
     } catch (e: any) {
       if (e?.code === 'social_monthly_limit') await loadMeta();
-      else setError(e?.message || t('Não foi possível gerar agora.', 'Could not generate right now.', 'No se pudo generar ahora.'));
+      else setError({ message: e?.message || t('Não foi possível gerar agora.', 'Could not generate right now.', 'No se pudo generar ahora.'), attempts: e?.attempts });
     } finally {
       setBusy(null);
     }
@@ -339,14 +354,16 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const makeImage = async () => {
     if (!draft) return;
     setBusy('image');
+    setImageErrors(({ [tab]: _gone, ...rest }) => rest);
     try {
       const data = await api('/api/social/image', { method: 'POST', body: JSON.stringify({ prompt: draft.imagePrompt, aspectRatio: draft.aspectRatio, language, network: draft.label }) });
       setImages((i) => ({ ...i, [tab]: data.imageUrl }));
       setImageAlts((a) => ({ ...a, [tab]: data.altText || '' }));
       await loadMeta();
     } catch (e: any) {
-      if (e?.code === 'social_monthly_limit') await loadMeta();
-      notifyError(e?.message || t('Não foi possível gerar a imagem.', 'Could not generate the image.', 'No se pudo generar la imagen.'));
+      if (e?.code === 'social_monthly_limit') { await loadMeta(); notifyError(e?.message); }
+      // A falha fica no sítio da imagem, com «Tentar outra vez» (antes era um aviso que desaparecia).
+      else setImageErrors((m) => ({ ...m, [tab]: { message: e?.message || t('Não foi possível gerar a imagem.', 'Could not generate the image.', 'No se pudo generar la imagen.'), attempts: e?.attempts } }));
     } finally {
       setBusy(null);
     }
@@ -515,17 +532,33 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                 </button>
               </div>
               {busy === 'generate' && (
-                <p className="text-sm text-slate-600" role="status">
-                  {readyMedia.some((m) => m.kind === 'video')
-                    ? t('A IA está a ver o vídeo e a preparar os textos… pode demorar até um minuto.', 'The AI is watching the video and preparing the texts… it can take up to a minute.', 'La IA está viendo el vídeo y preparando los textos… puede tardar hasta un minuto.')
-                    : t(`A preparar os textos para ${platforms.length === 1 ? 'a rede' : `as ${platforms.length} redes`}… costuma demorar 10 a 20 segundos.`, `Preparing the texts for ${platforms.length === 1 ? 'the network' : `the ${platforms.length} networks`}… it usually takes 10 to 20 seconds.`, `Preparando los textos para ${platforms.length === 1 ? 'la red' : `las ${platforms.length} redes`}… suele tardar de 10 a 20 segundos.`)}
-                </p>
-              )}
-              {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm" role="alert">
-                  <strong>{error}</strong> {t('Não foi descontada nenhuma geração.', 'No generation was charged.', 'No se ha descontado ninguna generación.')}{media.length > 0 && ` ${t('Os ficheiros enviados continuam aqui: tente outra vez dentro de um minuto.', 'Your uploaded files are still here: try again in a minute.', 'Los archivos enviados siguen aquí: inténtelo de nuevo dentro de un minuto.')}`}
+                <div className="space-y-1.5">
+                  <p ref={generateStatusRef} tabIndex={-1} className="text-sm text-slate-600 outline-none" role="status">
+                    {readyMedia.some((m) => m.kind === 'video')
+                      ? t('A IA está a ver o vídeo e a preparar os textos…', 'The AI is watching the video and preparing the texts…', 'La IA está viendo el vídeo y preparando los textos…')
+                      : t(`A preparar os textos para ${platforms.length === 1 ? 'a rede' : `as ${platforms.length} redes`} (${platforms.map((p) => NETWORK_MEDIA[p].label).join(', ')})…`, `Preparing the texts for ${platforms.length === 1 ? 'the network' : `the ${platforms.length} networks`} (${platforms.map((p) => NETWORK_MEDIA[p].label).join(', ')})…`, `Preparando los textos para ${platforms.length === 1 ? 'la red' : `las ${platforms.length} redes`} (${platforms.map((p) => NETWORK_MEDIA[p].label).join(', ')})…`)}
+                  </p>
+                  <WorkingBar />
+                  <div className="flex justify-between text-xs text-slate-500">
+                    <span>{generateSeconds} s</span>
+                    <span>{readyMedia.some((m) => m.kind === 'video')
+                      ? t('pode demorar até um minuto', 'it can take up to a minute', 'puede tardar hasta un minuto')
+                      : t('costuma demorar 10 a 20 s', 'it usually takes 10 to 20 s', 'suele tardar de 10 a 20 s')}</span>
+                  </div>
+                  {/* Região sempre presente, para o leitor de ecrã anunciar o aviso quando aparece. */}
+                  <div role="status">
+                    {generateSeconds >= SLOW_AFTER_S && (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-3 py-2 text-xs">
+                        {t('Está a demorar mais do que o costume. Pode continuar a editar a ideia; quando terminar, o resultado fica também em «Gerações anteriores».', 'This is taking longer than usual. You can keep editing the idea; when it finishes, the result is also saved in «Previous generations».', 'Está tardando más de lo habitual. Puede seguir editando la idea; cuando termine, el resultado también queda en «Generaciones anteriores».')}
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
+              {error && (
+                <SocialRetryError message={error.message} attempts={error.attempts} onRetry={() => { retryFocus.current = true; void generate(); }} disabled={busy !== null || !canGenerate || limitReached} />
+              )}
+              {error && media.length > 0 && <p className="text-xs text-slate-500">{t('Os ficheiros enviados continuam aqui.', 'Your uploaded files are still here.', 'Los archivos enviados siguen aquí.')}</p>}
             </div>
           )}
 
@@ -537,7 +570,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                     ? t('1 texto pronto. Reveja, edite e copie.', '1 text ready. Review, edit and copy.', '1 texto listo. Revise, edite y copie.')
                     : t(`${current.drafts.length} textos prontos. Reveja, edite e copie.`, `${current.drafts.length} texts ready. Review, edit and copy.`, `${current.drafts.length} textos listos. Revise, edite y copie.`)}
                 </p>
-                <button type="button" onClick={() => { setCurrent(null); setError(null); setMedia([]); setIdea(''); setViews({}); setTrims({}); }}
+                <button type="button" onClick={() => { setCurrent(null); setError(null); setImageErrors({}); setMedia([]); setIdea(''); setViews({}); setTrims({}); }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><Plus size={14} aria-hidden /> {t('Nova ideia', 'New idea', 'Nueva idea')}</button>
               </div>
               <div role="tablist" aria-label={t('Redes sociais', 'Social networks', 'Redes sociales')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800 mt-4 overflow-x-auto scrollbar-hide">
@@ -627,6 +660,16 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                       <p className="text-xs text-slate-500">{t('Post feito a partir de uma avaliação: use a imagem com as estrelas, descarregada quando o criou.', 'Post made from a review: use the image with the stars, downloaded when you created it.', 'Post creado a partir de una reseña: use la imagen con las estrellas, descargada al crearlo.')}</p>
                     ) : images[tab] ? (
                       <img src={images[tab]} alt={imageAlts[tab] || t(`Imagem gerada para o post do ${draft.label}`, `Generated image for the ${draft.label} post`, `Imagen generada para el post de ${draft.label}`)} className={`w-full rounded-xl object-cover ${ASPECT_CLASS[draft.aspectRatio] || ''}`} />
+                    ) : busy === 'image' ? (
+                      <div ref={imageStatusRef} tabIndex={-1} className={`w-full rounded-xl border border-dashed border-slate-300 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-center gap-1 p-3 text-xs text-slate-600 outline-none ${ASPECT_CLASS[draft.aspectRatio] || 'aspect-square'}`}>
+                        {/* Só a frase é anunciada; os segundos mudam a cada segundo e não são lidos. */}
+                        <span role="status">{t('A criar a imagem…', 'Creating the image…', 'Creando la imagen…')}</span>
+                        <strong className="text-xl text-slate-900 dark:text-white">{imageSeconds} s</strong>
+                        <span>{t('pode demorar até 1 minuto', 'it can take up to 1 minute', 'puede tardar hasta 1 minuto')}</span>
+                        <div className="w-2/3 mt-2"><WorkingBar /></div>
+                      </div>
+                    ) : imageErrors[tab] ? (
+                      <SocialRetryError message={imageErrors[tab].message} attempts={imageErrors[tab].attempts} onRetry={() => { retryFocus.current = true; void makeImage(); }} disabled={busy !== null || limitReached} />
                     ) : (
                       <div className={`w-full rounded-xl border border-dashed border-slate-300 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-center gap-3 p-3 text-xs text-slate-500 ${ASPECT_CLASS[draft.aspectRatio] || 'aspect-square'}`}>
                         <span>{t('Imagem por IA para este post', 'AI image for this post', 'Imagen por IA para este post')}</span>

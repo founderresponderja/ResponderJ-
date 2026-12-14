@@ -172,6 +172,7 @@ const aiError = (res: any, where: string, error: any, extra: Record<string, unkn
   return res.status(timeout ? 504 : 502).json({
     message: timeout ? "A IA demorou demasiado. Tente outra vez." : "Não foi possível gerar agora. Tente outra vez.",
     code: timeout ? "ai_timeout" : "ai_error",
+    attempts: Number(error?.aiAttempts) || 1,
     ...extra,
   });
 };
@@ -292,11 +293,11 @@ router.post("/generate", async (req: any, res) => {
       const [row] = await db.insert(socialGenerations).values({
         userId: req.user.id, kind: "drafts", idea: input.value.idea, tone: input.value.tone,
         language: input.value.language,
-        result: { drafts: parsed.value, model, usage, attempts, platforms, media: savedMedia, mediaDescription },
+        result: { drafts: parsed.value, model, usage, attempts, ms: Date.now() - started, platforms, media: savedMedia, mediaDescription },
       }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
       res.json({ id: row.id, createdAt: row.createdAt, drafts: parsed.value, media: savedMedia, mediaDescription });
     } catch (error: any) {
-      logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+      logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
       throw error;
     }
   } catch (error: any) {
@@ -343,7 +344,7 @@ router.post("/from-review", async (req: any, res) => {
     const idea = `${customer ? `${customer}: ` : ""}«${String(review.reviewText).slice(0, 300)}»`;
     const [row] = await db.insert(socialGenerations).values({
       userId: req.user.id, kind: "drafts", idea, tone, language: input.value.language,
-      result: { drafts: parsed.value, model, usage, attempts: run.attempts, source: { reviewId: review.id, nameMode: input.value.nameMode } },
+      result: { drafts: parsed.value, model, usage, attempts: run.attempts, ms: Date.now() - started, source: { reviewId: review.id, nameMode: input.value.nameMode } },
     }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
     res.json({ id: row.id, createdAt: row.createdAt, idea, tone, language: input.value.language, drafts: parsed.value });
   } catch (error: any) {
@@ -409,16 +410,23 @@ router.post("/image", async (req: any, res) => {
     const altText = altTextFromParts(parts, input.value.prompt);
     const [gen] = await db.insert(socialGenerations).values({
       userId: req.user.id, kind: "image", idea: input.value.prompt, language,
-      result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, altText, network },
+      result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, ms: Date.now() - started, altText, network },
     }).returning({ id: socialGenerations.id });
-    const { rows } = await pool.query(
-      "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-      [req.user.id, gen.id, img.mime, img.bytes, altText],
-    );
+    let rows: any[];
+    try {
+      ({ rows } = await pool.query(
+        "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [req.user.id, gen.id, img.mime, img.bytes, altText],
+      ));
+    } catch (saveError) {
+      // Sem imagem guardada não se conta a geração: o ecrã diz «Não foi descontada nenhuma geração».
+      await db.delete(socialGenerations).where(and(eq(socialGenerations.id, gen.id), eq(socialGenerations.userId, req.user.id))).catch(() => {});
+      throw saveError;
+    }
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
     res.json({ id: rows[0].id, imageUrl: signImageLink(rows[0].id, req.user.id, expiresAt, imageSecret()), altText });
   } catch (error: any) {
-    logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "image", error);
   }
 });
@@ -497,11 +505,11 @@ router.post("/trends", async (req: any, res) => {
     }
     const grounding = groundingFrom(run.value);
     await pool.query("UPDATE social_generations SET result = $3::jsonb WHERE id = $1 AND user_id = $2",
-      [reserved.id, req.user.id, JSON.stringify({ trends: parsed.value, ...input.value, sources: grounding.sources, queries: grounding.queries, model, usage })]);
+      [reserved.id, req.user.id, JSON.stringify({ trends: parsed.value, ...input.value, sources: grounding.sources, queries: grounding.queries, model, usage, ms: Date.now() - started })]);
     res.json({ trends: parsed.value, sources: grounding.sources, queries: grounding.queries, searchSuggestions: grounding.searchSuggestions, remaining: quota.remaining });
   } catch (error: any) {
     await markFailed();
-    logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "trends", error);
   }
 });
@@ -568,14 +576,14 @@ router.post("/carousel", async (req: any, res) => {
     const n = input.value.slides;
     const [row] = await db.insert(socialGenerations).values({
       userId: req.user.id, kind: "carousel", idea: input.value.idea, language: input.value.language,
-      result: { ...plan.value, aspectRatio: CAROUSEL_LIMITS.aspectRatio, images: Array(n).fill(null), attempts: Array(n).fill(0), draftsId, model, usage },
+      result: { ...plan.value, aspectRatio: CAROUSEL_LIMITS.aspectRatio, images: Array(n).fill(null), attempts: Array(n).fill(0), draftsId, model, usage, ms: Date.now() - started },
     }).returning({ id: socialGenerations.id });
     if (draftsId) {
       await pool.query("UPDATE social_generations SET result = jsonb_set(COALESCE(result, '{}'::jsonb), '{carouselId}', to_jsonb($1::int)) WHERE id = $2 AND user_id = $3", [row.id, draftsId, req.user.id]);
     }
     res.json({ id: row.id, aspectRatio: CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide, callsLeft: carouselCallCap(n), slides: publicSlides(plan.value) });
   } catch (error: any) {
-    logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "carousel", error);
   }
 });
@@ -647,7 +655,7 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
     res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used), callsLeft });
   } catch (error: any) {
     await giveBack();
-    logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
     return aiError(res, "carousel image", error, { callsLeft });
   }
 });
