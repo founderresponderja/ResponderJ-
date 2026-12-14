@@ -37,3 +37,17 @@ test("página inicial: gerações e vídeos de shared/plans.ts, traduzidos", () 
   const tr = read("utils/translations.ts");
   for (const s of ["gerações para redes sociais/mês", "social media generations/month", "generaciones para redes sociales/mes", "vídeos com IA/mês (cerca de 15 s)", "AI videos/month (about 15 s)", "vídeos con IA/mes (unos 15 s)"]) assert.ok(tr.includes(s), s);
 });
+
+// Revisão do PR #153: o «15 s» das listas está escrito à mão; se a duração do vídeo mudar, este teste avisa.
+test("a duração escrita nas listas é a de VIDEO_LIMITS", async () => {
+  const { VIDEO_LIMITS } = await import("../shared/social-video.ts");
+  const s = `${VIDEO_LIMITS.totalSeconds} s`;
+  for (const key of PLAN_KEYS) {
+    const p = PLANS[key];
+    for (const b of [...p.marketing.bullets, ...p.marketing.en.bullets, ...p.marketing.es.bullets]) {
+      if (/vídeos? (com|con) IA|AI videos/.test(b)) assert.ok(b.includes(s), `${key}: «${b}» devia dizer ${s}`);
+    }
+  }
+  const tr = read("utils/translations.ts");
+  for (const m of tr.matchAll(/aiVideos: "([^"]+)"/g)) assert.ok(m[1].includes(s), m[1]);
+});
