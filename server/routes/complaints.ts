@@ -13,7 +13,7 @@
 // POST   /api/complaints/paper              -> guarda a reclamação em papel confirmada
 
 import { Router } from "express";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { complaints, establishments } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
@@ -21,7 +21,7 @@ import { storage } from "../storage.js";
 import { getOrCreateComplaintsAddress, sendConnectionTest } from "../services/complaint-service.js";
 import {
   COMPLAINT_STATUSES, EXTRACTION_INSTRUCTION, EXTRACTION_SCHEMA, buildReplyEmail, complaintDueDate, connectionState,
-  isLegalDeadline, isValidEmail, maskIdentityDocument, parseExtraction, parseLreSheet, type ComplaintKind, type ComplaintSource, type ComplaintStatus,
+  isLegalDeadline, isLreReference, isValidEmail, maskIdentityDocument, parseExtraction, parseLreSheet, type ComplaintKind, type ComplaintSource, type ComplaintStatus,
 } from "../services/complaint-logic.js";
 import { users } from "../../shared/schema.js";
 import { sendMail } from "../services/mailer.js";
@@ -334,10 +334,12 @@ router.post("/paper", requireAuth, async (req: any, res) => {
   if (email && !isValidEmail(email)) return res.status(400).json({ message: "Email do consumidor inválido." });
   // Livro eletrónico (PDF): não há original para enviar à entidade reguladora; o prazo é o mesmo.
   const source: ComplaintSource = req.body?.electronic === true ? "livro_reclamacoes" : "livro_papel";
-  const reference = String(req.body?.reference || "").trim().slice(0, 40) || null;
-  if (reference) {
+  const typed = String(req.body?.reference || "").trim().slice(0, 40);
+  // Só o número ROR do livro eletrónico é único; as folhas em papel podem repetir números entre livros.
+  const reference = isLreReference(typed) ? typed.toUpperCase() : typed || null;
+  if (source === "livro_reclamacoes" && reference && isLreReference(reference)) {
     const [dup] = await db.select({ id: complaints.id }).from(complaints)
-      .where(and(eq(complaints.establishmentId, id), eq(complaints.reference, reference)));
+      .where(and(eq(complaints.establishmentId, id), sql`upper(${complaints.reference}) = ${reference}`));
     if (dup) return res.status(409).json({ message: "Esta reclamação já está registada.", id: dup.id });
   }
   const [row] = await db.insert(complaints).values({

@@ -52,3 +52,34 @@ test("ecrã: botão «Registar reclamação» e separadores papel/PDF com o avis
   assert.match(dialog, /No livro eletrónico não há original para enviar/);
   assert.match(dialog, /aria-pressed=\{mode === 'pdf'\}/);
 });
+
+// Revisão do PR #150.
+test("só o número ROR é único: folhas em papel podem repetir números entre livros", async () => {
+  const { isLreReference } = await import("../server/services/complaint-logic.ts");
+  assert.equal(isLreReference("ROR00000000099999901"), true);
+  assert.equal(isLreReference("ror00000000099999901"), true);
+  assert.equal(isLreReference("123"), false);
+  const h = handler("/paper");
+  assert.match(h, /source === "livro_reclamacoes" && reference && isLreReference\(reference\)/);
+  assert.match(h, /upper\(\$\{complaints\.reference\}\) = \$\{reference\}/, "maiúsculas e minúsculas contam como o mesmo número");
+});
+
+test("o email do LRE que chega depois da ficha registada à mão não cria outra reclamação", () => {
+  const service = read("server/services/complaint-service.ts");
+  assert.match(service, /if \(reference && isLreReference\(reference\)\)[\s\S]*?return \{ stored: false, id: same\.id, reason: "já registada" \}/);
+  assert.ok(service.indexOf('reason: "já registada"') < service.indexOf("db.insert(complaints)"), "a verificação vem antes de inserir");
+});
+
+test("PDF que falha limpa os campos do PDF anterior", () => {
+  const start = dialog.indexOf("const readPdf");
+  const catchBlock = dialog.slice(dialog.indexOf("} catch (e: any) {", start), dialog.indexOf("} finally {", start));
+  assert.match(catchBlock, /setF\(\{ reference: '', complaintDate: ''/);
+});
+
+test("a ficha registada à mão não aparece como email por confirmar nem como lida pela IA", () => {
+  const detail = read("components/ComplaintDetail.tsx");
+  assert.match(detail, /const manual = !item\.fromEmail;/);
+  assert.match(detail, /!technical && !manual && TRUSTED_SOURCES\.includes\(item\.source\)/);
+  assert.match(detail, /\{manual \? t\('Dados do consumidor'/);
+  assert.match(detail, /t\('Ficha do livro eletrónico \(PDF\), registada à mão', 'Electronic book sheet \(PDF\), recorded by hand', 'Hoja del libro electrónico \(PDF\), registrada a mano'\)/);
+});

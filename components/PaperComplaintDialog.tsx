@@ -66,6 +66,8 @@ const PaperComplaintDialog: React.FC<{ establishmentId: number; api: Api; onSave
       });
       if (!data.isLre) notifyError(t('Este PDF não parece uma ficha do Livro de Reclamações Eletrónico. Confirme os dados.', 'This PDF does not look like an electronic complaint book sheet. Check the details.', 'Este PDF no parece una hoja del Libro de Reclamaciones electrónico. Confirme los datos.'));
     } catch (e: any) {
+      // Não deixar os dados de outro PDF com o nome deste (revisão do PR #150).
+      setF({ reference: '', complaintDate: '', consumerName: '', consumerEmail: '', consumerAddress: '', text: '' });
       notifyError(e?.message || t('Não foi possível ler o PDF. Preencha à mão.', 'Could not read the PDF. Fill it in by hand.', 'No se pudo leer el PDF. Rellénelo a mano.'));
     } finally {
       setBusy(null);
