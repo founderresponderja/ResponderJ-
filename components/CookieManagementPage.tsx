@@ -122,7 +122,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
           <p className="text-lg text-slate-600 dark:text-slate-400">
             {t('Controle as suas preferências de cookies e privacidade', 'Control your cookie and privacy preferences', 'Controle sus preferencias de cookies y privacidad')}
           </p>
-          <div className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-500">
+          <div className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
             <CheckCircle2 className="w-4 h-4" />
             <span>{t('Conforme o RGPD', 'GDPR compliant', 'Conforme al RGPD')}</span>
             {lastUpdated && (
@@ -153,7 +153,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                 <div key={item.label} className="flex flex-col items-center justify-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
                   <div className={`w-3 h-3 rounded-full mb-2 ${item.active ? item.color : 'bg-slate-300 dark:bg-slate-700'}`} />
                   <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{item.label}</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-500">{item.active ? t('Ativo', 'On', 'Activo') : t('Inativo', 'Off', 'Inactivo')}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{item.active ? t('Ativo', 'On', 'Activo') : t('Inativo', 'Off', 'Inactivo')}</span>
                 </div>
               ))}
             </div>
@@ -188,7 +188,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Estes cookies são absolutamente necessários para o funcionamento da plataforma e não podem ser desativados.', 'These cookies are strictly necessary for the platform to work and cannot be turned off.', 'Estas cookies son estrictamente necesarias para el funcionamiento de la plataforma y no se pueden desactivar.')}
                   </p>
-                  <ul className="text-xs text-slate-500 dark:text-slate-500 space-y-1 list-disc pl-4">
+                  <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1 list-disc pl-4">
                     <li>{t('Segurança e autenticação', 'Security and authentication', 'Seguridad y autenticación')}</li>
                     <li>{t('Gestão de sessão', 'Session management', 'Gestión de sesión')}</li>
                     <li>{t('Preferências de cookies', 'Cookie preferences', 'Preferencias de cookies')}</li>
@@ -214,7 +214,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Ajudam-nos a entender como utiliza a plataforma para podermos melhorar a experiência.', 'They help us understand how you use the platform so we can improve the experience.', 'Nos ayudan a entender cómo usa la plataforma para mejorar la experiencia.')}
                   </p>
-                  <ul className="text-xs text-slate-500 dark:text-slate-500 space-y-1 list-disc pl-4">
+                  <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1 list-disc pl-4">
                     <li>{t('Estatísticas de tráfego (Google Analytics)', 'Traffic statistics (Google Analytics)', 'Estadísticas de tráfico (Google Analytics)')}</li>
                     <li>{t('Páginas mais visitadas', 'Most visited pages', 'Páginas más visitadas')}</li>
                     <li>{t('Erros e performance', 'Errors and performance', 'Errores y rendimiento')}</li>
@@ -240,7 +240,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Permitem que a plataforma se lembre das suas escolhas.', 'They let the platform remember your choices.', 'Permiten que la plataforma recuerde sus elecciones.')}
                   </p>
-                  <ul className="text-xs text-slate-500 dark:text-slate-500 space-y-1 list-disc pl-4">
+                  <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1 list-disc pl-4">
                     <li>{t('Preferência de idioma', 'Language preference', 'Preferencia de idioma')}</li>
                     <li>{t('Tema (claro/escuro)', 'Theme (light/dark)', 'Tema (claro/oscuro)')}</li>
                     <li>{t('Configurações de visualização', 'Display settings', 'Configuración de visualización')}</li>
@@ -266,7 +266,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t('Utilizados para mostrar conteúdo relevante e anúncios baseados nos seus interesses.', 'Used to show relevant content and ads based on your interests.', 'Se usan para mostrar contenido relevante y anuncios basados en sus intereses.')}
                   </p>
-                  <ul className="text-xs text-slate-500 dark:text-slate-500 space-y-1 list-disc pl-4">
+                  <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1 list-disc pl-4">
                     <li>{t('Integração com redes sociais', 'Social media integration', 'Integración con redes sociales')}</li>
                     <li>{t('Publicidade personalizada', 'Personalised advertising', 'Publicidad personalizada')}</li>
                     <li>{t('Medição de campanhas', 'Campaign measurement', 'Medición de campañas')}</li>

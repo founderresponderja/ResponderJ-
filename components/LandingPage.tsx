@@ -285,7 +285,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
                       <button
                           key={l}
                           onClick={() => setLang(l)}
-                          className={`text-xs font-bold px-2 py-1 rounded transition-colors ${lang === l ? 'bg-slate-100 dark:bg-slate-800 text-brand-600 dark:text-brand-400' : 'text-slate-500 hover:text-slate-600 dark:hover:text-slate-200'}`}
+                          className={`text-xs font-bold px-2 py-1 rounded transition-colors ${lang === l ? 'bg-slate-100 dark:bg-slate-800 text-brand-600 dark:text-brand-300' : 'text-slate-500 hover:text-slate-600 dark:hover:text-slate-200'}`}
                       >
                           {l.toUpperCase()}
                       </button>
@@ -389,12 +389,12 @@ const LandingPage: React.FC<LandingPageProps> = ({
               <article className="bg-slate-100 text-slate-900 rounded-2xl p-8">
                 <p className="text-brand-600 mb-3">{tr('Avaliações', 'Reviews', 'Reseñas')}</p>
                 <h3 className="text-2xl font-normal mb-3">Google, Booking, TripAdvisor</h3>
-                <p className="text-slate-500">{tr('Na língua do cliente. Publica só o que aprovar.', 'In the customer\'s language. Only what you approve gets posted.', 'En el idioma del cliente. Solo se publica lo que aprueba.')}</p>
+                <p className="text-slate-500 dark:text-slate-500">{tr('Na língua do cliente. Publica só o que aprovar.', 'In the customer\'s language. Only what you approve gets posted.', 'En el idioma del cliente. Solo se publica lo que aprueba.')}</p>
               </article>
               <article className="bg-slate-100 text-slate-900 rounded-2xl p-8">
                 <p className="text-brand-600 mb-3">{tr('Redes sociais', 'Social media', 'Redes sociales')}</p>
                 <h3 className="text-2xl font-normal mb-3">{tr('Uma foto, cinco redes', 'One photo, five networks', 'Una foto, cinco redes')}</h3>
-                <p className="text-slate-500">Instagram, Facebook, LinkedIn, X {tr('e', 'and', 'y')} TikTok.</p>
+                <p className="text-slate-500 dark:text-slate-500">Instagram, Facebook, LinkedIn, X {tr('e', 'and', 'y')} TikTok.</p>
               </article>
             </div>
           </div>

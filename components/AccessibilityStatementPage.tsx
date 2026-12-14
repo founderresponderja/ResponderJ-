@@ -71,7 +71,7 @@ const AccessibilityStatementPage: React.FC<{ onBack: () => void }> = ({ onBack }
               'If you find a barrier, or need information in another format, write to geral@responderja.pt. We reply within 1 working day. You can also file a complaint in the Electronic Complaints Book.',
               'Si encuentra una barrera, o necesita información en otro formato, escriba a geral@responderja.pt. Respondemos en 1 día laborable. También puede presentar una reclamación en el Libro de Reclamaciones Electrónico.',
             )}{' '}
-              <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">www.livroreclamacoes.pt</a>
+              <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="text-brand-700 dark:text-brand-300 underline">www.livroreclamacoes.pt</a>
             </p>
           </section>
         </div>

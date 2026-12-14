@@ -1,7 +1,7 @@
 """Verificação automática de acessibilidade (axe-core, WCAG 2.2 A e AA + boas práticas).
 
 Corre o axe nas páginas públicas e nos ecrãs principais da área de cliente (com dados fictícios),
-em computador (1280 px) e telemóvel (390 px). Sai com erro se encontrar problemas.
+em computador (1280 px) e telemóvel (390 px), e em modo escuro no computador. Sai com erro se encontrar problemas.
 Uso: npm run a11y:axe   (precisa de: pip install playwright && python -m playwright install chromium)
 """
 import functools, http.server, json, os, sys, threading
@@ -12,8 +12,9 @@ AXE = open(os.path.join(ROOT, 'node_modules/axe-core/axe.min.js')).read()
 TAGS = "['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']"
 RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}});return r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,nodes:v.nodes.slice(0,3).map(n=>n.html.slice(0,160))}))}" % TAGS
 PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/login', '/register', '/blog']
-TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing']
-BUTTONS = ['Reclamações', 'Pedir avaliações', 'Extensão']
+# 14/12/2026: «Reclamações», «Pedir avaliações» e «Extensão» passaram a separadores (antes eram botões).
+TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing', 'complaints', 'review-requests', 'extension']
+DARK = "()=>document.documentElement.classList.add('dark')"
 
 def serve(directory, port):
     class H(http.server.SimpleHTTPRequestHandler):
@@ -33,24 +34,27 @@ def main():
     results = {}
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for w, h in [(1280, 900), (390, 844)]:
+        for w, h, dark in [(1280, 900, False), (390, 844, False), (1280, 900, True)]:
+            sfx = f'{w}px' + (', escuro' if dark else '')
             ctx = b.new_context(viewport={'width': w, 'height': h}, locale='pt-PT')
             ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
             for path in PUBLIC:
                 pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4181{path}', wait_until='load'); pg.wait_for_timeout(2500)
-                check(pg, results, f'{path} ({w}px)'); pg.close()
+                if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                check(pg, results, f'{path} ({sfx})'); pg.close()
             for tab in TABS:
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
                 pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab)
-                pg.wait_for_timeout(2000); check(pg, results, f'app:{tab} ({w}px)'); pg.close()
-            pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-            pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
+                pg.wait_for_timeout(2000)
+                if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                check(pg, results, f'app:{tab} ({sfx})'); pg.close()
+            # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
             for text in ['Comida excelente', 'Demorou muito']:
-                pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({w}px)')
-            if w == 1280:
-                for label in BUTTONS:
-                    pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500); check(pg, results, f'app:{label} ({w}px)')
-            pg.close(); ctx.close()
+                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
+                if dark: pg.evaluate(DARK)
+                pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
+            ctx.close()
         b.close()
     bad = {k: v for k, v in results.items() if v}
     json.dump(results, open('/tmp/rj-a11y-results.json', 'w'), ensure_ascii=False, indent=1)

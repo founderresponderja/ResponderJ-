@@ -50,3 +50,12 @@ html, body, #root {
 /* Esconde a barra de deslizar (setas no Windows) mantendo o deslizar com o rato, o dedo e o teclado. */
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
+
+/*
+ * RJ-A11Y.1 · modo escuro (14/12/2026): o texto secundário «text-slate-500» (#6E675E) ficava com contraste
+ * 2,8 a 3,3:1 sobre os fundos escuros (WCAG pede 4,5:1). No modo escuro passa a slate-400 (#A39B8F, ≥ 5:1).
+ * «:where(.dark)» não soma especificidade: quem já escolheu uma cor com «dark:text-…» continua com ela.
+ */
+:where(.dark) .text-slate-500 {
+  color: #A39B8F;
+}
