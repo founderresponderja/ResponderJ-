@@ -596,7 +596,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                         <button type="button" onClick={downloadImage} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50"><Download size={14} aria-hidden /> {t('Descarregar imagem', 'Download image', 'Descargar imagen')}</button>
                       )}
                       <button type="button" onClick={exportAll} disabled={busy !== null} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50 disabled:opacity-50">
-                        {busy === 'export' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} {t('Exportar os 5 posts (ZIP)', 'Export the 5 posts (ZIP)', 'Exportar los 5 posts (ZIP)')}
+                        {busy === 'export' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} {current.drafts.length === 1
+                          ? t('Exportar o post (ZIP)', 'Export the post (ZIP)', 'Exportar el post (ZIP)')
+                          : t(`Exportar os ${current.drafts.length} posts (ZIP)`, `Export the ${current.drafts.length} posts (ZIP)`, `Exportar los ${current.drafts.length} posts (ZIP)`)}
                       </button>
                       <span className="inline-flex items-center gap-1">
                         <label htmlFor="social-translate" className="sr-only">{t('Traduzir para', 'Translate to', 'Traducir a')}</label>
