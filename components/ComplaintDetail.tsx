@@ -204,7 +204,7 @@ const ComplaintDetail: React.FC<{
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="complaint-reply" className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('A sua resposta', 'Your reply', 'Su respuesta')}</label>
-                  <button type="button" onClick={generate} disabled={busy !== null} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 hover:bg-brand-50 disabled:opacity-60">
+                  <button type="button" onClick={generate} disabled={busy !== null} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-900/30 disabled:opacity-60">
                     {busy === 'draft' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} />} {t('Preparar com IA (1 crédito)', 'Draft with AI (1 credit)', 'Preparar con IA (1 crédito)')}
                   </button>
                 </div>
@@ -275,7 +275,7 @@ const ComplaintDetail: React.FC<{
                     <b>{t('Falta 1 passo: marcar como tratada na plataforma.', '1 step left: mark it as handled on the platform.', 'Falta 1 paso: marcarla como tratada en la plataforma.')}</b>{' '}
                     {t('Abra a reclamação na plataforma, escolha «Tratar» e mude o estado; pode anexar o PDF da resposta.', 'Open the complaint on the platform, choose «Tratar» and change the status; you can attach the reply PDF.', 'Abra la reclamación en la plataforma, elija «Tratar» y cambie el estado; puede adjuntar el PDF de la respuesta.')}
                     <div className="flex gap-2 mt-2">
-                      <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold"><ExternalLink size={12} aria-hidden /> {t('Abrir a plataforma', 'Open the platform', 'Abrir la plataforma')}</a>
+                      <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold"><ExternalLink size={12} aria-hidden /> {t('Abrir a plataforma', 'Open the platform', 'Abrir la plataforma')}</a>
                       <button type="button" onClick={() => patch({ platformMarked: true }, t('Registado.', 'Recorded.', 'Registrado.'))} className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold">{t('Já marquei como tratada', 'I have marked it as handled', 'Ya la marqué como tratada')}</button>
                     </div>
                   </div>

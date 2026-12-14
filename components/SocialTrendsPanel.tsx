@@ -108,7 +108,7 @@ const SocialTrendsPanel: React.FC<Props> = ({ api, language, establishmentId, re
                 {tr.why && <p className="text-[11px] text-slate-500">{tr.why}</p>}
                 <p className="text-xs"><strong>{t('Ideia de post:', 'Post idea:', 'Idea de post:')}</strong> «{tr.postIdea}»</p>
                 <button type="button" onClick={() => onUseIdea(tr.postIdea)}
-                  className="mt-auto w-fit px-2.5 py-1 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50">
+                  className="mt-auto w-fit px-2.5 py-1 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30">
                   {t('Usar esta ideia', 'Use this idea', 'Usar esta idea')}<span className="sr-only">: {tr.title}</span>
                 </button>
               </li>

@@ -169,7 +169,7 @@ const SocialProfilePanel: React.FC<{
               ? <img src={avatar} alt={t('Imagem de perfil', 'Profile picture', 'Imagen de perfil')} className="w-16 h-16 rounded-full object-cover" />
               : <div className="w-16 h-16 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-xl" aria-hidden>{initials(name)}</div>}
             <div>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id="social-avatar" onChange={(e) => onAvatar(e.target.files?.[0])} />
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id="social-avatar" aria-label={t('Imagem de perfil (PNG, JPEG ou WebP)', 'Profile picture (PNG, JPEG or WebP)', 'Imagen de perfil (PNG, JPEG o WebP)')} onChange={(e) => onAvatar(e.target.files?.[0])} />
               <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">
                 <Upload size={14} aria-hidden /> {editingBusiness && !data.own?.avatar ? t('Personalizar imagem', 'Customise picture', 'Personalizar imagen') : t('Carregar imagem', 'Upload picture', 'Subir imagen')}
               </button>
@@ -260,7 +260,7 @@ const SocialProfilePanel: React.FC<{
                   <div className="ml-auto flex items-center gap-2">
                     {a.status === 'test'
                       ? <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{t('Em teste', 'In testing', 'En pruebas')}</span>
-                      : <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-500">{t('Em breve', 'Coming soon', 'Próximamente')}</span>}
+                      : <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t('Em breve', 'Coming soon', 'Próximamente')}</span>}
                     <button type="button" disabled aria-disabled="true" title={t('Disponível quando a rede aprovar a app', 'Available when the network approves the app', 'Disponible cuando la red apruebe la app')} className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-500 text-xs font-semibold cursor-not-allowed">{t('Ligar', 'Connect', 'Conectar')}</button>
                   </div>
                 </li>

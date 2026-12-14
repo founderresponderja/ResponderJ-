@@ -932,7 +932,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
           {/* Drawer panel */}
           <div
             className={[
-              'relative z-10 w-full mx-auto bg-white shadow-2xl',
+              'relative z-10 w-full mx-auto bg-white dark:bg-slate-900 shadow-2xl',
               'max-w-2xl rounded-t-2xl',
               'max-h-[90vh] overflow-y-auto',
               'transform transition-transform duration-300 ease-out',
@@ -940,15 +940,15 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             ].join(' ')}
           >
             {/* Header */}
-            <div className="sticky top-0 z-10 flex items-center justify-between bg-white border-b border-slate-200 px-6 py-4">
-              <h2 id="manual-drawer-title" className="text-lg font-semibold text-slate-900">
+            <div className="sticky top-0 z-10 flex items-center justify-between bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+              <h2 id="manual-drawer-title" className="text-lg font-semibold text-slate-900 dark:text-white">
                 {t.newManual}
               </h2>
               <button
                 type="button"
                 onClick={closeManualDrawer}
                 aria-label={t.manualClose}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -958,13 +958,13 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             <form onSubmit={handleManualSubmit} className="px-6 py-5 space-y-5">
               {/* Plataforma */}
               <div>
-                <label htmlFor="manual-campo-1" className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-1" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {t.manualPlatform} <span className="text-red-500">*</span>
                 </label>
                 <select id="manual-campo-1"
                   value={manualPlatform}
                   onChange={(e) => setManualPlatform(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-950 dark:text-white"
                   required
                 >
                   <option value="">{t.manualPlatformPick}</option>
@@ -978,7 +978,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
               {/* Nome cliente */}
               <div>
-                <label htmlFor="manual-campo-2" className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-2" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {t.manualAuthorName} <span className="text-slate-500 font-normal">{t.manualOptional}</span>
                 </label>
                 <input id="manual-campo-2"
@@ -986,14 +986,14 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                   value={manualAuthorName}
                   onChange={(e) => setManualAuthorName(e.target.value)}
                   placeholder={t.anonymous}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-950 dark:text-white"
                   maxLength={200}
                 />
               </div>
 
               {/* Rating */}
               <div>
-                <span id="manual-campo-3" className="block text-sm font-medium text-slate-700 mb-1">
+                <span id="manual-campo-3" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {t.manualRating} <span className="text-red-500">*</span>
                 </span>
                 <div role="group" aria-labelledby="manual-campo-3" className="flex items-center gap-1">
@@ -1003,7 +1003,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                       type="button"
                       onClick={() => setManualRating(n)}
                       aria-label={t.manualRatingStars.replace('{n}', String(n))}
-                      className="p-1 rounded hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                      className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
                     >
                       <Star
                         className={[
@@ -1020,7 +1020,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
               {/* Texto review */}
               <div>
-                <label htmlFor="manual-campo-4" className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-4" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {t.manualReviewText} <span className="text-red-500">*</span>
                 </label>
                 <textarea id="manual-campo-4"
@@ -1028,7 +1028,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                   onChange={(e) => setManualReviewText(e.target.value)}
                   rows={4}
                   maxLength={5000}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-950 dark:text-white"
                   required
                 />
                 <p className="text-xs text-slate-500 mt-1">{manualReviewText.length} / 5000</p>
@@ -1036,20 +1036,20 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
               {/* Data review */}
               <div>
-                <label htmlFor="manual-campo-5" className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="manual-campo-5" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {t.manualReviewDate}
                 </label>
                 <input id="manual-campo-5"
                   type="date"
                   value={manualReviewDate}
                   onChange={(e) => setManualReviewDate(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-950 dark:text-white"
                 />
               </div>
 
               {/* Separator + bloco resposta externa */}
-              <div className="pt-4 border-t border-slate-200">
-                <p className="text-sm font-medium text-slate-700 mb-1">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {t.manualExternalTitle}
                 </p>
                 <p className="text-xs text-slate-500 mb-3">
@@ -1058,7 +1058,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
                 {/* Texto resposta externa */}
                 <div className="mb-4">
-                  <label htmlFor="manual-campo-6" className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="manual-campo-6" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                     {t.manualExternalText}
                   </label>
                   <textarea id="manual-campo-6"
@@ -1066,7 +1066,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                     onChange={(e) => setManualExternalText(e.target.value)}
                     rows={3}
                     maxLength={5000}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:bg-slate-950 dark:text-white"
                   />
                   {manualExternalText.length > 0 && (
                     <p className="text-xs text-slate-500 mt-1">{manualExternalText.length} / 5000</p>
@@ -1075,7 +1075,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
                 {/* Data resposta externa */}
                 <div>
-                  <label htmlFor="manual-campo-7" className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="manual-campo-7" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                     {t.manualExternalDate}
                   </label>
                   <input id="manual-campo-7"
@@ -1083,7 +1083,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                     value={manualExternalDate}
                     onChange={(e) => setManualExternalDate(e.target.value)}
                     disabled={!manualExternalText.trim()}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-400"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
               </div>
@@ -1101,7 +1101,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                   type="button"
                   onClick={closeManualDrawer}
                   disabled={isSubmittingManual}
-                  className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-md border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
                 >
                   {t.manualCancel}
                 </button>

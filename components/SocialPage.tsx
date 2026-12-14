@@ -593,9 +593,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                     <div className="flex flex-wrap gap-2 mt-3 items-center">
                       <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"><Copy size={14} aria-hidden /> {t('Copiar texto', 'Copy text', 'Copiar texto')}</button>
                       {images[tab] && (
-                        <button type="button" onClick={downloadImage} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50"><Download size={14} aria-hidden /> {t('Descarregar imagem', 'Download image', 'Descargar imagen')}</button>
+                        <button type="button" onClick={downloadImage} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30"><Download size={14} aria-hidden /> {t('Descarregar imagem', 'Download image', 'Descargar imagen')}</button>
                       )}
-                      <button type="button" onClick={exportAll} disabled={busy !== null} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50 disabled:opacity-50">
+                      <button type="button" onClick={exportAll} disabled={busy !== null} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30 disabled:opacity-50">
                         {busy === 'export' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} {current.drafts.length === 1
                           ? t('Exportar o post (ZIP)', 'Export the post (ZIP)', 'Exportar el post (ZIP)')
                           : t(`Exportar os ${current.drafts.length} posts (ZIP)`, `Export the ${current.drafts.length} posts (ZIP)`, `Exportar los ${current.drafts.length} posts (ZIP)`)}

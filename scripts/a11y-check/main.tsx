@@ -12,6 +12,9 @@ const FIX: Array<[RegExp, any]> = [
   [/\/api\/account\/preferences/, { emailNotifications: true }],
   [/\/api\/inbox/, { items: [review(1, 5, 'Comida excelente e serviço muito simpático.'), review(2, 2, 'Demorou muito.', { response_id: 9, response_text: 'Lamentamos a espera.', approval_status: 'pending' })], page: 1, pageSize: 20, total: 2 }],
   [/\/api\/platforms\/status/, { platforms: [{ platform: 'google', connected: true, lastSyncAt: now }], connections: [] }],
+  // Reclamações: endereço de reencaminhamento já ligado e uma reclamação do livro eletrónico (dados fictícios).
+  [/\/api\/complaints\/address/, { establishmentId: 1, address: 'reclamacoes-abc123@suporte.responderja.pt', ownerEmail: 'ana@exemplo.pt', forwardCode: 'abc123', lastInboundAt: now, testSentAt: now, testReceivedAt: now, state: 'ligado' }],
+  [/\/api\/complaints(\?|$)/, { items: [], total: 0 }],
   [/\/api\/business-profile/, { id: 1, name: 'O Pátio', businessType: 'restaurant', city: 'Lisboa' }],
   [/\/api\/establishments/, [{ id: 1, name: 'O Pátio' }]],
   [/\/api\/social\/profile/, { establishmentId: null, base: {}, own: null, business: {}, effective: {}, sources: {} }],

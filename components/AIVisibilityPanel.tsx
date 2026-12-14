@@ -135,7 +135,7 @@ const AIVisibilityPanel: React.FC<{ establishmentId?: number | null; onGoToPlans
               {saving && <Loader2 size={14} className="animate-spin" aria-hidden />}
               {latest ? t('Guardar perguntas', 'Save questions', 'Guardar preguntas') : t('Guardar e fazer o primeiro teste', 'Save and run the first test', 'Guardar y hacer la primera prueba')}
             </button>
-            {data.questions.length > 0 && <button type="button" onClick={() => apply(data)} className="px-4 py-2 rounded-lg border border-brand-600 text-brand-700 text-sm font-semibold">{t('Cancelar', 'Cancel', 'Cancelar')}</button>}
+            {data.questions.length > 0 && <button type="button" onClick={() => apply(data)} className="px-4 py-2 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-sm font-semibold">{t('Cancelar', 'Cancel', 'Cancelar')}</button>}
           </div>
           {saving && !latest && <p className="text-xs text-slate-500" role="status">{t('A perguntar ao Gemini… pode demorar até 30 segundos.', 'Asking Gemini… it can take up to 30 seconds.', 'Preguntando a Gemini… puede tardar hasta 30 segundos.')}</p>}
         </form>

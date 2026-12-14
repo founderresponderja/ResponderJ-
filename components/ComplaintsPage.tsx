@@ -143,7 +143,7 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm text-slate-500">{t(`${openCount} por responder · ${items.length} no total`, `${openCount} to answer · ${items.length} in total`, `${openCount} por responder · ${items.length} en total`)}</p>
             {conn && (
-              <button type="button" onClick={() => setPaperOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 text-xs font-semibold hover:bg-brand-50">
+              <button type="button" onClick={() => setPaperOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30">
                 <Plus size={13} aria-hidden /> {t('Registar reclamação', 'Record a complaint', 'Registrar reclamación')}
               </button>
             )}

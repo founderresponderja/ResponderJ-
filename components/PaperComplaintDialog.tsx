@@ -127,7 +127,7 @@ const PaperComplaintDialog: React.FC<{ establishmentId: number; api: Api; onSave
             <div className="aspect-[3/4] rounded-xl bg-orange-50 border border-orange-200 text-orange-800 dark:bg-slate-800 dark:border-slate-700 dark:text-orange-300 overflow-hidden grid place-items-center p-3 text-center text-sm">
               {pdfName ? <span className="break-all"><FileText size={28} className="mx-auto mb-2" aria-hidden /><b>{pdfName}</b></span> : <FileText size={28} className="text-orange-700" aria-hidden />}
             </div>
-            <button type="button" onClick={() => pdfInput.current?.click()} disabled={busy !== null} className="mt-2 w-full inline-flex justify-center items-center gap-1.5 px-3 py-2 rounded-lg border border-brand-600 text-brand-700 text-sm font-semibold disabled:opacity-50">
+            <button type="button" onClick={() => pdfInput.current?.click()} disabled={busy !== null} className="mt-2 w-full inline-flex justify-center items-center gap-1.5 px-3 py-2 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-sm font-semibold disabled:opacity-50">
               {busy === 'read' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <FileText size={14} aria-hidden />}
               {pdfName ? t('Escolher outro PDF', 'Choose another PDF', 'Elegir otro PDF') : t('Escolher o PDF da ficha', 'Choose the sheet PDF', 'Elegir el PDF de la hoja')}
             </button>
@@ -140,7 +140,7 @@ const PaperComplaintDialog: React.FC<{ establishmentId: number; api: Api; onSave
             <div className="aspect-[3/4] rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden grid place-items-center">
               {preview ? <img src={preview} alt={t('Fotografia da folha', 'Photo of the sheet', 'Foto de la hoja')} className="w-full h-full object-cover" /> : <Camera size={28} className="text-slate-500" aria-hidden />}
             </div>
-            <button type="button" onClick={() => input.current?.click()} disabled={busy !== null} className="mt-2 w-full inline-flex justify-center items-center gap-1.5 px-3 py-2 rounded-lg border border-brand-600 text-brand-700 text-sm font-semibold disabled:opacity-50">
+            <button type="button" onClick={() => input.current?.click()} disabled={busy !== null} className="mt-2 w-full inline-flex justify-center items-center gap-1.5 px-3 py-2 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-sm font-semibold disabled:opacity-50">
               {busy === 'read' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Camera size={14} aria-hidden />}
               {preview ? t('Tirar outra foto', 'Take another photo', 'Hacer otra foto') : t('Fotografar a folha', 'Photograph the sheet', 'Fotografiar la hoja')}
             </button>
