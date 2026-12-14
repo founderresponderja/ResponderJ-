@@ -12,13 +12,13 @@ interface PricingPageProps {
 }
 
 // RJ-2.1: textos e preços vêm de shared/plans.ts (a mesma tabela que o servidor usa), na língua da app.
-const plansFor = (lang: string) => PLAN_KEYS.map((key) => {
+const plansFor = (lang: 'pt' | 'en' | 'es') => PLAN_KEYS.map((key) => {
   const m = PLANS[key].marketing;
   const text = lang === 'en' ? m.en : lang === 'es' ? m.es : m;
   return {
     id: key as PlanId,
     title: PLANS[key].label,
-    priceLabel: formatPriceEur(PLANS[key].priceEur),
+    priceLabel: formatPriceEur(PLANS[key].priceEur, lang),
     subtitle: text.subtitle,
     features: text.bullets,
     highlight: m.highlight ?? false,

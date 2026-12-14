@@ -24,7 +24,7 @@ import { translations, Language } from '../utils/translations';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError } from '../utils/notify';
-import { formatEur, PLANS, normalizePlan, VAT_NOTE } from '../shared/plans';
+import { formatEur, PLANS, normalizePlan, planBullets, VAT_NOTE, type PlanKey } from '../shared/plans';
 import { useSubscription } from '../hooks/useSubscription';
 
 interface BillingPageProps {
@@ -298,7 +298,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                                 <span className="text-slate-500">{translations[lang].pricing.month}</span>
                             </div>
                             <ul className="space-y-3 mb-6">
-                                {plan.features.slice(0, 4).map((feature: string, i: number) => (
+                                {(PLANS[plan.id as PlanKey] ? planBullets(plan.id as PlanKey, lang) : plan.features).slice(0, 4).map((feature: string, i: number) => (
                                     <li key={i} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                                         <div className="w-1.5 h-1.5 rounded-full bg-brand-500" />
                                         {feature}

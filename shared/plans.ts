@@ -109,4 +109,14 @@ export const VAT_NOTE = {
   es: "IVA no aplicable (art. 53.º del CIVA portugués)",
 } as const;
 /** Preço do plano para mostrar: «19,99 €/mês · IVA não aplicável (art. 53.º do CIVA)». */
-export const formatPriceEur = (n: number) => (n === 0 ? "Grátis" : `${formatEur(n)}/mês · ${VAT_NOTE.pt}`);
+export const formatPriceEur = (n: number, lang: "pt" | "en" | "es" = "pt") => {
+  if (n === 0) return lang === "en" ? "Free" : lang === "es" ? "Gratis" : "Grátis";
+  const month = lang === "en" ? "month" : lang === "es" ? "mes" : "mês";
+  return `${formatEur(n)}/${month} · ${VAT_NOTE[lang]}`;
+};
+
+/** Lista do plano na língua da app (PT também serve ao servidor e ao Stripe). */
+export const planBullets = (key: PlanKey, lang: string): string[] => {
+  const m = PLANS[key].marketing;
+  return lang === "en" ? m.en.bullets : lang === "es" ? m.es.bullets : m.bullets;
+};
