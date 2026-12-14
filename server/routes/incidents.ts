@@ -104,6 +104,11 @@ router.post("/inbound-email", async (req: any, res) => {
         from,
         subject: String(event.data?.subject || ""),
         fetchEmail: (id) => resendGet(`/emails/receiving/${encodeURIComponent(id)}`),
+        fetchAttachments: async (id) => ((await resendGet(`/emails/receiving/${encodeURIComponent(id)}/attachments`))?.data || []),
+        download: async (url) => {
+          const file = await fetch(url);
+          return file.ok ? new Uint8Array(await file.arrayBuffer()) : null;
+        },
       });
       return res.json({ complaint: true, ...result });
     } catch (error: any) {
