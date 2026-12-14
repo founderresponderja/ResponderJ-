@@ -134,7 +134,7 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
       {article ? (
         <article className="py-16">
           <div className="max-w-3xl mx-auto px-4">
-            <p className="text-sm font-bold uppercase tracking-wider text-brand-600 mb-3">Blog · {t(`${article.readTime} de leitura`, `${article.readTime} read`, `${article.readTime} de lectura`)}</p>
+            <p className="text-sm font-bold uppercase tracking-wider text-brand-600 dark:text-brand-300 mb-3">Blog · {t(`${article.readTime} de leitura`, `${article.readTime} read`, `${article.readTime} de lectura`)}</p>
             <p className="text-lg text-slate-600 dark:text-slate-300 mb-8" lang="pt-PT">{article.description}</p>
             <img src={article.coverImage} alt="" className="w-full h-64 md:h-80 object-cover rounded-2xl mb-10 shadow-sm" loading="lazy" decoding="async" />
             <div className="space-y-5 text-lg leading-relaxed text-slate-700 dark:text-slate-300" lang="pt-PT">
@@ -157,7 +157,7 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
                 <a key={item.slug} href={`/blog/${item.slug}`} className="group bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 overflow-hidden">
                   <img src={item.coverImage} alt="" className="w-full h-44 object-cover" loading="lazy" decoding="async" />
                   <div className="p-6">
-                    <p className="text-xs font-bold uppercase tracking-wider text-brand-600 mb-2">{t(`${item.readTime} de leitura`, `${item.readTime} read`, `${item.readTime} de lectura`)}</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-300 mb-2">{t(`${item.readTime} de leitura`, `${item.readTime} read`, `${item.readTime} de lectura`)}</p>
                     <h2 className="text-xl font-bold mb-2 group-hover:text-brand-600" lang="pt-PT">{item.title}</h2>
                     <p className="text-slate-600 dark:text-slate-300" lang="pt-PT">{item.description}</p>
                   </div>

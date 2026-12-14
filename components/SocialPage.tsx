@@ -406,7 +406,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       <div role="tablist" aria-label={t('Secções', 'Sections', 'Secciones')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
         {([['create', t('Criar posts', 'Create posts', 'Crear posts')], ['images', t('Imagens', 'Images', 'Imágenes')], ['profile', t('Perfil e contas', 'Profile and accounts', 'Perfil y cuentas')]] as const).map(([key, label]) => (
           <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)}
-            className={`px-3.5 py-2 text-sm -mb-px border-b-2 ${section === key ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
+            className={`px-3.5 py-2 text-sm -mb-px border-b-2 ${section === key ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
             {label}
           </button>
         ))}
@@ -576,7 +576,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
               <div role="tablist" aria-label={t('Redes sociais', 'Social networks', 'Redes sociales')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800 mt-4 overflow-x-auto scrollbar-hide">
                 {current.drafts.map((d) => (
                   <button key={d.platform} role="tab" type="button" aria-selected={tab === d.platform} onClick={() => setTab(d.platform)}
-                    className={`px-3.5 py-2 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === d.platform ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
+                    className={`px-3.5 py-2 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === d.platform ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
                     {d.label}
                   </button>
                 ))}

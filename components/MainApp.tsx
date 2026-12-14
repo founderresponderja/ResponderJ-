@@ -461,7 +461,7 @@ const MainApp: React.FC<MainAppProps> = ({
                   <div role="tablist" aria-label={tr('Estatísticas', 'Statistics', 'Estadísticas')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
                     {([['reviews', tr('Avaliações', 'Reviews', 'Reseñas')], ['ai', tr('Visibilidade na IA', 'AI visibility', 'Visibilidad en IA')]] as const).map(([key, label]) => (
                       <button key={key} type="button" role="tab" aria-selected={statsTab === key} onClick={() => setStatsTab(key)}
-                        className={`px-3.5 py-2 text-sm -mb-px border-b-2 inline-flex items-center gap-2 ${statsTab === key ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
+                        className={`px-3.5 py-2 text-sm -mb-px border-b-2 inline-flex items-center gap-2 ${statsTab === key ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
                         {label}
                         {key === 'ai' && <span className="rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-bold uppercase text-amber-800">{tr('Novo', 'New', 'Nuevo')}</span>}
                       </button>
