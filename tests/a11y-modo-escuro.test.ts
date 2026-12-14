@@ -35,7 +35,7 @@ test("a gaveta «Nova resposta manual» tem fundo e campos para o modo escuro, e
   assert.match(inbox, /w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm[^"]*dark:bg-slate-950 dark:text-white/);
   const tr = read("utils/translations.ts");
   assert.match(tr, /manualExternalHelp: "Deixe em branco se ainda não respondeu\./);
-  assert.doesNotMatch(tr, /respondeste/);
+  assert.doesNotMatch(tr, /respondeste|"— escolhe —"/);
 });
 
 test("«Em breve» legível nos dois modos; ecrã de Reclamações não cai com um estado desconhecido", () => {
@@ -52,4 +52,11 @@ test("botões com contorno verde-petróleo: texto claro no modo escuro", () => {
       if (!/bg-white|bg-brand-6/.test(m[1])) assert.match(m[1], /dark:text-brand-300/, `${f}: ${m[1].slice(0, 80)}`);
     }
   }
+});
+
+// Revisão do PR #156.
+test("caixa «Falta 1 passo» escura no modo escuro; controlos nativos com cores escuras", () => {
+  assert.match(read("components/ComplaintDetail.tsx"), /border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900\/20 dark:text-amber-200 px-3 py-2 text-sm/);
+  assert.match(read("index.css"), /\.dark \{\s*color-scheme: dark;/);
+  assert.match(read("scripts/a11y-check/run_axe.py"), /Reclamações, detalhe/);
 });

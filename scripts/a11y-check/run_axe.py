@@ -59,7 +59,15 @@ def main():
                     current = pg.locator('[aria-current="page"]').first.inner_text()
                     if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
                     if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
-                    check(pg, results, f'app:{label} ({sfx})'); pg.close()
+                    check(pg, results, f'app:{label} ({sfx})')
+                    if label == 'Reclamações':
+                        # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
+                        pg.get_by_text('O atendimento demorou muito.').first.click(); pg.wait_for_timeout(1200)
+                        steps = pg.get_by_role('button', name='Ver passos')
+                        if steps.count(): steps.first.click(); pg.wait_for_timeout(500)
+                        if pg.get_by_text('Falta 1 passo').count() == 0: raise SystemExit('O detalhe da reclamação não abriu.')
+                        check(pg, results, f'app:Reclamações, detalhe ({sfx})')
+                    pg.close()
             if w == 1280:
                 # Janelas que só aparecem depois de um clique (revisão do PR #155: a gaveta ficava branca no escuro).
                 for tab, role, button, name in [('inbox', 'button', NEW_MANUAL, 'gaveta «Nova resposta manual»'), ('social', 'tab', 'Perfil e contas', 'Social «Perfil e contas»')]:

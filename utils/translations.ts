@@ -111,7 +111,7 @@ export const translations = {
         generateFailed: "Erro ao gerar resposta",
         manualClose: "Fechar",
         manualPlatform: "Plataforma",
-        manualPlatformPick: "— escolhe —",
+        manualPlatformPick: "— escolha —",
         manualAuthorName: "Nome do cliente",
         manualOptional: "(opcional)",
         manualRating: "Classificação",
