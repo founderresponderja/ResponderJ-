@@ -23,6 +23,7 @@ const MainApp = lazy(() => import('./components/MainApp'));
 const AboutPage = lazy(() => import('./components/AboutPage'));
 const CookieManagementPage = lazy(() => import('./components/CookieManagementPage'));
 const AccessibilityStatementPage = lazy(() => import('./components/AccessibilityStatementPage'));
+const DeleteAccountInfoPage = lazy(() => import('./components/DeleteAccountInfoPage'));
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'));
 const TermsAndConditionsPage = lazy(() => import('./components/TermsAndConditionsPage'));
 const Backoffice = lazy(() => import('./components/Backoffice'));
@@ -30,7 +31,7 @@ const InvitePage = lazy(() => import('./components/InvitePage'));
 
 const TRIAL_LIMIT = PLANS.trial.monthlyResponses;
 
-type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility';
+type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility' | 'delete-account';
 export type Theme = 'light' | 'dark';
 
 /** Desliza até um elemento quando ele aparecer (as páginas carregam em diferido), até 5 s. */
@@ -158,6 +159,8 @@ function App() {
       setCurrentView('cookies');
     } else if (path === '/acessibilidade') {
       setCurrentView('accessibility');
+    } else if (path === '/apagar-conta') {
+      setCurrentView('delete-account');
     } else if (path === '/pricing') {
       // Não há página de preços própria: abre a página inicial na secção «Preços».
       setCurrentView('landing');
@@ -241,6 +244,7 @@ function App() {
         admin: '/admin',
         cookies: '/cookies',
         accessibility: '/acessibilidade',
+        'delete-account': '/apagar-conta',
         invite: window.location.pathname,
         privacy: '/privacy',
         terms: '/terms',
@@ -306,7 +310,7 @@ function App() {
 
   // Páginas que já têm o seu <main> (área de cliente, backoffice, declaração de acessibilidade);
   // nas restantes o conteúdo vai dentro de <main> (WCAG 1.3.1: regiões da página).
-  const ownMain = currentView === 'accessibility'
+  const ownMain = currentView === 'accessibility' || currentView === 'delete-account'
     || (currentView === 'app' && isSignedIn && !subscription.isInitialLoading && (subscription.status === 'active' || subscription.isTrialing))
     || (currentView === 'admin' && isSignedIn && !subscription.isInitialLoading && subscription.role !== 'customer');
   const ViewWrapper = ownMain ? 'div' : 'main';
@@ -402,6 +406,7 @@ function App() {
           {currentView === 'blog' && <BlogPage onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
           {currentView === 'cookies' && <CookieManagementPage onBack={handleLeafBack} />}
           {currentView === 'accessibility' && <AccessibilityStatementPage onBack={handleLeafBack} />}
+          {currentView === 'delete-account' && <DeleteAccountInfoPage onBack={handleLeafBack} onLogin={() => handleNavigation('login')} />}
           {currentView === 'privacy' && <PrivacyPolicyPage onBack={handleLeafBack} />}
           {currentView === 'terms' && <TermsAndConditionsPage onBack={handleLeafBack} />}
           {currentView === 'admin' && isSignedIn && (

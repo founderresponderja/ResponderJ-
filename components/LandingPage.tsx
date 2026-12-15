@@ -622,6 +622,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
              <a href="/acessibilidade" className="hover:text-white transition-colors">
                {tr('Acessibilidade', 'Accessibility', 'Accesibilidad')}
              </a>
+             <a href="/apagar-conta" className="hover:text-white transition-colors">
+               {tr('Apagar a conta', 'Delete your account', 'Eliminar la cuenta')}
+             </a>
              <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
                {tr('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}
              </a>

@@ -65,6 +65,7 @@ export function PublicFooter({ onNavigate }: { onNavigate: (v: PublicTarget) => 
           <button type="button" onClick={() => onNavigate('cookies')} className={link}>{t('Cookies', 'Cookies', 'Cookies')}</button>
           <button type="button" onClick={() => goToLegalId(onNavigate)} className={link}>{t('Identificação legal', 'Legal information', 'Información legal')}</button>
           <a href="/acessibilidade" className={link}>{t('Acessibilidade', 'Accessibility', 'Accesibilidad')}</a>
+          <a href="/apagar-conta" className={link}>{t('Apagar a conta', 'Delete your account', 'Eliminar la cuenta')}</a>
           <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener noreferrer" className={link}>{t('Livro de Reclamações', 'Complaints Book', 'Libro de Reclamaciones')}</a>
         </nav>
       </div>

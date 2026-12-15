@@ -6,7 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("páginas do rodapé (Termos, Privacidade, Cookies, Acessibilidade, Sobre, Blog) com o mesmo cabeçalho e fundo", () => {
-  for (const f of ["TermsAndConditionsPage", "PrivacyPolicyPage", "CookieManagementPage", "AccessibilityStatementPage", "AboutPage", "BlogPage"]) {
+  for (const f of ["TermsAndConditionsPage", "PrivacyPolicyPage", "CookieManagementPage", "AccessibilityStatementPage", "DeleteAccountInfoPage", "AboutPage", "BlogPage"]) {
     const s = read(`components/${f}.tsx`);
     assert.match(s, /<PageHero\b/, f);
     assert.match(s, /className=\{FOOTER_PAGE_BG\}/, f);

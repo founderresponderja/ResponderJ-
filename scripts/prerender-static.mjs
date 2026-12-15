@@ -26,6 +26,7 @@ const pages = [
   { path: '/terms', title: 'Termos e Condições | Responder Já', description: 'Termos e condições de utilização do Responder Já.', body: '<h1>Termos e Condições</h1>' },
   { path: '/cookies', title: 'Política de Cookies | Responder Já', description: 'Cookies usados no site do Responder Já.', body: '<h1>Política de Cookies</h1>' },
   { path: '/acessibilidade', title: 'Declaração de Acessibilidade | Responder Já', description: 'Declaração de acessibilidade do Responder Já.', body: '<h1>Declaração de Acessibilidade</h1>' },
+  { path: '/apagar-conta', title: 'Apagar a conta | Responder Já', description: 'Como apagar a conta do Responder Já e os dados associados, na app, no site ou por email.', body: '<h1>Apagar a conta</h1>' },
 ];
 
 for (const p of pages) {

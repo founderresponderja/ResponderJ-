@@ -10,7 +10,7 @@ const blogSlugs = [
   'automatizar-gestao-reputacao-online',
 ];
 
-const publicPages = ['/', '/blog', '/about', '/privacy', '/terms', '/cookies', '/acessibilidade'];
+const publicPages = ['/', '/blog', '/about', '/privacy', '/terms', '/cookies', '/acessibilidade', '/apagar-conta'];
 const urls = [...publicPages, ...blogSlugs.map((slug) => `/blog/${slug}`)];
 
 function ensurePublicDir() {
