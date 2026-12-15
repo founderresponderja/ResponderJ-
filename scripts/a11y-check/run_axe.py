@@ -76,6 +76,11 @@ def main():
                     pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
                     if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
                     check(pg, results, f'app:{name} ({sfx})'); pg.close()
+            # Regresso do portal do Stripe (/?portal=return): «Planos e Faturação» com o aviso.
+            pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/?portal=return', wait_until='load'); pg.wait_for_timeout(2500)
+            if pg.get_by_text('Voltou da gestão da subscrição').count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')
+            if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+            check(pg, results, f'app:regresso do portal ({sfx})'); pg.close()
             # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
             for text in ['Comida excelente', 'Demorou muito']:
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
