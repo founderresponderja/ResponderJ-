@@ -30,7 +30,10 @@ test("inclui o aviso dos 30 dias das fotos e vídeos", () => {
 });
 
 test("os avisos vêm antes do pedido de confirmação", () => {
-  assert.ok(app.indexOf("Isto apaga de forma definitiva") < app.indexOf("Para confirmar, escreva o email da conta."));
+  const aviso = app.indexOf("Isto apaga de forma definitiva");
+  const confirmar = app.indexOf("Para confirmar, escreva o email da conta.");
+  assert.ok(aviso >= 0 && confirmar >= 0, "os dois textos têm de existir"); // indexOf dá -1 se faltar (revisão do #165)
+  assert.ok(aviso < confirmar);
 });
 
 test("a app e a web apagam pelo mesmo pedido, por isso os avisos valem para as duas", () => {
