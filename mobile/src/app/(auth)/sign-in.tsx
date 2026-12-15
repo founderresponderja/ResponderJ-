@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Botao, Campo, Text, TextoErro } from '@/components/ui';
 import { errorCode, mensagemDeErro } from '@/lib/errors';
-import { colors, espaco } from '@/theme';
+import { alturaControlo, colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
 
 // Um só ecrã para entrar ou criar conta (como no site):
@@ -207,7 +207,8 @@ export default function SignIn() {
           ) : null}
 
           {passo !== 'email' && (
-            <Pressable accessibilityRole="button" onPress={voltar} style={{ paddingVertical: espaco.sm }}>
+            // Área de toque com a altura dos outros controlos (48): com só texto + 8 pt ficava em ~34 pt.
+            <Pressable accessibilityRole="button" onPress={voltar} style={{ minHeight: alturaControlo, justifyContent: 'center' }}>
               <Text style={{ color: '#C9D6D7', textAlign: 'center', fontSize: 14 }}>{t('Usar outro email', 'Use another email', 'Usar otro email')}</Text>
             </Pressable>
           )}
