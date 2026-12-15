@@ -1,5 +1,6 @@
-import type { ComponentRef, ReactNode, Ref } from 'react';
+import { useEffect, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Image,
   Pressable,
@@ -8,6 +9,7 @@ import {
   View,
   type TextInputProps,
   type TextProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +45,8 @@ export function Botao({
   return (
     <Pressable
       accessibilityRole="button"
+      // Com aCarregar o texto dá lugar ao indicador: sem o rótulo, o leitor de ecrã dizia só «botão».
+      accessibilityLabel={titulo}
       accessibilityState={{ busy: aCarregar }}
       onPress={aCarregar ? undefined : onPress}
       style={({ pressed }) => [
@@ -66,8 +70,11 @@ export function Botao({
 export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotulo: string; rotuloClaro?: boolean }) {
   return (
     <View style={{ gap: espaco.xs }}>
-      <Text style={{ fontSize: 13, color: rotuloClaro ? '#C9D6D7' : colors.textoSecundario }}>{rotulo}</Text>
+      {/* O rótulo vai para o próprio campo (accessibilityLabel): sem isso, o leitor de ecrã anunciava
+          só «caixa de edição». O texto visível fica escondido do leitor para não ser lido duas vezes. */}
+      <Text importantForAccessibility="no" accessibilityElementsHidden style={{ fontSize: 13, color: rotuloClaro ? '#C9D6D7' : colors.textoSecundario }}>{rotulo}</Text>
       <TextInput
+        accessibilityLabel={rotulo}
         placeholderTextColor={colors.textoSecundario}
         {...props}
         style={[
@@ -87,6 +94,17 @@ export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotu
       />
     </View>
   );
+}
+
+/**
+ * Mensagem de erro anunciada pelo leitor de ecrã quando aparece ou muda. No iPhone, o VoiceOver
+ * não lê sozinho um texto com accessibilityRole="alert" nem accessibilityLiveRegion (só o Android).
+ */
+export function TextoErro({ children, style }: { children: string; style?: TextStyle }) {
+  useEffect(() => {
+    if (children) AccessibilityInfo.announceForAccessibility(children);
+  }, [children]);
+  return <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[{ color: colors.perigo }, style]}>{children}</Text>;
 }
 
 /** Cabeçalho petróleo com título e subtítulo, como nas maquetas aprovadas. */

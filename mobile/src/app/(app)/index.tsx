@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { epocaAtual } from '@/lib/epoca-conta';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
-import { Cabecalho, Text } from '@/components/ui';
+import { Cabecalho, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
   dataCurta, estadoDe, estrelas, guardarItens, nomePlataforma, rotuloEstado,
@@ -90,7 +90,7 @@ export default function CaixaDeEntrada() {
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={() => carregar(filtro, 1)} tintColor={colors.marca} />}
         onEndReachedThreshold={0.4}
         onEndReached={() => { if (haMais && !aCarregarMais && !aAtualizar) carregar(filtro, pagina + 1); }}
-        ListHeaderComponent={erro ? <Text style={{ color: colors.perigo }} accessibilityRole="alert">{erro}</Text> : undefined}
+        ListHeaderComponent={erro ? <TextoErro>{erro}</TextoErro> : undefined}
         ListEmptyComponent={aAtualizar ? undefined : (
           <Text style={{ color: colors.textoSecundario, textAlign: 'center', marginTop: espaco.xl }}>
             {filtro === 'pending' ? t('Não há avaliações por responder.', 'No reviews awaiting a reply.', 'No hay reseñas por responder.') : t('Ainda não há avaliações.', 'No reviews yet.', 'Aún no hay reseñas.')}

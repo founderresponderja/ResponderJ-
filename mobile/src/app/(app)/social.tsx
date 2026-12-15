@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
-import { Botao, Cabecalho, Pilula, Text } from '@/components/ui';
+import { Botao, Cabecalho, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { linguaAtual, localeAtual, t } from '@/lib/i18n';
 import {
@@ -116,7 +116,7 @@ export default function RedesSociais() {
           <Botao titulo={t('Criar textos para as 5 redes · 1 geração', 'Create texts for the 5 networks · 1 generation', 'Crear textos para las 5 redes · 1 generación')} onPress={gerar} aCarregar={aGerar} />
         )}
         {aGerar ? <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Costuma demorar 10 a 20 segundos.', 'It usually takes 10 to 20 seconds.', 'Suele tardar de 10 a 20 segundos.')}</Text> : null}
-        {erro ? <Text style={{ color: colors.perigo }} accessibilityRole="alert">{erro}</Text> : null}
+        {erro ? <TextoErro>{erro}</TextoErro> : null}
 
         {anteriores.length ? <Text accessibilityRole="header" style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.md }}>{t('Anteriores', 'Previous', 'Anteriores')}</Text> : null}
         {anteriores.map((g) => (

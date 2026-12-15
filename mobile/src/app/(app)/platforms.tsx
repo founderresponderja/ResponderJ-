@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, View } from 'react-native';
 
-import { Botao, Cabecalho, Cartao, Text } from '@/components/ui';
+import { Botao, Cabecalho, Cartao, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { dataCurta } from '@/lib/inbox';
 import { colors, espaco } from '@/theme';
@@ -53,7 +53,7 @@ export default function Plataformas() {
         style={{ flex: 1, backgroundColor: colors.fundo }}
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md }}
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={carregar} tintColor={colors.marca} />}>
-        {erro ? <Text style={{ color: colors.perigo }} accessibilityRole="alert">{erro}</Text> : null}
+        {erro ? <TextoErro>{erro}</TextoErro> : null}
         <Plataforma
           nome="Google"
           ligacao={estado?.google}

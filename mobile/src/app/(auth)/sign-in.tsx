@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Campo, Text } from '@/components/ui';
+import { Botao, Campo, Text, TextoErro } from '@/components/ui';
 import { errorCode, mensagemDeErro } from '@/lib/errors';
 import { colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
@@ -203,9 +203,7 @@ export default function SignIn() {
           )}
 
           {erro ? (
-            <Text accessibilityLiveRegion="polite" style={{ color: '#F7B7A8', fontSize: 14 }}>
-              {erro}
-            </Text>
+            <TextoErro style={{ color: '#F7B7A8', fontSize: 14 }}>{erro}</TextoErro>
           ) : null}
 
           {passo !== 'email' && (
