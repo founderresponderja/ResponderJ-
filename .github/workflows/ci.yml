@@ -50,3 +50,32 @@ jobs:
       - name: Erros de tipos (TypeScript)
         # RJ-6.1: com 0 erros, qualquer erro novo bloqueia a alteração.
         run: npm run typecheck
+
+  a11y-axe:
+    # RJ-A11Y.1: corre o axe (WCAG 2.2 A e AA) nas páginas públicas e nos ecrãs da área de cliente,
+    # com dados fictícios. Trabalho à parte, em paralelo, porque demora vários minutos.
+    name: Acessibilidade (axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Instalar o Playwright e o Chromium
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+
+      - name: Verificação automática de acessibilidade (axe)
+        run: npm run a11y:axe
