@@ -22,6 +22,37 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
   return null;
 }
 
+type Caixa = { contains: (n: any) => boolean; getBoundingClientRect: () => { left: number; top: number; width: number; height: number } };
+
+/**
+ * A janela está tapada por outra (ex.: o ConsentGate, por cima, abriu antes)? Vê o que está no centro dela.
+ * Fora do ecrã ou sem resposta do navegador conta como não tapada (comportamento de sempre).
+ */
+export function estaTapada(root: Caixa, elementFromPoint: (x: number, y: number) => any): boolean {
+  const r = root.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const topo = elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return !!topo && !root.contains(topo);
+}
+
+/** Janelas abertas, pela ordem em que abriram (para devolver o foco à que fica quando a de cima fecha). */
+const abertas: HTMLElement[] = [];
+
+/**
+ * Ao fechar: volta ao elemento que tinha o foco antes de a janela abrir, se ainda existir e (havendo outras
+ * janelas abertas) estiver dentro de uma delas, como um botão de uma janela que abriu esta por cima.
+ */
+export function podeVoltarA<J extends { contains: (n: any) => boolean }>(anterior: any, existe: boolean, restantes: J[]): boolean {
+  if (!anterior || !existe) return false;
+  return restantes.length === 0 || restantes.some((j) => j.contains(anterior));
+}
+
+/** A que janela devolver o foco quando uma fecha: a última ainda aberta, se o foco não estiver já numa. */
+export function janelaParaFocar<J extends { contains: (n: any) => boolean }>(restantes: J[], ativo: any): J | null {
+  if (!restantes.length || restantes.some((j) => j.contains(ativo))) return null;
+  return restantes[restantes.length - 1];
+}
+
 export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: () => void, active = true) {
   const ref = useRef<T>(null);
   const onCloseRef = useRef(onClose);
@@ -32,8 +63,10 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: 
     const root = ref.current;
     if (!root) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const first = focusableIn(root).find((el) => el.hasAttribute('autofocus')) || focusableIn(root)[0];
-    (first || root).focus({ preventScroll: true });
+    const primeiro = () => focusableIn(root).find((el) => el.hasAttribute('autofocus')) || focusableIn(root)[0] || root;
+    abertas.push(root);
+    // Se abriu por baixo de outra janela já aberta, não lhe tira o foco (o Tab ficava preso por baixo).
+    if (!estaTapada(root, (x, y) => document.elementFromPoint(x, y))) primeiro().focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && onCloseRef.current) {
@@ -50,7 +83,14 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: 
     root.addEventListener('keydown', onKey);
     return () => {
       root.removeEventListener('keydown', onKey);
-      if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus({ preventScroll: true });
+      abertas.splice(abertas.indexOf(root), 1);
+      const restantes = abertas.filter((j) => document.contains(j));
+      if (podeVoltarA(previouslyFocused, !!previouslyFocused && document.contains(previouslyFocused), restantes)) {
+        previouslyFocused!.focus({ preventScroll: true });
+      }
+      // Se ficou outra janela aberta (ex.: a de fim de teste por baixo do ConsentGate), o foco vai para ela.
+      const seguinte = janelaParaFocar(restantes, document.activeElement);
+      if (seguinte) (focusableIn(seguinte)[0] || seguinte).focus({ preventScroll: true });
     };
   }, [active]);
 

@@ -22,3 +22,40 @@ test("as janelas modais usam o painel acessível (papel de diálogo, título, Es
   const consent = readFileSync(new URL("../components/ConsentGate.tsx", import.meta.url), "utf8");
   assert.ok(!/<DialogPanel[^>]*onClose/.test(consent), "os termos obrigatórios não fecham com Escape");
 });
+
+// Revisão do #171: duas janelas abertas ao mesmo tempo (ex.: ConsentGate por cima da janela de fim de teste).
+import { estaTapada, janelaParaFocar, podeVoltarA } from "../hooks/useDialogA11y.ts";
+
+const caixa = (dentro: Set<any>, r = { left: 0, top: 0, width: 300, height: 200 }) => ({
+  contains: (n: any) => dentro.has(n),
+  getBoundingClientRect: () => r,
+});
+
+test("estaTapada: outra janela no centro = tapada; a própria janela ou nada = não tapada", () => {
+  const botao = {}, outra = {};
+  const j = caixa(new Set([botao]));
+  assert.equal(estaTapada(j, (x, y) => (x === 150 && y === 100 ? outra : null)), true);
+  assert.equal(estaTapada(j, () => botao), false);
+  assert.equal(estaTapada(j, () => null), false);
+  // Sem tamanho (ainda não desenhada ou escondida): comportamento de sempre, fica com o foco.
+  assert.equal(estaTapada(caixa(new Set(), { left: 0, top: 0, width: 0, height: 0 }), () => outra), false);
+});
+
+test("janelaParaFocar: a última janela que ficou aberta, se o foco não estiver já numa", () => {
+  const fora = {}, dentro = {};
+  const a = caixa(new Set()), b = caixa(new Set([dentro]));
+  assert.equal(janelaParaFocar([a, b], fora), b);
+  assert.equal(janelaParaFocar([a, b], dentro), null);
+  assert.equal(janelaParaFocar([], fora), null);
+});
+
+test("podeVoltarA: sem outras janelas volta ao elemento anterior; com outras, só se estiver dentro de uma", () => {
+  const botaoDaJanelaDeBaixo = {}, botaoDaPagina = {};
+  const deBaixo = caixa(new Set([botaoDaJanelaDeBaixo]));
+  assert.equal(podeVoltarA(botaoDaPagina, true, []), true);
+  assert.equal(podeVoltarA(botaoDaPagina, false, []), false);
+  // Janela de confirmação aberta de dentro de outra: volta ao botão que a abriu.
+  assert.equal(podeVoltarA(botaoDaJanelaDeBaixo, true, [deBaixo]), true);
+  // ConsentGate fecha com a janela de fim de teste aberta: não volta à página por trás.
+  assert.equal(podeVoltarA(botaoDaPagina, true, [deBaixo]), false);
+});
