@@ -15,7 +15,6 @@ const DeleteAccountInfoPage: React.FC<{ onBack: () => void; onLogin: () => void 
   return (
     <div className={FOOTER_PAGE_BG}>
       <PageHero onBack={onBack} icon={Trash2} width="max-w-3xl" title={t('Apagar a conta', 'Delete your account', 'Eliminar la cuenta')} subtitle={t('Como apagar a sua conta do Responder Já e os dados associados', 'How to delete your Responder Já account and the related data', 'Cómo eliminar su cuenta de Responder Já y los datos asociados')} />
-      <p style={{ color: "#f4f4f4" }}>TEMPORÁRIO: contraste baixo para provar que a CI falha</p>
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 md:p-10 space-y-6 leading-relaxed">
