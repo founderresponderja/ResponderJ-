@@ -15,6 +15,7 @@ import {
 import { colors, espaco, fonte, raio } from '@/theme';
 import { linguaAtual, t } from '@/lib/i18n';
 import { canTurnIntoPost, cardLogo, cardSignature, customerDisplayName, REVIEW_POST_DEFAULT_NETWORKS, reviewQuote, type NameMode } from '@/lib/review-post';
+import { epocaAtual } from '@/lib/epoca-conta';
 import { guardarGeracao, linguaPorOmissao, ordenar, type Geracao } from '@/lib/social';
 
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
@@ -63,11 +64,12 @@ export default function Avaliacao() {
     const n = Number(id);
     if (!Number.isInteger(n) || n <= 0) { setAProcurar(false); return; }
     let ativo = true;
+    const desde = epocaAtual();
     setAProcurar(true);
     api<{ items: InboxItem[] }>(`/inbox?reviewId=${n}`)
       .then((d) => {
         if (!ativo) return;
-        guardarItens(d.items || []);
+        if (!guardarItens(d.items || [], desde)) return;
         const achado = (d.items || []).find((i) => i.id === n);
         if (achado) { setItem(achado); setTexto(achado.response_text || ''); }
       })
@@ -164,6 +166,7 @@ export default function Avaliacao() {
 
   const criarPost = async () => {
     setACriarPost(true); setAviso(null);
+    const desde = epocaAtual();
     try {
       const r = await api<Geracao>('/social/from-review', {
         method: 'POST',
@@ -171,10 +174,11 @@ export default function Avaliacao() {
       });
       const nome = customerDisplayName(item.author_name, modoNome);
       const logoDoCartao = await carregarLogo();
-      guardarGeracao({
+      const guardada = guardarGeracao({
         ...r, drafts: ordenar(r.drafts),
         cartao: { rating: Number(item.rating) || 5, quote: reviewQuote(item.review_text), signature: cardSignature({ name: nome, platform: item.platform, business: item.establishment_name, lang: linguaAtual() }), logo: logoDoCartao },
-      });
+      }, desde);
+      if (!guardada) return; // a conta mudou durante o pedido
       setPost(false);
       router.push(`/social/${r.id}`);
     } catch (err) { falhou(err, t('Não foi possível criar o post.', 'Could not create the post.', 'No se pudo crear el post.')); } finally { setACriarPost(false); }

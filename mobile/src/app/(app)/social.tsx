@@ -1,3 +1,4 @@
+import { epocaAtual } from '@/lib/epoca-conta';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
@@ -43,7 +44,7 @@ export default function RedesSociais() {
   const tonsVisiveis = maisTons ? listaTons : listaTons.filter((x, i) => i < 3 || x.valor === tom);
   const linguasVisiveis = maisLinguas ? listaLinguas : listaLinguas.filter((x, i) => i < 2 || x.valor === lingua);
 
-  const abrir = (g: Geracao) => { guardarGeracao(g); router.push(`/social/${g.id}`); };
+  const abrir = (g: Geracao, desde?: number) => { if (guardarGeracao(g, desde)) router.push(`/social/${g.id}`); };
 
   const gerar = async () => {
     if (ideia.trim().length < 3) {
@@ -52,6 +53,7 @@ export default function RedesSociais() {
     }
     setAGerar(true); setErro(null);
     AccessibilityInfo.announceForAccessibility(t('A preparar os textos. Costuma demorar 10 a 20 segundos.', 'Preparing the texts. It usually takes 10 to 20 seconds.', 'Preparando los textos. Suele tardar de 10 a 20 segundos.'));
+    const desde = epocaAtual();
     try {
       const r = await api<{ id: number; createdAt: string; drafts: Rascunho[] }>('/social/generate', {
         method: 'POST', body: JSON.stringify({ idea: ideia.trim(), tone: tom, language: lingua }),
@@ -60,7 +62,7 @@ export default function RedesSociais() {
       setAnteriores((a) => [g, ...a]);
       setUso((u) => (u ? { ...u, used: u.used + 1, remaining: u.remaining === -1 ? -1 : Math.max(0, u.remaining - 1) } : u));
       setIdeia('');
-      abrir(g);
+      abrir(g, desde);
     } catch (e) {
       const msg = e instanceof Error ? e.message : t('Não foi possível gerar agora.', 'Could not generate right now.', 'No se pudo generar ahora.');
       setErro(`${msg} ${t('Não foi descontada nenhuma geração.', 'No generation was charged.', 'No se ha descontado ninguna generación.')}`);
