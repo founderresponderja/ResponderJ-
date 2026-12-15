@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Botao, Cartao, CartaoAvaliacao, Pilula, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
-  atualizarItem, dataCurta, estadoDe, estrelas, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
+  atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
   type InboxItem,
 } from '@/lib/inbox';
 import { colors, espaco, fonte, raio } from '@/theme';
@@ -28,6 +28,9 @@ export default function Avaliacao() {
   const insets = useSafeAreaInsets();
   const [item, setItem] = useState<InboxItem | undefined>(() => itemEmCache(Number(id)));
   const [texto, setTexto] = useState(item?.response_text || '');
+  // Aberta por uma notificação com a app fechada: a avaliação ainda não está na memória e vem do
+  // servidor (GET /api/inbox?reviewId=, que só devolve avaliações da própria conta).
+  const [aProcurar, setAProcurar] = useState(() => !itemEmCache(Number(id)));
   const [ocupado, setOcupado] = useState<null | 'gerar' | 'refazer' | 'aprovar' | 'publicar'>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [post, setPost] = useState(false);
@@ -55,6 +58,25 @@ export default function Avaliacao() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post, item?.establishment_id]);
 
+  useEffect(() => {
+    if (item || !isSignedIn) return;
+    const n = Number(id);
+    if (!Number.isInteger(n) || n <= 0) { setAProcurar(false); return; }
+    let ativo = true;
+    setAProcurar(true);
+    api<{ items: InboxItem[] }>(`/inbox?reviewId=${n}`)
+      .then((d) => {
+        if (!ativo) return;
+        guardarItens(d.items || []);
+        const achado = (d.items || []).find((i) => i.id === n);
+        if (achado) { setItem(achado); setTexto(achado.response_text || ''); }
+      })
+      .catch(() => undefined)
+      .finally(() => { if (ativo) setAProcurar(false); });
+    return () => { ativo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, isSignedIn]);
+
   if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
 
   const mudar = (patch: Partial<InboxItem>) => {
@@ -68,7 +90,11 @@ export default function Avaliacao() {
   if (!item) {
     return (
       <Ecra topo={insets.top} titulo={t('Avaliação', 'Review', 'Reseña')}>
-        <Text>{t('Abra a avaliação a partir da Caixa de entrada.', 'Open the review from the Inbox.', 'Abra la reseña desde la Bandeja de entrada.')}</Text>
+        <Text accessibilityLiveRegion="polite">
+          {aProcurar
+            ? t('A abrir a avaliação…', 'Opening the review…', 'Abriendo la reseña…')
+            : t('Não foi possível abrir esta avaliação. Abra-a a partir da Caixa de entrada.', "This review couldn't be opened. Open it from the Inbox.", 'No se pudo abrir esta reseña. Ábrala desde la Bandeja de entrada.')}
+        </Text>
         <Botao titulo={t('Voltar', 'Back', 'Volver')} variante="contorno" onPress={() => router.back()} />
       </Ecra>
     );
