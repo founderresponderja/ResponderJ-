@@ -100,6 +100,19 @@ def main():
                 pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
                 if dark: pg.evaluate(DARK)
                 pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
+            # Site sem plano ativo (#170, #173): janela de fim de teste, faixa, «Privacidade e dados» e ecrã de erro.
+            for estado, nome in [('expired', 'fim de teste'), ('canceled', 'planos com faixa'), ('erro', 'erro ao carregar o plano')]:
+                pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4182/app?estado={estado}', wait_until='load'); pg.wait_for_timeout(2500)
+                esperado = {'expired': 'O seu período gratuito terminou', 'canceled': 'Não tem um plano ativo.', 'erro': 'Não foi possível carregar o seu plano'}[estado]
+                if pg.get_by_text(esperado).count() == 0: raise SystemExit(f'O ecrã sem plano «{nome}» não abriu.')
+                if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                check(pg, results, f'sem plano: {nome} ({sfx})')
+                if estado == 'canceled':
+                    pg.get_by_role('button', name='Privacidade e dados').first.click(); pg.wait_for_timeout(1500)
+                    if pg.get_by_role('button', name='Voltar aos planos').count() == 0: raise SystemExit('«Privacidade e dados» sem plano não abriu.')
+                    if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                    check(pg, results, f'sem plano: Privacidade e dados ({sfx})')
+                pg.close()
             ctx.close()
         b.close()
     bad = {k: v for k, v in results.items() if v}
