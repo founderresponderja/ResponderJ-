@@ -2,11 +2,13 @@
 // Mostra todas as plataformas por igual (sem perguntar antes se o cliente ficou satisfeito).
 import React, { useEffect, useState } from 'react';
 import { REVIEW_PLATFORMS, REVIEW_PLATFORM_LABEL } from '../shared/review-requests';
-import { pick, langFromLocales } from '../utils/i18n-core';
+import { pick, langFromLocales, localeOf } from '../utils/i18n-core';
 
 // Quem abre esta página é cliente do negócio (muitas vezes turista): segue a língua do navegador.
 const lang = langFromLocales(typeof navigator !== 'undefined' ? navigator.languages : null);
 const t = (pt: string, en: string, es: string) => pick(lang, pt, en, es);
+// O leitor de ecrã lê com a voz da língua da página (index.html traz sempre «pt-PT»).
+if (typeof document !== 'undefined') document.documentElement.lang = localeOf(lang);
 
 interface PageData { name: string; logoUrl: string | null; links: Record<string, string> }
 

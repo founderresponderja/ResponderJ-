@@ -16,9 +16,9 @@ function strings(o: any, path = ""): Array<[string, string]> {
   return out;
 }
 
-test("o site passa a tradução ao ClerkProvider", () => {
+test("o site passa a tradução ao ClerkProvider, na língua da app", () => {
   const src = readFileSync(new URL("../index.tsx", import.meta.url), "utf8");
-  assert.match(src, /localization=\{clerkLocalization\}/);
+  assert.match(src, /localization=\{clerkLocalizationFor\(lang\)\}/);
 });
 
 test("botões e campos principais em português", () => {
