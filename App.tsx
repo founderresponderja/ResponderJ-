@@ -15,6 +15,7 @@ import ConsentGate from './components/ConsentGate';
 import { LangProvider, useT } from './utils/i18n';
 import { PLANS } from './shared/plans';
 import { notifyError } from './utils/notify';
+import DialogPanel from './components/ui/DialogPanel';
 import BlogPage, { blogArticles } from './components/BlogPage';
 
 // Lazy loading components for performance
@@ -62,8 +63,6 @@ function App() {
   const [currentView, setCurrentView] = useState<ViewState>('landing');
   // Sem plano ativo: «Privacidade e dados» por cima do ecrã de planos (RJ-11.5, maqueta aprovada a 15/12/2026).
   const [semPlanoDados, setSemPlanoDados] = useState(false);
-  // Janela de fim de teste: o foco vai para o botão principal, em vez de ficar atrás do fundo escuro.
-  const focoFimTeste = React.useRef<HTMLButtonElement>(null);
   const [returnView, setReturnView] = useState<ViewState>('landing');
   const [currentLang, setCurrentLang] = useState<Language>('pt');
   // <html lang> e os ecrãs do Clerk seguem a língua escolhida (lib/ui-lang-store.ts).
@@ -314,12 +313,6 @@ function App() {
     handleNavigation(view);
   };
 
-  const fimDeTesteVisivel = currentView === 'app' && isSignedIn && !subscription.isInitialLoading && !semPlanoDados
-    && subscription.status === 'expired' && !subscription.isTrialing;
-  useEffect(() => {
-    if (fimDeTesteVisivel) focoFimTeste.current?.focus();
-  }, [fimDeTesteVisivel]);
-
   const sairSemPlano = async () => {
     // Só sai se o Clerk terminar mesmo a sessão; senão a pessoa julgava que tinha saído (revisão do #170).
     try {
@@ -425,14 +418,14 @@ function App() {
                 />
                 {subscription.status === 'expired' && (
                   <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-                    <div role="dialog" aria-modal="true" aria-labelledby="fim-teste-titulo" className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+                    {/* Foco preso na janela e devolvido ao fechar (DialogPanel). Sem onClose: Escape não fecha, porque a janela não tem «fechar». */}
+                    <DialogPanel labelledBy="fim-teste-titulo" className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
                       <h3 id="fim-teste-titulo" className="text-xl font-bold mb-2">{tr('O seu período gratuito terminou', 'Your free trial has ended', 'Su periodo de prueba ha terminado')}</h3>
                       <p className="text-slate-600 dark:text-slate-300 mb-5">
                         {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Essencial.', 'The 7-day free trial has ended. To continue, upgrade to the Essencial plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Essencial.')}
                       </p>
                       <div className="flex flex-col sm:flex-row-reverse gap-2 sm:gap-3">
                         <button
-                          ref={focoFimTeste}
                           onClick={() => handleSelectPlan('starter')}
                           className="min-h-11 bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg"
                         >
@@ -445,7 +438,7 @@ function App() {
                           {tr('Sair', 'Sign out', 'Salir')}
                         </button>
                       </div>
-                    </div>
+                    </DialogPanel>
                   </div>
                 )}
               </>
