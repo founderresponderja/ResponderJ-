@@ -30,7 +30,7 @@ CardHeader.displayName = "CardHeader"
 
 // nivel: o nível do título na página (por omissão h3). Sem saltos de nível: h1 → h2 → h3 (WCAG 1.3.1).
 const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
+  HTMLHeadingElement,
   React.HTMLAttributes<HTMLHeadingElement> & { nivel?: 'h2' | 'h3' }
 >(({ className, children, nivel: Nivel = 'h3', ...props }, ref) => (
   <Nivel
