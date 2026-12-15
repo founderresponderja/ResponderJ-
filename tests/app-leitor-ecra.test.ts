@@ -30,8 +30,9 @@ test("Botao: o nome fica mesmo enquanto carrega", () => {
 
 test("TextoErro anuncia a mensagem quando aparece ou muda", () => {
   const erro = block("export function TextoErro(");
-  assert.match(erro, /if \(children && Platform\.OS === 'ios'\) AccessibilityInfo\.announceForAccessibility\(children\)/);
-  assert.match(erro, /\}, \[children\]\);/);
+  // Regras por sistema em lib/anunciar-erro.ts; o erro repetido é testado em app-erro-repetido.test.ts.
+  assert.match(erro, /if \(children && anunciarAgora\(anterior\.current, atual, Platform\.OS\)\) AccessibilityInfo\.announceForAccessibility\(children\)/);
+  assert.match(erro, /\}, \[children, vez\]\);/);
 });
 
 test("nenhum ecrã mostra um erro sem o anunciar", () => {

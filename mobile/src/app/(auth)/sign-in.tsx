@@ -8,6 +8,7 @@ import { Botao, Campo, Text, TextoErro } from '@/components/ui';
 import { errorCode, mensagemDeErro } from '@/lib/errors';
 import { alturaControlo, colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
+import { useErro } from '@/lib/use-erro';
 
 // Um só ecrã para entrar ou criar conta (como no site):
 // Google, ou email com código. Se o email ainda não tem conta, pede uma palavra-passe
@@ -24,7 +25,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [codigo, setCodigo] = useState('');
   const [palavraPasse, setPalavraPasse] = useState('');
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro, vezErro] = useErro();
   const [aCarregar, setACarregar] = useState(false);
 
   async function correr(acao: () => Promise<void>) {
@@ -203,7 +204,7 @@ export default function SignIn() {
           )}
 
           {erro ? (
-            <TextoErro style={{ color: '#F7B7A8', fontSize: 14 }}>{erro}</TextoErro>
+            <TextoErro vez={vezErro} style={{ color: '#F7B7A8', fontSize: 14 }}>{erro}</TextoErro>
           ) : null}
 
           {passo !== 'email' && (

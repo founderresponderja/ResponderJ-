@@ -12,6 +12,7 @@ import {
 } from '@/lib/inbox';
 import { colors, espaco, ouro, raio } from '@/theme';
 import { nomeSaudacao, t } from '@/lib/i18n';
+import { useErro } from '@/lib/use-erro';
 
 const POR_PAGINA = 25;
 const filtros = (): { valor: Filtro; rotulo: string }[] => [
@@ -31,7 +32,7 @@ export default function CaixaDeEntrada() {
   const [pagina, setPagina] = useState(1);
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aCarregarMais, setACarregarMais] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro, vezErro] = useErro();
   const pedido = useRef(0);
 
   const carregar = useCallback(async (f: Filtro, p: number) => {
@@ -90,7 +91,7 @@ export default function CaixaDeEntrada() {
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={() => carregar(filtro, 1)} tintColor={colors.marca} />}
         onEndReachedThreshold={0.4}
         onEndReached={() => { if (haMais && !aCarregarMais && !aAtualizar) carregar(filtro, pagina + 1); }}
-        ListHeaderComponent={erro ? <TextoErro>{erro}</TextoErro> : undefined}
+        ListHeaderComponent={erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : undefined}
         ListEmptyComponent={aAtualizar ? undefined : (
           <Text style={{ color: colors.textoSecundario, textAlign: 'center', marginTop: espaco.xl }}>
             {filtro === 'pending' ? t('Não há avaliações por responder.', 'No reviews awaiting a reply.', 'No hay reseñas por responder.') : t('Ainda não há avaliações.', 'No reviews yet.', 'Aún no hay reseñas.')}

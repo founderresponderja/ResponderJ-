@@ -9,6 +9,7 @@ import { nomePlano } from '@/lib/plans';
 import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
 import { colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
+import { useErro } from '@/lib/use-erro';
 
 type Conta = { planId: string; status: string; creditsRemaining: number; creditsTotal: number };
 
@@ -49,11 +50,11 @@ export default function Definicoes() {
   const [apagar, setApagar] = useState(false);
   const [confirmacao, setConfirmacao] = useState('');
   const [aApagar, setAApagar] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro, vezErro] = useErro();
   const email = user?.primaryEmailAddress?.emailAddress || '';
   const [notificacoes, setNotificacoes] = useState(false);
   const [aMudarNotif, setAMudarNotif] = useState(false);
-  const [erroNotif, setErroNotif] = useState<string | null>(null);
+  const [erroNotif, setErroNotif, vezErroNotif] = useErro();
 
   useEffect(() => { tokenGuardado().then((tok) => setNotificacoes(!!tok)).catch(() => undefined); }, []);
 
@@ -125,7 +126,7 @@ export default function Definicoes() {
         <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
           {t('Uma notificação por dia, depois da sincronização, quando chegam avaliações por responder.', 'One notification a day, after syncing, when reviews awaiting a reply arrive.', 'Una notificación al día, tras la sincronización, cuando llegan reseñas por responder.')}
         </Text>
-        {erroNotif ? <TextoErro style={{ marginTop: espaco.sm }}>{erroNotif}</TextoErro> : null}
+        {erroNotif ? <TextoErro vez={vezErroNotif} style={{ marginTop: espaco.sm }}>{erroNotif}</TextoErro> : null}
 
         <Seccao titulo={t('Conta', 'Account', 'Cuenta')} />
         <Linha titulo="Email" valor={email} />
@@ -147,7 +148,7 @@ export default function Definicoes() {
             </View>
             <Text>{t('Para confirmar, escreva o email da conta.', 'To confirm, type the account email.', 'Para confirmar, escriba el email de la cuenta.')}</Text>
             <Campo rotulo={t('Email da conta', 'Account email', 'Email de la cuenta')} value={confirmacao} onChangeText={setConfirmacao} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={email} />
-            {erro ? <TextoErro>{erro}</TextoErro> : null}
+            {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
             <View style={{ gap: espaco.sm }}>
               <Botao titulo={t('Apagar a conta', 'Delete account', 'Eliminar la cuenta')} onPress={confirmarApagar} aCarregar={aApagar} style={{ backgroundColor: colors.perigo }} />
               <Botao titulo={t('Cancelar', 'Cancel', 'Cancelar')} variante="contorno" onPress={() => { setApagar(false); setConfirmacao(''); setErro(null); }} />
