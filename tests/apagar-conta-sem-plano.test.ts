@@ -76,10 +76,17 @@ test("com erro ao ler a subscrição, não afirma «Não tem um plano ativo» (r
   assert.ok(guarda >= 0 && guarda < faixa, "a faixa só aparece sem erro na subscrição");
 });
 
-test("janela de fim de teste: foco no botão principal e pode deslocar-se em ecrãs pequenos", () => {
+test("janela de fim de teste: foco preso dentro (DialogPanel), sem Escape, e pode deslocar-se em ecrãs pequenos", () => {
   const r = ramoSemPlano();
-  assert.match(r, /ref=\{focoFimTeste\}\n\s+onClick=\{\(\) => handleSelectPlan\('starter'\)\}/);
-  assert.match(app, /if \(fimDeTesteVisivel\) focoFimTeste\.current\?\.focus\(\);/);
+  const i = r.indexOf("subscription.status === 'expired' &&");
+  assert.ok(i >= 0, "janela de fim de teste não encontrada");
+  const janela = r.slice(i, r.indexOf("</DialogPanel>", i));
+  // DialogPanel = useDialogA11y: foco no 1.º botão («Mudar para Essencial»), Tab preso, foco devolvido ao fechar.
+  assert.match(janela, /<DialogPanel labelledBy="fim-teste-titulo" className=/);
+  assert.doesNotMatch(janela, /onClose=/, "a janela não tem «fechar»: Escape não a pode fechar");
+  assert.match(janela, /<h3 id="fim-teste-titulo"/);
+  const primeiro = janela.indexOf("<button");
+  assert.ok(primeiro >= 0 && janela.indexOf("'Mudar para Essencial'") > primeiro && janela.indexOf("'Mudar para Essencial'") < janela.indexOf("<button", primeiro + 1), "o 1.º botão (que recebe o foco) é «Mudar para Essencial»");
   assert.match(r, /bg-black\/60 p-4 overflow-y-auto/);
-  assert.match(r, /role="dialog" aria-modal="true" aria-labelledby="fim-teste-titulo"/);
+  assert.match(app, /import DialogPanel from '\.\/components\/ui\/DialogPanel';/);
 });
