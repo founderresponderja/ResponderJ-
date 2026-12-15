@@ -17,7 +17,9 @@ const block = (start: string) => { const i = ui.indexOf(start); assert.ok(i >= 0
 test("Campo: o TextInput leva o rótulo e o texto visível não é lido duas vezes", () => {
   const campo = block("export function Campo(");
   assert.match(campo, /<TextInput\s+accessibilityLabel=\{rotulo\}/);
-  assert.match(campo, /<Text importantForAccessibility="no" accessibilityElementsHidden/);
+  assert.match(campo, /<Text accessibilityElementsHidden style=/);
+  // No Android o rótulo visível fica ao alcance do TalkBack (revisão do #164).
+  assert.doesNotMatch(campo, /importantForAccessibility="no"/);
 });
 
 test("Botao: o nome fica mesmo enquanto carrega", () => {
@@ -28,7 +30,7 @@ test("Botao: o nome fica mesmo enquanto carrega", () => {
 
 test("TextoErro anuncia a mensagem quando aparece ou muda", () => {
   const erro = block("export function TextoErro(");
-  assert.match(erro, /AccessibilityInfo\.announceForAccessibility\(children\)/);
+  assert.match(erro, /if \(children && Platform\.OS === 'ios'\) AccessibilityInfo\.announceForAccessibility\(children\)/);
   assert.match(erro, /\}, \[children\]\);/);
 });
 
@@ -41,4 +43,13 @@ test("nenhum ecrã mostra um erro sem o anunciar", () => {
     if (/<Text[^>]*colors\.perigo[^>]*accessibilityRole="alert"/.test(src) || /<Text[^>]*accessibilityRole="alert"[^>]*colors\.perigo/.test(src)) bad.push(f);
   }
   assert.deepEqual(bad, []);
+});
+
+test("estrelas lidas por extenso no cartão da avaliação; títulos como cabeçalho; «Mais…» como botão", () => {
+  assert.match(ui, /accessibilityLabel=\{`\$\{estrelas\(n\)\.falado\}\./);
+  assert.doesNotMatch(ui, /accessibilityLabel=\{`\$\{'★'\.repeat/);
+  assert.match(block("export function Cabecalho("), /<Text accessibilityRole="header"/);
+  assert.match(block("export function Pilula("), /accessibilityRole=\{acao \? 'button' : 'radio'\}/);
+  const social = readFileSync(join(root, "app/(app)/social.tsx"), "utf8");
+  assert.equal((social.match(/<Pilula acao rotulo=\{t\('Mais…'/g) || []).length, 2);
 });

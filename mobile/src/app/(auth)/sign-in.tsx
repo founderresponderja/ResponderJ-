@@ -126,7 +126,7 @@ export default function SignIn() {
           accessibilityIgnoresInvertColors
           style={{ width: 112, height: 112, borderRadius: 26, alignSelf: 'center', marginBottom: espaco.lg }}
         />
-        <Text style={{ color: '#FFFFFF', fontSize: 26, textAlign: 'center' }}>Responder Já</Text>
+        <Text accessibilityRole="header" style={{ color: '#FFFFFF', fontSize: 26, textAlign: 'center' }}>Responder Já</Text>
         <Text style={{ color: '#C9D6D7', fontSize: 14, textAlign: 'center', marginTop: espaco.xs }}>
           {t('Responda às avaliações em segundos', 'Reply to reviews in seconds', 'Responda a las reseñas en segundos')}
         </Text>

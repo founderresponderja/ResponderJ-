@@ -97,13 +97,13 @@ export default function RedesSociais() {
         <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Tom', 'Tone', 'Tono')}</Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
           {tonsVisiveis.map((x) => <Pilula key={x.valor} rotulo={x.rotulo} ativa={tom === x.valor} onPress={() => setTom(x.valor)} />)}
-          {!maisTons ? <Pilula rotulo={t('Mais…', 'More…', 'Más…')} ativa={false} onPress={() => setMaisTons(true)} /> : null}
+          {!maisTons ? <Pilula acao rotulo={t('Mais…', 'More…', 'Más…')} ativa={false} onPress={() => setMaisTons(true)} /> : null}
         </View>
 
         <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Língua', 'Language', 'Idioma')}</Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
           {linguasVisiveis.map((x) => <Pilula key={x.valor} rotulo={x.rotulo} ativa={lingua === x.valor} onPress={() => setLingua(x.valor)} />)}
-          {!maisLinguas ? <Pilula rotulo={t('Mais…', 'More…', 'Más…')} ativa={false} onPress={() => setMaisLinguas(true)} /> : null}
+          {!maisLinguas ? <Pilula acao rotulo={t('Mais…', 'More…', 'Más…')} ativa={false} onPress={() => setMaisLinguas(true)} /> : null}
         </View>
 
         {esgotado && uso ? (
