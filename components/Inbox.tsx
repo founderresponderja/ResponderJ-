@@ -15,6 +15,8 @@ import ReviewToPostModal from './ReviewToPostModal';
 import { canTurnIntoPost } from '../shared/review-post';
 import { pick } from '../utils/i18n-core';
 import { createLatestGuard } from '../shared/latest-request';
+import { plataformaParaRetirar, NOME_PLATAFORMA } from '../shared/retirar-resposta';
+import DialogPanel from './ui/DialogPanel';
 
 interface InboxProps {
   lang: Language;
@@ -197,6 +199,9 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   } = useResponseActions({ onSuccess: fetchInbox });
 
   const [isPublishing, setIsPublishing] = useState(false);
+  // Retirar uma resposta publicada no Google/Facebook (maqueta aprovada a 15/12/2026).
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+  const [isUnpublishing, setIsUnpublishing] = useState(false);
   const [pendingPublish, setPendingPublish] = useState<{
     reviewId: number;
     responseId: number;
@@ -440,6 +445,39 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
       setIsPublishing(false);
     }
   }, [getToken, fetchInbox, t]);
+
+  const executeUnpublish = useCallback(async () => {
+    if (!selectedItem?.response_id) return;
+    const plat = plataformaParaRetirar(selectedItem);
+    const nome = plat ? NOME_PLATAFORMA[plat] : '';
+    setIsUnpublishing(true);
+    try {
+      const headers = await buildAuthHeaders({ getToken });
+      const res = await fetch(`/api/inbox/${selectedItem.id}/unpublish`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ responseId: selectedItem.response_id }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notifyError(err.message || pick(lang, 'Não foi possível retirar a resposta.', 'Could not remove the reply.', 'No se pudo retirar la respuesta.'));
+        return;
+      }
+      // Atualiza só esta avaliação: com o filtro «Respondidas», voltar a pedir a lista tirava-a do
+      // ecrã e a pessoa não via o estado «Aprovada» nem o «Publicar» (revisão do #166).
+      const id = selectedItem.id;
+      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, is_published: false, published_at: null } : it)));
+      setConfirmUnpublish(false);
+      notifySuccess(pick(lang, `Resposta retirada do ${nome}.`, `Reply removed from ${nome}.`, `Respuesta retirada de ${nome}.`));
+      // O botão «Retirar» desaparece: o foco passa para o «Publicar» que o substitui (antes caía no <body>).
+      requestAnimationFrame(() => document.getElementById('rj-publish-btn')?.focus());
+    } catch (e) {
+      console.error('executeUnpublish failed:', e);
+      notifyError(pick(lang, 'Não foi possível retirar a resposta.', 'Could not remove the reply.', 'No se pudo retirar la respuesta.'));
+    } finally {
+      setIsUnpublishing(false);
+    }
+  }, [selectedItem, getToken, lang]);
 
   // RJ-4.7: TripAdvisor, Booking e reviews adicionadas à mão — copiar, abrir a plataforma e marcar.
   const handleAssistedCopy = useCallback(async () => {
@@ -807,8 +845,40 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                     <p className="text-sm text-green-900 dark:text-green-100 whitespace-pre-wrap leading-relaxed">
                       {selectedItem.response_text ?? ''}
                     </p>
+                    {plataformaParaRetirar(selectedItem) && (
+                      <button type="button" onClick={() => setConfirmUnpublish(true)} disabled={isUnpublishing}
+                        className="mt-3 rounded-lg border border-red-700 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-400 dark:bg-transparent dark:text-red-300 dark:hover:bg-red-950/40">
+                        {pick(lang, `Retirar do ${NOME_PLATAFORMA[plataformaParaRetirar(selectedItem)!]}`, `Remove from ${NOME_PLATAFORMA[plataformaParaRetirar(selectedItem)!]}`, `Retirar de ${NOME_PLATAFORMA[plataformaParaRetirar(selectedItem)!]}`)}
+                      </button>
+                    )}
                   </div>
                 )}
+                {confirmUnpublish && selectedItem.is_published && plataformaParaRetirar(selectedItem) && (() => {
+                  const nome = NOME_PLATAFORMA[plataformaParaRetirar(selectedItem)!];
+                  return (
+                    <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !isUnpublishing && setConfirmUnpublish(false)}>
+                      <DialogPanel onClose={() => !isUnpublishing && setConfirmUnpublish(false)} labelledBy="dlg-unpublish" onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900">
+                        <h3 id="dlg-unpublish" className="text-lg font-bold text-slate-900 dark:text-white">
+                          {pick(lang, `Retirar a resposta do ${nome}?`, `Remove the reply from ${nome}?`, `¿Retirar la respuesta de ${nome}?`)}
+                        </h3>
+                        <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+                          {pick(lang, `A resposta deixa de aparecer no ${nome}. Fica aqui como aprovada e pode publicá-la outra vez.`, `The reply will no longer appear on ${nome}. It stays here as approved and you can post it again.`, `La respuesta deja de aparecer en ${nome}. Queda aquí como aprobada y puede publicarla otra vez.`)}
+                        </p>
+                        <div className="mt-5 flex justify-end gap-2">
+                          <button type="button" onClick={() => setConfirmUnpublish(false)} disabled={isUnpublishing}
+                            className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-800 dark:border-slate-600 dark:text-slate-200">
+                            {pick(lang, 'Cancelar', 'Cancel', 'Cancelar')}
+                          </button>
+                          <button type="button" onClick={executeUnpublish} disabled={isUnpublishing} aria-busy={isUnpublishing}
+                            className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60">
+                            {isUnpublishing ? pick(lang, 'A retirar…', 'Removing…', 'Retirando…') : pick(lang, 'Retirar', 'Remove', 'Retirar')}
+                          </button>
+                        </div>
+                      </DialogPanel>
+                    </div>
+                  );
+                })()}
 
                 {/* Branch B — Respondida externamente (fora do Responder Já) */}
                 {!selectedItem.is_published && selectedItem.external_response_text && (
@@ -877,6 +947,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                         </div>
                       ) : (
                         <button
+                          id="rj-publish-btn"
                           onClick={handlePublish}
                           disabled={isPublishing || pendingPublish?.reviewId === selectedItem.id}
                           className="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"

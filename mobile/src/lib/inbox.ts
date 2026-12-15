@@ -53,6 +53,14 @@ export const urlAssistido = (platform?: string | null) => URL_ASSISTIDO[String(p
 
 export type Estado = 'por-responder' | 'rascunho' | 'aprovada' | 'publicada';
 
+/** Igual a shared/retirar-resposta.ts (a app não importa a pasta shared; um teste compara as duas).
+ *  Só no Google e no Facebook, publicadas pela app. */
+export function plataformaParaRetirar(item: Pick<InboxItem, 'platform' | 'external_id' | 'is_published' | 'response_id'>): 'google' | 'facebook' | null {
+  if (!item.is_published || !item.response_id) return null;
+  const modo = modoPublicacao(item.platform, item.external_id);
+  return modo === 'google' || modo === 'facebook' ? modo : null;
+}
+
 export function estadoDe(item: Pick<InboxItem, 'is_published' | 'external_response_text' | 'response_id' | 'approval_status'>): Estado {
   if (item.is_published || item.external_response_text) return 'publicada';
   if (!item.response_id) return 'por-responder';
