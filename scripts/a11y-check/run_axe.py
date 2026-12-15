@@ -60,6 +60,10 @@ AUTOTESTE = [
     ('texto escuro com opacidade 0,35 sobre gradiente', GRAD % '<span style="color:#334155;opacity:.35">Texto de teste</span>', True),
     ('texto branco num cartão branco translúcido sobre gradiente escuro',
      '<div style="background:linear-gradient(#0f172a,#1e293b);padding:20px"><div style="background:rgba(255,255,255,.8);padding:10px"><span style="color:#fff">Texto de teste</span></div></div>', True),
+    ('texto cinzento a meio de um gradiente de preto para branco',
+     '<div style="background:linear-gradient(#000,#fff);padding:20px"><span style="color:#767676">Texto de teste</span></div>', True),
+    ('texto escuro por baixo de um esbatido escuro com pointer-events: none',
+     '<div style="position:relative;background:#fff;padding:20px"><span style="color:#1e293b">Texto de teste</span><div style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.85),rgba(0,0,0,.85))"></div></div>', True),
     ('texto escuro com uma caixa escura irmã por baixo',
      '<div style="position:relative;background:#fff;padding:20px"><div style="position:absolute;left:0;top:0;width:400px;height:80px;background:#111"></div><span style="position:relative;color:#1e293b">Texto de teste</span></div>', True),
 ]

@@ -7,6 +7,8 @@
 //   3. Mede ele próprio em três pontos de cada linha do texto: nada que não seja do texto pode estar por cima; o fundo
 //      são todas as camadas por baixo nesse ponto (document.elementsFromPoint), com transparências,
 //      opacidade e cada cor de cada gradiente (conta a pior combinação).
+//      Limite conhecido: a opacidade de um pai é aplicada camada a camada e não ao grupo; só muda o
+//      resultado perto do mínimo.
 //   4. O que não der para medir (imagem de fundo, cor que o navegador não reconhece) conta como problema.
 window.__rjContrasteIncompleto = async (incomplete) => {
   const IGNORAR = ['nonBmp'];
@@ -69,7 +71,14 @@ window.__rjContrasteIncompleto = async (incomplete) => {
     const cor = rgba(getComputedStyle(el).color);
     if (!cor) return null;
     const fg = [cor[0], cor[1], cor[2], cor[3] * opacidade(el)];
-    return Math.min(...fundos.map(f => sobre(f, BRANCO)).map(bg => razao(sobre(fg, bg), bg)));
+    const bgs = fundos.map(f => sobre(f, BRANCO));
+    // Num gradiente, as cores do meio ficam entre as das pontas: se a luminância do texto está entre
+    // a do fundo mais escuro e a do mais claro, algures o fundo tem a mesma luminância (≈1:1).
+    if (bgs.length > 1) {
+      const ls = bgs.map(lum), lt = lum(sobre(fg, bgs[0]));
+      if (lt > Math.min(...ls) && lt < Math.max(...ls)) return 1;
+    }
+    return Math.min(...bgs.map(bg => razao(sobre(fg, bg), bg)));
   };
   // Mede nos retângulos do próprio texto (linhas), não na caixa do elemento: a caixa pode ir até à
   // margem e apanhar, por exemplo, o botão flutuante da Ajuda IA onde não há texto.
@@ -110,7 +119,12 @@ window.__rjContrasteIncompleto = async (incomplete) => {
       const dados = inc && inc.any[0] && inc.any[0].data;
       const chave2 = (dados && dados.messageKey) || chave;
       if (IGNORAR.includes(chave2)) continue;
-      const valor = medir(el), min = minimo(el, dados);
+      // elementsFromPoint não vê elementos com pointer-events: none (ex.: um esbatido decorativo por cima):
+      // liga-os todos enquanto mede.
+      const pe = document.createElement('style'); pe.textContent = '*{pointer-events:auto!important}';
+      document.head.appendChild(pe);
+      let valor; try { valor = medir(el); } finally { pe.remove(); }
+      const min = minimo(el, dados);
       if (valor == null) falha(n, `${chave2}: não dá para medir o contraste`);
       else if (valor + 1e-6 < min) falha(n, `contraste ${valor.toFixed(2)}:1 (mínimo ${min}:1, ${chave2})`);
     }
