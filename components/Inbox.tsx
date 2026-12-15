@@ -331,14 +331,8 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     ],
   );
 
-  useEffect(() => {
-    if (!isManualOpen) return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') fecharGavetaManual();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isManualOpen, fecharGavetaManual]);
+  // Escape da gaveta: tratado pelo DialogPanel (também com o foco perdido no body); o ouvinte em window
+  // antigo fechava-a mesmo por baixo de outra janela, como a dos Termos (revisão do #175).
 
   // Expired platforms banner state
   const [expiredPlatforms, setExpiredPlatforms] = useState<string[]>([]);

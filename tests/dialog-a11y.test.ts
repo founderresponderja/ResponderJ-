@@ -80,10 +80,44 @@ test("gaveta «Nova resposta manual»: não fecha durante o envio e abre sem o e
   const src = readFileSync(new URL("../components/Inbox.tsx", import.meta.url), "utf8");
   // Fechos pedidos pela pessoa passam pela guarda; o fecho depois do envio bem-sucedido não.
   assert.match(src, /const fecharGavetaManual = useCallback\(\(\) => \{\n\s+if \(isSubmittingManual\) return;\n\s+closeManualDrawer\(\);/);
-  assert.match(src, /if \(ev\.key === 'Escape'\) fecharGavetaManual\(\);/);
   const i = src.indexOf("=== Drawer: Nova resposta manual ===");
   const cabecalho = src.slice(i, src.indexOf("<form", i));
   assert.equal((cabecalho.match(/fecharGavetaManual/g) || []).length, 3, "fundo, DialogPanel (Escape) e X");
   assert.doesNotMatch(cabecalho, /closeManualDrawer/);
   assert.match(src, /onClick=\{\(\) => \{ setManualError\(null\); setIsManualOpen\(true\); \}\}/);
+});
+
+test("janelaDeCima: a última aberta que não está tapada (foco perdido vai para ela)", async () => {
+  const { janelaDeCima } = await import("../hooks/useDialogA11y.ts");
+  const deCimaEl = {}, deBaixoEl = {};
+  const deCima = caixa(new Set([deCimaEl]));
+  const deBaixo = caixa(new Set([deBaixoEl]));
+  // Ordem de abertura: de cima primeiro (ConsentGate), de baixo depois (fim de teste). O centro mostra a de cima.
+  assert.equal(janelaDeCima([deCima, deBaixo], () => deCimaEl), deCima);
+  // Ordem normal: a última aberta está à vista.
+  assert.equal(janelaDeCima([deBaixo, deCima], () => deCimaEl), deCima);
+  assert.equal(janelaDeCima([], () => null), null);
+});
+
+test("useDialogA11y: com o foco fora de todas as janelas, Tab e Escape vão para a janela de cima", () => {
+  const src = readFileSync(new URL("../hooks/useDialogA11y.ts", import.meta.url), "utf8");
+  assert.match(src, /document\.addEventListener\('keydown', onKeyFora, true\);/);
+  assert.match(src, /document\.removeEventListener\('keydown', onKeyFora, true\);/);
+  assert.match(src, /if \(vivas\.some\(\(j\) => j\.contains\(ativo\)\)\) return;/);
+});
+
+test("focoPerdido: só o body ou um elemento que saiu da página; um campo fora das janelas (Sofia) não (revisão do #175)", async () => {
+  const { focoPerdido } = await import("../hooks/useDialogA11y.ts");
+  const body = {}, campoDaSofia = {};
+  assert.equal(focoPerdido(body, body, true), true);
+  assert.equal(focoPerdido(null, body, false), true);
+  assert.equal(focoPerdido(campoDaSofia, body, false), true, "elemento que já não está na página");
+  assert.equal(focoPerdido(campoDaSofia, body, true), false, "o Escape e o Tab da Sofia não vão para a janela de baixo");
+  const src = readFileSync(new URL("../hooks/useDialogA11y.ts", import.meta.url), "utf8");
+  assert.match(src, /if \(!focoPerdido\(ativo, document\.body, !!ativo && document\.contains\(ativo\)\)\) return;/);
+});
+
+test("gaveta manual: sem ouvinte de Escape em window (o DialogPanel trata disso)", () => {
+  const src = readFileSync(new URL("../components/Inbox.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /if \(ev\.key === 'Escape'\) fecharGavetaManual\(\);/);
 });

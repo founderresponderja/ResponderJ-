@@ -54,6 +54,26 @@ export function janelaParaFocar<J extends { contains: (n: any) => boolean }>(res
   return restantes[restantes.length - 1];
 }
 
+/**
+ * A janela de cima entre as abertas: a última que abriu e não está tapada por outra.
+ * Serve para o Tab e o Escape quando o foco ficou fora de todas (ex.: no body, depois de o botão
+ * com o foco ficar desativado durante um envio).
+ */
+export function janelaDeCima<J extends Caixa>(lista: J[], elementFromPoint: (x: number, y: number) => any): J | null {
+  for (let i = lista.length - 1; i >= 0; i--) {
+    if (!estaTapada(lista[i], elementFromPoint, lista)) return lista[i];
+  }
+  return lista.length ? lista[lista.length - 1] : null;
+}
+
+/**
+ * O foco está mesmo perdido (no body, ou num elemento que já saiu da página)? Só então o Tab e o Escape
+ * vão para a janela de cima. Um campo fora das janelas, como o da Sofia, não conta (revisão do #175).
+ */
+export function focoPerdido(ativo: any, body: any, existe: boolean): boolean {
+  return !ativo || ativo === body || !existe;
+}
+
 export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: () => void, active = true) {
   const ref = useRef<T>(null);
   const onCloseRef = useRef(onClose);
@@ -82,8 +102,26 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: 
       if (idx !== null) { e.preventDefault(); items[idx].focus(); }
     };
     root.addEventListener('keydown', onKey);
+    // Foco perdido (fora de todas as janelas abertas, ex.: no body): Tab e Escape vão para a janela de cima.
+    const onKeyFora = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' && e.key !== 'Escape') return;
+      const ativo = document.activeElement;
+      const vivas = abertas.filter((j) => document.contains(j));
+      if (vivas.some((j) => j.contains(ativo))) return; // o onKey da janela trata disto
+      if (!focoPerdido(ativo, document.body, !!ativo && document.contains(ativo))) return;
+      if (janelaDeCima(vivas, (x, y) => document.elementFromPoint(x, y)) !== root) return;
+      if (e.key === 'Escape') {
+        if (onCloseRef.current) { e.stopPropagation(); onCloseRef.current(); }
+        return;
+      }
+      e.preventDefault();
+      const items = focusableIn(root);
+      (items.length ? items[e.shiftKey ? items.length - 1 : 0] : root).focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', onKeyFora, true);
     return () => {
       root.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKeyFora, true);
       abertas.splice(abertas.indexOf(root), 1);
       const restantes = abertas.filter((j) => document.contains(j));
       if (podeVoltarA(previouslyFocused, !!previouslyFocused && document.contains(previouslyFocused), restantes)) {
