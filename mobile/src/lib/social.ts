@@ -69,3 +69,5 @@ export function urlAbsoluta(caminho: string, apiUrl: string): string {
 const geracoes = new Map<number, Geracao>();
 export const guardarGeracao = (g: Geracao) => geracoes.set(g.id, g);
 export const geracaoEmCache = (id: number) => geracoes.get(id);
+/** Apaga as gerações em memória (ao mudar de conta: ver lib/conta.ts). */
+export const limparGeracoes = () => geracoes.clear();

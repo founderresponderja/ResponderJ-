@@ -83,6 +83,8 @@ export function dataCurta(iso?: string | null): string {
 const cache = new Map<number, InboxItem>();
 export const guardarItens = (items: InboxItem[]) => items.forEach((i) => cache.set(i.id, i));
 export const itemEmCache = (id: number) => cache.get(id);
+/** Apaga as avaliações em memória (ao mudar de conta: ver lib/conta.ts). */
+export const limparAvaliacoes = () => cache.clear();
 export const atualizarItem = (id: number, patch: Partial<InboxItem>) => {
   const cur = cache.get(id);
   if (cur) cache.set(id, { ...cur, ...patch });
