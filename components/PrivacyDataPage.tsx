@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
 
-const PrivacyDataPage: React.FC = () => {
+const PrivacyDataPage: React.FC<{ hideTitle?: boolean }> = ({ hideTitle = false }) => {
   const { getToken } = useAuth();
   const { signOut } = useClerk();
   const { user } = useUser();
@@ -92,10 +92,13 @@ const PrivacyDataPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center gap-3">
-        <ShieldCheck className="text-brand-600" />
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}</h2>
-      </div>
+      {/* Sem plano ativo (NoPlanPrivacyView), o título vai no cabeçalho da página. */}
+      {!hideTitle && (
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="text-brand-600" />
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}</h2>
+        </div>
+      )}
 
       <Card>
         <CardHeader>

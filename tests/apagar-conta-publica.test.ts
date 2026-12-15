@@ -60,12 +60,11 @@ test("quem já não consegue entrar tem o contacto e o prazo, com o mesmo assunt
   assert.match(read("components/PrivacyPolicyPage.tsx"), /dpo@ampliasolutions\.pt/);
 });
 
-test("no site, avisa que o menu exige plano ativo ou teste (revisão do #169)", () => {
-  // App.tsx só mostra o MainApp (onde está «Privacidade e dados») com plano ativo ou teste.
-  assert.match(read("App.tsx"), /\(subscription\.status === 'active' \|\| subscription\.isTrialing\) \?/);
+test("no site, Privacidade e dados também está ao alcance sem plano ativo (RJ-11.5, maqueta de 15/12/2026)", () => {
   const p = pagina();
-  assert.match(p, /este menu só aparece com um plano ativo ou um teste a decorrer/);
-  assert.match(p, /'Se já não consegue entrar ou não tem um plano ativo'/);
+  // Já não é preciso avisar que o menu exige plano: o ecrã de planos e a janela de fim de teste dão acesso.
+  assert.doesNotMatch(p, /só aparece com um plano ativo/);
+  assert.match(p, /'Se já não consegue entrar', 'If you can no longer sign in', 'Si ya no puede entrar'/);
 });
 
 test("a frase de abertura não contradiz os 30 dias das fotos e vídeos", () => {
