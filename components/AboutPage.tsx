@@ -75,7 +75,7 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, onNavigate }) => {
           </ul>
           <p className="mt-6 text-center text-slate-600 dark:text-slate-300">
             {t('Também fazemos apps à medida para empresas:', 'We also build custom apps for businesses:', 'También hacemos apps a medida para empresas:')}{' '}
-            <a href="https://www.ampliasolutions.pt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">ampliasolutions.pt</a>
+            <a href="https://www.ampliasolutions.pt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 dark:text-brand-300 underline">ampliasolutions.pt</a>
           </p>
         </div>
       </section>
