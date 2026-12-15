@@ -5,7 +5,7 @@
  * no site em português. O pacote oficial pt-PT ainda traz algumas expressões do Brasil
  * («Registre-se», «fazer login», «você»): ficam corrigidas aqui.
  */
-import { ptPT, enUS, esES } from '@clerk/localizations';
+import { ptPT, enGB, esES } from '@clerk/localizations';
 import type { Language } from '../utils/translations';
 
 type Dict = { [k: string]: any };
@@ -152,11 +152,13 @@ const fixesEs: Dict = {
     web3_solana_signature_generation_failed: 'Se produjo un error al generar la firma. Inténtelo de nuevo para continuar.',
   },
   formFieldAction__forgotPassword: '¿Ha olvidado su contraseña?',
+  signInEnterPasswordTitle: 'Introduzca su contraseña',
 };
 
 export const clerkLocalizationEs = deepMerge(esES as Dict, fixesEs) as typeof esES;
 
 /** Textos do Clerk na língua escolhida na app (PT por omissão). */
 export function clerkLocalizationFor(lang: Language) {
-  return lang === 'en' ? enUS : lang === 'es' ? clerkLocalizationEs : clerkLocalization;
+  // Inglês do Reino Unido, como as datas da app (localeOf: en-GB).
+  return lang === 'en' ? enGB : lang === 'es' ? clerkLocalizationEs : clerkLocalization;
 }

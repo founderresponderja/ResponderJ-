@@ -4,7 +4,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { enUS } from "@clerk/localizations";
+import { enGB } from "@clerk/localizations";
 import { clerkLocalization, clerkLocalizationEs, clerkLocalizationFor } from "../lib/clerk-localization.ts";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -20,13 +20,13 @@ function strings(o: any, path = ""): Array<[string, string]> {
 }
 const visible = (l: any): Array<[string, string]> => [
   ...strings(l.signIn, "signIn"), ...strings(l.signUp, "signUp"), ...strings(l.unstable__errors, "unstable__errors"),
-  ...(Object.entries(l).filter(([k, v]) => typeof v === "string" && /^(form|socialButtons|dividerText|footer)/.test(k)) as Array<[string, string]>),
+  ...(Object.entries(l).filter(([k, v]) => typeof v === "string" && /^(form|socialButtons|dividerText|footer|signIn|signUp)/.test(k)) as Array<[string, string]>),
 ];
 
 describe("clerkLocalizationFor", () => {
   test("português por omissão, inglês e espanhol", () => {
     assert.equal(clerkLocalizationFor("pt"), clerkLocalization);
-    assert.equal(clerkLocalizationFor("en"), enUS);
+    assert.equal(clerkLocalizationFor("en"), enGB);
     assert.equal(clerkLocalizationFor("es"), clerkLocalizationEs);
   });
 });
@@ -44,6 +44,10 @@ describe("espanhol por «usted» (#157)", () => {
     assert.equal(l.signIn.start.actionText, "¿No tiene cuenta?");
     assert.equal(l.formFieldAction__forgotPassword, "¿Ha olvidado su contraseña?");
   });
+});
+
+test("a página pública /avaliar também põe o lang da página (revisão do #160)", () => {
+  assert.match(src("components/PublicReviewPage.tsx"), /document\.documentElement\.lang = localeOf\(lang\)/);
 });
 
 describe("<html lang> e Clerk seguem a língua da app", () => {
