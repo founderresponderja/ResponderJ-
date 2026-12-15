@@ -66,6 +66,14 @@ export function janelaDeCima<J extends Caixa>(lista: J[], elementFromPoint: (x: 
   return lista.length ? lista[lista.length - 1] : null;
 }
 
+/**
+ * O foco está mesmo perdido (no body, ou num elemento que já saiu da página)? Só então o Tab e o Escape
+ * vão para a janela de cima. Um campo fora das janelas, como o da Sofia, não conta (revisão do #175).
+ */
+export function focoPerdido(ativo: any, body: any, existe: boolean): boolean {
+  return !ativo || ativo === body || !existe;
+}
+
 export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: () => void, active = true) {
   const ref = useRef<T>(null);
   const onCloseRef = useRef(onClose);
@@ -100,6 +108,7 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: 
       const ativo = document.activeElement;
       const vivas = abertas.filter((j) => document.contains(j));
       if (vivas.some((j) => j.contains(ativo))) return; // o onKey da janela trata disto
+      if (!focoPerdido(ativo, document.body, !!ativo && document.contains(ativo))) return;
       if (janelaDeCima(vivas, (x, y) => document.elementFromPoint(x, y)) !== root) return;
       if (e.key === 'Escape') {
         if (onCloseRef.current) { e.stopPropagation(); onCloseRef.current(); }
