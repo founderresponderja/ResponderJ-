@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 AXE = open(os.path.join(ROOT, 'node_modules/axe-core/axe.min.js')).read()
 TAGS = "['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']"
 RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}});return r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,nodes:v.nodes.slice(0,3).map(n=>n.html.slice(0,160))}))}" % TAGS
-PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/login', '/register', '/blog']
+PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/apagar-conta', '/login', '/register', '/blog']
 # Separadores que a Sofia pode abrir (MainApp: evento «sofia:navigate»).
 TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing']
 # Os outros abrem-se a carregar no botão do menu (só no computador, onde o menu está à vista).
