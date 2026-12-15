@@ -286,8 +286,9 @@ export function acceptChargeDescription(input: { platform?: string | null; membe
 
 // ---------------------------------------------------------------------------------------------
 // Língua das páginas do Stripe (pagamento e portal do cliente). Sem isto o Stripe usa a língua
-// do navegador, que pode não ser a escolhida na app. "pt" é o português de Portugal no Stripe
-// (o do Brasil é "pt-BR").
+// do navegador, que pode não ser a escolhida na app. Atenção: no Checkout do Stripe, "pt" mostra
+// português do Brasil (docs.stripe.com/js/appendix/supported_locales); não há português de
+// Portugal no Checkout. No portal do cliente não está documentado qual das variantes aparece.
 // ---------------------------------------------------------------------------------------------
 export type StripeLocale = "pt" | "en" | "es";
 

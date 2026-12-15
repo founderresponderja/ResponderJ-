@@ -16,8 +16,8 @@ const block = (start: string, end: string) => {
 };
 
 describe("stripeLocale", () => {
-  test("português de Portugal, inglês e espanhol", () => {
-    assert.equal(stripeLocale("pt"), "pt"); // "pt-BR" seria o do Brasil
+  test("português, inglês e espanhol", () => {
+    assert.equal(stripeLocale("pt"), "pt"); // no Checkout do Stripe mostra português do Brasil
     assert.equal(stripeLocale("en"), "en");
     assert.equal(stripeLocale("es"), "es");
   });
