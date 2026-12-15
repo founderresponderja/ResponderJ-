@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Botao, Cartao, CartaoAvaliacao, Pilula, Text } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
-  atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
+  atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, plataformaParaRetirar, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
   type InboxItem,
 } from '@/lib/inbox';
 import { colors, espaco, fonte, raio } from '@/theme';
@@ -32,7 +32,7 @@ export default function Avaliacao() {
   // Aberta por uma notificação com a app fechada: a avaliação ainda não está na memória e vem do
   // servidor (GET /api/inbox?reviewId=, que só devolve avaliações da própria conta).
   const [aProcurar, setAProcurar] = useState(() => !itemEmCache(Number(id)));
-  const [ocupado, setOcupado] = useState<null | 'gerar' | 'refazer' | 'aprovar' | 'publicar'>(null);
+  const [ocupado, setOcupado] = useState<null | 'gerar' | 'refazer' | 'aprovar' | 'publicar' | 'retirar'>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [post, setPost] = useState(false);
   const [modoNome, setModoNome] = useState<NameMode>('initial');
@@ -164,6 +164,31 @@ export default function Avaliacao() {
     } catch (err) { falhou(err, t('Não foi possível publicar.', 'Could not post.', 'No se pudo publicar.')); } finally { setOcupado(null); }
   };
 
+  // Retirar a resposta do Google/Facebook (maqueta aprovada a 15/12/2026). Volta a «Aprovada».
+  const retirar = () => {
+    const plat = plataformaParaRetirar(item);
+    if (!plat || !item.response_id) return;
+    const nome = nomePlataforma(plat);
+    Alert.alert(
+      t(`Retirar a resposta do ${nome}?`, `Remove the reply from ${nome}?`, `¿Retirar la respuesta de ${nome}?`),
+      t(`A resposta deixa de aparecer no ${nome}. Fica aqui como aprovada e pode publicá-la outra vez.`, `The reply will no longer appear on ${nome}. It stays here as approved and you can post it again.`, `La respuesta deja de aparecer en ${nome}. Queda aquí como aprobada y puede publicarla otra vez.`),
+      [
+        { text: t('Cancelar', 'Cancel', 'Cancelar'), style: 'cancel' },
+        {
+          text: t('Retirar', 'Remove', 'Retirar'), style: 'destructive',
+          onPress: async () => {
+            setOcupado('retirar');
+            try {
+              await api(`/inbox/${item.id}/unpublish`, { method: 'POST', body: JSON.stringify({ responseId: item.response_id }) });
+              mudar({ is_published: false });
+              anunciar(t(`Resposta retirada do ${nome}.`, `Reply removed from ${nome}.`, `Respuesta retirada de ${nome}.`));
+            } catch (err) { falhou(err, t('Não foi possível retirar a resposta.', 'Could not remove the reply.', 'No se pudo retirar la respuesta.')); } finally { setOcupado(null); }
+          },
+        },
+      ],
+    );
+  };
+
   const criarPost = async () => {
     setACriarPost(true); setAviso(null);
     const desde = epocaAtual();
@@ -247,6 +272,11 @@ export default function Avaliacao() {
               <Botao titulo={t('Aprovar resposta', 'Approve reply', 'Aprobar respuesta')} onPress={aprovar} aCarregar={ocupado === 'aprovar'} />
               <Botao titulo={t('Refazer', 'Redo', 'Rehacer')} variante="contorno" onPress={refazer} aCarregar={ocupado === 'refazer'} />
             </View>
+          ) : null}
+          {plataformaParaRetirar(item) ? (
+            <Botao
+              titulo={t(`Retirar do ${nomePlataforma(item.platform)}`, `Remove from ${nomePlataforma(item.platform)}`, `Retirar de ${nomePlataforma(item.platform)}`)}
+              variante="contorno" perigo onPress={retirar} aCarregar={ocupado === 'retirar'} />
           ) : null}
           {estado === 'aprovada' && modo !== 'assisted' ? (
             <Botao titulo={t(`Publicar no ${nomePlataforma(item.platform)}`, `Post on ${nomePlataforma(item.platform)}`, `Publicar en ${nomePlataforma(item.platform)}`)} onPress={() => publicar(false)} aCarregar={ocupado === 'publicar'} />

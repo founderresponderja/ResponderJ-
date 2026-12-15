@@ -240,7 +240,7 @@ router.post("/manual", requireAuth, async (req: any, res) => {
     res.json({ ok: true, review: created });
   } catch (error: any) {
     console.error("Inbox manual create error:", error);
-    res.status(500).json({ message: "Não foi possível adicionar a avaliação.", detail: error?.message });
+    res.status(500).json({ message: "Não foi possível adicionar a avaliação." });
   }
 });
 
@@ -312,7 +312,8 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
       try {
         commentId = await FacebookReviewsService.reply(review.externalId, fb.pageToken, response.responseText);
       } catch (error: any) {
-        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível publicar no Facebook. Tente outra vez.", detail: error?.message });
+        console.error("[inbox] plataforma falhou:", error?.message);
+        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível publicar no Facebook. Tente outra vez." });
       }
       const publishedAt = new Date();
       await db.update(responses).set({
@@ -341,10 +342,10 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
         establishment.id,
       );
     } catch (error: any) {
+      console.error("[inbox] plataforma falhou:", error?.message);
       return res.status(502).json({
         ok: false,
         error: "google_api_failed", message: "Não foi possível publicar no Google. Tente outra vez.",
-        detail: error?.message,
       });
     }
 
@@ -415,7 +416,8 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
       try {
         await FacebookReviewsService.deleteReply(commentId, fb.pageToken);
       } catch (error: any) {
-        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível retirar a resposta do Facebook. Tente outra vez.", detail: error?.message });
+        console.error("[inbox] plataforma falhou:", error?.message);
+        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível retirar a resposta do Facebook. Tente outra vez." });
       }
       await db.update(responses).set({ isPublished: false, publishedAt: null }).where(eq(responses.id, responseId));
       return res.json({ ok: true });
@@ -438,10 +440,10 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
         establishment.id,
       );
     } catch (error: any) {
+      console.error("[inbox] plataforma falhou:", error?.message);
       return res.status(502).json({
         ok: false,
         error: "google_api_failed", message: "Não foi possível retirar a resposta do Google. Tente outra vez.",
-        detail: error?.message,
       });
     }
 

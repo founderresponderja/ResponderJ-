@@ -81,6 +81,19 @@ def main():
             if pg.get_by_text('Voltou da gestão da subscrição').count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')
             if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
             check(pg, results, f'app:regresso do portal ({sfx})'); pg.close()
+            # Resposta publicada no Google: botão «Retirar do Google» e a janela de confirmação.
+            pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+            pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
+            # O filtro por omissão pode esconder as respondidas: tenta «Todas» se existir.
+            todas = pg.get_by_role('button', name='Todas')
+            if todas.count(): todas.first.click(); pg.wait_for_timeout(1000)
+            pg.get_by_text('Muito bom, voltaremos.').first.click(); pg.wait_for_timeout(1000)
+            if pg.get_by_role('button', name='Retirar do Google').count() == 0: raise SystemExit('O botão «Retirar do Google» não apareceu.')
+            if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+            check(pg, results, f'app:inbox resposta publicada ({sfx})')
+            pg.get_by_role('button', name='Retirar do Google').first.click(); pg.wait_for_timeout(600)
+            if pg.get_by_role('dialog', name='Retirar a resposta do Google?').count() == 0: raise SystemExit('A janela de confirmação não abriu.')
+            check(pg, results, f'app:inbox confirmar retirar ({sfx})'); pg.close()
             # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
             for text in ['Comida excelente', 'Demorou muito']:
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)

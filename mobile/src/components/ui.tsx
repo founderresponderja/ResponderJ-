@@ -30,6 +30,7 @@ export function Botao({
   variante = 'principal',
   aCarregar = false,
   escuro = false,
+  perigo = false,
   style,
 }: {
   titulo: string;
@@ -38,12 +39,14 @@ export function Botao({
   aCarregar?: boolean;
   /** Botão de contorno sobre fundo escuro (ecrã de entrada). */
   escuro?: boolean;
+  /** Contorno vermelho: ações que desfazem algo (ex.: retirar uma resposta publicada). */
+  perigo?: boolean;
   style?: ViewStyle;
 }) {
   const fundo = variante === 'principal' ? colors.marca : variante === 'destaque' ? colors.destaque : 'transparent';
   const corTexto =
-    variante === 'principal' ? '#FFFFFF' : variante === 'destaque' ? colors.marcaEscura : escuro ? '#FFFFFF' : colors.marca;
-  const borda = variante === 'contorno' ? (escuro ? '#9FB9BB' : colors.marca) : 'transparent';
+    variante === 'principal' ? '#FFFFFF' : variante === 'destaque' ? colors.marcaEscura : escuro ? '#FFFFFF' : perigo ? colors.perigo : colors.marca;
+  const borda = variante === 'contorno' ? (escuro ? '#9FB9BB' : perigo ? colors.perigo : colors.marca) : 'transparent';
   return (
     <Pressable
       accessibilityRole="button"
