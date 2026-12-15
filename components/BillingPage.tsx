@@ -15,7 +15,9 @@ import {
   Plus,
   Trash2,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/Tabs';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
@@ -30,15 +32,21 @@ import { useSubscription } from '../hooks/useSubscription';
 interface BillingPageProps {
   theme?: Theme;
   lang: Language;
+  /** Veio agora do portal do cliente do Stripe (/?portal=return): mostra o aviso. */
+  returnedFromPortal?: boolean;
+  onDismissPortalNotice?: () => void;
 }
 
-const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
+const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPortal = false, onDismissPortalNotice }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [billingInfo, setBillingInfo] = useState<any>(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [redirecting, setRedirecting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const { getToken } = useAuth();
+  // Antes do «if (loading) return»: os hooks não podem vir depois de um return condicional.
+  const sub = useSubscription();
 
   const t = translations[lang].app.billing;
   const tr = useT();
@@ -48,9 +56,11 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
     fetchBillingInfo();
   }, []);
 
-  const fetchBillingInfo = async () => {
+  // silent: o «Atualizar» do aviso do portal não tira a página do ecrã (o foco fica no botão).
+  const fetchBillingInfo = async ({ silent = false }: { silent?: boolean } = {}) => {
     try {
-      setLoading(true);
+      setError(null);
+      if (!silent) setLoading(true);
       const res = await fetch('/api/billing/info', { headers: await buildAuthHeaders({ getToken }) });
       
       if (!res.ok) {
@@ -90,6 +100,13 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
           notifyError(e?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
           setRedirecting(false);
       }
+  };
+  // aria-disabled em vez de disabled: um botão desativado perde o foco do teclado.
+  const refreshAfterPortal = async () => {
+      if (refreshing) return;
+      setRefreshing(true);
+      try { await Promise.all([fetchBillingInfo({ silent: true }), sub.refresh()]); }
+      finally { setRefreshing(false); }
   };
   const handleManage = () => openStripe('/api/billing/portal', {});
   const handleUpgrade = async (planId: string) => {
@@ -144,7 +161,6 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
   const subscription = billingInfo?.subscription;
   // O plano, os créditos e os limites vêm da mesma fonte que o Resumo (useSubscription); antes,
   // sem subscrição no Stripe, aparecia «Plano Gratuito», «Inativo», 10 respostas e utilizadores «∞».
-  const sub = useSubscription();
   const planDef = PLANS[normalizePlan(sub.planId)];
   const currentPlanName = subscription?.plan?.name || planDef.label;
   const credits = sub.creditsRemaining ?? billingInfo?.credits ?? 0;
@@ -166,6 +182,35 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang }) => {
                 </div>
             )}
         </div>
+
+        {returnedFromPortal && (
+            <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
+                <CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div className="flex-1">
+                    <p className="font-semibold">{tr('Voltou da gestão da subscrição', "You're back from managing your subscription", 'Ha vuelto de la gestión de la suscripción')}</p>
+                    <p>{tr('Os dados abaixo foram lidos de novo. Se mudou alguma coisa e ainda não aparece, toque em «Atualizar».', "The details below were loaded again. If you changed something and it doesn't show yet, tap “Refresh”.", 'Los datos de abajo se han cargado de nuevo. Si cambió algo y aún no aparece, toque «Actualizar».')}</p>
+                    <button
+                        type="button"
+                        onClick={refreshAfterPortal}
+                        aria-disabled={refreshing}
+                        className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                    >
+                        {refreshing && <Loader2 size={14} aria-hidden="true" className="animate-spin" />}
+                        {refreshing ? tr('A atualizar…', 'Refreshing…', 'Actualizando…') : tr('Atualizar', 'Refresh', 'Actualizar')}
+                    </button>
+                </div>
+                {onDismissPortalNotice && (
+                    <button
+                        type="button"
+                        onClick={onDismissPortalNotice}
+                        aria-label={tr('Fechar o aviso', 'Close the notice', 'Cerrar el aviso')}
+                        className="rounded-md p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    >
+                        <X size={16} aria-hidden="true" />
+                    </button>
+                )}
+            </div>
+        )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <TabsList className="grid w-full grid-cols-4 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">

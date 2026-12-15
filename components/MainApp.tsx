@@ -37,6 +37,7 @@ import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import { useSubscription } from '../hooks/useSubscription';
 import { clientForReview } from '../shared/inbox-focus';
+import { readPortalReturn } from '../utils/portal-return';
 
 // Lazy load heavy tab components
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -186,6 +187,24 @@ const MainApp: React.FC<MainAppProps> = ({
   }, [teamMember, planCapabilities.hasClientManagement]);
   const canSeeBilling = !teamMember;
   const canManageTeam = !teamMember || teamMember.role === 'admin';
+
+  // Regresso do portal do Stripe (/?portal=return): abre «Planos e Faturação» com um aviso.
+  const [returnedFromPortal, setReturnedFromPortal] = useState(false);
+  useEffect(() => {
+    const { returned, cleanSearch } = readPortalReturn(window.location.search);
+    if (!returned) return;
+    window.history.replaceState({}, '', `${window.location.pathname}${cleanSearch}${window.location.hash}`);
+    if (!canSeeBilling) return;
+    setActiveTab('pricing');
+    setReturnedFromPortal(true);
+  }, [canSeeBilling]);
+  // O aviso só vale para esta visita: deixa de aparecer quando se SAI de «Planos e Faturação».
+  // (Só «activeTab !== 'pricing'» apagava-o logo no primeiro render, ainda no «Resumo».)
+  const prevTabRef = useRef(activeTab);
+  useEffect(() => {
+    if (prevTabRef.current === 'pricing' && activeTab !== 'pricing') setReturnedFromPortal(false);
+    prevTabRef.current = activeTab;
+  }, [activeTab]);
 
   useEffect(() => {
     const path = window.location.pathname.toLowerCase();
@@ -500,7 +519,7 @@ const MainApp: React.FC<MainAppProps> = ({
                   <AgencyOverviewPage clients={agencyOverview} />
                 </div>
               )}
-              {activeTab === 'pricing' && canSeeBilling && <BillingPage lang={lang} />}
+              {activeTab === 'pricing' && canSeeBilling && <BillingPage lang={lang} returnedFromPortal={returnedFromPortal} onDismissPortalNotice={() => setReturnedFromPortal(false)} />}
               {activeTab === 'pricing' && !canSeeBilling && (
                 <div className="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                   <h2 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">{tr('Planos e pagamentos', 'Plans and payments', 'Planes y pagos')}</h2>
