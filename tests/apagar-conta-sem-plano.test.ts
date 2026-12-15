@@ -57,6 +57,29 @@ test("«Privacidade e dados» abre o mesmo ecrã da área de cliente, com «Volt
   assert.match(app, /\|\| \(semPlano && semPlanoDados\)/);
 });
 
-test("«Sair» termina a sessão e volta à página inicial", () => {
-  assert.match(app, /const sairSemPlano = async \(\) => \{\n\s+setSemPlanoDados\(false\);\n\s+await signOut\(\)\.catch\(\(\) => \{\}\);\n\s+handleNavigation\('landing'\);/);
+test("«Sair» só volta à página inicial se a sessão terminar mesmo; senão avisa (revisão do #170)", () => {
+  const i = app.indexOf("const sairSemPlano = async () => {");
+  assert.ok(i >= 0, "sairSemPlano não encontrado");
+  const f = app.slice(i, app.indexOf("\n  };", i));
+  assert.doesNotMatch(f, /signOut\(\)\.catch\(\(\) => \{\}\)/, "o erro do fim de sessão não pode ser engolido");
+  const sair = f.indexOf("await signOut();");
+  const erro = f.indexOf("notifyError(tr('Não foi possível terminar a sessão. Tente novamente.'");
+  const voltar = f.indexOf("handleNavigation('landing');");
+  assert.ok(sair >= 0 && erro > sair && voltar > erro, "signOut, depois aviso com return, depois página inicial");
+  assert.match(f.slice(erro, voltar), /return;/);
+});
+
+test("com erro ao ler a subscrição, não afirma «Não tem um plano ativo» (revisão do #170)", () => {
+  const r = ramoSemPlano();
+  const faixa = r.indexOf("Não tem um plano ativo.");
+  const guarda = r.indexOf("{!subscription.error && <div");
+  assert.ok(guarda >= 0 && guarda < faixa, "a faixa só aparece sem erro na subscrição");
+});
+
+test("janela de fim de teste: foco no botão principal e pode deslocar-se em ecrãs pequenos", () => {
+  const r = ramoSemPlano();
+  assert.match(r, /ref=\{focoFimTeste\}\n\s+onClick=\{\(\) => handleSelectPlan\('starter'\)\}/);
+  assert.match(app, /if \(fimDeTesteVisivel\) focoFimTeste\.current\?\.focus\(\);/);
+  assert.match(r, /bg-black\/60 p-4 overflow-y-auto/);
+  assert.match(r, /role="dialog" aria-modal="true" aria-labelledby="fim-teste-titulo"/);
 });
