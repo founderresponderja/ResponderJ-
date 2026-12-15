@@ -63,3 +63,14 @@ test("podeVoltarA: sem outras janelas volta ao elemento anterior; com outras, s�
   // ConsentGate fecha com a janela de fim de teste aberta: não volta à página por trás.
   assert.equal(podeVoltarA(botaoDaPagina, true, [deBaixo]), false);
 });
+
+test("gaveta «Nova resposta manual» (Caixa de entrada) usa o DialogPanel: Tab preso, Escape fecha, foco devolvido", () => {
+  const src = readFileSync(new URL("../components/Inbox.tsx", import.meta.url), "utf8");
+  const i = src.indexOf("=== Drawer: Nova resposta manual ===");
+  assert.ok(i >= 0, "gaveta não encontrada");
+  const gaveta = src.slice(i, src.indexOf("</DialogPanel>", i) + 1 || i + 4000);
+  assert.match(gaveta, /<DialogPanel\s+onClose=\{closeManualDrawer\}\s+labelledBy="manual-drawer-title"/);
+  assert.match(gaveta, /<h2 id="manual-drawer-title"/);
+  // Um só papel de diálogo (o do DialogPanel), não também no invólucro.
+  assert.doesNotMatch(gaveta, /role="dialog"/);
+});

@@ -986,12 +986,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
       {/* === Drawer: Nova resposta manual === */}
       {isManualOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-end"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="manual-drawer-title"
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-end">
           {/* Backdrop */}
           <button
             type="button"
@@ -1000,8 +995,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             onClick={closeManualDrawer}
           />
 
-          {/* Drawer panel */}
-          <div
+          {/* Drawer panel: DialogPanel prende o foco, devolve-o ao fechar e fecha com Escape (RJ-A11Y.1). */}
+          <DialogPanel
+            onClose={closeManualDrawer}
+            labelledBy="manual-drawer-title"
             className={[
               'relative z-10 w-full mx-auto bg-white dark:bg-slate-900 shadow-2xl',
               'max-w-2xl rounded-t-2xl',
@@ -1186,7 +1183,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 </button>
               </div>
             </form>
-          </div>
+          </DialogPanel>
         </div>
       )}
       {postFrom && <ReviewToPostModal review={postFrom} onClose={() => setPostFrom(null)} />}
