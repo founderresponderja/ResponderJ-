@@ -463,16 +463,21 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
         notifyError(err.message || pick(lang, 'Não foi possível retirar a resposta.', 'Could not remove the reply.', 'No se pudo retirar la respuesta.'));
         return;
       }
+      // Atualiza só esta avaliação: com o filtro «Respondidas», voltar a pedir a lista tirava-a do
+      // ecrã e a pessoa não via o estado «Aprovada» nem o «Publicar» (revisão do #166).
+      const id = selectedItem.id;
+      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, is_published: false, published_at: null } : it)));
       setConfirmUnpublish(false);
       notifySuccess(pick(lang, `Resposta retirada do ${nome}.`, `Reply removed from ${nome}.`, `Respuesta retirada de ${nome}.`));
-      await fetchInbox();
+      // O botão «Retirar» desaparece: o foco passa para o «Publicar» que o substitui (antes caía no <body>).
+      requestAnimationFrame(() => document.getElementById('rj-publish-btn')?.focus());
     } catch (e) {
       console.error('executeUnpublish failed:', e);
       notifyError(pick(lang, 'Não foi possível retirar a resposta.', 'Could not remove the reply.', 'No se pudo retirar la respuesta.'));
     } finally {
       setIsUnpublishing(false);
     }
-  }, [selectedItem, getToken, fetchInbox, lang]);
+  }, [selectedItem, getToken, lang]);
 
   // RJ-4.7: TripAdvisor, Booking e reviews adicionadas à mão — copiar, abrir a plataforma e marcar.
   const handleAssistedCopy = useCallback(async () => {
@@ -942,6 +947,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                         </div>
                       ) : (
                         <button
+                          id="rj-publish-btn"
                           onClick={handlePublish}
                           disabled={isPublishing || pendingPublish?.reviewId === selectedItem.id}
                           className="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"

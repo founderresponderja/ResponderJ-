@@ -36,6 +36,16 @@ test("web: botão na resposta publicada e janela de confirmação acessível", (
   assert.match(inbox, /Fica aqui como aprovada e pode publicá-la outra vez\./);
 });
 
+test("web: depois de retirar, a avaliação fica no ecrã e o foco vai para «Publicar» (revisão do #166)", () => {
+  const inbox = read("components/Inbox.tsx");
+  const i = inbox.indexOf("const executeUnpublish");
+  const fn = inbox.slice(i, inbox.indexOf("}, [selectedItem, getToken, lang]);", i));
+  assert.match(fn, /setItems\(\(prev\) => prev\.map\(\(it\) => \(it\.id === id \? \{ \.\.\.it, is_published: false, published_at: null \} : it\)\)\)/);
+  assert.doesNotMatch(fn, /fetchInbox\(\)/, "voltar a pedir a lista com o filtro «Respondidas» tirava a avaliação do ecrã");
+  assert.match(fn, /document\.getElementById\('rj-publish-btn'\)\?\.focus\(\)/);
+  assert.match(inbox, /id="rj-publish-btn"/);
+});
+
 test("app: confirmação, pedido e estado volta a aprovada", () => {
   const review = read("mobile/src/app/review/[id].tsx");
   assert.match(review, /Alert\.alert\(\s*t\(`Retirar a resposta do \$\{nome\}\?`/);
