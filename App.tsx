@@ -334,7 +334,7 @@ function App() {
   // nas restantes o conteúdo vai dentro de <main> (WCAG 1.3.1: regiões da página).
   const semPlano = currentView === 'app' && isSignedIn && !subscription.isInitialLoading && !(subscription.status === 'active' || subscription.isTrialing);
   const ownMain = currentView === 'accessibility' || currentView === 'delete-account'
-    || (semPlano && semPlanoDados)
+    || (semPlano && semPlanoDados && !subscription.error)
     || (currentView === 'app' && isSignedIn && !subscription.isInitialLoading && (subscription.status === 'active' || subscription.isTrialing))
     || (currentView === 'admin' && isSignedIn && !subscription.isInitialLoading && subscription.role !== 'customer');
   const ViewWrapper = ownMain ? 'div' : 'main';
@@ -400,14 +400,15 @@ function App() {
             ) : subscription.error ? (
               // Erro ao ler o plano: não se sabe se a pessoa tem plano, por isso não mostra os planos (maqueta aprovada a 15/12/2026).
               <div className="min-h-screen flex items-center justify-center p-6">
-                <div role="alert" className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+                <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
                   <h1 className="text-xl font-bold mb-2">{tr('Não foi possível carregar o seu plano', 'Could not load your plan', 'No se pudo cargar su plan')}</h1>
-                  <p className="text-slate-600 dark:text-slate-300 mb-4">{tr('Verifique a ligação à internet e tente novamente.', 'Check your internet connection and try again.', 'Compruebe la conexión a internet e inténtelo de nuevo.')}</p>
+                  <p role="alert" className="text-slate-600 dark:text-slate-300 mb-4">{tr('Verifique a ligação à internet e tente novamente.', 'Check your internet connection and try again.', 'Compruebe la conexión a internet e inténtelo de nuevo.')}</p>
                   <button
                     type="button"
-                    disabled={aTentarPlano}
-                    onClick={async () => { setATentarPlano(true); try { await subscription.refresh(); } finally { setATentarPlano(false); } }}
-                    className="w-full min-h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-60"
+                    // aria-disabled e não disabled: um botão desativado perde o foco do teclado (vai para o body).
+                    aria-disabled={aTentarPlano}
+                    onClick={async () => { if (aTentarPlano) return; setATentarPlano(true); try { await subscription.refresh(); } finally { setATentarPlano(false); } }}
+                    className="w-full min-h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold aria-disabled:opacity-60"
                   >
                     {aTentarPlano ? tr('A tentar…', 'Trying…', 'Intentando…') : tr('Tentar novamente', 'Try again', 'Intentar de nuevo')}
                   </button>
