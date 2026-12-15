@@ -283,3 +283,14 @@ export function acceptChargeDescription(input: { platform?: string | null; membe
   const by = input.memberEmail ? ` por ${input.memberEmail}` : "";
   return `Resposta aceite${label ? ` (${label})` : ""}${by}`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Língua das páginas do Stripe (pagamento e portal do cliente). Sem isto o Stripe usa a língua
+// do navegador, que pode não ser a escolhida na app. "pt" é o português de Portugal no Stripe
+// (o do Brasil é "pt-BR").
+// ---------------------------------------------------------------------------------------------
+export type StripeLocale = "pt" | "en" | "es";
+
+export function stripeLocale(lang: unknown): StripeLocale {
+  return lang === "en" ? "en" : lang === "es" ? "es" : "pt";
+}
