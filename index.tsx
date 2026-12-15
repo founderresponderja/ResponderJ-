@@ -1,7 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
-import { clerkLocalization } from './lib/clerk-localization';
+import { clerkLocalizationFor } from './lib/clerk-localization';
+import { useAppLang } from './lib/ui-lang-store';
 import App from './App';
 import { SubscriptionProvider } from './hooks/useSubscription';
 import './index.css';
@@ -17,6 +18,23 @@ installClientErrorReporting();
 installStaleVersionReload();
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
+// Os ecrãs de entrar e criar conta do Clerk na língua escolhida na app (antes sempre em português).
+function LocalizedClerkProvider({ children, publishableKey }: { children: React.ReactNode; publishableKey: string }) {
+  const lang = useAppLang();
+  return (
+    <ClerkProvider
+      publishableKey={publishableKey}
+      localization={clerkLocalizationFor(lang)}
+      signInUrl="/login"
+      signUpUrl="/register"
+      signInFallbackRedirectUrl="/"
+      signUpFallbackRedirectUrl="/"
+    >
+      {children}
+    </ClerkProvider>
+  );
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -49,18 +67,11 @@ if (reviewPageMatch) {
 } else {
   root.render(
     <React.StrictMode>
-      <ClerkProvider
-        publishableKey={clerkPublishableKey}
-        localization={clerkLocalization}
-        signInUrl="/login"
-        signUpUrl="/register"
-        signInFallbackRedirectUrl="/"
-        signUpFallbackRedirectUrl="/"
-      >
+      <LocalizedClerkProvider publishableKey={clerkPublishableKey}>
         <SubscriptionProvider>
           <App />
         </SubscriptionProvider>
-      </ClerkProvider>
+      </LocalizedClerkProvider>
     </React.StrictMode>
   );
 }
