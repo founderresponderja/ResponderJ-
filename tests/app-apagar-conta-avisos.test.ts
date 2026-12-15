@@ -40,3 +40,8 @@ test("a app e a web apagam pelo mesmo pedido, por isso os avisos valem para as d
   assert.match(web, /account\/delete/);
   assert.match(app, /api\('\/account\/delete'/);
 });
+
+test("a frase de abertura destaca-se pela cor, não pelo negrito (a letra Max só tem o peso normal)", () => {
+  assert.match(app, /<Text style=\{\{ color: colors\.texto \}\}>\{t\('Isto apaga/);
+  assert.doesNotMatch(app, /fontWeight/);
+});
