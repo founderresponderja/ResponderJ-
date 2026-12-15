@@ -289,9 +289,11 @@ export function acceptChargeDescription(input: { platform?: string | null; membe
 // do navegador, que pode não ser a escolhida na app. Atenção: no Checkout do Stripe, "pt" mostra
 // português do Brasil (docs.stripe.com/js/appendix/supported_locales); não há português de
 // Portugal no Checkout. No portal do cliente não está documentado qual das variantes aparece.
+// Por isso, em português usa-se "auto" (a língua do telemóvel ou do navegador), por decisão do
+// Luís (15/12/2026); inglês e espanhol ficam fixos na língua da app.
 // ---------------------------------------------------------------------------------------------
-export type StripeLocale = "pt" | "en" | "es";
+export type StripeLocale = "auto" | "en" | "es";
 
 export function stripeLocale(lang: unknown): StripeLocale {
-  return lang === "en" ? "en" : lang === "es" ? "es" : "pt";
+  return lang === "en" ? "en" : lang === "es" ? "es" : "auto";
 }

@@ -17,17 +17,20 @@ const block = (start: string, end: string) => {
 
 describe("stripeLocale", () => {
   test("português, inglês e espanhol", () => {
-    assert.equal(stripeLocale("pt"), "pt"); // no Checkout do Stripe mostra português do Brasil
+    assert.equal(stripeLocale("pt"), "auto"); // "pt" no Checkout seria português do Brasil
     assert.equal(stripeLocale("en"), "en");
     assert.equal(stripeLocale("es"), "es");
   });
-  test("qualquer outro valor fica em português", () => {
-    for (const v of [undefined, null, "", "fr", "pt-BR", 1]) assert.equal(stripeLocale(v), "pt");
+  test("nunca devolve \"pt\", que no Checkout mostra português do Brasil", () => {
+    for (const v of ["pt", "pt-PT", "pt-BR", undefined]) assert.notEqual(stripeLocale(v), "pt");
+  });
+  test("qualquer outro valor fica na língua do navegador", () => {
+    for (const v of [undefined, null, "", "fr", "pt-BR", 1]) assert.equal(stripeLocale(v), "auto");
   });
   test("segue o cabeçalho X-RJ-Lang que a app envia", () => {
     assert.equal(stripeLocale(requestLang({ "x-rj-lang": "es" })), "es");
     assert.equal(stripeLocale(requestLang({ "x-rj-lang": "en" })), "en");
-    assert.equal(stripeLocale(requestLang({})), "pt");
+    assert.equal(stripeLocale(requestLang({})), "auto");
   });
 });
 
