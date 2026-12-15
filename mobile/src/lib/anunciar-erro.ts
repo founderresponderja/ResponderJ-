@@ -12,3 +12,10 @@ export function anunciarAgora(anterior: ErroMostrado | null, atual: ErroMostrado
   if (sistema === 'ios') return !anterior || anterior.texto !== atual.texto || anterior.vez !== atual.vez;
   return !!anterior && anterior.texto === atual.texto && anterior.vez !== atual.vez;
 }
+
+// Estado do useErro: cada erro mostrado conta uma vez; apagar (null) não conta.
+export type EstadoErro = { texto: string | null; vez: number };
+export const proximoErro = (e: EstadoErro, mensagem: string | null): EstadoErro => ({
+  texto: mensagem,
+  vez: mensagem ? e.vez + 1 : e.vez,
+});
