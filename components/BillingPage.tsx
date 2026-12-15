@@ -43,6 +43,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
   const [billingInfo, setBillingInfo] = useState<any>(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [redirecting, setRedirecting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const { getToken } = useAuth();
   // Antes do «if (loading) return»: os hooks não podem vir depois de um return condicional.
   const sub = useSubscription();
@@ -55,9 +56,11 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
     fetchBillingInfo();
   }, []);
 
-  const fetchBillingInfo = async () => {
+  // silent: o «Atualizar» do aviso do portal não tira a página do ecrã (o foco fica no botão).
+  const fetchBillingInfo = async ({ silent = false }: { silent?: boolean } = {}) => {
     try {
-      setLoading(true);
+      setError(null);
+      if (!silent) setLoading(true);
       const res = await fetch('/api/billing/info', { headers: await buildAuthHeaders({ getToken }) });
       
       if (!res.ok) {
@@ -97,6 +100,13 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
           notifyError(e?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
           setRedirecting(false);
       }
+  };
+  // aria-disabled em vez de disabled: um botão desativado perde o foco do teclado.
+  const refreshAfterPortal = async () => {
+      if (refreshing) return;
+      setRefreshing(true);
+      try { await Promise.all([fetchBillingInfo({ silent: true }), sub.refresh()]); }
+      finally { setRefreshing(false); }
   };
   const handleManage = () => openStripe('/api/billing/portal', {});
   const handleUpgrade = async (planId: string) => {
@@ -181,10 +191,12 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
                     <p>{tr('Os dados abaixo foram lidos de novo. Se mudou alguma coisa e ainda não aparece, toque em «Atualizar».', "The details below were loaded again. If you changed something and it doesn't show yet, tap “Refresh”.", 'Los datos de abajo se han cargado de nuevo. Si cambió algo y aún no aparece, toque «Actualizar».')}</p>
                     <button
                         type="button"
-                        onClick={() => { void fetchBillingInfo(); void sub.refresh(); }}
-                        className="mt-3 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                        onClick={refreshAfterPortal}
+                        aria-disabled={refreshing}
+                        className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                     >
-                        {tr('Atualizar', 'Refresh', 'Actualizar')}
+                        {refreshing && <Loader2 size={14} aria-hidden="true" className="animate-spin" />}
+                        {refreshing ? tr('A atualizar…', 'Refreshing…', 'Actualizando…') : tr('Atualizar', 'Refresh', 'Actualizar')}
                     </button>
                 </div>
                 {onDismissPortalNotice && (

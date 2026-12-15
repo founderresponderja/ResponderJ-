@@ -48,6 +48,22 @@ describe("ligação entre o servidor e a app", () => {
   test("o aviso não promete que a alteração ficou guardada", () => {
     assert.doesNotMatch(billing, /ficou guardad|foi guardad|was saved|se ha guardado/i);
   });
+  test("«Atualizar» não tira a página do ecrã e mantém o foco", () => {
+    assert.match(billing, /fetchBillingInfo\(\{ silent: true \}\)/);
+    assert.match(billing, /if \(!silent\) setLoading\(true\)/);
+    assert.match(billing, /aria-disabled=\{refreshing\}/);
+    assert.doesNotMatch(billing, /onClick=\{refreshAfterPortal\}[^>]*\sdisabled=/);
+  });
+  test("um erro antigo sai quando os dados são lidos de novo", () => {
+    const start = billing.indexOf("const fetchBillingInfo = async");
+    assert.ok(start > 0);
+    assert.match(billing.slice(start, start + 200), /=> \{\s*try \{\s*setError\(null\);/);
+  });
+  test("o aviso deixa de aparecer ao sair de «Planos e Faturação»", () => {
+    // Só ao sair: apagar sempre que activeTab !== 'pricing' apagava-o no primeiro render.
+    assert.match(main, /if \(prevTabRef\.current === 'pricing' && activeTab !== 'pricing'\) setReturnedFromPortal\(false\)/);
+    assert.doesNotMatch(main, /if \(activeTab !== 'pricing'\) setReturnedFromPortal\(false\)/);
+  });
   test("useSubscription vem antes do «if (loading) return»", () => {
     const hook = billing.indexOf("const sub = useSubscription()");
     const early = billing.indexOf("if (loading) {");

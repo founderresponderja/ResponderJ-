@@ -198,6 +198,13 @@ const MainApp: React.FC<MainAppProps> = ({
     setActiveTab('pricing');
     setReturnedFromPortal(true);
   }, [canSeeBilling]);
+  // O aviso só vale para esta visita: deixa de aparecer quando se SAI de «Planos e Faturação».
+  // (Só «activeTab !== 'pricing'» apagava-o logo no primeiro render, ainda no «Resumo».)
+  const prevTabRef = useRef(activeTab);
+  useEffect(() => {
+    if (prevTabRef.current === 'pricing' && activeTab !== 'pricing') setReturnedFromPortal(false);
+    prevTabRef.current = activeTab;
+  }, [activeTab]);
 
   useEffect(() => {
     const path = window.location.pathname.toLowerCase();
