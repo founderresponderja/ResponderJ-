@@ -54,7 +54,7 @@ test("«Privacidade e dados» abre o mesmo ecrã da área de cliente, com «Volt
   assert.match(v, /backLabel=\{t\('Voltar aos planos', 'Back to plans', 'Volver a los planes'\)\}/);
   // O ecrã tem o seu próprio <main>: o App não pode pôr outro à volta.
   assert.match(v, /<main /);
-  assert.match(app, /\|\| \(semPlano && semPlanoDados\)/);
+  assert.match(app, /\|\| \(semPlano && semPlanoDados && !subscription\.error\)/);
 });
 
 test("«Sair» só volta à página inicial se a sessão terminar mesmo; senão avisa (revisão do #170)", () => {
@@ -95,4 +95,23 @@ test("janela de fim de teste: foco preso dentro (DialogPanel), sem Escape, e pod
   assert.ok(primeiro >= 0 && janela.indexOf("'Mudar para Essencial'") > primeiro && janela.indexOf("'Mudar para Essencial'") < janela.indexOf("<button", primeiro + 1), "o 1.º botão (que recebe o foco) é «Mudar para Essencial»");
   assert.match(r, /bg-black\/60 p-4 overflow-y-auto/);
   assert.match(app, /import DialogPanel from '\.\/components\/ui\/DialogPanel';/);
+});
+
+test("o erro do plano só é limpo depois de um pedido bem-sucedido (revisão do #173)", () => {
+  const h = read("hooks/useSubscription.tsx");
+  const i = h.indexOf("const fetchSubscription = useCallback(async () => {");
+  const f = h.slice(i, h.indexOf("}, [isSignedIn, getToken]);", i));
+  const pedido = f.indexOf('await fetch("/api/billing/me"');
+  const sucesso = f.indexOf("setState(data);");
+  const limpa = f.indexOf("setError(null)", f.indexOf("setIsLoading(true)"));
+  assert.ok(pedido > 0 && sucesso > pedido, "pedido e sucesso encontrados");
+  assert.ok(limpa > sucesso, "setError(null) só depois de setState(data), nunca antes do pedido");
+});
+
+test("ecrã de erro: um só <main>, mesmo com «Privacidade e dados» aberto; alerta só no texto (revisão do #173)", () => {
+  assert.match(app, /\|\| \(semPlano && semPlanoDados && !subscription\.error\)/);
+  const r = ramoSemPlano();
+  const ecra = r.slice(r.indexOf(") : subscription.error ? ("), r.indexOf(") : semPlanoDados ? ("));
+  assert.equal((ecra.match(/role="alert"/g) || []).length, 1);
+  assert.match(ecra, /<p role="alert"/);
 });
