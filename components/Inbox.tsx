@@ -241,6 +241,13 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     resetManualForm();
   }, [resetManualForm]);
 
+  // Fechos pedidos pela pessoa (Escape, fundo, X): não durante o envio, senão o erro do servidor
+  // chegava com a gaveta fechada e só aparecia mais tarde, num formulário vazio (revisão do #172).
+  const fecharGavetaManual = useCallback(() => {
+    if (isSubmittingManual) return;
+    closeManualDrawer();
+  }, [isSubmittingManual, closeManualDrawer]);
+
   const validateManualForm = useCallback((): string | null => {
     const allowed = ['google', 'booking', 'tripadvisor', 'facebook', 'instagram'];
     if (!manualPlatform || !allowed.includes(manualPlatform)) {
@@ -327,11 +334,11 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   useEffect(() => {
     if (!isManualOpen) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') closeManualDrawer();
+      if (ev.key === 'Escape') fecharGavetaManual();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isManualOpen, closeManualDrawer]);
+  }, [isManualOpen, fecharGavetaManual]);
 
   // Expired platforms banner state
   const [expiredPlatforms, setExpiredPlatforms] = useState<string[]>([]);
@@ -638,7 +645,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             {isSyncing ? t.syncing : t.syncGoogle}
           </button>
           <button
-            onClick={() => setIsManualOpen(true)}
+            onClick={() => { setManualError(null); setIsManualOpen(true); }}
             className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors"
           >
             <Plus size={16} />
@@ -986,22 +993,19 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
       {/* === Drawer: Nova resposta manual === */}
       {isManualOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-end"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="manual-drawer-title"
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-end">
           {/* Backdrop */}
           <button
             type="button"
             aria-label={t.manualClose}
             className="fixed inset-0 bg-black/50 transition-opacity"
-            onClick={closeManualDrawer}
+            onClick={fecharGavetaManual}
           />
 
-          {/* Drawer panel */}
-          <div
+          {/* Drawer panel: DialogPanel prende o foco, devolve-o ao fechar e fecha com Escape (RJ-A11Y.1). */}
+          <DialogPanel
+            onClose={fecharGavetaManual}
+            labelledBy="manual-drawer-title"
             className={[
               'relative z-10 w-full mx-auto bg-white dark:bg-slate-900 shadow-2xl',
               'max-w-2xl rounded-t-2xl',
@@ -1017,7 +1021,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
               </h2>
               <button
                 type="button"
-                onClick={closeManualDrawer}
+                onClick={fecharGavetaManual}
                 aria-label={t.manualClose}
                 className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
               >
@@ -1186,7 +1190,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 </button>
               </div>
             </form>
-          </div>
+          </DialogPanel>
         </div>
       )}
       {postFrom && <ReviewToPostModal review={postFrom} onClose={() => setPostFrom(null)} />}
