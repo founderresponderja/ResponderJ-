@@ -34,18 +34,13 @@ const DeleteAccountInfoPage: React.FC<{ onBack: () => void; onLogin: () => void 
               <li>{t('No menu, abra', 'In the menu, open', 'En el menú, abra')} <span className={destaque}>{t('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}</span>.</li>
               <li>{t('Em', 'Under', 'En')} <span className={destaque}>{t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')}</span>{t(', escreva o email da conta e carregue em', ', type the account email and click', ', escriba el email de la cuenta y pulse')} <span className={destaque}>{t('Apagar definitivamente', 'Delete permanently', 'Eliminar definitivamente')}</span>.</li>
             </ol>
-            <p className="mt-2">{t(
-              'No site, este menu só aparece com um plano ativo ou um teste a decorrer. Se não for o seu caso, use a app ou escreva-nos (abaixo).',
-              'On the website, this menu only appears with an active plan or a running trial. If that is not your case, use the app or write to us (below).',
-              'En la web, este menú solo aparece con un plan activo o una prueba en curso. Si no es su caso, use la app o escríbanos (abajo).',
-            )}</p>
             <button type="button" onClick={onLogin} className="mt-4 inline-flex items-center justify-center min-h-12 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">
               {t('Entrar no Responder Já', 'Sign in to Responder Já', 'Entrar en Responder Já')}
             </button>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold mb-2">{t('Se já não consegue entrar ou não tem um plano ativo', 'If you can no longer sign in or have no active plan', 'Si ya no puede entrar o no tiene un plan activo')}</h2>
+            <h2 className="text-xl font-bold mb-2">{t('Se já não consegue entrar', 'If you can no longer sign in', 'Si ya no puede entrar')}</h2>
             <p>
               {t('Escreva para', 'Write to', 'Escriba a')} <a href={`mailto:dpo@ampliasolutions.pt?subject=${encodeURIComponent(assunto)}`} className="text-brand-700 dark:text-brand-300 underline">dpo@ampliasolutions.pt</a>{' '}
               {t(

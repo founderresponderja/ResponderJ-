@@ -24,6 +24,7 @@ const AboutPage = lazy(() => import('./components/AboutPage'));
 const CookieManagementPage = lazy(() => import('./components/CookieManagementPage'));
 const AccessibilityStatementPage = lazy(() => import('./components/AccessibilityStatementPage'));
 const DeleteAccountInfoPage = lazy(() => import('./components/DeleteAccountInfoPage'));
+const NoPlanPrivacyView = lazy(() => import('./components/NoPlanPrivacyView'));
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'));
 const TermsAndConditionsPage = lazy(() => import('./components/TermsAndConditionsPage'));
 const Backoffice = lazy(() => import('./components/Backoffice'));
@@ -58,6 +59,8 @@ function App() {
   const { signOut } = useClerk();
   const subscription = useSubscription();
   const [currentView, setCurrentView] = useState<ViewState>('landing');
+  // Sem plano ativo: «Privacidade e dados» por cima do ecrã de planos (RJ-11.5, maqueta aprovada a 15/12/2026).
+  const [semPlanoDados, setSemPlanoDados] = useState(false);
   const [returnView, setReturnView] = useState<ViewState>('landing');
   const [currentLang, setCurrentLang] = useState<Language>('pt');
   // <html lang> e os ecrãs do Clerk seguem a língua escolhida (lib/ui-lang-store.ts).
@@ -308,13 +311,21 @@ function App() {
     handleNavigation(view);
   };
 
+  const sairSemPlano = async () => {
+    setSemPlanoDados(false);
+    await signOut().catch(() => {});
+    handleNavigation('landing');
+  };
+
   const handleLeafBack = () => {
     handleNavigation(returnView);
   };
 
   // Páginas que já têm o seu <main> (área de cliente, backoffice, declaração de acessibilidade);
   // nas restantes o conteúdo vai dentro de <main> (WCAG 1.3.1: regiões da página).
+  const semPlano = currentView === 'app' && isSignedIn && !subscription.isInitialLoading && !(subscription.status === 'active' || subscription.isTrialing);
   const ownMain = currentView === 'accessibility' || currentView === 'delete-account'
+    || (semPlano && semPlanoDados)
     || (currentView === 'app' && isSignedIn && !subscription.isInitialLoading && (subscription.status === 'active' || subscription.isTrialing))
     || (currentView === 'admin' && isSignedIn && !subscription.isInitialLoading && subscription.role !== 'customer');
   const ViewWrapper = ownMain ? 'div' : 'main';
@@ -377,8 +388,20 @@ function App() {
                 trialLimit={subscription.creditsTotal === -1 ? TRIAL_LIMIT : subscription.creditsTotal}
                 onTrialResponseUsed={handleTrialResponseUsed}
               />
+            ) : semPlanoDados ? (
+              <NoPlanPrivacyView onBack={() => setSemPlanoDados(false)} />
             ) : (
               <>
+                {/* Sem plano, a pessoa continua a poder descarregar os dados, apagar a conta e sair. */}
+                <div className="max-w-6xl mx-auto px-6 pt-6">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm">
+                    <p>{tr('Não tem um plano ativo. Pode descarregar os seus dados ou apagar a conta em Privacidade e dados.', 'You have no active plan. You can download your data or delete your account in Privacy and data.', 'No tiene un plan activo. Puede descargar sus datos o eliminar la cuenta en Privacidad y datos.')}</p>
+                    <div className="flex flex-wrap gap-x-4">
+                      <button type="button" onClick={() => setSemPlanoDados(true)} className="min-h-11 underline text-brand-700 dark:text-brand-300">{tr('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}</button>
+                      <button type="button" onClick={sairSemPlano} className="min-h-11 underline text-brand-700 dark:text-brand-300">{tr('Sair', 'Sign out', 'Salir')}</button>
+                    </div>
+                  </div>
+                </div>
                 <PricingPage
                   isLoading={isStartingCheckout}
                   onSelectPlan={handleSelectPlan}
@@ -386,17 +409,23 @@ function App() {
                 />
                 {subscription.status === 'expired' && (
                   <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
-                      <h3 className="text-xl font-bold mb-2">{tr('O seu período gratuito terminou', 'Your free trial has ended', 'Su periodo de prueba ha terminado')}</h3>
+                    <div role="dialog" aria-modal="true" aria-labelledby="fim-teste-titulo" className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+                      <h3 id="fim-teste-titulo" className="text-xl font-bold mb-2">{tr('O seu período gratuito terminou', 'Your free trial has ended', 'Su periodo de prueba ha terminado')}</h3>
                       <p className="text-slate-600 dark:text-slate-300 mb-5">
                         {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Essencial.', 'The 7-day free trial has ended. To continue, upgrade to the Essencial plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Essencial.')}
                       </p>
-                      <div className="flex gap-3 justify-end">
+                      <div className="flex flex-col sm:flex-row-reverse gap-2 sm:gap-3">
                         <button
                           onClick={() => handleSelectPlan('starter')}
-                          className="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg"
+                          className="min-h-11 bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg"
                         >
                           {tr('Mudar para Essencial', 'Upgrade to Essencial', 'Cambiar a Essencial')}
+                        </button>
+                        <button type="button" onClick={() => setSemPlanoDados(true)} className="min-h-11 border-2 border-brand-600 text-brand-700 dark:text-brand-300 dark:border-brand-300 font-semibold px-4 py-2 rounded-lg">
+                          {tr('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}
+                        </button>
+                        <button type="button" onClick={sairSemPlano} className="min-h-11 underline text-brand-700 dark:text-brand-300 px-4 py-2">
+                          {tr('Sair', 'Sign out', 'Salir')}
                         </button>
                       </div>
                     </div>
