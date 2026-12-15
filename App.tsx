@@ -91,6 +91,10 @@ function App() {
         title = `${article.title} | Blog Responder Já`;
         description = article.description;
       }
+    } else if (path === '/apagar-conta') {
+      // A página que a Google Play abre (link de exclusão de conta): título igual ao do pré-render.
+      title = 'Apagar a conta | Responder Já';
+      description = 'Como apagar a conta do Responder Já e os dados associados, na app, no site ou por email.';
     } else if (currentView === 'app') {
       title = 'Dashboard | Responder Já';
       description = 'Gestão de reviews, respostas IA e reputação online num só dashboard.';
@@ -406,7 +410,7 @@ function App() {
           {currentView === 'blog' && <BlogPage onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
           {currentView === 'cookies' && <CookieManagementPage onBack={handleLeafBack} />}
           {currentView === 'accessibility' && <AccessibilityStatementPage onBack={handleLeafBack} />}
-          {currentView === 'delete-account' && <DeleteAccountInfoPage onBack={handleLeafBack} onLogin={() => handleNavigation('login')} />}
+          {currentView === 'delete-account' && <DeleteAccountInfoPage onBack={handleLeafBack} onLogin={() => handleNavigation(isSignedIn ? 'app' : 'login')} />}
           {currentView === 'privacy' && <PrivacyPolicyPage onBack={handleLeafBack} />}
           {currentView === 'terms' && <TermsAndConditionsPage onBack={handleLeafBack} />}
           {currentView === 'admin' && isSignedIn && (

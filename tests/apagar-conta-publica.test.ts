@@ -50,9 +50,31 @@ test("os nomes dos botões e menus da página existem mesmo na app ou no site", 
   for (const d of destaques) assert.ok(fontes.includes(d), `nome que não existe na app nem no site: ${d}`);
 });
 
-test("quem já não consegue entrar tem o contacto e o prazo", () => {
+test("quem já não consegue entrar tem o contacto e o prazo, com o mesmo assunto no texto e no link", () => {
   const p = pagina();
-  assert.match(p, /mailto:dpo@ampliasolutions\.pt\?subject=Apagar%20conta/);
+  assert.match(p, /const assunto = t\('Apagar conta', 'Delete account', 'Eliminar cuenta'\);/);
+  assert.match(p, /href=\{`mailto:dpo@ampliasolutions\.pt\?subject=\$\{encodeURIComponent\(assunto\)\}`\}/);
+  assert.equal((p.match(/o assunto «\$\{assunto\}»|the subject "\$\{assunto\}"|el asunto «\$\{assunto\}»/g) || []).length, 3);
+  assert.doesNotMatch(p, /subject=Apagar%20conta/);
   assert.match(p, /Respondemos no prazo de um mês, conforme o RGPD\./);
   assert.match(read("components/PrivacyPolicyPage.tsx"), /dpo@ampliasolutions\.pt/);
+});
+
+test("no site, avisa que o menu exige plano ativo ou teste (revisão do #169)", () => {
+  // App.tsx só mostra o MainApp (onde está «Privacidade e dados») com plano ativo ou teste.
+  assert.match(read("App.tsx"), /\(subscription\.status === 'active' \|\| subscription\.isTrialing\) \?/);
+  const p = pagina();
+  assert.match(p, /este menu só aparece com um plano ativo ou um teste a decorrer/);
+  assert.match(p, /'Se já não consegue entrar ou não tem um plano ativo'/);
+});
+
+test("a frase de abertura não contradiz os 30 dias das fotos e vídeos", () => {
+  assert.match(pagina(), /salvo o que a lei obriga a guardar e o indicado abaixo\./);
+});
+
+test("com sessão iniciada, «Entrar» abre a app; o título da página é o do pré-render", () => {
+  const a = read("App.tsx");
+  assert.match(a, /onLogin=\{\(\) => handleNavigation\(isSignedIn \? 'app' : 'login'\)\}/);
+  assert.match(a, /path === '\/apagar-conta'\) \{\n\s+\/\/[^\n]*\n\s+title = 'Apagar a conta \| Responder Já';/);
+  assert.match(read("scripts/prerender-static.mjs"), /title: 'Apagar a conta \| Responder Já'/);
 });
