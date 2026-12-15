@@ -4,53 +4,66 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import ts from "typescript";
 
 const root = new URL("../mobile/src/", import.meta.url).pathname;
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : p.endsWith(".tsx") ? [p] : []; });
 
-// Do `<Pressable` até ao `>` que fecha a etiqueta de abertura (ignora `>` dentro de `=>`).
-const aberturas = (src: string): string[] => {
-  const out: string[] = [];
-  let i = src.indexOf("<Pressable");
-  while (i >= 0) {
-    let j = i + 1, chaves = 0;
-    for (; j < src.length; j++) {
-      const c = src[j];
-      if (c === "{") chaves++;
-      else if (c === "}") chaves--;
-      else if (c === ">" && chaves === 0) break;
+// Elementos tocáveis, lidos com o analisador do TypeScript (texto com «>» ou chavetas não engana).
+const TOCAVEIS = new Set(["Pressable", "TouchableOpacity", "TouchableHighlight", "TouchableWithoutFeedback"]);
+type Tocavel = { abertura: string; textos: number; codigo: string };
+
+const tocaveis = (ficheiro: string): Tocavel[] => {
+  const src = readFileSync(ficheiro, "utf8");
+  const sf = ts.createSourceFile(ficheiro, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const out: Tocavel[] = [];
+  const contarTextos = (n: ts.Node): number => {
+    let c = 0;
+    const ver = (m: ts.Node) => {
+      if ((ts.isJsxOpeningElement(m) || ts.isJsxSelfClosingElement(m)) && m.tagName.getText(sf) === "Text") c++;
+      ts.forEachChild(m, ver);
+    };
+    ts.forEachChild(n, ver);
+    return c;
+  };
+  const visitar = (n: ts.Node) => {
+    if (ts.isJsxElement(n) && TOCAVEIS.has(n.openingElement.tagName.getText(sf))) {
+      out.push({ abertura: n.openingElement.getText(sf), textos: contarTextos(n), codigo: n.getText(sf) });
+    } else if (ts.isJsxSelfClosingElement(n) && TOCAVEIS.has(n.tagName.getText(sf))) {
+      out.push({ abertura: n.getText(sf), textos: 0, codigo: n.getText(sf) });
     }
-    out.push(src.slice(i, j + 1));
-    i = src.indexOf("<Pressable", j);
-  }
+    ts.forEachChild(n, visitar);
+  };
+  visitar(sf);
   return out;
 };
 
 const alturaMinima = /minHeight: (4[4-9]|[5-9]\d|alturaControlo)\b|\bheight: alturaControlo\b/;
-// Cartões (raio.cartao, padding 14, duas ou mais linhas) já passam bem dos 48.
-const cartao = /borderRadius: raio\.cartao[^}]*padding: 14/;
+// Cartões: raio.cartao + padding 14 (28 de margem) + pelo menos duas linhas de texto (> 44).
+const eCartao = (t: Tocavel) => /borderRadius: raio\.cartao[^}]*padding: 14/.test(t.abertura) && t.textos >= 2;
 
 test("«Usar outro email» tem área de toque com a altura dos controlos (48)", () => {
-  const src = readFileSync(join(root, "app/(auth)/sign-in.tsx"), "utf8");
-  const i = src.indexOf("'Usar outro email'");
-  assert.ok(i >= 0, "texto «Usar outro email» não encontrado");
-  const pressable = aberturas(src.slice(0, i)).at(-1);
-  assert.ok(pressable, "Pressable de «Usar outro email» não encontrado");
-  assert.match(pressable, /minHeight: alturaControlo/);
-  assert.match(pressable, /justifyContent: 'center'/);
+  const botoes = tocaveis(join(root, "app/(auth)/sign-in.tsx")).filter((t) => t.codigo.includes("'Usar outro email'"));
+  assert.equal(botoes.length, 1, "Pressable de «Usar outro email» não encontrado");
+  assert.match(botoes[0].abertura, /minHeight: alturaControlo/);
+  assert.match(botoes[0].abertura, /justifyContent: 'center'/);
 });
 
-test("todos os Pressable da app têm pelo menos 44 de altura (ou são cartões)", () => {
-  const ecras = files(root);
+test("todos os elementos tocáveis da app têm pelo menos 44 de altura (ou são cartões)", () => {
   let vistos = 0;
   const falta: string[] = [];
-  for (const f of ecras) {
-    for (const p of aberturas(readFileSync(f, "utf8"))) {
+  for (const f of files(root)) {
+    for (const t of tocaveis(f)) {
       vistos++;
-      if (!alturaMinima.test(p) && !cartao.test(p)) falta.push(`${relative(root, f)}: ${p.slice(0, 90).replace(/\s+/g, " ")}`);
+      if (!alturaMinima.test(t.abertura) && !eCartao(t)) falta.push(`${relative(root, f)}: ${t.abertura.slice(0, 90).replace(/\s+/g, " ")}`);
     }
   }
-  assert.ok(vistos >= 10, `só ${vistos} Pressable encontrados: o teste não está a ler os ecrãs`);
+  assert.ok(vistos >= 10, `só ${vistos} elementos tocáveis encontrados: o teste não está a ler os ecrãs`);
   assert.deepEqual(falta, []);
+});
+
+test("um cartão com uma só linha de texto não conta como exceção", () => {
+  const umaLinha: Tocavel = { abertura: "<Pressable style={{ borderRadius: raio.cartao, padding: 14 }}>", textos: 1, codigo: "" };
+  assert.equal(eCartao(umaLinha), false);
 });
