@@ -10,7 +10,9 @@ import {
   isPaidPlan,
   checkoutTaxParams,
   envFlag,
+  stripeLocale,
 } from "../services/billing-logic.js";
+import { requestLang } from "../i18n/messages.js";
 import Stripe from "stripe";
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || "";
@@ -373,11 +375,13 @@ export function registerBillingRoutes(app: any) {
       const session = await stripe.billingPortal.sessions.create({
         customer: user.stripeCustomerId,
         return_url: `${baseUrl}/?portal=return`,
+        locale: stripeLocale(requestLang(req.headers)),
       });
       res.json({ url: session.url });
     } catch (error: any) {
       console.error("[stripe] portal error:", error?.message);
-      res.status(500).json({ error: "Não foi possível abrir a gestão da subscrição.", detail: error?.message });
+      // A mensagem do Stripe fica só no registo do servidor: pode trazer IDs internos.
+      res.status(500).json({ error: "Não foi possível abrir a gestão da subscrição." });
     }
   });
 
@@ -452,6 +456,7 @@ export function registerBillingRoutes(app: any) {
       });
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
+        locale: stripeLocale(requestLang(req.headers)),
         ...(existingCustomerId ? { customer: existingCustomerId } : { customer_email: email }),
         ...taxParams,
         // RJ-6.3: identificam o utilizador quando o Stripe avisa do pagamento (webhook).
