@@ -25,6 +25,16 @@ function Linha({ titulo, valor, perigo, onPress }: { titulo: string; valor?: str
   );
 }
 
+/** Linha de uma lista com marca «•» (o leitor de ecrã lê só o texto). */
+function Item({ children }: { children: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: espaco.sm }}>
+      <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 14, color: colors.textoSecundario }}>•</Text>
+      <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textoSecundario }}>{children}</Text>
+    </View>
+  );
+}
+
 function Seccao({ titulo }: { titulo: string }) {
   return <Text accessibilityRole="header" style={{ fontSize: 12, color: colors.textoSecundario, marginTop: espaco.lg }}>{titulo}</Text>;
 }
@@ -126,6 +136,15 @@ export default function Definicoes() {
           <Linha titulo={t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')} perigo onPress={() => setApagar(true)} />
         ) : (
           <Cartao style={{ gap: espaco.md, marginTop: espaco.sm }}>
+            {/* RJ-11.5 (maqueta aprovada a 15/12/2026): o que acontece ao apagar, com os mesmos textos da
+                web (components/PrivacyDataPage.tsx, #148). tests/app-apagar-conta-avisos.test.ts compara-os. */}
+            <View style={{ gap: espaco.sm }}>
+              <Text style={{ color: colors.texto }}>{t('Isto apaga de forma definitiva a conta e todos os dados associados. Não é possível desfazer.', 'This permanently deletes the account and all related data. It cannot be undone.', 'Esto elimina de forma definitiva la cuenta y todos los datos asociados. No se puede deshacer.')}</Text>
+              <Item>{t('A subscrição é cancelada de imediato, sem mais cobranças. As faturas já emitidas ficam com o Stripe, que é obrigado por lei a guardá-las.', 'The subscription is cancelled immediately, with no further charges. Invoices already issued stay with Stripe, which is required by law to keep them.', 'La suscripción se cancela de inmediato, sin más cobros. Las facturas ya emitidas quedan en Stripe, que está obligado por ley a guardarlas.')}</Item>
+              <Item>{t('As respostas já publicadas no Google ou no Facebook continuam lá; pode apagá-las antes, na Caixa de entrada.', 'Replies already published on Google or Facebook stay there; you can delete them first, in the Inbox.', 'Las respuestas ya publicadas en Google o Facebook siguen allí; puede borrarlas antes, en la Bandeja de entrada.')}</Item>
+              <Item>{t('Se for dono de uma agência, a agência e o acesso dos membros da equipa também são apagados.', 'If you own an agency, the agency and the team members’ access are deleted too.', 'Si es propietario de una agencia, la agencia y el acceso de los miembros del equipo también se eliminan.')}</Item>
+              <Item>{t('As fotos e os vídeos das Redes sociais, enviados ou criados com IA, deixam de estar acessíveis pela conta e são apagados automaticamente ao fim de 30 dias, contados desde que foram enviados ou criados.', 'Social media photos and videos, uploaded or created with AI, stop being accessible through the account and are deleted automatically after 30 days, counted from when they were uploaded or created.', 'Las fotos y los vídeos de Redes sociales, enviados o creados con IA, dejan de estar accesibles desde la cuenta y se eliminan automáticamente al cabo de 30 días, contados desde que se enviaron o crearon.')}</Item>
+            </View>
             <Text>{t('Para confirmar, escreva o email da conta.', 'To confirm, type the account email.', 'Para confirmar, escriba el email de la cuenta.')}</Text>
             <Campo rotulo={t('Email da conta', 'Account email', 'Email de la cuenta')} value={confirmacao} onChangeText={setConfirmacao} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={email} />
             {erro ? <TextoErro>{erro}</TextoErro> : null}
