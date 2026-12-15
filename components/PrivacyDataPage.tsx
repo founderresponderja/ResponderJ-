@@ -102,7 +102,7 @@ const PrivacyDataPage: React.FC<{ hideTitle?: boolean }> = ({ hideTitle = false 
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('Descarregar os meus dados', 'Download my data', 'Descargar mis datos')}</CardTitle>
+          <CardTitle nivel={hideTitle ? 'h2' : 'h3'}>{t('Descarregar os meus dados', 'Download my data', 'Descargar mis datos')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -133,7 +133,7 @@ const PrivacyDataPage: React.FC<{ hideTitle?: boolean }> = ({ hideTitle = false 
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Mail size={18} aria-hidden /> Emails</CardTitle>
+          <CardTitle nivel={hideTitle ? 'h2' : 'h3'} className="flex items-center gap-2"><Mail size={18} aria-hidden /> Emails</CardTitle>
         </CardHeader>
         <CardContent>
           <label htmlFor="privacydat-133" className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
@@ -154,7 +154,7 @@ const PrivacyDataPage: React.FC<{ hideTitle?: boolean }> = ({ hideTitle = false 
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')}</CardTitle>
+          <CardTitle nivel={hideTitle ? 'h2' : 'h3'}>{t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="text-sm text-slate-600 dark:text-slate-400 space-y-2">

@@ -115,3 +115,14 @@ test("ecrã de erro: um só <main>, mesmo com «Privacidade e dados» aberto; al
   assert.equal((ecra.match(/role="alert"/g) || []).length, 1);
   assert.match(ecra, /<p role="alert"/);
 });
+
+test("ecrãs sem plano: títulos sem saltar níveis e cobertos pela verificação axe", () => {
+  // Planos: h1 «Escolha o seu plano» → h2 de cada plano (antes h3; axe heading-order).
+  assert.match(read("components/PricingPage.tsx"), /<h2 className="text-lg font-bold mb-2">\{plan\.title\}<\/h2>/);
+  // Privacidade e dados sem plano: título no h1 do cabeçalho, cartões em h2.
+  assert.match(read("components/ui/Card.tsx"), /nivel: Nivel = 'h3'/);
+  assert.equal((read("components/PrivacyDataPage.tsx").match(/<CardTitle nivel=\{hideTitle \? 'h2' : 'h3'\}/g) || []).length, 3);
+  const axe = read("scripts/a11y-check/run_axe.py");
+  for (const e of ["expired", "canceled", "erro"]) assert.match(axe, new RegExp(`\\('${e}', `));
+  assert.match(axe, /sem plano: Privacidade e dados/);
+});

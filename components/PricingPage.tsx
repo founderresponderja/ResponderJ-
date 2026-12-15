@@ -45,7 +45,8 @@ const PricingPage: React.FC<PricingPageProps> = ({ isLoading, onSelectPlan, erro
                 plan.highlight ? 'border-brand-500 shadow-lg' : 'border-slate-200 dark:border-slate-800'
               }`}
             >
-              <h3 className="text-lg font-bold mb-2">{plan.title}</h3>
+              {/* h2: logo a seguir ao h1 «Escolha o seu plano» (sem saltar níveis). */}
+              <h2 className="text-lg font-bold mb-2">{plan.title}</h2>
               <p className="text-2xl font-extrabold mb-1">{plan.priceLabel}</p>
               <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{plan.subtitle}</p>
               <ul className="space-y-2 mb-6">

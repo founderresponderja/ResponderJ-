@@ -3,6 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../index.css';
 import MainApp from '../../components/MainApp';
+import App from '../../App';
 import { LangProvider } from '../../utils/i18n';
 import { SubscriptionProvider } from '../../hooks/useSubscription';
 
@@ -29,11 +30,17 @@ const FIX: Array<[RegExp, any]> = [
   [/\/api\/subscription|\/api\/billing/, { active: true, status: 'active', planId: 'pro' }],
   [/\/api\/user|\/api\/auth|\/api\/me/, { id: 1, email: 'ana@exemplo.pt', firstName: 'Ana', subscriptionPlan: 'pro', credits: 100, role: 'customer' }],
 ];
+const estadoSemPlano = new URLSearchParams(location.search).get('estado');
 const realFetch = window.fetch.bind(window);
 (window as any).__unmocked = [];
 window.fetch = async (input: any, init?: any) => {
   const url = typeof input === 'string' ? input : input.url;
   if (!url.includes('/api/')) return realFetch(input, init);
+  // ?estado=expired|canceled|erro: site sem plano ativo (faixa, janela de fim de teste, ecrã de erro; #170, #173).
+  if (estadoSemPlano && /\/api\/billing\/me/.test(url)) {
+    if (estadoSemPlano === 'erro') return new Response('{}', { status: 500 });
+    return new Response(JSON.stringify({ role: 'customer', planId: 'trial', status: estadoSemPlano, isTrialing: false, creditsRemaining: 0, creditsTotal: 10, creditsUsedThisPeriod: 10, capabilities: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   const hit = FIX.find(([re]) => re.test(url));
   if (!hit) (window as any).__unmocked.push(url);
   return new Response(JSON.stringify(hit ? hit[1] : []), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -41,7 +48,9 @@ window.fetch = async (input: any, init?: any) => {
 
 const lang = (new URLSearchParams(location.search).get('lang') as any) || 'pt';
 createRoot(document.getElementById('root')!).render(
-  <LangProvider lang={lang}><SubscriptionProvider>
-    <MainApp onLogout={() => {}} lang={lang} setLang={() => {}} theme="light" toggleTheme={() => {}} onNavigateToPrivacy={() => {}} />
-  </SubscriptionProvider></LangProvider>
+  estadoSemPlano
+    ? <SubscriptionProvider><App /></SubscriptionProvider>
+    : <LangProvider lang={lang}><SubscriptionProvider>
+        <MainApp onLogout={() => {}} lang={lang} setLang={() => {}} theme="light" toggleTheme={() => {}} onNavigateToPrivacy={() => {}} />
+      </SubscriptionProvider></LangProvider>
 );
