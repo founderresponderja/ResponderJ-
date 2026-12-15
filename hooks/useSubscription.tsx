@@ -76,11 +76,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const fetchSubscription = useCallback(async () => {
     if (!isSignedIn) {
       setState(DEFAULT_STATE);
+      setError(null);
       return;
     }
 
+    // O erro anterior só sai depois de um pedido bem-sucedido: limpo antes do pedido, o site mostrava
+    // por instantes os planos e «Não tem um plano ativo» a quem carregou em «Tentar novamente» (revisão do #173).
     setIsLoading(true);
-    setError(null);
 
     try {
       const token = await getToken();
@@ -95,6 +97,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
       const data = await res.json();
       setState(data);
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)));
     } finally {
