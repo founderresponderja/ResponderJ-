@@ -63,6 +63,7 @@ function App() {
   const [currentView, setCurrentView] = useState<ViewState>('landing');
   // Sem plano ativo: «Privacidade e dados» por cima do ecrã de planos (RJ-11.5, maqueta aprovada a 15/12/2026).
   const [semPlanoDados, setSemPlanoDados] = useState(false);
+  const [aTentarPlano, setATentarPlano] = useState(false);
   const [returnView, setReturnView] = useState<ViewState>('landing');
   const [currentLang, setCurrentLang] = useState<Language>('pt');
   // <html lang> e os ecrãs do Clerk seguem a língua escolhida (lib/ui-lang-store.ts).
@@ -396,13 +397,30 @@ function App() {
                 trialLimit={subscription.creditsTotal === -1 ? TRIAL_LIMIT : subscription.creditsTotal}
                 onTrialResponseUsed={handleTrialResponseUsed}
               />
+            ) : subscription.error ? (
+              // Erro ao ler o plano: não se sabe se a pessoa tem plano, por isso não mostra os planos (maqueta aprovada a 15/12/2026).
+              <div className="min-h-screen flex items-center justify-center p-6">
+                <div role="alert" className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+                  <h1 className="text-xl font-bold mb-2">{tr('Não foi possível carregar o seu plano', 'Could not load your plan', 'No se pudo cargar su plan')}</h1>
+                  <p className="text-slate-600 dark:text-slate-300 mb-4">{tr('Verifique a ligação à internet e tente novamente.', 'Check your internet connection and try again.', 'Compruebe la conexión a internet e inténtelo de nuevo.')}</p>
+                  <button
+                    type="button"
+                    disabled={aTentarPlano}
+                    onClick={async () => { setATentarPlano(true); try { await subscription.refresh(); } finally { setATentarPlano(false); } }}
+                    className="w-full min-h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-60"
+                  >
+                    {aTentarPlano ? tr('A tentar…', 'Trying…', 'Intentando…') : tr('Tentar novamente', 'Try again', 'Intentar de nuevo')}
+                  </button>
+                  <button type="button" onClick={sairSemPlano} className="w-full min-h-11 mt-2 underline text-brand-700 dark:text-brand-300">{tr('Sair', 'Sign out', 'Salir')}</button>
+                </div>
+              </div>
             ) : semPlanoDados ? (
               <NoPlanPrivacyView onBack={() => setSemPlanoDados(false)} />
             ) : (
               <>
                 {/* Sem plano, a pessoa continua a poder descarregar os dados, apagar a conta e sair.
-                    Com erro ao ler a subscrição não se sabe se tem plano: sem faixa (revisão do #170). */}
-                {!subscription.error && <div className="max-w-6xl mx-auto px-6 pt-6">
+                    (Com erro ao ler a subscrição aparece o ecrã de erro acima, sem planos nem faixa.) */}
+                <div className="max-w-6xl mx-auto px-6 pt-6">
                   <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm">
                     <p>{tr('Não tem um plano ativo. Pode descarregar os seus dados ou apagar a conta em Privacidade e dados.', 'You have no active plan. You can download your data or delete your account in Privacy and data.', 'No tiene un plan activo. Puede descargar sus datos o eliminar la cuenta en Privacidad y datos.')}</p>
                     <div className="flex flex-wrap gap-x-4">
@@ -410,7 +428,7 @@ function App() {
                       <button type="button" onClick={sairSemPlano} className="min-h-11 underline text-brand-700 dark:text-brand-300">{tr('Sair', 'Sign out', 'Salir')}</button>
                     </div>
                   </div>
-                </div>}
+                </div>
                 <PricingPage
                   isLoading={isStartingCheckout}
                   onSelectPlan={handleSelectPlan}

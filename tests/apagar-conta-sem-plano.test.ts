@@ -69,11 +69,17 @@ test("«Sair» só volta à página inicial se a sessão terminar mesmo; senão 
   assert.match(f.slice(erro, voltar), /return;/);
 });
 
-test("com erro ao ler a subscrição, não afirma «Não tem um plano ativo» (revisão do #170)", () => {
+test("com erro ao ler a subscrição: ecrã de erro com «Tentar novamente» e «Sair», sem planos nem faixa (maqueta de 15/12/2026)", () => {
   const r = ramoSemPlano();
-  const faixa = r.indexOf("Não tem um plano ativo.");
-  const guarda = r.indexOf("{!subscription.error && <div");
-  assert.ok(guarda >= 0 && guarda < faixa, "a faixa só aparece sem erro na subscrição");
+  const erro = r.indexOf(") : subscription.error ? (");
+  const planos = r.indexOf("<PricingPage");
+  assert.ok(erro >= 0 && erro < planos, "o ecrã de erro vem antes dos planos");
+  const ecra = r.slice(erro, r.indexOf(") : semPlanoDados ? (", erro));
+  assert.match(ecra, /'Não foi possível carregar o seu plano'/);
+  assert.match(ecra, /await subscription\.refresh\(\)/);
+  assert.match(ecra, /'Tentar novamente'/);
+  assert.match(ecra, /onClick=\{sairSemPlano\}/);
+  assert.doesNotMatch(ecra, /Não tem um plano ativo/);
 });
 
 test("janela de fim de teste: foco preso dentro (DialogPanel), sem Escape, e pode deslocar-se em ecrãs pequenos", () => {
