@@ -1,10 +1,12 @@
 // Dados de uma conta guardados na memória da app (avaliações e gerações do Social, para os ecrãs
 // abrirem sem novo pedido). Têm de desaparecer quando a conta muda: sem isto, num telemóvel com
 // duas contas, a segunda podia abrir uma avaliação da primeira (revisão do PR #161).
+import { novaEpoca } from './epoca-conta';
 import { limparAvaliacoes } from './inbox';
 import { limparGeracoes } from './social';
 
 export function limparDadosDaConta(): void {
+  novaEpoca(); // pedidos da conta antiga que ainda estejam a correr já não guardam nada
   limparAvaliacoes();
   limparGeracoes();
 }

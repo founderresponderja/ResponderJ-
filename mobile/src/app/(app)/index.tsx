@@ -1,6 +1,7 @@
 import { useUser } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { epocaAtual } from '@/lib/epoca-conta';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { Cabecalho, Text } from '@/components/ui';
@@ -35,13 +36,14 @@ export default function CaixaDeEntrada() {
 
   const carregar = useCallback(async (f: Filtro, p: number) => {
     const meu = ++pedido.current;
+    const desde = epocaAtual();
     p === 1 ? setAAtualizar(true) : setACarregarMais(true);
     setErro(null);
     try {
       const q = `?page=${p}&pageSize=${POR_PAGINA}${f ? `&status=${f}` : ''}`;
       const data = await api<InboxPage>(`/inbox${q}`);
       if (meu !== pedido.current) return;
-      guardarItens(data.items);
+      if (!guardarItens(data.items, desde)) return; // a conta mudou durante o pedido
       setItens((atual) => (p === 1 ? data.items : [...atual, ...data.items]));
       setTotal(data.total);
       setPagina(p);

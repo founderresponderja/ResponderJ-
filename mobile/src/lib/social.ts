@@ -1,6 +1,7 @@
 // Redes sociais na app (maqueta aprovada a 30/11/2026): os mesmos pedidos do site (/api/social/*).
 // Sem dependências nativas, para os testes em Node.
 import { localeAtual, t } from './i18n-core';
+import { epocaAtual } from './epoca-conta';
 
 /** google_business: Perfil da Empresa no Google (só nos posts feitos a partir de avaliações, RJ-16.1). */
 export type Rede = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok' | 'google_business';
@@ -67,7 +68,12 @@ export function urlAbsoluta(caminho: string, apiUrl: string): string {
 
 /** Texto e imagem passam do ecrã de criação para o do post sem novo pedido. */
 const geracoes = new Map<number, Geracao>();
-export const guardarGeracao = (g: Geracao) => geracoes.set(g.id, g);
+/** Guarda na memória; com `desde` (época em que o pedido começou), só se a conta não mudou. */
+export const guardarGeracao = (g: Geracao, desde: number = epocaAtual()): boolean => {
+  if (desde !== epocaAtual()) return false;
+  geracoes.set(g.id, g);
+  return true;
+};
 export const geracaoEmCache = (id: number) => geracoes.get(id);
 /** Apaga as gerações em memória (ao mudar de conta: ver lib/conta.ts). */
 export const limparGeracoes = () => geracoes.clear();

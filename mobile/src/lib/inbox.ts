@@ -1,6 +1,7 @@
 // Caixa de entrada: tipos e regras partilhadas pelos ecrãs (RJ-11.3).
 // As regras de publicação são as mesmas do site (shared/publish-modes.ts).
 import { localeAtual, t } from './i18n-core';
+import { epocaAtual } from './epoca-conta';
 
 
 export type InboxItem = {
@@ -81,7 +82,13 @@ export function dataCurta(iso?: string | null): string {
 
 /** Guarda a última lista para o ecrã da avaliação abrir sem novo pedido. */
 const cache = new Map<number, InboxItem>();
-export const guardarItens = (items: InboxItem[]) => items.forEach((i) => cache.set(i.id, i));
+/** Guarda na memória. `desde`: a época em que o pedido começou (lib/epoca-conta.ts); se a conta
+ *  mudou entretanto, não guarda e devolve false. */
+export const guardarItens = (items: InboxItem[], desde: number = epocaAtual()): boolean => {
+  if (desde !== epocaAtual()) return false;
+  items.forEach((i) => cache.set(i.id, i));
+  return true;
+};
 export const itemEmCache = (id: number) => cache.get(id);
 /** Apaga as avaliações em memória (ao mudar de conta: ver lib/conta.ts). */
 export const limparAvaliacoes = () => cache.clear();
