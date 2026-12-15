@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Campo, Text } from '@/components/ui';
+import { Botao, Campo, Text, TextoErro } from '@/components/ui';
 import { errorCode, mensagemDeErro } from '@/lib/errors';
 import { colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
@@ -126,7 +126,7 @@ export default function SignIn() {
           accessibilityIgnoresInvertColors
           style={{ width: 112, height: 112, borderRadius: 26, alignSelf: 'center', marginBottom: espaco.lg }}
         />
-        <Text style={{ color: '#FFFFFF', fontSize: 26, textAlign: 'center' }}>Responder Já</Text>
+        <Text accessibilityRole="header" style={{ color: '#FFFFFF', fontSize: 26, textAlign: 'center' }}>Responder Já</Text>
         <Text style={{ color: '#C9D6D7', fontSize: 14, textAlign: 'center', marginTop: espaco.xs }}>
           {t('Responda às avaliações em segundos', 'Reply to reviews in seconds', 'Responda a las reseñas en segundos')}
         </Text>
@@ -203,9 +203,7 @@ export default function SignIn() {
           )}
 
           {erro ? (
-            <Text accessibilityLiveRegion="polite" style={{ color: '#F7B7A8', fontSize: 14 }}>
-              {erro}
-            </Text>
+            <TextoErro style={{ color: '#F7B7A8', fontSize: 14 }}>{erro}</TextoErro>
           ) : null}
 
           {passo !== 'email' && (

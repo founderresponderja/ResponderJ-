@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 
-import { Botao, Cabecalho, Campo, Cartao, Text } from '@/components/ui';
+import { Botao, Cabecalho, Campo, Cartao, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { nomePlano } from '@/lib/plans';
 import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
@@ -115,7 +115,7 @@ export default function Definicoes() {
         <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
           {t('Uma notificação por dia, depois da sincronização, quando chegam avaliações por responder.', 'One notification a day, after syncing, when reviews awaiting a reply arrive.', 'Una notificación al día, tras la sincronización, cuando llegan reseñas por responder.')}
         </Text>
-        {erroNotif ? <Text style={{ color: colors.perigo, marginTop: espaco.sm }} accessibilityRole="alert">{erroNotif}</Text> : null}
+        {erroNotif ? <TextoErro style={{ marginTop: espaco.sm }}>{erroNotif}</TextoErro> : null}
 
         <Seccao titulo={t('Conta', 'Account', 'Cuenta')} />
         <Linha titulo="Email" valor={email} />
@@ -128,7 +128,7 @@ export default function Definicoes() {
           <Cartao style={{ gap: espaco.md, marginTop: espaco.sm }}>
             <Text>{t('Para confirmar, escreva o email da conta.', 'To confirm, type the account email.', 'Para confirmar, escriba el email de la cuenta.')}</Text>
             <Campo rotulo={t('Email da conta', 'Account email', 'Email de la cuenta')} value={confirmacao} onChangeText={setConfirmacao} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={email} />
-            {erro ? <Text style={{ color: colors.perigo }} accessibilityRole="alert">{erro}</Text> : null}
+            {erro ? <TextoErro>{erro}</TextoErro> : null}
             <View style={{ gap: espaco.sm }}>
               <Botao titulo={t('Apagar a conta', 'Delete account', 'Eliminar la cuenta')} onPress={confirmarApagar} aCarregar={aApagar} style={{ backgroundColor: colors.perigo }} />
               <Botao titulo={t('Cancelar', 'Cancel', 'Cancelar')} variante="contorno" onPress={() => { setApagar(false); setConfirmacao(''); setErro(null); }} />

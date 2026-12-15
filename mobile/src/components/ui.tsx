@@ -1,18 +1,22 @@
-import type { ComponentRef, ReactNode, Ref } from 'react';
+import { useEffect, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   Text as RNText,
   TextInput,
   View,
   type TextInputProps,
   type TextProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alturaControlo, colors, espaco, fonte, petroleo, raio } from '@/theme';
+import { estrelas } from '@/lib/inbox';
 
 export function Text({ style, ...props }: TextProps) {
   return <RNText {...props} style={[{ fontFamily: fonte, color: colors.texto, fontSize: 16 }, style]} />;
@@ -43,6 +47,8 @@ export function Botao({
   return (
     <Pressable
       accessibilityRole="button"
+      // Com aCarregar o texto dá lugar ao indicador: sem o rótulo, o leitor de ecrã dizia só «botão».
+      accessibilityLabel={titulo}
       accessibilityState={{ busy: aCarregar }}
       onPress={aCarregar ? undefined : onPress}
       style={({ pressed }) => [
@@ -66,8 +72,12 @@ export function Botao({
 export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotulo: string; rotuloClaro?: boolean }) {
   return (
     <View style={{ gap: espaco.xs }}>
-      <Text style={{ fontSize: 13, color: rotuloClaro ? '#C9D6D7' : colors.textoSecundario }}>{rotulo}</Text>
+      {/* O rótulo vai para o próprio campo (accessibilityLabel): sem isso, o leitor de ecrã anunciava
+          só «caixa de edição». No iPhone o texto visível fica escondido do VoiceOver (lia-o duas vezes);
+          no Android fica visível ao TalkBack, que num campo já preenchido lê o texto escrito e não o rótulo. */}
+      <Text accessibilityElementsHidden style={{ fontSize: 13, color: rotuloClaro ? '#C9D6D7' : colors.textoSecundario }}>{rotulo}</Text>
       <TextInput
+        accessibilityLabel={rotulo}
         placeholderTextColor={colors.textoSecundario}
         {...props}
         style={[
@@ -89,13 +99,25 @@ export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotu
   );
 }
 
+/**
+ * Mensagem de erro anunciada pelo leitor de ecrã quando aparece ou muda. No iPhone, o VoiceOver
+ * não lê sozinho um texto com accessibilityRole="alert" nem accessibilityLiveRegion (só o Android).
+ */
+export function TextoErro({ children, style }: { children: string; style?: TextStyle }) {
+  // Só no iPhone: no Android a accessibilityLiveRegion já anuncia, e com as duas o TalkBack lia duas vezes.
+  useEffect(() => {
+    if (children && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(children);
+  }, [children]);
+  return <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[{ color: colors.perigo }, style]}>{children}</Text>;
+}
+
 /** Cabeçalho petróleo com título e subtítulo, como nas maquetas aprovadas. */
 export function Cabecalho({ titulo, subtitulo, saudacao }: { titulo: string; subtitulo?: string; saudacao?: string }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: colors.marca, paddingTop: insets.top + espaco.md, paddingBottom: 14, paddingHorizontal: espaco.lg }}>
       {saudacao ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginBottom: 2 }}>{saudacao}</Text> : null}
-      <Text style={{ color: '#FFFFFF', fontSize: 20 }}>{titulo}</Text>
+      <Text accessibilityRole="header" style={{ color: '#FFFFFF', fontSize: 20 }}>{titulo}</Text>
       {subtitulo ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginTop: 2 }}>{subtitulo}</Text> : null}
     </View>
   );
@@ -114,11 +136,11 @@ export function Cartao({ children, style }: { children: ReactNode; style?: ViewS
 }
 
 /** Opção em forma de pílula (tons, línguas): uma escolhida de cada vez. */
-export function Pilula({ rotulo, ativa, onPress }: { rotulo: string; ativa: boolean; onPress: () => void }) {
+export function Pilula({ rotulo, ativa, onPress, acao = false }: { rotulo: string; ativa: boolean; onPress: () => void; /** «Mais…»: é uma ação, não uma opção. */ acao?: boolean }) {
   return (
     <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: ativa }}
+      accessibilityRole={acao ? 'button' : 'radio'}
+      accessibilityState={acao ? undefined : { checked: ativa }}
       onPress={onPress}
       style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativa ? colors.marca : colors.linha, backgroundColor: ativa ? colors.marca : colors.cartao }}>
       <Text style={{ fontSize: 14, color: ativa ? '#FFFFFF' : colors.texto }}>{rotulo}</Text>
@@ -147,7 +169,7 @@ export function CartaoAvaliacao({ rating, quote, signature, logo, largura = 220,
   const n = Math.max(0, Math.min(5, Math.round(rating)));
     const k = largura / 220;
     return (
-      <View ref={ref} collapsable={false} accessible accessibilityLabel={`${'★'.repeat(n)} “${quote}” ${signature}`}
+      <View ref={ref} collapsable={false} accessible accessibilityLabel={`${estrelas(n).falado}. “${quote}” ${signature}`}
         style={{ width: largura, aspectRatio: 1, backgroundColor: petroleo[700], borderRadius: 14 * k, padding: 18 * k, justifyContent: 'space-between' }}>
         <Text style={{ color: colors.destaque, fontSize: 18 * k }}>{'★'.repeat(n)}</Text>
         <Text style={{ color: '#FFFFFF', fontSize: 15 * k, lineHeight: 21 * k }} numberOfLines={7}>“{quote}”</Text>
