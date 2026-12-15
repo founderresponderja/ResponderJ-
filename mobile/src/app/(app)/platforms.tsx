@@ -8,6 +8,7 @@ import { useApi } from '@/lib/api';
 import { dataCurta } from '@/lib/inbox';
 import { colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
+import { useErro } from '@/lib/use-erro';
 
 type Ligacao = { connected: boolean; status: string; lastSyncAt?: string | null; pageName?: string | null; available?: boolean };
 type Estado = { google: Ligacao; facebook: Ligacao; tripadvisor: Ligacao; booking: Ligacao };
@@ -19,7 +20,7 @@ export default function Plataformas() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aLigar, setALigar] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro, vezErro] = useErro();
 
   const carregar = useCallback(async () => {
     setAAtualizar(true); setErro(null);
@@ -53,7 +54,7 @@ export default function Plataformas() {
         style={{ flex: 1, backgroundColor: colors.fundo }}
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md }}
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={carregar} tintColor={colors.marca} />}>
-        {erro ? <TextoErro>{erro}</TextoErro> : null}
+        {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
         <Plataforma
           nome="Google"
           ligacao={estado?.google}

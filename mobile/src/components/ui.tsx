@@ -1,4 +1,4 @@
-import { useEffect, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alturaControlo, colors, espaco, fonte, petroleo, raio } from '@/theme';
 import { estrelas } from '@/lib/inbox';
+import { anunciarAgora, type ErroMostrado } from '@/lib/anunciar-erro';
 
 export function Text({ style, ...props }: TextProps) {
   return <RNText {...props} style={[{ fontFamily: fonte, color: colors.texto, fontSize: 16 }, style]} />;
@@ -106,11 +107,15 @@ export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotu
  * Mensagem de erro anunciada pelo leitor de ecrã quando aparece ou muda. No iPhone, o VoiceOver
  * não lê sozinho um texto com accessibilityRole="alert" nem accessibilityLiveRegion (só o Android).
  */
-export function TextoErro({ children, style }: { children: string; style?: TextStyle }) {
-  // Só no iPhone: no Android a accessibilityLiveRegion já anuncia, e com as duas o TalkBack lia duas vezes.
+export function TextoErro({ children, style, vez = 0 }: { children: string; style?: TextStyle; vez?: number }) {
+  // vez (de useErro) muda cada vez que o erro é mostrado, mesmo com o texto igual.
+  // Regras por sistema em lib/anunciar-erro.ts (no Android a liveRegion já lê as mudanças de texto).
+  const anterior = useRef<ErroMostrado | null>(null);
   useEffect(() => {
-    if (children && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(children);
-  }, [children]);
+    const atual = { texto: children, vez };
+    if (children && anunciarAgora(anterior.current, atual, Platform.OS)) AccessibilityInfo.announceForAccessibility(children);
+    anterior.current = atual;
+  }, [children, vez]);
   return <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[{ color: colors.perigo }, style]}>{children}</Text>;
 }
 

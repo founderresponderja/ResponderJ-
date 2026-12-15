@@ -11,6 +11,7 @@ import {
   type Geracao, type Rascunho, type Uso,
 } from '@/lib/social';
 import { colors, espaco, fonte, ouro, raio } from '@/theme';
+import { useErro } from '@/lib/use-erro';
 
 // Maqueta A (aprovada a 30/11/2026): ideia, tom, língua, criar textos para as 5 redes e gerações anteriores.
 export default function RedesSociais() {
@@ -24,7 +25,7 @@ export default function RedesSociais() {
   const [anteriores, setAnteriores] = useState<Geracao[]>([]);
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aGerar, setAGerar] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro, vezErro] = useErro();
 
   const carregar = useCallback(async () => {
     setAAtualizar(true);
@@ -116,7 +117,7 @@ export default function RedesSociais() {
           <Botao titulo={t('Criar textos para as 5 redes · 1 geração', 'Create texts for the 5 networks · 1 generation', 'Crear textos para las 5 redes · 1 generación')} onPress={gerar} aCarregar={aGerar} />
         )}
         {aGerar ? <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Costuma demorar 10 a 20 segundos.', 'It usually takes 10 to 20 seconds.', 'Suele tardar de 10 a 20 segundos.')}</Text> : null}
-        {erro ? <TextoErro>{erro}</TextoErro> : null}
+        {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
 
         {anteriores.length ? <Text accessibilityRole="header" style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.md }}>{t('Anteriores', 'Previous', 'Anteriores')}</Text> : null}
         {anteriores.map((g) => (
