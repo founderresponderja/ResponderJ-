@@ -25,14 +25,15 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 type Caixa = { contains: (n: any) => boolean; getBoundingClientRect: () => { left: number; top: number; width: number; height: number } };
 
 /**
- * A janela está tapada por outra (ex.: o ConsentGate, por cima, abriu antes)? Vê o que está no centro dela.
- * Fora do ecrã ou sem resposta do navegador conta como não tapada (comportamento de sempre).
+ * A janela está tapada por OUTRA JANELA aberta (ex.: o ConsentGate, por cima, abriu antes)? Vê o que está no
+ * centro dela. Outros elementos por cima (a janela da Sofia, toasts) não contam: a janela fica com o foco
+ * (revisão do #171). Fora do ecrã ou sem resposta do navegador conta como não tapada (comportamento de sempre).
  */
-export function estaTapada(root: Caixa, elementFromPoint: (x: number, y: number) => any): boolean {
+export function estaTapada(root: Caixa, elementFromPoint: (x: number, y: number) => any, outras: { contains: (n: any) => boolean }[]): boolean {
   const r = root.getBoundingClientRect();
   if (!r.width || !r.height) return false;
   const topo = elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  return !!topo && !root.contains(topo);
+  return !!topo && !root.contains(topo) && outras.some((j) => j !== root && j.contains(topo));
 }
 
 /** Janelas abertas, pela ordem em que abriram (para devolver o foco à que fica quando a de cima fecha). */
@@ -66,7 +67,7 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose?: 
     const primeiro = () => focusableIn(root).find((el) => el.hasAttribute('autofocus')) || focusableIn(root)[0] || root;
     abertas.push(root);
     // Se abriu por baixo de outra janela já aberta, não lhe tira o foco (o Tab ficava preso por baixo).
-    if (!estaTapada(root, (x, y) => document.elementFromPoint(x, y))) primeiro().focus({ preventScroll: true });
+    if (!estaTapada(root, (x, y) => document.elementFromPoint(x, y), abertas)) primeiro().focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && onCloseRef.current) {

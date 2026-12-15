@@ -31,14 +31,18 @@ const caixa = (dentro: Set<any>, r = { left: 0, top: 0, width: 300, height: 200 
   getBoundingClientRect: () => r,
 });
 
-test("estaTapada: outra janela no centro = tapada; a própria janela ou nada = não tapada", () => {
-  const botao = {}, outra = {};
+test("estaTapada: só outra janela aberta no centro conta; a própria janela, nada ou outro elemento (Sofia) não", () => {
+  const botao = {}, daOutraJanela = {}, daSofia = {};
   const j = caixa(new Set([botao]));
-  assert.equal(estaTapada(j, (x, y) => (x === 150 && y === 100 ? outra : null)), true);
-  assert.equal(estaTapada(j, () => botao), false);
-  assert.equal(estaTapada(j, () => null), false);
+  const outra = caixa(new Set([daOutraJanela]));
+  assert.equal(estaTapada(j, (x, y) => (x === 150 && y === 100 ? daOutraJanela : null), [outra, j]), true);
+  assert.equal(estaTapada(j, () => botao, [outra, j]), false);
+  assert.equal(estaTapada(j, () => null, [outra, j]), false);
+  // A janela da Sofia (não é uma janela modal) por cima do centro: a janela fica com o foco (revisão do #171).
+  assert.equal(estaTapada(j, () => daSofia, [outra, j]), false);
+  assert.equal(estaTapada(j, () => daSofia, [j]), false);
   // Sem tamanho (ainda não desenhada ou escondida): comportamento de sempre, fica com o foco.
-  assert.equal(estaTapada(caixa(new Set(), { left: 0, top: 0, width: 0, height: 0 }), () => outra), false);
+  assert.equal(estaTapada(caixa(new Set(), { left: 0, top: 0, width: 0, height: 0 }), () => daOutraJanela, [outra]), false);
 });
 
 test("janelaParaFocar: a última janela que ficou aberta, se o foco não estiver já numa", () => {
