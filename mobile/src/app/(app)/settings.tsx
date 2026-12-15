@@ -7,7 +7,7 @@ import { Botao, Cabecalho, Campo, Cartao, Text, TextoErro } from '@/components/u
 import { useApi } from '@/lib/api';
 import { nomePlano } from '@/lib/plans';
 import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
-import { colors, espaco, pedra } from '@/theme';
+import { colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
 
 type Conta = { planId: string; status: string; creditsRemaining: number; creditsTotal: number };
@@ -29,8 +29,8 @@ function Linha({ titulo, valor, perigo, onPress }: { titulo: string; valor?: str
 function Item({ children }: { children: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: espaco.sm }}>
-      <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 14, color: pedra[700] }}>•</Text>
-      <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: pedra[700] }}>{children}</Text>
+      <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 14, color: colors.textoSecundario }}>•</Text>
+      <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.textoSecundario }}>{children}</Text>
     </View>
   );
 }
