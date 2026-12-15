@@ -87,3 +87,22 @@ test("gaveta «Nova resposta manual»: não fecha durante o envio e abre sem o e
   assert.doesNotMatch(cabecalho, /closeManualDrawer/);
   assert.match(src, /onClick=\{\(\) => \{ setManualError\(null\); setIsManualOpen\(true\); \}\}/);
 });
+
+test("janelaDeCima: a última aberta que não está tapada (foco perdido vai para ela)", async () => {
+  const { janelaDeCima } = await import("../hooks/useDialogA11y.ts");
+  const deCimaEl = {}, deBaixoEl = {};
+  const deCima = caixa(new Set([deCimaEl]));
+  const deBaixo = caixa(new Set([deBaixoEl]));
+  // Ordem de abertura: de cima primeiro (ConsentGate), de baixo depois (fim de teste). O centro mostra a de cima.
+  assert.equal(janelaDeCima([deCima, deBaixo], () => deCimaEl), deCima);
+  // Ordem normal: a última aberta está à vista.
+  assert.equal(janelaDeCima([deBaixo, deCima], () => deCimaEl), deCima);
+  assert.equal(janelaDeCima([], () => null), null);
+});
+
+test("useDialogA11y: com o foco fora de todas as janelas, Tab e Escape vão para a janela de cima", () => {
+  const src = readFileSync(new URL("../hooks/useDialogA11y.ts", import.meta.url), "utf8");
+  assert.match(src, /document\.addEventListener\('keydown', onKeyFora, true\);/);
+  assert.match(src, /document\.removeEventListener\('keydown', onKeyFora, true\);/);
+  assert.match(src, /if \(vivas\.some\(\(j\) => j\.contains\(ativo\)\)\) return;/);
+});
