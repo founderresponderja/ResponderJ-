@@ -2,7 +2,7 @@
 
 Corre o axe nas páginas públicas e nos ecrãs principais da área de cliente (com dados fictícios),
 em computador (1280 px) e telemóvel (390 px), e em modo escuro no computador. Sai com erro se encontrar problemas.
-Uso: npm run a11y:axe   (precisa de: pip install playwright && python -m playwright install chromium)
+Uso: npm run a11y:axe   (precisa de: pip install playwright==1.63.0 && python -m playwright install chromium; a mesma versão da CI)
 """
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
