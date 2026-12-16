@@ -47,3 +47,13 @@ test("o App começa na língua guardada e lembra cada mudança; guardar o consen
   const cookies = readFileSync(new URL("../components/CookieManagementPage.tsx", import.meta.url), "utf8");
   assert.match(cookies, /localStorage\.setItem\("cookie-consent-date", date\);\n\s*\/\/[^\n]*\n\s*lembrarLingua\(getAppLang\(\)\);/);
 });
+
+test("o estado interno da língua (Clerk, <html lang>) já começa na língua guardada, sem passar por pt", async () => {
+  mem.clear(); consentir(true); mem.set("rj-lang", "es");
+  const el: any = { lang: "pt-PT" };
+  (globalThis as any).document = { documentElement: el };
+  const m = await import("../lib/ui-lang-store.ts?inicio=" + Date.now());
+  assert.equal(m.getAppLang(), "es");
+  assert.equal(el.lang, "es-ES");
+  delete (globalThis as any).document;
+});
