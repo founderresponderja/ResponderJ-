@@ -27,6 +27,17 @@ test("no telemóvel a página tem um h1 visível (o do menu fica invisível)", (
 });
 
 test("menu do telemóvel fechado não recebe o foco nem é lido (invisible abaixo de md)", () => {
-  assert.match(aside, /'-translate-x-full max-md:invisible'/);
+  assert.match(aside, /'-translate-x-full max-md:invisible/);
   assert.match(aside, /md:translate-x-0/);
+});
+
+test("menu do telemóvel fecha ao passar a computador (md) e ao mudar de separador por «Ver planos» ou pela Sofia (revisão do #182)", () => {
+  assert.match(app, /const mq = window\.matchMedia\('\(min-width: 768px\)'\);\n\s*if \(mq\.matches\) \{ fecharMenu\(\); return; \}/);
+  assert.match(app, /mq\.addEventListener\('change', onChange\);/);
+  assert.match(app, /setActiveTab\('pricing'\);\n\s*setIsMobileMenuOpen\(false\);/);
+  assert.match(app, /if \(ok\) \{ setActiveTab\(d\.tab\); setIsMobileMenuOpen\(false\); \}/);
+});
+
+test("menu do telemóvel desliza ao fechar (visibilidade na transição só ao fechar; ao abrir fica logo visível para receber o foco)", () => {
+  assert.match(aside, /isMobileMenuOpen \? 'translate-x-0 transition-transform' : '-translate-x-full max-md:invisible transition-\[transform,visibility\]'/);
 });

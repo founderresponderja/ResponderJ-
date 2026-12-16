@@ -159,6 +159,16 @@ const MainApp: React.FC<MainAppProps> = ({
   // o foco volta a «Abrir o menu». No computador o menu está sempre à vista e não é janela.
   const fecharMenu = () => setIsMobileMenuOpen(false);
   const menuRef = useDialogA11y<HTMLDivElement>(fecharMenu, isMobileMenuOpen);
+  // Rodar o tablet ou alargar a janela até ao computador (md, 768 px) com o menu aberto: fecha-o, senão
+  // ficava janela (foco preso) sem fundo nem X à vista (revisão do PR #182).
+  useEffect(() => {
+    if (!isMobileMenuOpen || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    if (mq.matches) { fecharMenu(); return; }
+    const onChange = (e: MediaQueryListEvent) => { if (e.matches) fecharMenu(); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [isMobileMenuOpen]);
   
   // Subscription state vem do hook useSubscription (Fase 4.3b parte 2).
   // Não há mais useState local nem localStorage — fonte única de verdade na BD.
@@ -186,7 +196,7 @@ const MainApp: React.FC<MainAppProps> = ({
         || (d.tab === 'pricing' && !teamMember)
         || ((d.tab === 'agency') && planCapabilities.hasClientManagement)
         || (d.tab === 'team' && planCapabilities.hasClientManagement && (!teamMember || teamMember.role === 'admin'));
-      if (ok) setActiveTab(d.tab);
+      if (ok) { setActiveTab(d.tab); setIsMobileMenuOpen(false); } // fecha o menu do telemóvel, se estiver aberto
     };
     window.addEventListener('sofia:navigate', onNav);
     return () => window.removeEventListener('sofia:navigate', onNav);
@@ -328,12 +338,14 @@ const MainApp: React.FC<MainAppProps> = ({
       )}
 
       {/* Sidebar optimized for repaint */}
-      {/* Menu lateral: «complementary» (como o <aside> de antes) e, aberto no telemóvel, janela. */}
+      {/* Menu lateral: «complementary» (como o <aside> de antes) e, aberto no telemóvel, janela.
+          A visibilidade só entra na transição ao fechar (desliza e depois fica invisível); ao abrir fica
+          logo visível, senão o foco não entrava no menu (revisão do #182). */}
       <div
         id="menu-lateral"
         ref={menuRef}
         {...(isMobileMenuOpen ? { role: 'dialog', 'aria-modal': true, 'aria-label': tr('Menu', 'Menu', 'Menú') } : { role: 'complementary' })}
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800 flex flex-col transform transition-transform duration-200 ease-in-out md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full max-md:invisible'}`}>
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800 flex flex-col transform duration-200 ease-in-out md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 transition-transform' : '-translate-x-full max-md:invisible transition-[transform,visibility]'}`}>
         <div className="p-6 border-b border-slate-100 dark:border-slate-800">
           <div className="relative flex items-center gap-2 mb-1">
             <Logo className="w-8 h-8 text-brand-600" />
@@ -574,6 +586,7 @@ const MainApp: React.FC<MainAppProps> = ({
         onUpgrade={() => {
           setShowUpgradeModal(false);
           setActiveTab('pricing');
+          setIsMobileMenuOpen(false); // «Ver planos» a partir do menu do telemóvel: mostra a página (revisão do #182)
         }}
       />
       {reportOpen && (

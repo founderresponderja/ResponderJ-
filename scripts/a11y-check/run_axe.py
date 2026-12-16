@@ -55,6 +55,12 @@ def teste_menu(pg):
         pg.wait_for_timeout(500)
         if pg.get_by_role('dialog').count() != 0: raise SystemExit(f'Menu do telemóvel: não fechou com {fecho}.')
         if not pg.evaluate(no_abrir): raise SystemExit(f'Menu do telemóvel: depois de fechar com {fecho}, o foco não voltou a «Abrir o menu».')
+    # Passar a computador com o menu aberto fecha-o (senão ficava janela sem fundo nem X à vista).
+    abrir.click(); pg.wait_for_timeout(500)
+    pg.set_viewport_size({'width': 1280, 'height': 900}); pg.wait_for_timeout(500)
+    if pg.get_by_role('dialog').count() != 0: raise SystemExit('Menu do telemóvel: continua janela depois de passar a computador.')
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(500)
+    pg.evaluate("()=>document.activeElement&&document.activeElement.blur()")
     for _ in range(25):
         pg.keyboard.press('Tab')
         if pg.evaluate("()=>!!document.activeElement.closest('#menu-lateral')"): raise SystemExit('Menu do telemóvel: fechado, mas o Tab entra nele.')
