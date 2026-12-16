@@ -61,7 +61,7 @@ describe("<html lang> e Clerk seguem a língua da app", () => {
     delete (globalThis as any).document;
   });
   test("o App avisa a cada mudança de língua", () => {
-    assert.match(src("App.tsx"), /useEffect\(\(\) => \{ setAppLang\(currentLang\); \}, \[currentLang\]\)/);
+    assert.match(src("App.tsx"), /useEffect\(\(\) => \{ setAppLang\(currentLang\); lembrarLingua\(currentLang\); \}, \[currentLang\]\)/);
   });
   test("o ClerkProvider usa a língua da app", () => {
     const index = src("index.tsx");

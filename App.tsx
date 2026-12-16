@@ -2,7 +2,7 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Toaster } from 'sonner';
 import { useAuth, useUser, useClerk } from '@clerk/clerk-react';
-import { setAppLang } from './lib/ui-lang-store';
+import { setAppLang, linguaGuardada, lembrarLingua } from './lib/ui-lang-store';
 import LandingPage from './components/LandingPage';
 import SofiaChat from './components/SofiaChat';
 import { Language } from './utils/translations';
@@ -65,9 +65,10 @@ function App() {
   const [semPlanoDados, setSemPlanoDados] = useState(false);
   const [aTentarPlano, setATentarPlano] = useState(false);
   const [returnView, setReturnView] = useState<ViewState>('landing');
-  const [currentLang, setCurrentLang] = useState<Language>('pt');
+  // Começa na língua guardada (só com consentimento «Funcionais»), senão em português.
+  const [currentLang, setCurrentLang] = useState<Language>(() => linguaGuardada() ?? 'pt');
   // <html lang> e os ecrãs do Clerk seguem a língua escolhida (lib/ui-lang-store.ts).
-  useEffect(() => { setAppLang(currentLang); }, [currentLang]);
+  useEffect(() => { setAppLang(currentLang); lembrarLingua(currentLang); }, [currentLang]);
   const tr = (pt: string, en: string, es: string) => (currentLang === 'en' ? en : currentLang === 'es' ? es : pt);
   const [theme, setTheme] = useState<Theme>('light');
   const [inviteToken, setInviteToken] = useState<string | null>(null);
