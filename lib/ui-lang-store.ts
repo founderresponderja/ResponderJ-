@@ -26,3 +26,36 @@ export function subscribeAppLang(listener: () => void): () => void {
 }
 
 export const useAppLang = (): Language => useSyncExternalStore(subscribeAppLang, getAppLang, getAppLang);
+
+// Lembrar a língua escolhida ao recarregar a página (decisão do Luís a 16/12/2026).
+// A Política de Cookies põe a «Preferência de idioma» nos cookies funcionais: só fica guardada com o
+// consentimento «Funcionais» (cookie-consent, CookieManagementPage). Sem ele, apaga-se e volta a «pt».
+const CHAVE_LINGUA = 'rj-lang';
+const LINGUAS: readonly Language[] = ['pt', 'en', 'es'];
+
+function consentimentoFuncional(): boolean {
+  try {
+    return JSON.parse(localStorage.getItem('cookie-consent') || '{}')?.functional === true;
+  } catch {
+    return false;
+  }
+}
+
+export function linguaGuardada(): Language | null {
+  try {
+    if (!consentimentoFuncional()) return null;
+    const v = localStorage.getItem(CHAVE_LINGUA);
+    return LINGUAS.includes(v as Language) ? (v as Language) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function lembrarLingua(lang: Language): void {
+  try {
+    if (consentimentoFuncional()) localStorage.setItem(CHAVE_LINGUA, lang);
+    else localStorage.removeItem(CHAVE_LINGUA);
+  } catch {
+    /* sem armazenamento */
+  }
+}

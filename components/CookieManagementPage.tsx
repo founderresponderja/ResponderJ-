@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Switch } from './ui/Switch';
 import { useT, useLang, localeOf } from '../utils/i18n';
+import { getAppLang, lembrarLingua } from '../lib/ui-lang-store';
 import { Card, CardContent, CardHeader } from './ui/Card';
 
 // RJ-7.2: regista as escolhas no servidor. Com sessão ligada à conta; sem sessão, a um id anónimo do navegador.
@@ -95,6 +96,8 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
     const date = new Date().toISOString();
     localStorage.setItem("cookie-consent", JSON.stringify(consent));
     localStorage.setItem("cookie-consent-date", date);
+    // Preferência de idioma (cookie funcional): guarda-a já ou apaga-a, conforme o consentimento.
+    lembrarLingua(getAppLang());
     // RJ-7.2: fica também no registo de consentimentos do servidor (prova, com a versão da política).
     void recordCookieConsent(consent);
     
