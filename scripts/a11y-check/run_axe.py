@@ -19,6 +19,19 @@ TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'soci
 # Os outros abrem-se a carregar no botão do menu (no telemóvel, depois de abrir o menu).
 # O script confirma que o ecrã ativo é o pedido antes de correr o axe (revisão do PR #155).
 NAV = ['Reclamações', 'Pedir avaliações', 'Extensão de Chrome']
+# Rótulos dos ecrãs que abrem com um clique, por língua (como aparecem na app; MainApp.tsx, Inbox.tsx,
+# ComplaintsInbox, BillingPage, SocialProfile e utils/translations.ts). Se um mudar na app, muda aqui.
+L = {
+    'pt': {'nav': NAV, 'ver_passos': 'Ver passos', 'falta_passo': 'Falta 1 passo', 'nova_manual': 'Nova resposta manual',
+           'perfil_contas': 'Perfil e contas', 'portal': 'Voltou da gestão da subscrição', 'retirar': 'Retirar do Google',
+           'retirar_janela': 'Retirar a resposta do Google?'},
+    'en': {'nav': ['Complaints', 'Request reviews', 'Chrome extension'], 'ver_passos': 'Show steps', 'falta_passo': '1 step left',
+           'nova_manual': 'New manual reply', 'perfil_contas': 'Profile and accounts', 'portal': "You're back from managing your subscription",
+           'retirar': 'Remove from Google', 'retirar_janela': 'Remove the reply from Google?'},
+    'es': {'nav': ['Reclamaciones', 'Pedir reseñas', 'Extensión de Chrome'], 'ver_passos': 'Ver pasos', 'falta_passo': 'Falta 1 paso',
+           'nova_manual': 'Nueva respuesta manual', 'perfil_contas': 'Perfil y cuentas', 'portal': 'Ha vuelto de la gestión de la suscripción',
+           'retirar': 'Retirar de Google', 'retirar_janela': '¿Retirar la respuesta de Google?'},
+}
 # Línguas da app além do português, com o <html lang> esperado (utils/i18n-core.ts, localeOf).
 LANGS = [('en', 'en-GB'), ('es', 'es-ES')]
 # Nome do separador ativo no menu ([aria-current="page"], 1.ª linha) em cada língua, pela ordem de TABS.
@@ -97,8 +110,6 @@ def check(pg, results, key):
     pg.add_script_tag(content=AXE); pg.add_script_tag(content=CONTRASTE)
     results[key] = pg.evaluate(RUN)
 
-# Auto-teste: texto claro sobre um gradiente tem de falhar; texto escuro sobre o mesmo gradiente tem de passar.
-# (Sem contrast.js, o axe deixava o primeiro como «incompleto» e a verificação passava.)
 # Auto-teste do contrast.js: cada caso diz se a verificação de contraste tem de falhar.
 # Sem contrast.js, o axe deixava todos como «incompletos» e passavam sem aviso.
 PAG = '<html lang="pt"><head><title>Teste</title></head><body style="margin:0"><main><h1>Teste</h1>%s</main></body></html>'
@@ -126,6 +137,64 @@ def autoteste(b):
         if falhou != deve_falhar: raise SystemExit(f'Auto-teste do contraste falhou («{nome}»): {r["x"]}')
     pg.close()
 
+def ecras_de_clique(ctx, results, sfx, w, dark, lang):
+    # Ecrãs da área de cliente que só abrem com um clique, numa língua (rótulos em L).
+    URL = 'http://127.0.0.1:4182/' + ('' if lang == 'pt' else f'?lang={lang}')
+    if w < 1280:
+        # Menu da área de cliente aberto no telemóvel.
+        pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
+        if not dark: teste_menu(pg)
+        abre_menu(pg)
+        if dark: escuro_app(pg); pg.wait_for_timeout(300)
+        check(pg, results, f'app:menu aberto ({sfx})'); pg.close()
+    for label in L[lang]['nav']:
+        pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
+        if w < 1280: abre_menu(pg)
+        pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500)
+        current = pg.locator('[aria-current="page"]').first.text_content()
+        if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
+        if dark: escuro_app(pg); pg.wait_for_timeout(300)
+        check(pg, results, f'app:{label} ({sfx})')
+        if label == L[lang]['nav'][0]:
+            # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
+            pg.get_by_text('O atendimento demorou muito.').first.click(); pg.wait_for_timeout(1200)
+            steps = pg.get_by_role('button', name=L[lang]['ver_passos'])
+            if steps.count(): steps.first.click(); pg.wait_for_timeout(500)
+            if pg.get_by_text(L[lang]['falta_passo']).count() == 0: raise SystemExit('O detalhe da reclamação não abriu.')
+            check(pg, results, f'app:Reclamações, detalhe ({sfx})')
+        pg.close()
+    # Janelas que só aparecem depois de um clique (revisão do PR #155: a gaveta ficava branca no escuro).
+    for tab, role, button, name in [('inbox', 'button', L[lang]['nova_manual'], 'gaveta «Nova resposta manual»'), ('social', 'tab', L[lang]['perfil_contas'], 'Social «Perfil e contas»')]:
+        pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
+        pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1500)
+        pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
+        if dark: escuro_app(pg); pg.wait_for_timeout(300)
+        check(pg, results, f'app:{name} ({sfx})'); pg.close()
+    # Regresso do portal do Stripe (/?portal=return): «Planos e Faturação» com o aviso.
+    pg = ctx.new_page(); pg.goto(URL + ('&' if '?' in URL else '?') + 'portal=return', wait_until='load'); pg.wait_for_timeout(2500)
+    if pg.get_by_text(L[lang]['portal']).count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')
+    if dark: escuro_app(pg); pg.wait_for_timeout(300)
+    check(pg, results, f'app:regresso do portal ({sfx})'); pg.close()
+    # Resposta publicada no Google: botão «Retirar do Google» e a janela de confirmação.
+    pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
+    pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
+    # O filtro por omissão pode esconder as respondidas: tenta «Todas» se existir.
+    todas = pg.get_by_role('button', name='Todas')
+    if todas.count(): todas.first.click(); pg.wait_for_timeout(1000)
+    pg.get_by_text('Muito bom, voltaremos.').first.click(); pg.wait_for_timeout(1000)
+    if pg.get_by_role('button', name=L[lang]['retirar']).count() == 0: raise SystemExit('O botão «Retirar do Google» não apareceu.')
+    if dark: escuro_app(pg); pg.wait_for_timeout(300)
+    check(pg, results, f'app:inbox resposta publicada ({sfx})')
+    pg.get_by_role('button', name=L[lang]['retirar']).first.click(); pg.wait_for_timeout(600)
+    if pg.get_by_role('dialog', name=L[lang]['retirar_janela']).count() == 0: raise SystemExit('A janela de confirmação não abriu.')
+    check(pg, results, f'app:inbox confirmar retirar ({sfx})'); pg.close()
+    # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
+    for text in ['Comida excelente', 'Demorou muito']:
+        pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
+        pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
+        if dark: escuro_app(pg)
+        pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
+
 def main():
     serve('/tmp/rj-a11y-site', 4181); serve('/tmp/rj-a11y-app', 4182)
     results = {}
@@ -147,60 +216,7 @@ def main():
                 confirma_separador(pg, 'pt', tab)
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
-            if w < 1280:
-                # Menu da área de cliente aberto no telemóvel.
-                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-                if not dark: teste_menu(pg)
-                abre_menu(pg)
-                if dark: escuro_app(pg); pg.wait_for_timeout(300)
-                check(pg, results, f'app:menu aberto ({sfx})'); pg.close()
-            for label in NAV:
-                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-                if w < 1280: abre_menu(pg)
-                pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500)
-                current = pg.locator('[aria-current="page"]').first.text_content()
-                if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
-                if dark: escuro_app(pg); pg.wait_for_timeout(300)
-                check(pg, results, f'app:{label} ({sfx})')
-                if label == 'Reclamações':
-                    # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
-                    pg.get_by_text('O atendimento demorou muito.').first.click(); pg.wait_for_timeout(1200)
-                    steps = pg.get_by_role('button', name='Ver passos')
-                    if steps.count(): steps.first.click(); pg.wait_for_timeout(500)
-                    if pg.get_by_text('Falta 1 passo').count() == 0: raise SystemExit('O detalhe da reclamação não abriu.')
-                    check(pg, results, f'app:Reclamações, detalhe ({sfx})')
-                pg.close()
-            # Janelas que só aparecem depois de um clique (revisão do PR #155: a gaveta ficava branca no escuro).
-            for tab, role, button, name in [('inbox', 'button', NEW_MANUAL, 'gaveta «Nova resposta manual»'), ('social', 'tab', 'Perfil e contas', 'Social «Perfil e contas»')]:
-                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-                pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1500)
-                pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
-                if dark: escuro_app(pg); pg.wait_for_timeout(300)
-                check(pg, results, f'app:{name} ({sfx})'); pg.close()
-            # Regresso do portal do Stripe (/?portal=return): «Planos e Faturação» com o aviso.
-            pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/?portal=return', wait_until='load'); pg.wait_for_timeout(2500)
-            if pg.get_by_text('Voltou da gestão da subscrição').count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')
-            if dark: escuro_app(pg); pg.wait_for_timeout(300)
-            check(pg, results, f'app:regresso do portal ({sfx})'); pg.close()
-            # Resposta publicada no Google: botão «Retirar do Google» e a janela de confirmação.
-            pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-            pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
-            # O filtro por omissão pode esconder as respondidas: tenta «Todas» se existir.
-            todas = pg.get_by_role('button', name='Todas')
-            if todas.count(): todas.first.click(); pg.wait_for_timeout(1000)
-            pg.get_by_text('Muito bom, voltaremos.').first.click(); pg.wait_for_timeout(1000)
-            if pg.get_by_role('button', name='Retirar do Google').count() == 0: raise SystemExit('O botão «Retirar do Google» não apareceu.')
-            if dark: escuro_app(pg); pg.wait_for_timeout(300)
-            check(pg, results, f'app:inbox resposta publicada ({sfx})')
-            pg.get_by_role('button', name='Retirar do Google').first.click(); pg.wait_for_timeout(600)
-            if pg.get_by_role('dialog', name='Retirar a resposta do Google?').count() == 0: raise SystemExit('A janela de confirmação não abriu.')
-            check(pg, results, f'app:inbox confirmar retirar ({sfx})'); pg.close()
-            # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
-            for text in ['Comida excelente', 'Demorou muito']:
-                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-                pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
-                if dark: escuro_app(pg)
-                pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
+            ecras_de_clique(ctx, results, sfx, w, dark, 'pt')
             # Site sem plano ativo (#170, #173): janela de fim de teste, faixa, «Privacidade e dados» e ecrã de erro.
             for estado, nome in [('expired', 'fim de teste'), ('canceled', 'planos com faixa'), ('erro', 'erro ao carregar o plano')]:
                 pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4182/app?estado={estado}', wait_until='load'); pg.wait_for_timeout(2500)
@@ -215,7 +231,7 @@ def main():
                     check(pg, results, f'sem plano: Privacidade e dados ({sfx})')
                 pg.close()
             ctx.close()
-        # Área de cliente em inglês e espanhol (computador, modo claro): textos traduzidos têm outros
+        # Área de cliente em inglês e espanhol (computador, modo claro), separadores e ecrãs de clique: textos traduzidos têm outros
         # tamanhos e rótulos, e <html lang> tem de seguir a língua (WCAG 3.1.1).
         ctx = b.new_context(viewport={'width': 1280, 'height': 900})
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
@@ -228,6 +244,7 @@ def main():
                 if atual != locale: raise SystemExit(f'<html lang> é «{atual}» com a app em {lang} (esperado «{locale}»).')
                 confirma_separador(pg, lang, tab)
                 check(pg, results, f'app:{tab} ({lang})'); pg.close()
+            ecras_de_clique(ctx, results, lang, 1280, False, lang)
         ctx.close()
         b.close()
     bad = {k: v for k, v in results.items() if v}
