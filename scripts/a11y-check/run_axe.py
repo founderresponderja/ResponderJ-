@@ -20,8 +20,7 @@ TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'soci
 # O script confirma que o ecrã ativo é o pedido antes de correr o axe (revisão do PR #155).
 NAV = ['Reclamações', 'Pedir avaliações', 'Extensão de Chrome']
 NEW_MANUAL = 'Nova resposta manual'
-DARK = "()=>document.documentElement.classList.add('dark')"
-# O site público e os ecrãs sem plano estão dentro do invólucro do App.tsx, que muda de cores com o tema
+# O site público, a área de cliente e os ecrãs sem plano estão dentro do invólucro do App.tsx, que muda de cores com o tema
 # (linha «theme === 'dark' ?»); só com a classe «dark» o texto podia ficar escuro sobre escuro, o que nunca
 # acontece na app. Pára se o invólucro mudar, para não voltar a medir um escuro que não existe.
 DARK_APP = ("()=>{document.documentElement.classList.add('dark');"
@@ -95,7 +94,7 @@ def main():
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
                 pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab)
                 pg.wait_for_timeout(2000)
-                if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
             if w == 1280:
                 for label in NAV:
@@ -103,7 +102,7 @@ def main():
                     pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500)
                     current = pg.locator('[aria-current="page"]').first.inner_text()
                     if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
-                    if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                    if dark: escuro_app(pg); pg.wait_for_timeout(300)
                     check(pg, results, f'app:{label} ({sfx})')
                     if label == 'Reclamações':
                         # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
@@ -119,12 +118,12 @@ def main():
                     pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
                     pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1500)
                     pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
-                    if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                    if dark: escuro_app(pg); pg.wait_for_timeout(300)
                     check(pg, results, f'app:{name} ({sfx})'); pg.close()
             # Regresso do portal do Stripe (/?portal=return): «Planos e Faturação» com o aviso.
             pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/?portal=return', wait_until='load'); pg.wait_for_timeout(2500)
             if pg.get_by_text('Voltou da gestão da subscrição').count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')
-            if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+            if dark: escuro_app(pg); pg.wait_for_timeout(300)
             check(pg, results, f'app:regresso do portal ({sfx})'); pg.close()
             # Resposta publicada no Google: botão «Retirar do Google» e a janela de confirmação.
             pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
@@ -134,7 +133,7 @@ def main():
             if todas.count(): todas.first.click(); pg.wait_for_timeout(1000)
             pg.get_by_text('Muito bom, voltaremos.').first.click(); pg.wait_for_timeout(1000)
             if pg.get_by_role('button', name='Retirar do Google').count() == 0: raise SystemExit('O botão «Retirar do Google» não apareceu.')
-            if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+            if dark: escuro_app(pg); pg.wait_for_timeout(300)
             check(pg, results, f'app:inbox resposta publicada ({sfx})')
             pg.get_by_role('button', name='Retirar do Google').first.click(); pg.wait_for_timeout(600)
             if pg.get_by_role('dialog', name='Retirar a resposta do Google?').count() == 0: raise SystemExit('A janela de confirmação não abriu.')
@@ -143,7 +142,7 @@ def main():
             for text in ['Comida excelente', 'Demorou muito']:
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
                 pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
-                if dark: pg.evaluate(DARK)
+                if dark: escuro_app(pg)
                 pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
             # Site sem plano ativo (#170, #173): janela de fim de teste, faixa, «Privacidade e dados» e ecrã de erro.
             for estado, nome in [('expired', 'fim de teste'), ('canceled', 'planos com faixa'), ('erro', 'erro ao carregar o plano')]:
