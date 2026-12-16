@@ -6,6 +6,7 @@ import MainApp from '../../components/MainApp';
 import App from '../../App';
 import { LangProvider } from '../../utils/i18n';
 import { SubscriptionProvider } from '../../hooks/useSubscription';
+import { setAppLang } from '../../lib/ui-lang-store';
 
 const now = new Date().toISOString();
 const review = (id: number, rating: number, text: string, extra: any = {}) => ({ id, platform: 'google', external_id: 'g' + id, author_name: 'Rui Matos', rating, review_text: text, language: 'pt', sentiment: rating >= 4 ? 'positive' : 'negative', keywords: [], review_date: now, external_response_text: null, external_response_at: null, created_at: now, response_id: null, response_text: null, is_published: null, published_at: null, approval_status: null, attempts_count: 0, response_tone: null, response_language: null, establishment_id: 1, establishment_name: 'O Pátio', ...extra });
@@ -47,6 +48,8 @@ window.fetch = async (input: any, init?: any) => {
 };
 
 const lang = (new URLSearchParams(location.search).get('lang') as any) || 'pt';
+// Como o App.tsx: <html lang> segue a língua escolhida (o leitor de ecrã lê com a voz certa).
+setAppLang(lang);
 createRoot(document.getElementById('root')!).render(
   estadoSemPlano
     ? <SubscriptionProvider><App /></SubscriptionProvider>
