@@ -82,7 +82,6 @@ def confirma_separador(pg, lang, tab):
     esperado = MENU[lang][TABS.index(tab)]
     atual = pg.evaluate(ATIVO)
     if not (atual or '').startswith(esperado): raise SystemExit(f'Separador «{tab}» em {lang}: o menu mostra «{atual}» (esperado «{esperado}»).')
-NEW_MANUAL = 'Nova resposta manual'
 # O site público, a área de cliente e os ecrãs sem plano estão dentro do invólucro do App.tsx, que muda de cores com o tema
 # (linha «theme === 'dark' ?»); só com a classe «dark» o texto podia ficar escuro sobre escuro, o que nunca
 # acontece na app. Pára se o invólucro mudar, para não voltar a medir um escuro que não existe.
@@ -178,7 +177,8 @@ def ecras_de_clique(ctx, results, sfx, w, dark, lang):
     # Resposta publicada no Google: botão «Retirar do Google» e a janela de confirmação.
     pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
     pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
-    # O filtro por omissão pode esconder as respondidas: tenta «Todas» se existir.
+    # O filtro por omissão pode esconder as respondidas: tenta «Todas» se existir (só em pt; em en/es
+    # a avaliação já aparece na lista sem este clique).
     todas = pg.get_by_role('button', name='Todas')
     if todas.count(): todas.first.click(); pg.wait_for_timeout(1000)
     pg.get_by_text('Muito bom, voltaremos.').first.click(); pg.wait_for_timeout(1000)
