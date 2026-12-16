@@ -19,6 +19,22 @@ TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'soci
 # Os outros abrem-se a carregar no botão do menu (só no computador, onde o menu está à vista).
 # O script confirma que o ecrã ativo é o pedido antes de correr o axe (revisão do PR #155).
 NAV = ['Reclamações', 'Pedir avaliações', 'Extensão de Chrome']
+# Línguas da app além do português, com o <html lang> esperado (utils/i18n-core.ts, localeOf).
+LANGS = [('en', 'en-GB'), ('es', 'es-ES')]
+# Nome do separador ativo no menu ([aria-current="page"], 1.ª linha) em cada língua, pela ordem de TABS.
+# Prova que o separador abriu e que a app mudou mesmo de língua (revisão do PR #181).
+# Se um texto do menu mudar em utils/translations, muda aqui também.
+MENU = {
+    'pt': ['Visão geral', 'Caixa de entrada', 'Estatísticas & SEO', 'Plataformas', 'Perfil do negócio', 'Redes sociais', 'Privacidade e dados', 'Planos & faturação'],
+    'en': ['Overview', 'Inbox', 'Stats & SEO', 'Connected Apps', 'Business Profile', 'Social media', 'Privacy and data', 'Plans & Billing'],
+    'es': ['Visión General', 'Inbox', 'Estadísticas & SEO', 'Plataformas', 'Perfil de Negocio', 'Redes sociales', 'Privacidad y datos', 'Planes y Facturación'],
+}
+ATIVO = "()=>{const e=document.querySelector('[aria-current=\"page\"]');return e?e.innerText.trim().split('\\n')[0]:null}"
+
+def confirma_separador(pg, lang, tab):
+    esperado = MENU[lang][TABS.index(tab)]
+    atual = pg.evaluate(ATIVO)
+    if atual != esperado: raise SystemExit(f'Separador «{tab}» em {lang}: o menu mostra «{atual}» (esperado «{esperado}»).')
 NEW_MANUAL = 'Nova resposta manual'
 # O site público, a área de cliente e os ecrãs sem plano estão dentro do invólucro do App.tsx, que muda de cores com o tema
 # (linha «theme === 'dark' ?»); só com a classe «dark» o texto podia ficar escuro sobre escuro, o que nunca
@@ -94,6 +110,7 @@ def main():
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
                 pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab)
                 pg.wait_for_timeout(2000)
+                confirma_separador(pg, 'pt', tab)
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
             if w == 1280:
@@ -158,6 +175,20 @@ def main():
                     check(pg, results, f'sem plano: Privacidade e dados ({sfx})')
                 pg.close()
             ctx.close()
+        # Área de cliente em inglês e espanhol (computador, modo claro): textos traduzidos têm outros
+        # tamanhos e rótulos, e <html lang> tem de seguir a língua (WCAG 3.1.1).
+        ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+        ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
+        for lang, locale in LANGS:
+            for tab in TABS:
+                pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4182/?lang={lang}', wait_until='load'); pg.wait_for_timeout(1500)
+                pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab)
+                pg.wait_for_timeout(2000)
+                atual = pg.evaluate('()=>document.documentElement.lang')
+                if atual != locale: raise SystemExit(f'<html lang> é «{atual}» com a app em {lang} (esperado «{locale}»).')
+                confirma_separador(pg, lang, tab)
+                check(pg, results, f'app:{tab} ({lang})'); pg.close()
+        ctx.close()
         b.close()
     bad = {k: v for k, v in results.items() if v}
     json.dump(results, open('/tmp/rj-a11y-results.json', 'w'), ensure_ascii=False, indent=1)
