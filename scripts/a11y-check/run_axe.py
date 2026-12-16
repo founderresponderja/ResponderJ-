@@ -16,7 +16,7 @@ RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}}
 PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/apagar-conta', '/login', '/register', '/blog']
 # Separadores que a Sofia pode abrir (MainApp: evento «sofia:navigate»).
 TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing']
-# Os outros abrem-se a carregar no botão do menu (só no computador, onde o menu está à vista).
+# Os outros abrem-se a carregar no botão do menu (no telemóvel, depois de abrir o menu).
 # O script confirma que o ecrã ativo é o pedido antes de correr o axe (revisão do PR #155).
 NAV = ['Reclamações', 'Pedir avaliações', 'Extensão de Chrome']
 # Línguas da app além do português, com o <html lang> esperado (utils/i18n-core.ts, localeOf).
@@ -29,12 +29,46 @@ MENU = {
     'en': ['Overview', 'Inbox', 'Stats & SEO', 'Connected Apps', 'Business Profile', 'Social media', 'Privacy and data', 'Plans & Billing'],
     'es': ['Visión General', 'Inbox', 'Estadísticas & SEO', 'Plataformas', 'Perfil de Negocio', 'Redes sociales', 'Privacidad y datos', 'Planes y Facturación'],
 }
-ATIVO = "()=>{const e=document.querySelector('[aria-current=\"page\"]');return e?e.innerText.trim().split('\\n')[0]:null}"
+# textContent e não innerText: no telemóvel o menu fechado está invisível e o innerText vem vazio.
+ATIVO = "()=>{const e=document.querySelector('[aria-current=\"page\"]');return e?e.textContent.trim():null}"
+
+def abre_menu(pg):
+    # No telemóvel o menu da área de cliente está fechado atrás do botão «Abrir o menu» (MainApp.tsx).
+    pg.get_by_role('button', name='Abrir o menu').first.click(); pg.wait_for_timeout(700)
+    if pg.get_by_role('button', name=NAV[0]).count() == 0: raise SystemExit('O menu do telemóvel não abriu.')
+
+def teste_menu(pg):
+    # Menu do telemóvel como janela (maqueta aprovada a 16/12/2026): foco dentro, Escape, X e fundo fecham,
+    # o foco volta a «Abrir o menu» e, fechado, o menu não recebe o foco do Tab.
+    abrir = pg.get_by_role('button', name='Abrir o menu').first
+    dentro = "()=>{const d=document.querySelector('[role=dialog][aria-modal=true]');return !!d&&d.contains(document.activeElement)}"
+    no_abrir = "()=>document.activeElement&&document.activeElement.getAttribute('aria-label')==='Abrir o menu'"
+    for fecho in ['Escape', 'X', 'fundo']:
+        abrir.click(); pg.wait_for_timeout(500)
+        if pg.get_by_role('dialog', name='Menu').count() != 1: raise SystemExit('Menu do telemóvel: não abre como janela (role=dialog, «Menu»).')
+        if not pg.evaluate(dentro): raise SystemExit('Menu do telemóvel: o foco não entrou no menu.')
+        pg.keyboard.press('Tab'); pg.keyboard.press('Shift+Tab'); pg.keyboard.press('Shift+Tab')
+        if not pg.evaluate(dentro): raise SystemExit('Menu do telemóvel: o Tab saiu do menu.')
+        if fecho == 'Escape': pg.keyboard.press('Escape')
+        elif fecho == 'X': pg.get_by_role('dialog', name='Menu').get_by_role('button', name='Fechar o menu').click()
+        else: pg.mouse.click(370, 400)
+        pg.wait_for_timeout(500)
+        if pg.get_by_role('dialog').count() != 0: raise SystemExit(f'Menu do telemóvel: não fechou com {fecho}.')
+        if not pg.evaluate(no_abrir): raise SystemExit(f'Menu do telemóvel: depois de fechar com {fecho}, o foco não voltou a «Abrir o menu».')
+    # Passar a computador com o menu aberto fecha-o (senão ficava janela sem fundo nem X à vista).
+    abrir.click(); pg.wait_for_timeout(500)
+    pg.set_viewport_size({'width': 1280, 'height': 900}); pg.wait_for_timeout(500)
+    if pg.get_by_role('dialog').count() != 0: raise SystemExit('Menu do telemóvel: continua janela depois de passar a computador.')
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(500)
+    pg.evaluate("()=>document.activeElement&&document.activeElement.blur()")
+    for _ in range(25):
+        pg.keyboard.press('Tab')
+        if pg.evaluate("()=>!!document.activeElement.closest('#menu-lateral')"): raise SystemExit('Menu do telemóvel: fechado, mas o Tab entra nele.')
 
 def confirma_separador(pg, lang, tab):
     esperado = MENU[lang][TABS.index(tab)]
     atual = pg.evaluate(ATIVO)
-    if atual != esperado: raise SystemExit(f'Separador «{tab}» em {lang}: o menu mostra «{atual}» (esperado «{esperado}»).')
+    if not (atual or '').startswith(esperado): raise SystemExit(f'Separador «{tab}» em {lang}: o menu mostra «{atual}» (esperado «{esperado}»).')
 NEW_MANUAL = 'Nova resposta manual'
 # O site público, a área de cliente e os ecrãs sem plano estão dentro do invólucro do App.tsx, que muda de cores com o tema
 # (linha «theme === 'dark' ?»); só com a classe «dark» o texto podia ficar escuro sobre escuro, o que nunca
@@ -113,30 +147,36 @@ def main():
                 confirma_separador(pg, 'pt', tab)
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
-            if w == 1280:
-                for label in NAV:
-                    pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-                    pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500)
-                    current = pg.locator('[aria-current="page"]').first.inner_text()
-                    if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
-                    if dark: escuro_app(pg); pg.wait_for_timeout(300)
-                    check(pg, results, f'app:{label} ({sfx})')
-                    if label == 'Reclamações':
-                        # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
-                        pg.get_by_text('O atendimento demorou muito.').first.click(); pg.wait_for_timeout(1200)
-                        steps = pg.get_by_role('button', name='Ver passos')
-                        if steps.count(): steps.first.click(); pg.wait_for_timeout(500)
-                        if pg.get_by_text('Falta 1 passo').count() == 0: raise SystemExit('O detalhe da reclamação não abriu.')
-                        check(pg, results, f'app:Reclamações, detalhe ({sfx})')
-                    pg.close()
-            if w == 1280:
-                # Janelas que só aparecem depois de um clique (revisão do PR #155: a gaveta ficava branca no escuro).
-                for tab, role, button, name in [('inbox', 'button', NEW_MANUAL, 'gaveta «Nova resposta manual»'), ('social', 'tab', 'Perfil e contas', 'Social «Perfil e contas»')]:
-                    pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
-                    pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1500)
-                    pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
-                    if dark: escuro_app(pg); pg.wait_for_timeout(300)
-                    check(pg, results, f'app:{name} ({sfx})'); pg.close()
+            if w < 1280:
+                # Menu da área de cliente aberto no telemóvel.
+                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                if not dark: teste_menu(pg)
+                abre_menu(pg)
+                if dark: escuro_app(pg); pg.wait_for_timeout(300)
+                check(pg, results, f'app:menu aberto ({sfx})'); pg.close()
+            for label in NAV:
+                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                if w < 1280: abre_menu(pg)
+                pg.get_by_role('button', name=label).first.click(); pg.wait_for_timeout(1500)
+                current = pg.locator('[aria-current="page"]').first.text_content()
+                if label not in current: raise SystemExit(f'O botão «{label}» não abriu o ecrã (ativo: «{current}»).')
+                if dark: escuro_app(pg); pg.wait_for_timeout(300)
+                check(pg, results, f'app:{label} ({sfx})')
+                if label == 'Reclamações':
+                    # Detalhe de uma reclamação respondida («Falta 1 passo») e os passos da regra de email abertos.
+                    pg.get_by_text('O atendimento demorou muito.').first.click(); pg.wait_for_timeout(1200)
+                    steps = pg.get_by_role('button', name='Ver passos')
+                    if steps.count(): steps.first.click(); pg.wait_for_timeout(500)
+                    if pg.get_by_text('Falta 1 passo').count() == 0: raise SystemExit('O detalhe da reclamação não abriu.')
+                    check(pg, results, f'app:Reclamações, detalhe ({sfx})')
+                pg.close()
+            # Janelas que só aparecem depois de um clique (revisão do PR #155: a gaveta ficava branca no escuro).
+            for tab, role, button, name in [('inbox', 'button', NEW_MANUAL, 'gaveta «Nova resposta manual»'), ('social', 'tab', 'Perfil e contas', 'Social «Perfil e contas»')]:
+                pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+                pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1500)
+                pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
+                if dark: escuro_app(pg); pg.wait_for_timeout(300)
+                check(pg, results, f'app:{name} ({sfx})'); pg.close()
             # Regresso do portal do Stripe (/?portal=return): «Planos e Faturação» com o aviso.
             pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/?portal=return', wait_until='load'); pg.wait_for_timeout(2500)
             if pg.get_by_text('Voltou da gestão da subscrição').count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')

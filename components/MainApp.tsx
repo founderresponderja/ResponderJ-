@@ -27,7 +27,9 @@ import {
   QrCode,
   Puzzle,
   Megaphone,
+  X,
 } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 import InboxPage from './Inbox';
 import { Logo } from './Logo';
@@ -153,6 +155,20 @@ const MainApp: React.FC<MainAppProps> = ({
     connectedPlatforms: string[];
   }>>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Menu no telemóvel = janela (maqueta aprovada a 16/12/2026, RJ-A11Y.1): foco preso dentro, Escape fecha,
+  // o foco volta a «Abrir o menu». No computador o menu está sempre à vista e não é janela.
+  const fecharMenu = () => setIsMobileMenuOpen(false);
+  const menuRef = useDialogA11y<HTMLDivElement>(fecharMenu, isMobileMenuOpen);
+  // Rodar o tablet ou alargar a janela até ao computador (md, 768 px) com o menu aberto: fecha-o, senão
+  // ficava janela (foco preso) sem fundo nem X à vista (revisão do PR #182).
+  useEffect(() => {
+    if (!isMobileMenuOpen || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    if (mq.matches) { fecharMenu(); return; }
+    const onChange = (e: MediaQueryListEvent) => { if (e.matches) fecharMenu(); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [isMobileMenuOpen]);
   
   // Subscription state vem do hook useSubscription (Fase 4.3b parte 2).
   // Não há mais useState local nem localStorage — fonte única de verdade na BD.
@@ -180,7 +196,7 @@ const MainApp: React.FC<MainAppProps> = ({
         || (d.tab === 'pricing' && !teamMember)
         || ((d.tab === 'agency') && planCapabilities.hasClientManagement)
         || (d.tab === 'team' && planCapabilities.hasClientManagement && (!teamMember || teamMember.role === 'admin'));
-      if (ok) setActiveTab(d.tab);
+      if (ok) { setActiveTab(d.tab); setIsMobileMenuOpen(false); } // fecha o menu do telemóvel, se estiver aberto
     };
     window.addEventListener('sofia:navigate', onNav);
     return () => window.removeEventListener('sofia:navigate', onNav);
@@ -311,12 +327,39 @@ const MainApp: React.FC<MainAppProps> = ({
     <LangProvider lang={lang}>
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans flex overflow-hidden">
       
+      {/* Fundo escurecido por trás do menu do telemóvel: tocar fecha. */}
+      {isMobileMenuOpen && (
+        <button
+          type="button"
+          aria-label={tr('Fechar o menu', 'Close the menu', 'Cerrar el menú')}
+          className="md:hidden fixed inset-0 z-[45] bg-slate-900/50"
+          onClick={fecharMenu}
+        />
+      )}
+
       {/* Sidebar optimized for repaint */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800 flex flex-col transform transition-transform duration-200 ease-in-out md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      {/* Menu lateral: «complementary» (como o <aside> de antes) e, aberto no telemóvel, janela.
+          A visibilidade só entra na transição ao fechar (desliza e depois fica invisível); ao abrir fica
+          logo visível, senão o foco não entrava no menu (revisão do #182). */}
+      <div
+        id="menu-lateral"
+        ref={menuRef}
+        {...(isMobileMenuOpen ? { role: 'dialog', 'aria-modal': true, 'aria-label': tr('Menu', 'Menu', 'Menú') } : { role: 'complementary' })}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800 flex flex-col transform duration-200 ease-in-out md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 transition-transform' : '-translate-x-full max-md:invisible transition-[transform,visibility]'}`}>
         <div className="p-6 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="relative flex items-center gap-2 mb-1">
             <Logo className="w-8 h-8 text-brand-600" />
             <h1 className="text-xl font-bold tracking-tight">Responder Já</h1>
+            {isMobileMenuOpen && (
+              <button
+                type="button"
+                aria-label={tr('Fechar o menu', 'Close the menu', 'Cerrar el menú')}
+                onClick={fecharMenu}
+                className="md:hidden absolute -right-2 -top-1 p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X size={20} />
+              </button>
+            )}
           </div>
           {/* Pedido do Luís a 30/11/2026: mostrar sempre com que conta se está a trabalhar. */}
           <div className="mt-4 rounded-lg bg-brand-50 dark:bg-brand-900/30 px-3 py-2" aria-label={tr('Conta em uso', 'Account in use', 'Cuenta en uso')}>
@@ -371,12 +414,13 @@ const MainApp: React.FC<MainAppProps> = ({
                 </button>
              </div>
         </div>
-      </aside>
+      </div>
 
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
             <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
-            <div className="flex items-center gap-2"><Logo size={20} /><span className="font-bold">Responder Já</span></div>
+            {/* No telemóvel o menu fechado está invisível: este é o título (h1) da página. */}
+            <div className="flex items-center gap-2"><Logo size={20} /><h1 className="font-bold">Responder Já</h1></div>
             <div className="w-10"></div>
         </header>
 
@@ -542,6 +586,7 @@ const MainApp: React.FC<MainAppProps> = ({
         onUpgrade={() => {
           setShowUpgradeModal(false);
           setActiveTab('pricing');
+          setIsMobileMenuOpen(false); // «Ver planos» a partir do menu do telemóvel: mostra a página (revisão do #182)
         }}
       />
       {reportOpen && (
