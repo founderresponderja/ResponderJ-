@@ -51,6 +51,9 @@ createRoot(document.getElementById('root')!).render(
   estadoSemPlano
     ? <SubscriptionProvider><App /></SubscriptionProvider>
     : <LangProvider lang={lang}><SubscriptionProvider>
-        <MainApp onLogout={() => {}} lang={lang} setLang={() => {}} theme="light" toggleTheme={() => {}} onNavigateToPrivacy={() => {}} />
+        {/* O mesmo invólucro do App.tsx (linha «theme === 'dark' ?»): no modo escuro o run_axe.py troca as cores dele. */}
+        <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200 relative">
+          <MainApp onLogout={() => {}} lang={lang} setLang={() => {}} theme="light" toggleTheme={() => {}} onNavigateToPrivacy={() => {}} />
+        </div>
       </SubscriptionProvider></LangProvider>
 );
