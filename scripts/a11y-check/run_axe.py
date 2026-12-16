@@ -9,8 +9,10 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AXE = open(os.path.join(ROOT, 'node_modules/axe-core/axe.min.js')).read()
+# Casos «incompletos» de contraste (gradientes, barras fixas por cima): ver contrast.js.
+CONTRASTE = open(os.path.join(ROOT, 'scripts/a11y-check/contrast.js')).read()
 TAGS = "['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']"
-RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}});return r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,nodes:v.nodes.slice(0,3).map(n=>n.html.slice(0,160))}))}" % TAGS
+RUN = "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:%s}});const out=r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,nodes:v.nodes.slice(0,3).map(n=>n.html.slice(0,160))}));const inc=await window.__rjContrasteIncompleto(r.incomplete);if(inc.length)out.push({id:'color-contrast (incompleto)',impact:'serious',n:inc.length,nodes:inc.slice(0,3).map(x=>x.motivo+' | '+x.html)});return out}" % TAGS
 PUBLIC = ['/', '/pricing', '/about', '/terms', '/privacy', '/cookies', '/acessibilidade', '/apagar-conta', '/login', '/register', '/blog']
 # Separadores que a Sofia pode abrir (MainApp: evento «sofia:navigate»).
 TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'social', 'privacy', 'pricing']
@@ -19,6 +21,19 @@ TABS = ['overview', 'inbox', 'analytics', 'platforms', 'business-profile', 'soci
 NAV = ['Reclamações', 'Pedir avaliações', 'Extensão de Chrome']
 NEW_MANUAL = 'Nova resposta manual'
 DARK = "()=>document.documentElement.classList.add('dark')"
+# O site público e os ecrãs sem plano estão dentro do invólucro do App.tsx, que muda de cores com o tema
+# (linha «theme === 'dark' ?»); só com a classe «dark» o texto podia ficar escuro sobre escuro, o que nunca
+# acontece na app. Pára se o invólucro mudar, para não voltar a medir um escuro que não existe.
+DARK_APP = ("()=>{document.documentElement.classList.add('dark');"
+            "const w=document.querySelector('#root > div.min-h-screen');"
+            "if(!w)return false;"
+            "if(w.classList.contains('bg-slate-50')&&w.classList.contains('text-slate-900')){"
+            "w.classList.remove('bg-slate-50','text-slate-900');w.classList.add('bg-slate-950','text-white')}"
+            "return w.classList.contains('bg-slate-950')&&w.classList.contains('text-white')}")
+
+def escuro_app(pg):
+    if not pg.evaluate(DARK_APP): raise SystemExit('Modo escuro: não encontrei o invólucro do App.tsx (#root > div.min-h-screen…).')
+
 
 def serve(directory, port):
     class H(http.server.SimpleHTTPRequestHandler):
@@ -30,21 +45,51 @@ def serve(directory, port):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 def check(pg, results, key):
-    pg.add_script_tag(content=AXE)
+    pg.add_script_tag(content=AXE); pg.add_script_tag(content=CONTRASTE)
     results[key] = pg.evaluate(RUN)
+
+# Auto-teste: texto claro sobre um gradiente tem de falhar; texto escuro sobre o mesmo gradiente tem de passar.
+# (Sem contrast.js, o axe deixava o primeiro como «incompleto» e a verificação passava.)
+# Auto-teste do contrast.js: cada caso diz se a verificação de contraste tem de falhar.
+# Sem contrast.js, o axe deixava todos como «incompletos» e passavam sem aviso.
+PAG = '<html lang="pt"><head><title>Teste</title></head><body style="margin:0"><main><h1>Teste</h1>%s</main></body></html>'
+GRAD = '<div style="background:linear-gradient(135deg,#eff6ff,#ffffff);padding:20px"><p>%s</p></div>'
+AUTOTESTE = [
+    ('texto claro sobre gradiente', GRAD % '<span style="color:#cbd5e1">Texto de teste</span>', True),
+    ('texto escuro sobre gradiente', GRAD % '<span style="color:#1e293b">Texto de teste</span>', False),
+    ('texto escuro com opacidade 0,35 sobre gradiente', GRAD % '<span style="color:#334155;opacity:.35">Texto de teste</span>', True),
+    ('texto branco num cartão branco translúcido sobre gradiente escuro',
+     '<div style="background:linear-gradient(#0f172a,#1e293b);padding:20px"><div style="background:rgba(255,255,255,.8);padding:10px"><span style="color:#fff">Texto de teste</span></div></div>', True),
+    ('texto cinzento a meio de um gradiente de preto para branco',
+     '<div style="background:linear-gradient(#000,#fff);padding:20px"><span style="color:#767676">Texto de teste</span></div>', True),
+    ('texto escuro por baixo de um esbatido escuro com pointer-events: none',
+     '<div style="position:relative;background:#fff;padding:20px"><span style="color:#1e293b">Texto de teste</span><div style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.85),rgba(0,0,0,.85))"></div></div>', True),
+    ('texto escuro com uma caixa escura irmã por baixo',
+     '<div style="position:relative;background:#fff;padding:20px"><div style="position:absolute;left:0;top:0;width:400px;height:80px;background:#111"></div><span style="position:relative;color:#1e293b">Texto de teste</span></div>', True),
+]
+
+def autoteste(b):
+    pg = b.new_page()
+    for nome, html, deve_falhar in AUTOTESTE:
+        pg.set_content(PAG % html)
+        r = {}; check(pg, r, 'x')
+        falhou = any(v['id'].startswith('color-contrast') for v in r['x'])
+        if falhou != deve_falhar: raise SystemExit(f'Auto-teste do contraste falhou («{nome}»): {r["x"]}')
+    pg.close()
 
 def main():
     serve('/tmp/rj-a11y-site', 4181); serve('/tmp/rj-a11y-app', 4182)
     results = {}
     with sync_playwright() as p:
         b = p.chromium.launch()
+        autoteste(b)
         for w, h, dark in [(1280, 900, False), (390, 844, False), (1280, 900, True)]:
             sfx = f'{w}px' + (', escuro' if dark else '')
             ctx = b.new_context(viewport={'width': w, 'height': h}, locale='pt-PT')
             ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('http://127.0.0.1') else r.abort())
             for path in PUBLIC:
                 pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4181{path}', wait_until='load'); pg.wait_for_timeout(2500)
-                if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'{path} ({sfx})'); pg.close()
             for tab in TABS:
                 pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
@@ -105,12 +150,12 @@ def main():
                 pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4182/app?estado={estado}', wait_until='load'); pg.wait_for_timeout(2500)
                 esperado = {'expired': 'O seu período gratuito terminou', 'canceled': 'Não tem um plano ativo.', 'erro': 'Não foi possível carregar o seu plano'}[estado]
                 if pg.get_by_text(esperado).count() == 0: raise SystemExit(f'O ecrã sem plano «{nome}» não abriu.')
-                if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'sem plano: {nome} ({sfx})')
                 if estado == 'canceled':
                     pg.get_by_role('button', name='Privacidade e dados').first.click(); pg.wait_for_timeout(1500)
                     if pg.get_by_role('button', name='Voltar aos planos').count() == 0: raise SystemExit('«Privacidade e dados» sem plano não abriu.')
-                    if dark: pg.evaluate(DARK); pg.wait_for_timeout(300)
+                    if dark: escuro_app(pg); pg.wait_for_timeout(300)
                     check(pg, results, f'sem plano: Privacidade e dados ({sfx})')
                 pg.close()
             ctx.close()
