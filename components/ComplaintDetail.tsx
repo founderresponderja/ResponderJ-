@@ -185,7 +185,7 @@ const ComplaintDetail: React.FC<{
           <>
             <fieldset>
               <legend className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {manual ? t('Dados do consumidor', 'Consumer details', 'Datos del consumidor') : t('Confirme os dados que a IA leu da notificação', 'Check the details the AI read from the notice', 'Confirme los datos que la IA leyó del aviso')}
+                {manual ? t('Dados do consumidor', 'Consumer details', 'Datos del consumidor') : t('Confirme os dados lidos da notificação', 'Check the details read from the notice', 'Confirme los datos leídos del aviso')}
                 {busy === 'extract' && <span className="ml-2 font-normal text-slate-500"><Loader2 size={12} className="inline animate-spin mr-1" aria-hidden />{t('a ler…', 'reading…', 'leyendo…')}</span>}
               </legend>
               <div className="grid sm:grid-cols-[140px_1fr] gap-x-3 gap-y-2 items-center text-sm">
