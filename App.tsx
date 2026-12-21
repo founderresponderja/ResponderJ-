@@ -15,7 +15,6 @@ import { getViewAs, stopViewAs } from './utils/viewAs';
 import ConsentGate from './components/ConsentGate';
 import { LangProvider, useT } from './utils/i18n';
 import { buildAuthHeaders } from './utils/api';
-import { PLANS } from './shared/plans';
 import { notifyError } from './utils/notify';
 import DialogPanel from './components/ui/DialogPanel';
 import BlogPage, { blogArticles } from './components/BlogPage';
@@ -36,7 +35,6 @@ const TermsAndConditionsPage = lazy(() => import('./components/TermsAndCondition
 const Backoffice = lazy(() => import('./components/Backoffice'));
 const InvitePage = lazy(() => import('./components/InvitePage'));
 
-const TRIAL_LIMIT = PLANS.trial.monthlyResponses;
 
 type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility' | 'delete-account';
 export type Theme = 'light' | 'dark';
@@ -427,10 +425,6 @@ function App() {
                 toggleTheme={toggleTheme}
                 onNavigateToPrivacy={() => navigateToLeaf('privacy')}
                 onNavigateToTerms={() => navigateToLeaf('terms')}
-                isTrialActive={subscription.isTrialing && subscription.status !== 'active'}
-                trialDaysRemaining={subscription.daysUntilPeriodEnd ?? 0}
-                trialResponsesUsed={subscription.creditsUsedThisPeriod}
-                trialLimit={subscription.creditsTotal === -1 ? TRIAL_LIMIT : subscription.creditsTotal}
                 onTrialResponseUsed={handleTrialResponseUsed}
               />
             ) : subscription.error ? (

@@ -22,8 +22,9 @@ export interface Trend { kind: TrendKind; title: string; why: string; postIdea: 
 export interface TrendSource { title: string; url: string }
 
 /**
- * Decisão do Luís (08/12/2026): as tendências não gastam gerações; todos os planos; no plano gratuito
- * (Experimental) só 3 pesquisas por mês (o plano dura 7 dias). Em todos há travões contra abuso, que contam
+ * Decisão do Luís (08/12/2026): as tendências não gastam gerações. Desde a RJ-13.7 (21/12/2026) o plano
+ * Gratuito não tem redes sociais e leva 402 antes de chegar aqui (server/services/social-plan.ts); o limite
+ * freePerMonth fica só como segunda barreira. Em todos há travões contra abuso, que contam
  * também as pesquisas falhadas (a pesquisa Google tem custo): 20 por dia e 3 por minuto.
  */
 export const TRENDS_LIMITS = { freePerMonth: 3, paidPerDay: 20, perMinute: 3 } as const;

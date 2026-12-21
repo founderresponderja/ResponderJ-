@@ -90,8 +90,8 @@ test("Livro de Reclamações: o Gratuito recebe 402 com código; pagos e adminis
 
 test("sem emails de fim de teste e sem «7 dias» nos ecrãs", () => {
   assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: new Date(Date.now() + 30 * 3600e3) }), []);
-  for (const f of ["components/LandingPage.tsx", "components/AboutPage.tsx", "components/PricingPage.tsx", "App.tsx", "utils/translations.ts", "server/services/email-sequence-service.ts", "components/TermsAndConditionsPage.tsx", "index.html", "components/BlogPage.tsx", "server/services/sofia-public.ts"]) {
-    assert.doesNotMatch(read(f), /7 dias grátis|7 days free|7 días gratis|período gratuito de 7 dias|teste de 7 dias|plano Experimental|Experimental plan|plan Experimental|7 dias, sem cartão|7 days, no card|7 días, sin tarjeta|Testar Grátis|Start Free Trial|Prueba Gratis/, f);
+  for (const f of ["components/LandingPage.tsx", "components/AboutPage.tsx", "components/PricingPage.tsx", "App.tsx", "utils/translations.ts", "server/services/email-sequence-service.ts", "components/TermsAndConditionsPage.tsx", "index.html", "components/BlogPage.tsx", "server/services/sofia-public.ts", "server/sofia/sofia-logic.ts", "components/MainApp.tsx"]) {
+    assert.doesNotMatch(read(f), /7 dias grátis|7 days free|7 días gratis|período gratuito de 7 dias|teste de 7 dias|plano Experimental|Experimental plan|plan Experimental|7 dias, sem cartão|7 days, no card|7 días, sin tarjeta|Testar Grátis|Start Free Trial|Prueba Gratis|Teste grátis, sem cartão|Free trial, no card|Prueba gratis, sin tarjeta|período experimental|periodo de prueba/, f);
   }
   assert.match(read("api/cron/sync-reviews.ts"), /renewFreePlans/);
   assert.match(read("server/routes/billing.ts"), /renewFreePlanFor\(Number\(user\.id\)\)/);

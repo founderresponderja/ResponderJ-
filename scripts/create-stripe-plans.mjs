@@ -15,7 +15,7 @@ const plans = [
     name: "Trial",
     amount: 0,
     trial: true,
-    description: "Trial gratis 7 dias sem cartao",
+    description: "Gratuito para sempre, 15 respostas IA por mes, sem cartao",
   },
   {
     id: "starter",
