@@ -79,3 +79,32 @@ jobs:
 
       - name: Verificação automática de acessibilidade (axe)
         run: npm run a11y:axe
+
+  e2e:
+    # RJ-8.1 (camada A): os fluxos completos no Chromium, no site compilado, com um servidor falso
+    # (sem Clerk, Gemini, Google nem Stripe verdadeiros). Ver scripts/e2e/run_e2e.py.
+    name: Testes E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Instalar o Playwright e o Chromium
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+
+      - name: Fluxos da área de cliente (E2E)
+        run: npm run e2e
