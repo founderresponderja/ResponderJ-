@@ -208,7 +208,7 @@ function App() {
         await subscription.refresh();
         setCheckoutError(null);
         // O Stripe volta logo ao success_url, mas o webhook que ativa o plano pode chegar segundos depois:
-        // sem voltar a perguntar, quem acabou de pagar via «O seu período gratuito terminou» (revisão do #187).
+        // sem voltar a perguntar, quem acabou de pagar via a janela «O seu plano terminou» (revisão do #187).
         setConfirmarPagamento(CONFIRMAR_PAGAMENTO_TENTATIVAS);
       } else if (checkout === 'cancelled') {
         setCheckoutError(tr('Pagamento cancelado. Pode tentar outra vez quando quiser.', 'Payment cancelled. You can try again whenever you like.', 'Pago cancelado. Puede volver a intentarlo cuando quiera.'));

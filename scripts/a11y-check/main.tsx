@@ -37,10 +37,10 @@ const realFetch = window.fetch.bind(window);
 window.fetch = async (input: any, init?: any) => {
   const url = typeof input === 'string' ? input : input.url;
   if (!url.includes('/api/')) return realFetch(input, init);
-  // ?estado=expired|canceled|erro: site sem plano ativo (faixa, janela de fim de teste, ecrã de erro; #170, #173).
+  // ?estado=expired|canceled|erro: site sem plano ativo (faixa, janela de plano por renovar, ecrã de erro; #170, #173).
   if (estadoSemPlano && /\/api\/billing\/me/.test(url)) {
     if (estadoSemPlano === 'erro') return new Response('{}', { status: 500 });
-    return new Response(JSON.stringify({ role: 'customer', planId: 'trial', status: estadoSemPlano, isTrialing: false, creditsRemaining: 0, creditsTotal: 10, creditsUsedThisPeriod: 10, capabilities: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ role: 'customer', planId: 'starter', status: estadoSemPlano, isTrialing: false, creditsRemaining: 0, creditsTotal: 50, creditsUsedThisPeriod: 50, capabilities: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   const hit = FIX.find(([re]) => re.test(url));
   if (!hit) (window as any).__unmocked.push(url);
