@@ -247,10 +247,11 @@ def fluxo_plano_cancelado(browser):
     pg.wait_for_url(f'{STRIPE}/**')
     pg.get_by_role('link', name='Voltar').click()
     pg.wait_for_url(re.compile(r'127\.0\.0\.1'))
-    # Por agora o aviso só existe na página, por trás da janela de fim de teste (a pessoa não o vê).
-    # Mudar para dentro da janela, com role="alert", depois de aprovada a maqueta (revisão do #187).
-    expect(pg.get_by_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')).to_be_attached()
-    expect(pg.get_by_role('dialog', name='O seu período gratuito terminou')).to_be_visible()
+    # O aviso tem de estar dentro da janela de fim de teste (por trás dela ninguém o via) e ser lido pelo leitor de ecrã.
+    janela = pg.get_by_role('dialog', name='O seu período gratuito terminou')
+    expect(janela).to_be_visible()
+    expect(janela.get_by_role('alert')).to_have_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')
+    expect(pg.get_by_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')).to_have_count(1)
     expect(pg.get_by_role('button', name='Caixa de entrada')).to_have_count(0)
     assert 'checkout=' not in pg.url, pg.url
     ctx.close()
