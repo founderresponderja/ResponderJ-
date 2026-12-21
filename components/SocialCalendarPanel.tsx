@@ -2,7 +2,7 @@
 // Responder-Ja-maqueta-social-calendario.png): vista do mês com as publicações agendadas.
 // Abrir uma publicação mostra o texto, «Copiar texto», «Já publiquei» e «Cancelar agendamento».
 // O lembrete sai por email e notificação na manhã do dia (server/services/social-schedule-service.ts).
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Loader2 } from 'lucide-react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { notifyError, notifySuccess } from '../utils/notify';
@@ -23,7 +23,7 @@ const CHIP: Record<SchedulePlatform, string> = {
   tiktok: 'bg-[#ede9fe] text-[#4c1d95] dark:bg-[#4c1d95]/50 dark:text-[#ede9fe]',
 };
 
-export default function SocialCalendarPanel({ api, reloadKey = 0 }: { api: (path: string, init?: RequestInit) => Promise<any>; reloadKey?: number }) {
+export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentId = null }: { api: (path: string, init?: RequestInit) => Promise<any>; reloadKey?: number; establishmentId?: number | null }) {
   const t = useT();
   const lang = useLang();
   const hoje = lisbonDay(new Date());
@@ -35,18 +35,22 @@ export default function SocialCalendarPanel({ api, reloadKey = 0 }: { api: (path
   const [aberto, setAberto] = useState<ScheduledPost | null>(null);
   const [busy, setBusy] = useState<null | 'publicado' | 'cancelado'>(null);
 
+  // Só a resposta do último pedido conta (dois cliques em «Seguinte»: o mês do meio podia chegar depois; revisão do #191).
+  const pedido = useRef(0);
   const load = useCallback(async () => {
+    const meu = ++pedido.current;
     setLoading(true); setError(null);
     try {
       const { from, to } = monthRange(ano, mes);
-      const data = await api(`/api/social/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-      setItems(data.items || []);
+      const est = establishmentId !== null ? `&establishmentId=${establishmentId}` : '';
+      const data = await api(`/api/social/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${est}`);
+      if (meu === pedido.current) setItems(data.items || []);
     } catch (e: any) {
-      setError(e?.message || t('Não foi possível carregar o calendário.', 'Could not load the calendar.', 'No se pudo cargar el calendario.'));
+      if (meu === pedido.current) setError(e?.message || t('Não foi possível carregar o calendário.', 'Could not load the calendar.', 'No se pudo cargar el calendario.'));
     } finally {
-      setLoading(false);
+      if (meu === pedido.current) setLoading(false);
     }
-  }, [api, ano, mes, t]);
+  }, [api, ano, mes, t, establishmentId]);
   useEffect(() => { void load(); }, [load, reloadKey]);
 
   const porDia = useMemo(() => {

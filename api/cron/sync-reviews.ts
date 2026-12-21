@@ -99,7 +99,7 @@ export default async function handler(req: Request, res: Response) {
   let socialSchedule: any = null;
   try {
     const { sendScheduleReminders } = await import("../../server/services/social-schedule-service.js");
-    socialSchedule = await sendScheduleReminders({ deadline: started + 55000 });
+    socialSchedule = await sendScheduleReminders({ deadline: started + 150000 }); // folga: sem ele, o lembrete do dia perdia-se (revisão do #191)
   } catch (err: any) {
     socialSchedule = { error: err?.message || "social schedule reminders failed" };
     console.error("[cron] social schedule reminders failed:", socialSchedule.error);

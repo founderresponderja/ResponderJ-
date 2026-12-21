@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS social_scheduled_posts (
   establishment_id integer REFERENCES establishments(id) ON DELETE SET NULL,
   platform text NOT NULL,
   text text NOT NULL,
-  image_url text,
+  image_id integer REFERENCES social_images(id) ON DELETE SET NULL,
   scheduled_for timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'agendado',
   lang text NOT NULL DEFAULT 'pt',

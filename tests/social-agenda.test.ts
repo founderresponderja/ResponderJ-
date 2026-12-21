@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  SCHEDULE_LIMITS, lisbonDay, lisbonTime, monthGrid, monthRange, ownImageUrl, reminderContent, reminderDue, validateSchedule,
+  SCHEDULE_LIMITS, imageIdFromUrl, lisbonDay, lisbonLocalToDate, lisbonTime, monthGrid, monthRange, reminderContent, reminderDue, reminderLate, toLisbonLocal, validateSchedule,
 } from "../shared/social-schedule.ts";
 import { MESSAGES } from "../server/i18n/messages.ts";
 
@@ -12,7 +12,7 @@ const now = new Date("2026-12-21T10:00:00Z");
 test("valida o agendamento", () => {
   const ok = validateSchedule({ platform: "instagram", text: "  Menu de Ano Novo  ", scheduledFor: "2027-01-02T12:00:00Z" }, now);
   assert.ok("value" in ok);
-  if ("value" in ok) { assert.equal(ok.value.text, "Menu de Ano Novo"); assert.equal(ok.value.imageUrl, null); assert.equal(ok.value.establishmentId, null); }
+  if ("value" in ok) { assert.equal(ok.value.text, "Menu de Ano Novo"); assert.equal(ok.value.imageId, null); assert.equal(ok.value.establishmentId, null); }
   const erro = (x: any) => ("error" in validateSchedule(x, now) ? (validateSchedule(x, now) as any).error : null);
   assert.equal(erro({ platform: "myspace", text: "a", scheduledFor: "2027-01-02T12:00:00Z" }), "Escolha a rede social.");
   assert.equal(erro({ platform: "instagram", text: "   ", scheduledFor: "2027-01-02T12:00:00Z" }), "Escreva o texto da publicação.");
@@ -30,12 +30,44 @@ test("todas as mensagens de erro do agendamento têm EN e ES", () => {
   for (const m of msgs) assert.ok(MESSAGES[m], `sem tradução: ${m}`);
 });
 
-test("só guarda imagens da própria biblioteca", () => {
-  assert.equal(ownImageUrl("/api/social/images/12"), "/api/social/images/12");
-  assert.equal(ownImageUrl("https://exemplo.pt/x.png"), null);
-  assert.equal(ownImageUrl("/api/social/images/12?x=1"), null);
-  assert.equal(ownImageUrl("blob:http://localhost/abc"), null);
-  assert.equal(ownImageUrl(undefined), null);
+test("imagem: o id vem do endereço assinado que o ecrã tem (revisão do #191)", () => {
+  // Formato real de signImageLink (server/services/social-media-logic.ts).
+  assert.equal(imageIdFromUrl("/api/social/images/12?u=3&e=1767225600&s=abc-_DEF"), 12);
+  assert.equal(imageIdFromUrl("/api/social/images/12"), 12);
+  assert.equal(imageIdFromUrl("https://exemplo.pt/api/social/images/12"), null);
+  assert.equal(imageIdFromUrl("blob:http://localhost/abc"), null);
+  assert.equal(imageIdFromUrl("/api/social/images/0"), null);
+  assert.equal(imageIdFromUrl(undefined), null);
+  const src = readFileSync(new URL("../server/services/social-media-logic.ts", import.meta.url), "utf8");
+  assert.match(src, /return `\/api\/social\/images\/\$\{id\}\?u=/); // se o formato mudar, este teste avisa
+});
+
+test("o campo «Dia e hora» é hora de Lisboa, seja qual for o fuso do computador (revisão do #191)", () => {
+  assert.equal(lisbonLocalToDate("2027-01-02T12:00")!.toISOString(), "2027-01-02T12:00:00.000Z"); // inverno: UTC+0
+  assert.equal(lisbonLocalToDate("2027-07-02T12:00")!.toISOString(), "2027-07-02T11:00:00.000Z"); // verão: UTC+1
+  assert.equal(lisbonLocalToDate("amanhã"), null);
+  assert.equal(toLisbonLocal(new Date("2027-07-02T11:00:00Z")), "2027-07-02T12:00");
+  assert.equal(lisbonTime(lisbonLocalToDate("2027-07-02T12:00")!), "12:00");
+});
+
+test("a janela avisa quando o lembrete chega tarde (hoje ou antes das 4h)", () => {
+  const n = new Date("2027-01-01T10:00:00Z");
+  assert.equal(reminderLate(new Date("2027-01-01T18:00:00Z"), n), "today");
+  assert.equal(reminderLate(lisbonLocalToDate("2027-01-05T01:30")!, n), "early");
+  assert.equal(reminderLate(lisbonLocalToDate("2027-01-05T09:00")!, n), null);
+});
+
+test("agência: o calendário filtra pelo negócio escolhido", () => {
+  const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+  assert.match(src, /scheduleScope\(req\.query\.establishmentId\)/);
+  const painel = readFileSync(new URL("../components/SocialPage.tsx", import.meta.url), "utf8");
+  assert.match(painel, /<SocialCalendarPanel [^>]*establishmentId=\{establishmentId\}/);
+});
+
+test("a notificação do lembrete abre Redes sociais na app", async () => {
+  const { destinoDaNotificacao } = await import("../mobile/src/lib/push-destino.ts");
+  assert.equal(destinoDaNotificacao({ screen: "social", scheduleId: 3 }), "/social");
+  assert.equal(destinoDaNotificacao({ screen: "inbox", reviewId: 9 }), "/review/9");
 });
 
 test("dia e hora de Lisboa, com hora de verão", () => {

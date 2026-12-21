@@ -715,7 +715,7 @@ export const socialScheduledPosts = pgTable("social_scheduled_posts", {
   establishmentId: integer("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
   platform: text("platform").notNull(),
   text: text("text").notNull(),
-  imageUrl: text("image_url"),
+  imageId: integer("image_id"), // social_images(id) ON DELETE SET NULL (na migração)
   scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
   status: text("status").notNull().default("agendado"),
   lang: text("lang").notNull().default("pt"),

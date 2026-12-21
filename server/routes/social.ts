@@ -962,10 +962,17 @@ router.get("/history", async (req: any, res) => {
 // ---------------------------------------------------------------------------------------------
 // Calendário (maqueta aprovada a 21/12/2026): agendar publicações; lembrete na manhã do dia
 // (server/services/social-schedule-service.ts, no agendamento diário).
+// A imagem vai como endereço assinado novo (o do rascunho expira); só imagens da própria conta.
 const scheduleRow = (r: typeof socialScheduledPosts.$inferSelect) => ({
-  id: r.id, platform: r.platform, text: r.text, imageUrl: r.imageUrl, scheduledFor: r.scheduledFor,
+  id: r.id, platform: r.platform, text: r.text, scheduledFor: r.scheduledFor,
+  imageUrl: r.imageId ? signImageLink(r.imageId, r.userId, Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S, imageSecret()) : null,
   status: r.status, establishmentId: r.establishmentId, remindedAt: r.remindedAt, publishedAt: r.publishedAt,
 });
+// Agência: o calendário mostra só o negócio escolhido (sem negócio = perfil base da conta).
+const scheduleScope = (q: unknown) => {
+  const n = Number(q);
+  return Number.isInteger(n) && n > 0 ? eq(socialScheduledPosts.establishmentId, n) : isNull(socialScheduledPosts.establishmentId);
+};
 
 router.get("/schedule", async (req: any, res) => {
   const from = new Date(String(req.query.from || ""));
@@ -974,7 +981,7 @@ router.get("/schedule", async (req: any, res) => {
     return res.status(400).json({ message: "Pedido inválido." });
   }
   const rows = await db.select().from(socialScheduledPosts)
-    .where(and(eq(socialScheduledPosts.userId, req.user.id), ne(socialScheduledPosts.status, "cancelado"),
+    .where(and(eq(socialScheduledPosts.userId, req.user.id), ne(socialScheduledPosts.status, "cancelado"), scheduleScope(req.query.establishmentId),
       gte(socialScheduledPosts.scheduledFor, from), lt(socialScheduledPosts.scheduledFor, to)))
     .orderBy(asc(socialScheduledPosts.scheduledFor)).limit(500);
   res.json({ items: rows.map(scheduleRow) });
@@ -988,12 +995,16 @@ router.post("/schedule", async (req: any, res) => {
     const owned = await ownedEstablishments(req.user.id);
     if (!owned.some((e: any) => e.id === value.establishmentId)) return res.status(404).json({ message: "Negócio não encontrado." });
   }
+  if (value.imageId !== null) {
+    const { rows } = await pool.query("SELECT 1 FROM social_images WHERE id = $1 AND user_id = $2", [value.imageId, req.user.id]);
+    if (!rows.length) value.imageId = null; // imagem de outra conta ou apagada: agenda sem imagem
+  }
   const [{ n }] = await db.select({ n: count() }).from(socialScheduledPosts)
     .where(and(eq(socialScheduledPosts.userId, req.user.id), eq(socialScheduledPosts.status, "agendado")));
   if (Number(n) >= SCHEDULE_LIMITS.maxPerUser) return res.status(429).json({ message: "Tem demasiadas publicações agendadas. Marque ou cancele algumas antes de agendar mais." });
   const [row] = await db.insert(socialScheduledPosts).values({
     userId: req.user.id, establishmentId: value.establishmentId, platform: value.platform, text: value.text,
-    imageUrl: value.imageUrl, scheduledFor: value.scheduledFor, lang: requestLang(req.headers),
+    imageId: value.imageId, scheduledFor: value.scheduledFor, lang: requestLang(req.headers),
   }).returning();
   res.status(201).json(scheduleRow(row));
 });

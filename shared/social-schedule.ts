@@ -16,12 +16,59 @@ export const PLATFORM_LABEL: Record<SchedulePlatform, string> = {
   linkedin: "LinkedIn", twitter: "X", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok",
 };
 
-export type ScheduleInput = { platform: string; text: string; scheduledFor: string; imageUrl?: string | null; establishmentId?: number | null };
-export type ScheduleValid = { platform: SchedulePlatform; text: string; scheduledFor: Date; imageUrl: string | null; establishmentId: number | null };
+export type ScheduleInput = { platform: string; text: string; scheduledFor: string; imageId?: number | null; establishmentId?: number | null };
+export type ScheduleValid = { platform: SchedulePlatform; text: string; scheduledFor: Date; imageId: number | null; establishmentId: number | null };
 
-/** Só imagens da própria biblioteca (/api/social/images/<id>); outros endereços não se guardam. */
-export const ownImageUrl = (v: unknown): string | null =>
-  typeof v === "string" && /^\/api\/social\/images\/\d+$/.test(v) ? v : null;
+/**
+ * Id da imagem da biblioteca a partir do endereço que o ecrã tem (assinado:
+ * /api/social/images/<id>?u=…&e=…&s=…). O servidor confirma que a imagem é da pessoa e assina um
+ * endereço novo ao mostrar o calendário (o assinado expira). Outros endereços: sem imagem.
+ */
+export const imageIdFromUrl = (v: unknown): number | null => {
+  if (typeof v !== "string") return null;
+  const m = /^\/api\/social\/images\/(\d+)(?:\?.*)?$/.exec(v);
+  const id = m ? Number(m[1]) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+
+/**
+ * Hora escrita no campo «Dia e hora» (AAAA-MM-DDTHH:MM) entendida como hora de Lisboa, seja qual
+ * for o fuso do computador (revisão do #191: em Espanha «12:00» aparecia como «11:00»).
+ */
+export function lisbonLocalToDate(v: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v || "");
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const wanted = Date.UTC(y, mo - 1, d, h, mi);
+  let guess = wanted;
+  for (let i = 0; i < 2; i++) {
+    const shown = lisbonParts(new Date(guess));
+    guess += wanted - Date.UTC(shown.y, shown.mo - 1, shown.d, shown.h, shown.mi);
+  }
+  return new Date(guess);
+}
+
+function lisbonParts(d: Date) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: SCHEDULE_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const g = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return { y: g("year"), mo: g("month"), d: g("day"), h: g("hour"), mi: g("minute") };
+}
+
+/** Valor do campo «Dia e hora» para uma data, em hora de Lisboa. */
+export function toLisbonLocal(d: Date): string {
+  const p = lisbonParts(d);
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${p.y}-${z(p.mo)}-${z(p.d)}T${z(p.h)}:${z(p.mi)}`;
+}
+
+/**
+ * O lembrete sai no agendamento diário (03:00 UTC = 03:00 ou 04:00 em Lisboa). Para hoje, ou para
+ * uma hora antes das 04:00, chega tarde ou não chega: a janela «Agendar» avisa.
+ */
+export function reminderLate(when: Date, now = new Date()): "today" | "early" | null {
+  if (lisbonDay(when) === lisbonDay(now)) return "today";
+  return lisbonParts(when).h < 4 ? "early" : null;
+}
 
 /** Valida o pedido de agendamento. Devolve a mensagem de erro (em português: o servidor traduz) ou os dados. */
 export function validateSchedule(input: Partial<ScheduleInput> | null | undefined, now = new Date()): { error: string } | { value: ScheduleValid } {
@@ -37,7 +84,9 @@ export function validateSchedule(input: Partial<ScheduleInput> | null | undefine
   if (when.getTime() > now.getTime() + SCHEDULE_LIMITS.maxDaysAhead * 86_400_000) return { error: "Só pode agendar até um ano à frente." };
   const est = input?.establishmentId;
   const establishmentId = Number.isInteger(est) && (est as number) > 0 ? (est as number) : null;
-  return { value: { platform: platform as SchedulePlatform, text, scheduledFor: when, imageUrl: ownImageUrl(input?.imageUrl), establishmentId } };
+  const img = input?.imageId;
+  const imageId = Number.isSafeInteger(img) && (img as number) > 0 ? (img as number) : null;
+  return { value: { platform: platform as SchedulePlatform, text, scheduledFor: when, imageId, establishmentId } };
 }
 
 /** Dia (AAAA-MM-DD) de uma data em Lisboa. */

@@ -83,7 +83,7 @@ class FakeBackend:
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
         if path == '/api/social/schedule' and method == 'POST':
-            post = {'id': len(self.agenda) + 1, 'platform': body['platform'], 'text': body['text'], 'imageUrl': body.get('imageUrl'),
+            post = {'id': len(self.agenda) + 1, 'platform': body['platform'], 'text': body['text'], 'imageUrl': None,
                     'scheduledFor': body['scheduledFor'], 'status': 'agendado', 'establishmentId': body.get('establishmentId')}
             self.agenda.append(post)
             return post
