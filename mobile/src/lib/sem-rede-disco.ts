@@ -1,17 +1,18 @@
 // Escrita no disco das avaliações guardadas para abrir sem rede (lógica em lib/sem-rede.ts).
-// Pasta própria em Documentos, apagada ao sair da conta (lib/conta.ts).
+// Pasta própria na cache (não entra nas cópias de segurança do iCloud), apagada ao sair da conta
+// (lib/conta.ts) e ao abrir a app com outra conta (limparSeOutraConta).
 import { Directory, File, Paths } from 'expo-file-system';
 import type { Filtro, InboxItem } from './inbox';
-import { lerGuardado, nomeFicheiro, paraGuardar, registarApagarDisco, type Guardado } from './sem-rede';
+import { contaDoGuardado, lerGuardado, nomeFicheiro, paraGuardar, registarApagarDisco, type Guardado } from './sem-rede';
 
-const pasta = () => new Directory(Paths.document, 'sem-rede');
+const pasta = () => new Directory(Paths.cache, 'sem-rede');
 
 export async function guardarCaixa(conta: string, filtro: Filtro, itens: InboxItem[], total: number): Promise<void> {
   try {
     const d = pasta();
     if (!d.exists) d.create({ intermediates: true });
     const f = new File(d, nomeFicheiro(filtro));
-    f.write(paraGuardar(conta, filtro, itens, total));
+    await f.write(paraGuardar(conta, filtro, itens, total)); // write devolve uma Promise no SDK 58
   } catch {
     // Guardar é uma ajuda: se o disco falhar, a app continua a funcionar com rede.
   }
@@ -32,6 +33,24 @@ function apagarPasta(): void {
   try {
     const d = pasta();
     if (d.exists) d.delete();
+  } catch {
+    // nada a fazer
+  }
+}
+
+/**
+ * Ao abrir a Caixa: se a pasta tem avaliações de outra conta (a sessão expirou com a app fechada e
+ * entrou outra pessoa), apaga-a. A outra conta nunca as lia (lerGuardado compara a conta), mas não
+ * devem ficar no telemóvel.
+ */
+export async function limparSeOutraConta(conta: string): Promise<void> {
+  try {
+    const d = pasta();
+    if (!d.exists) return;
+    for (const item of d.list()) {
+      if (!(item instanceof File)) continue;
+      if (contaDoGuardado(await item.text()) !== conta) { apagarPasta(); return; }
+    }
   } catch {
     // nada a fazer
   }

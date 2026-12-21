@@ -63,12 +63,41 @@ test("o guardado é apagado ao sair da conta", () => {
   assert.match(layout, /import '@\/lib\/sem-rede-disco'/); // sem isto a limpeza do disco não fica registada
 });
 
-test("sair da conta apaga o disco e tira o estado «sem rede»", async () => {
+test("sair da conta apaga o disco", async () => {
   const m = await import("../mobile/src/lib/sem-rede.ts");
   let apagado = 0;
   m.registarApagarDisco(() => { apagado++; });
-  m.marcarSemRede(true);
-  m.apagarGuardado();
+  // conta.ts não usa módulos nativos: chama a limpeza a sério (como ao sair da conta na app).
+  const conta = await import("../mobile/src/lib/conta.ts");
+  conta.limparDadosDaConta();
   assert.equal(apagado, 1);
-  assert.equal(m.estaSemRede(), false);
+});
+
+test("conta do ficheiro guardado (para apagar a pasta ao abrir com outra conta)", async () => {
+  const { contaDoGuardado } = await import("../mobile/src/lib/sem-rede.ts");
+  assert.equal(contaDoGuardado(paraGuardar("user_a", "", [item(1)], 1)), "user_a");
+  assert.equal(contaDoGuardado("{estragado"), null);
+  assert.equal(contaDoGuardado(null), null);
+});
+
+test("Caixa: a faixa sai quando não há lista guardada a mostrar e ao mudar de filtro (revisão do #190)", () => {
+  const src = readFileSync(new URL("../mobile/src/app/(app)/index.tsx", import.meta.url), "utf8");
+  // No ramo de erro, a faixa é tirada antes de mostrar o erro: senão o erro do servidor ficava escondido.
+  assert.match(src, /setGuardadaAs\(null\);\s*setErro\(/);
+  assert.match(src, /const mudarFiltro = [^\n]*setTotal\(0\); setGuardadaAs\(null\);/);
+  // A avaliação só herda «sem rede» quando é aberta a partir da lista guardada (parâmetro da rota).
+  assert.match(src, /\?\$\{PARAM_SEM_REDE\}=1/);
+});
+
+test("Avaliação sem rede: o texto editado fica e «Criar o post» também fica indisponível", () => {
+  const src = readFileSync(new URL("../mobile/src/app/review/[id].tsx", import.meta.url), "utf8");
+  assert.match(src, /if \(texto === \(item\.response_text \|\| ''\)\) setTexto/);
+  assert.match(src, /onPress=\{criarPost\} aCarregar=\{aCriarPost\} desativado=\{semRede\}/);
+  assert.doesNotMatch(src, /estaSemRede/);
+});
+
+test("a escrita no disco é esperada (write devolve uma Promise no SDK 58)", () => {
+  const src = readFileSync(new URL("../mobile/src/lib/sem-rede-disco.ts", import.meta.url), "utf8");
+  assert.match(src, /await f\.write\(/);
+  assert.match(src, /Paths\.cache/);
 });

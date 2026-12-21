@@ -7,7 +7,7 @@ import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, Pressable, Sc
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Botao, Cartao, CartaoAvaliacao, FaixaSemRede, Pilula, Text } from '@/components/ui';
-import { eSemRede, estaSemRede, marcarSemRede } from '@/lib/sem-rede';
+import { PARAM_SEM_REDE, eSemRede } from '@/lib/sem-rede';
 import { useApi } from '@/lib/api';
 import {
   atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, plataformaParaRetirar, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
@@ -25,7 +25,7 @@ type Resposta = { id: number; responseText?: string; generatedResponse?: string;
 // TripAdvisor, Booking e avaliações manuais em modo assistido (copiar, abrir a plataforma, «Já publiquei»).
 export default function Avaliacao() {
   const { isLoaded, isSignedIn } = useAuth();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, [PARAM_SEM_REDE]: abertaSemRede } = useLocalSearchParams<{ id: string; semRede?: string }>();
   const api = useApi();
   const insets = useSafeAreaInsets();
   const [item, setItem] = useState<InboxItem | undefined>(() => itemEmCache(Number(id)));
@@ -37,7 +37,7 @@ export default function Avaliacao() {
   const [aviso, setAviso] = useState<string | null>(null);
   // Aberta a partir da lista guardada sem rede (ou um pedido falhou por falta de rede): faixa e
   // botões que precisam do servidor indisponíveis (maqueta aprovada a 21/12/2026).
-  const [semRede, setSemRede] = useState(estaSemRede);
+  const [semRede, setSemRede] = useState(abertaSemRede === '1');
   const [aTentar, setATentar] = useState(false);
   const [post, setPost] = useState(false);
   const [modoNome, setModoNome] = useState<NameMode>('initial');
@@ -93,7 +93,7 @@ export default function Avaliacao() {
   };
   const anunciar = (msg: string) => { setAviso(msg); AccessibilityInfo.announceForAccessibility(msg); };
   const falhou = (e: unknown, msg: string) => {
-    if (eSemRede(e)) { marcarSemRede(true); setSemRede(true); return; }
+    if (eSemRede(e)) { setSemRede(true); return; }
     anunciar(e instanceof Error && e.message ? e.message : msg);
   };
   const tentarDeNovo = async () => {
@@ -104,10 +104,11 @@ export default function Avaliacao() {
       const d = await api<{ items: InboxItem[] }>(`/inbox?reviewId=${item.id}`);
       if (!guardarItens(d.items || [], desde)) return;
       const achado = (d.items || []).find((i) => i.id === item.id);
-      if (achado) { setItem(achado); setTexto(achado.response_text || ''); }
-      marcarSemRede(false); setSemRede(false);
+      // Mantém o texto que a pessoa editou sem rede; só o troca se não foi mexido (revisão do #190).
+      if (achado) { setItem(achado); if (texto === (item.response_text || '')) setTexto(achado.response_text || ''); }
+      setSemRede(false);
     } catch (e) {
-      if (!eSemRede(e)) { marcarSemRede(false); setSemRede(false); }
+      if (!eSemRede(e)) setSemRede(false);
     } finally { setATentar(false); }
   };
 
@@ -268,7 +269,7 @@ export default function Avaliacao() {
             <Text style={{ fontSize: 12, color: colors.perigo }}>
               {t('Use só o primeiro nome e a inicial, a não ser que o cliente concorde. Confirme que a avaliação é pública.', 'Use only the first name and initial unless the customer agrees. Make sure the review is public.', 'Use solo el nombre y la inicial salvo que el cliente esté de acuerdo. Confirme que la reseña es pública.')}
             </Text>
-            <Botao titulo={t('Criar o post · 1 geração', 'Create the post · 1 generation', 'Crear el post · 1 generación')} onPress={criarPost} aCarregar={aCriarPost} />
+            <Botao titulo={t('Criar o post · 1 geração', 'Create the post · 1 generation', 'Crear el post · 1 generación')} onPress={criarPost} aCarregar={aCriarPost} desativado={semRede} />
           </View>
         )
       ) : null}

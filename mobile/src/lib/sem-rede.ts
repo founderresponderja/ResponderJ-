@@ -48,15 +48,17 @@ export const horaGuardada = (iso: string) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-// Estado partilhado entre a Caixa de entrada e o ecrã da avaliação: a Caixa sabe que está sem rede
-// e a avaliação aberta a partir dela mostra a faixa e desliga os botões que precisam do servidor.
-let semRede = false;
-export const estaSemRede = () => semRede;
-export const marcarSemRede = (valor: boolean) => { semRede = valor; };
+/** Parâmetro da rota da avaliação quando é aberta a partir da lista guardada (sem rede). */
+export const PARAM_SEM_REDE = 'semRede';
+
+/** Conta de um ficheiro guardado (null se estiver estragado): para apagar a pasta se for de outra conta. */
+export function contaDoGuardado(texto: string | null | undefined): string | null {
+  try { const c = (JSON.parse(texto || '') as Guardado)?.conta; return typeof c === 'string' ? c : null; } catch { return null; }
+}
 
 // Apagar o que está no disco ao sair da conta (lib/conta.ts). O disco (expo-file-system) fica em
 // lib/sem-rede-disco.ts, que se regista aqui ao arrancar (app/_layout.tsx): assim a lib/conta.ts
 // não depende de módulos nativos e os testes continuam a correr no Node.
 let apagarDisco: () => void = () => {};
 export const registarApagarDisco = (f: () => void) => { apagarDisco = f; };
-export const apagarGuardado = () => { semRede = false; apagarDisco(); };
+export const apagarGuardado = () => { apagarDisco(); };

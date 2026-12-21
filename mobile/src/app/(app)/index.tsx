@@ -1,6 +1,6 @@
 import { useUser } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { epocaAtual } from '@/lib/epoca-conta';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
@@ -13,8 +13,8 @@ import {
 import { colors, espaco, ouro, raio } from '@/theme';
 import { nomeSaudacao, t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
-import { eSemRede, horaGuardada, marcarSemRede } from '@/lib/sem-rede';
-import { guardarCaixa, lerCaixa } from '@/lib/sem-rede-disco';
+import { PARAM_SEM_REDE, eSemRede, horaGuardada } from '@/lib/sem-rede';
+import { guardarCaixa, lerCaixa, limparSeOutraConta } from '@/lib/sem-rede-disco';
 
 const POR_PAGINA = 25;
 const filtros = (): { valor: Filtro; rotulo: string }[] => [
@@ -55,7 +55,7 @@ export default function CaixaDeEntrada() {
       setItens(lista);
       setTotal(data.total);
       setPagina(p);
-      setGuardadaAs(null); marcarSemRede(false);
+      setGuardadaAs(null);
       if (user?.id) void guardarCaixa(user.id, f, lista, data.total);
     } catch (e) {
       if (meu !== pedido.current) return;
@@ -66,21 +66,25 @@ export default function CaixaDeEntrada() {
         if (g) {
           guardarItens(g.itens, desde);
           setItens(g.itens); setTotal(g.total); setPagina(Math.ceil(g.itens.length / POR_PAGINA) || 1);
-          setGuardadaAs(horaGuardada(g.guardadoEm)); marcarSemRede(true);
+          setGuardadaAs(horaGuardada(g.guardadoEm));
           return;
         }
-        marcarSemRede(true);
       }
+      // Sem lista guardada para mostrar (ou erro do servidor): a faixa sai e aparece o erro verdadeiro (revisão do #190).
+      setGuardadaAs(null);
       setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'));
     } finally {
       if (meu === pedido.current) { setAAtualizar(false); setACarregarMais(false); }
     }
   }, [api, user?.id]);
 
+  // Avaliações guardadas de outra conta (sessão expirada com a app fechada): apaga ao abrir.
+  useEffect(() => { if (user?.id) void limparSeOutraConta(user.id); }, [user?.id]);
+
   // Recarrega ao voltar do ecrã da avaliação (o estado pode ter mudado).
   useFocusEffect(useCallback(() => { carregar(filtro, 1); }, [carregar, filtro]));
 
-  const mudarFiltro = (f: Filtro) => { if (f !== filtro) { setItens([]); setFiltro(f); } };
+  const mudarFiltro = (f: Filtro) => { if (f !== filtro) { setItens([]); setTotal(0); setGuardadaAs(null); setFiltro(f); } };
   const haMais = itens.length < total;
 
   return (
@@ -122,13 +126,13 @@ export default function CaixaDeEntrada() {
           </Text>
         )}
         ListFooterComponent={aCarregarMais ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar mais avaliações', 'Loading more reviews', 'Cargando más reseñas')} /> : undefined}
-        renderItem={({ item }) => <Cartao item={item} />}
+        renderItem={({ item }) => <Cartao item={item} semRede={!!guardadaAs} />}
       />
     </>
   );
 }
 
-function Cartao({ item }: { item: InboxItem }) {
+function Cartao({ item, semRede }: { item: InboxItem; semRede: boolean }) {
   const e = estrelas(item.rating);
   const estado = estadoDe(item);
   const autor = item.author_name || t('Cliente', 'Customer', 'Cliente');
@@ -137,7 +141,8 @@ function Cartao({ item }: { item: InboxItem }) {
       accessibilityRole="button"
       accessibilityLabel={`${autor}, ${e.falado}, ${nomePlataforma(item.platform)}. ${rotuloEstado(estado)}. ${item.review_text || t('Sem texto.', 'No text.', 'Sin texto.')}`}
       accessibilityHint={t('Abre a avaliação para gerar e publicar a resposta', 'Opens the review to generate and post the reply', 'Abre la reseña para generar y publicar la respuesta')}
-      onPress={() => router.push(`/review/${item.id}`)}
+      // Aberta a partir da lista guardada: a avaliação mostra a faixa e desliga os botões (só nesse caso).
+      onPress={() => router.push(semRede ? `/review/${item.id}?${PARAM_SEM_REDE}=1` : `/review/${item.id}`)}
       style={({ pressed }) => ({ backgroundColor: colors.cartao, borderRadius: raio.cartao, borderWidth: 1, borderColor: colors.linha, padding: 14, gap: 6, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{autor}</Text>
