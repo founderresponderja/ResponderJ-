@@ -298,7 +298,7 @@ function App() {
         setIsStartingCheckout(true);
         const res = await fetch('/api/billing/portal', { method: 'POST', headers: await buildAuthHeaders({ getToken }), body: '{}' });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data?.url) throw new Error(data?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
+        if (!res.ok || !data?.url) throw new Error(data?.error || data?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
         window.location.href = data.url;
       } catch (error: any) {
         setCheckoutError(error.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));

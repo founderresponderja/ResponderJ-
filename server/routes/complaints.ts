@@ -29,9 +29,10 @@ import { requireGenAI, mainModel, thinkingConfigFor } from "../services/genai-cl
 import { withTimeout } from "../utils/timeout.js";
 import { createHash } from "node:crypto";
 
-// RJ-13.7 (decisão de 21/12/2026): Livro de Reclamações só a partir do Essencial. No Gratuito
-// não se liga o endereço nem se acrescentam reclamações; as que já existem continuam visíveis e
-// respondíveis (têm prazos legais).
+// RJ-13.7 (decisão de 21/12/2026): Livro de Reclamações só a partir do Essencial. No Gratuito não se
+// mostra nem se testa o endereço e não se acrescentam reclamações à mão. As que já existem, e as que
+// ainda chegam por email (uma conta que desceu e deixou a regra do Gmail ativa), continuam visíveis e
+// respondíveis, porque têm prazos legais; o teste mensal da ligação deixa de ser enviado.
 import { requireComplaintsPlan } from "../services/complaints-plan.js";
 import { businessDaysLeft } from "../../shared/business-days.js";
 import { REVIEW_LANGUAGE_PROMPT, detectReviewLanguage } from "../../shared/review-languages.js";

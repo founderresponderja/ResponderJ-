@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { PLANS } from "../../shared/plans.js";
 import { storage } from "../storage.js";
-import { resolvePaidPlan, computeSubscriptionSync, subscriptionDeletedUpdate, subscriptionAccess } from "./billing-logic.js";
+import { resolvePaidPlan, computeSubscriptionSync, subscriptionDeletedUpdate, subscriptionAccess, revokesToFree } from "./billing-logic.js";
 import { sendMail } from "./mailer.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_mock", {
@@ -208,9 +208,14 @@ export class BillingService {
       cancelAtPeriodEnd: Boolean((subscription as any).cancel_at_period_end),
     };
     if (access === "revoke") {
-      if (!user.stripeSubscriptionId || user.stripeSubscriptionId === subscription.id) {
+      if (revokesToFree(user, subscription.id)) {
         await storage.updateUser(user.id, { ...subscriptionDeletedUpdate(), ...statusFields } as any);
         return { updated: true, userId: user.id, reason: `revoked_${subscription.status}` };
+      }
+      if (!user.stripeSubscriptionId) {
+        // Já no Gratuito: guarda só o estado, sem repor respostas.
+        await storage.updateUser(user.id, statusFields as any);
+        return { updated: false, userId: user.id, reason: "already_free" };
       }
       return { updated: false, userId: user.id, reason: "old_subscription" };
     }
@@ -262,8 +267,9 @@ export class BillingService {
       return;
     }
     // Só desliga se for a subscrição atual do utilizador (uma antiga cancelada não lhe tira o plano).
-    if (user.stripeSubscriptionId && user.stripeSubscriptionId !== subscription.id) {
-      console.log(`[billing.subscription_deleted] ignoring old subscription ${subscription.id} for user ${user.id}`);
+    if (!revokesToFree(user, subscription.id)) {
+      console.log(`[billing.subscription_deleted] ignoring subscription ${subscription.id} for user ${user.id} (antiga, ou a conta já está no Gratuito)`);
+      if (!user.stripeSubscriptionId) await storage.updateUser(user.id, { subscriptionStatus: "canceled", cancelAtPeriodEnd: false } as any);
       return;
     }
     // RJ-6.3: erros de base de dados são lançados para o Stripe repetir (antes eram engolidos).

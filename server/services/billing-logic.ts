@@ -300,3 +300,13 @@ export type StripeLocale = "auto" | "en" | "es";
 export function stripeLocale(lang: unknown): StripeLocale {
   return lang === "en" ? "en" : lang === "es" ? "es" : "auto";
 }
+
+/**
+ * RJ-13.7 (revisão do #193): um evento de cancelamento só passa a conta ao Gratuito se for a subscrição atual.
+ * Sem subscrição gravada e já no Gratuito, um evento repetido ou fora de ordem não pode voltar a dar
+ * as 15 respostas (antes dava 0, e repetir não fazia mal).
+ */
+export function revokesToFree(user: { stripeSubscriptionId?: string | null; subscriptionPlan?: string | null }, subscriptionId: string): boolean {
+  if (user.stripeSubscriptionId) return user.stripeSubscriptionId === subscriptionId;
+  return (user.subscriptionPlan || "trial") !== "trial";
+}

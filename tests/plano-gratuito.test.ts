@@ -90,9 +90,49 @@ test("Livro de Reclamações: o Gratuito recebe 402 com código; pagos e adminis
 
 test("sem emails de fim de teste e sem «7 dias» nos ecrãs", () => {
   assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: new Date(Date.now() + 30 * 3600e3) }), []);
-  for (const f of ["components/LandingPage.tsx", "components/AboutPage.tsx", "components/PricingPage.tsx", "App.tsx", "utils/translations.ts", "server/services/email-sequence-service.ts", "components/TermsAndConditionsPage.tsx"]) {
-    assert.doesNotMatch(read(f), /7 dias grátis|7 days free|7 días gratis|período gratuito de 7 dias|teste de 7 dias/, f);
+  for (const f of ["components/LandingPage.tsx", "components/AboutPage.tsx", "components/PricingPage.tsx", "App.tsx", "utils/translations.ts", "server/services/email-sequence-service.ts", "components/TermsAndConditionsPage.tsx", "index.html", "components/BlogPage.tsx", "server/services/sofia-public.ts"]) {
+    assert.doesNotMatch(read(f), /7 dias grátis|7 days free|7 días gratis|período gratuito de 7 dias|teste de 7 dias|plano Experimental|Experimental plan|plan Experimental|7 dias, sem cartão|7 days, no card|7 días, sin tarjeta|Testar Grátis|Start Free Trial|Prueba Gratis/, f);
   }
   assert.match(read("api/cron/sync-reviews.ts"), /renewFreePlans/);
   assert.match(read("server/routes/billing.ts"), /renewFreePlanFor\(Number\(user\.id\)\)/);
+});
+
+// Revisão do #193.
+test("Stripe: um cancelamento repetido ou fora de ordem não volta a dar as 15 respostas", async () => {
+  const { revokesToFree } = await import("../server/services/billing-logic.ts");
+  assert.equal(revokesToFree({ stripeSubscriptionId: "sub_1", subscriptionPlan: "pro" }, "sub_1"), true);
+  assert.equal(revokesToFree({ stripeSubscriptionId: "sub_2", subscriptionPlan: "pro" }, "sub_1"), false, "subscrição antiga");
+  assert.equal(revokesToFree({ stripeSubscriptionId: null, subscriptionPlan: "trial" }, "sub_1"), false, "já no Gratuito");
+  assert.equal(revokesToFree({ stripeSubscriptionId: null, subscriptionPlan: "starter" }, "sub_1"), true);
+  const svc = read("server/services/billing-service.ts");
+  assert.equal((svc.match(/revokesToFree\(user, subscription\.id\)/g) || []).length, 2, "updated (revoke) e deleted");
+});
+
+test("redes sociais: o Gratuito recebe 402 antes de qualquer IA, /translate e /trends incluídos", async () => {
+  const { requireSocialPlan, SOCIAL_AI_PATHS } = await import("../server/services/social-plan.ts");
+  const run = (user: any) => {
+    let status = 200, body: any = null, passed = false;
+    const res = { status(s: number) { status = s; return this; }, json(b: any) { body = b; return this; } };
+    requireSocialPlan({ user }, res, () => { passed = true; });
+    return { status, body, passed };
+  };
+  const free = run({ subscriptionPlan: "trial" });
+  assert.equal(free.status, 402);
+  assert.equal(free.body.code, "social_plan_required");
+  assert.equal(run({ subscriptionPlan: "starter" }).passed, true);
+  assert.equal(run({ subscriptionPlan: "trial", isAdmin: true }).passed, true);
+  const route = read("server/routes/social.ts");
+  assert.match(route, /router\.post\(SOCIAL_AI_PATHS, requireSocialPlan\)/);
+  for (const p of route.matchAll(/router\.post\("([^"]+)"/g)) {
+    if (/^\/(generate|from-review|translate|image|trends|carousel)/.test(p[1])) assert.ok(SOCIAL_AI_PATHS.includes(p[1]), p[1]);
+  }
+});
+
+test("Livro de Reclamações por outras portas: Sofia, teste mensal e mensagens traduzidas", () => {
+  assert.match(read("server/sofia/tools.ts"), /if \(!u\.isAdmin && !u\.isSuperAdmin && !hasComplaints\([^)]*\)\) \{\s*return \{ available: false/);
+  assert.match(read("server/services/complaint-service.ts"), /subscriptionPlan\} IS DISTINCT FROM 'trial'/);
+  const msgs = read("server/i18n/messages.ts");
+  assert.match(msgs, /"As redes sociais estão disponíveis a partir do plano Essencial\.":/);
+  assert.match(read("App.tsx"), /data\?\.error \|\| data\?\.message \|\| tr\('Não foi possível abrir o Stripe\./);
+  assert.doesNotMatch(read("server/services/account-logic.ts"), /trial: "Experiência"/);
 });

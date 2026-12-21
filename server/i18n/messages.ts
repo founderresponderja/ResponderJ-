@@ -346,6 +346,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Não foi possível retirar a resposta do Instagram. Tente outra vez.": ["Could not remove the reply from Instagram. Please try again.", "No se pudo retirar la respuesta de Instagram. Inténtelo de nuevo."],
   "Não foi possível encontrar a resposta publicada no Instagram.": ["Could not find the reply posted on Instagram.", "No se encontró la respuesta publicada en Instagram."],
   // RJ-13.7: plano Gratuito
+  "As redes sociais estão disponíveis a partir do plano Essencial.": ["Social media is available from the Essencial plan.", "Las redes sociales están disponibles a partir del plan Essencial."],
   "O Livro de Reclamações está disponível a partir do plano Essencial.": ["The Complaints Book is available from the Essencial plan.", "El Libro de Reclamaciones está disponible a partir del plan Essencial."],
 };
 

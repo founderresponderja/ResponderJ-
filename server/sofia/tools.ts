@@ -173,6 +173,12 @@ async function listTechnicalErrors() {
 
 /** Ligação das reclamações (só os negócios da própria pessoa). O endereço não é secreto para o dono. */
 async function complaintsConnection(ctx: SofiaContext): Promise<any> {
+  // RJ-13.7 (revisão do #193): no Gratuito a Sofia não cria nem mostra o endereço.
+  const { hasComplaints } = await import("../../shared/plans.js");
+  const u: any = ctx.user;
+  if (!u.isAdmin && !u.isSuperAdmin && !hasComplaints(u.subscriptionPlan || u.selectedPlan)) {
+    return { available: false, reason: "O Livro de Reclamações está disponível a partir do plano Essencial.", upgradePath: "Planos" };
+  }
   const { getOrCreateComplaintsAddress } = await import("../services/complaint-service.js");
   const { connectionState } = await import("../services/complaint-logic.js");
   const { rows } = await db.execute(sql`

@@ -144,7 +144,7 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
             </div>
             <div className="mt-14 rounded-2xl bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 p-8 text-center">
               <h2 className="text-2xl font-bold mb-2">{t('Responda às avaliações com a ajuda da IA', 'Reply to reviews with help from AI', 'Responda a las reseñas con ayuda de la IA')}</h2>
-              <p className="text-slate-600 dark:text-slate-300 mb-6">{t('7 dias grátis, sem cartão.', '7 days free, no card.', '7 días gratis, sin tarjeta.')}</p>
+              <p className="text-slate-600 dark:text-slate-300 mb-6">{t('Grátis para sempre, sem cartão.', 'Free forever, no card.', 'Gratis para siempre, sin tarjeta.')}</p>
               <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-brand-600 hover:bg-brand-700 px-8 py-3 font-bold text-white">{t('Testar grátis', 'Try for free', 'Probar gratis')}</button>
             </div>
           </div>
