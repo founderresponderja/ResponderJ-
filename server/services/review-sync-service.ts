@@ -141,7 +141,34 @@ export const reviewSyncService = {
           }).onConflictDoNothing().returning({ id: reviews.id });
           if (rows.length > 0) inserted++;
         }
-        await this.markSynced(connection.id, { provider: "facebook", ok: true, imported: inserted });
+        // RJ-16.2: comentários das publicações da página e do Instagram ligado. Cada fonte falha à
+        // parte (ex.: ligação antiga sem as permissões do Instagram) sem estragar as recomendações.
+        const comments: import("./facebook-logic.js").CommentReview[] = [];
+        let commentErrors: string[] = [];
+        for (const [name, fetcher] of [
+          ["facebook", () => FacebookReviewsService.fetchPageComments(meta.pageId, pageToken)],
+          ["instagram", () => FacebookReviewsService.fetchInstagramComments(meta.pageId, pageToken)],
+        ] as const) {
+          try { comments.push(...(await fetcher())); } catch (e: any) { commentErrors.push(`${name}: ${e?.message || "falhou"}`); }
+        }
+        for (const c of comments) {
+          const rows = await db.insert(reviews).values({
+            establishmentId: connection.establishmentId,
+            platform: c.platform,
+            kind: c.kind,
+            externalId: c.externalId,
+            authorName: c.authorName,
+            rating: null,
+            reviewText: c.reviewText,
+            language: "pt",
+            sentiment: null,
+            reviewDate: c.reviewDate,
+            postContext: c.postContext,
+          }).onConflictDoNothing().returning({ id: reviews.id });
+          if (rows.length > 0) inserted++;
+        }
+        if (commentErrors.length) console.warn(`[sync] facebook ${connection.id} comentários:`, commentErrors.join("; "));
+        await this.markSynced(connection.id, { provider: "facebook", ok: true, imported: inserted, ...(commentErrors.length ? { commentErrors } : {}) });
       } catch (error: any) {
         await this.markSynced(connection.id, { provider: "facebook", ok: false, error: error?.message || "sync_failed" });
       }

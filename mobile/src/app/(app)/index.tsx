@@ -139,7 +139,7 @@ function Cartao({ item, semRede }: { item: InboxItem; semRede: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${autor}, ${e.falado}, ${nomePlataforma(item.platform)}. ${rotuloEstado(estado)}. ${item.review_text || t('Sem texto.', 'No text.', 'Sin texto.')}`}
+      accessibilityLabel={`${autor}, ${item.kind === 'comentario' ? t('comentário', 'comment', 'comentario') : e.falado}, ${nomePlataforma(item.platform)}. ${rotuloEstado(estado)}. ${item.review_text || t('Sem texto.', 'No text.', 'Sin texto.')}`}
       accessibilityHint={t('Abre a avaliação para gerar e publicar a resposta', 'Opens the review to generate and post the reply', 'Abre la reseña para generar y publicar la respuesta')}
       // Aberta a partir da lista guardada: a avaliação mostra a faixa e desliga os botões (só nesse caso).
       onPress={() => router.push(semRede ? `/review/${item.id}?${PARAM_SEM_REDE}=1` : `/review/${item.id}`)}
@@ -149,7 +149,7 @@ function Cartao({ item, semRede }: { item: InboxItem; semRede: boolean }) {
         <Text style={{ color: colors.destaque, fontSize: 15 }}>{e.visivel}</Text>
       </View>
       <Text style={{ fontSize: 12, color: colors.textoSecundario }}>
-        {nomePlataforma(item.platform)}{item.establishment_name ? ` · ${item.establishment_name}` : ''}{item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}
+        {item.kind === 'comentario' ? `${t('Comentário', 'Comment', 'Comentario')} · ` : ''}{nomePlataforma(item.platform)}{item.establishment_name ? ` · ${item.establishment_name}` : ''}{item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}
       </Text>
       {item.review_text ? <Text style={{ fontSize: 14 }} numberOfLines={3}>{item.review_text}</Text> : null}
       <Text style={{ fontSize: 12, color: estado === 'publicada' ? colors.sucesso : estado === 'por-responder' ? ouro[700] : colors.marca }}>

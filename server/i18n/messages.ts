@@ -341,6 +341,10 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Só pode agendar até um ano à frente.": ["You can only schedule up to one year ahead.", "Solo puede programar hasta un año en adelante."],
   "Tem demasiadas publicações agendadas. Marque ou cancele algumas antes de agendar mais.": ["You have too many scheduled posts. Mark or cancel some before scheduling more.", "Tiene demasiadas publicaciones programadas. Marque o cancele algunas antes de programar más."],
   "Publicação agendada não encontrada.": ["Scheduled post not found.", "Publicación programada no encontrada."],
+  // RJ-16.2: comentários do Instagram
+  "Não foi possível publicar no Instagram. Tente outra vez.": ["Could not post on Instagram. Please try again.", "No se pudo publicar en Instagram. Inténtelo de nuevo."],
+  "Não foi possível retirar a resposta do Instagram. Tente outra vez.": ["Could not remove the reply from Instagram. Please try again.", "No se pudo retirar la respuesta de Instagram. Inténtelo de nuevo."],
+  "Não foi possível encontrar a resposta publicada no Instagram.": ["Could not find the reply posted on Instagram.", "No se encontró la respuesta publicada en Instagram."],
 };
 
 /** Mensagens com números ou nomes no meio. */

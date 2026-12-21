@@ -41,7 +41,7 @@ test("controlos com nome: interruptores de cookies, filtros e formulário da Cai
   const cookies = read("components/CookieManagementPage.tsx");
   assert.equal((cookies.match(/<Switch[^>]*aria-labelledby="ck-/g) || []).length, 4);
   const inbox = read("components/Inbox.tsx");
-  assert.equal((inbox.match(/<select\n\s+aria-label=\{pick\(lang,/g) || []).length, 3);
+  assert.equal((inbox.match(/<select\n\s+aria-label=\{pick\(lang,/g) || []).length, 4); // + «Tipo» (RJ-16.2)
   assert.ok(!/<label className="block text-sm font-medium text-slate-700 mb-1">/.test(inbox), "rótulos do formulário manual ligados ao campo");
   assert.match(read("components/ReviewRequestsPage.tsx"), /aria-label=\{t\('Mensagem para o cliente'/);
 });

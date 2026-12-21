@@ -30,6 +30,8 @@ interface InboxFilters {
   status?: 'pending' | 'responded';
   platform?: string;
   rating?: number;
+  /** RJ-16.2: avaliações ou comentários das redes sociais. */
+  kind?: 'avaliacao' | 'comentario';
 }
 
 const PAGE_SIZE = 25;
@@ -57,6 +59,9 @@ interface InboxItem {
   response_tone: string | null;
   response_language: string | null;
   establishment_id?: number | null;
+  /** RJ-16.2: «comentario» = comentário numa publicação do Instagram ou do Facebook. */
+  kind?: 'avaliacao' | 'comentario' | null;
+  post_context?: { id: string; text: string; permalink: string | null; date: string | null } | null;
   establishment_name?: string | null;
 }
 
@@ -78,6 +83,12 @@ const PLATFORM_LABELS: Record<string, string> = {
   booking: 'Booking.com',
   facebook: 'Facebook',
   instagram: 'Instagram',
+};
+
+// Etiqueta «Comentário · Instagram/Facebook» (maqueta RJ-16.2). Cores fixas: o tema troca o azul pelo petróleo.
+const COMENTARIO_COR: Record<string, string> = {
+  instagram: 'bg-[#fce7f3] text-[#9d174d] dark:bg-[#9d174d]/40 dark:text-[#fce7f3]',
+  facebook: 'bg-[#dbeafe] text-[#1e3a8a] dark:bg-[#1e3a8a]/50 dark:text-[#dbeafe]',
 };
 
 function platformLabel(p: string): string {
@@ -164,6 +175,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
       if (filters.status) url.searchParams.set('status', filters.status);
       if (filters.platform) url.searchParams.set('platform', filters.platform);
       if (filters.rating) url.searchParams.set('rating', String(filters.rating));
+      if (filters.kind) url.searchParams.set('kind', filters.kind);
       if (establishmentId) url.searchParams.set('establishmentId', String(establishmentId));
       if (focusReviewId) url.searchParams.set('reviewId', String(focusReviewId));
 
@@ -189,7 +201,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     } finally {
       if (inboxRequests.current.isLatest(requestId)) setLoading(false);
     }
-  }, [page, filters.status, filters.platform, filters.rating, establishmentId, focusReviewId, getToken, t.errorLoading]);
+  }, [page, filters.status, filters.platform, filters.rating, filters.kind, establishmentId, focusReviewId, getToken, t.errorLoading]);
 
   const {
     accept,
@@ -588,7 +600,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   // Reset page quando filtros mudam
   useEffect(() => {
     setPage(1);
-  }, [filters.status, filters.platform, filters.rating]);
+  }, [filters.status, filters.platform, filters.rating, filters.kind]);
 
   return (
     <div className="flex flex-col h-full gap-6">
@@ -682,6 +694,18 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
               <option value="responded">{t.filterResponded}</option>
             </select>
 
+            {/* RJ-16.2 (maqueta de 21/12/2026): avaliações e comentários das redes sociais juntos. */}
+            <select
+              aria-label={pick(lang, 'Tipo', 'Type', 'Tipo')}
+              value={filters.kind ?? ''}
+              onChange={(e) => setFilters((f) => ({ ...f, kind: (e.target.value as InboxFilters['kind']) || undefined }))}
+              className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+            >
+              <option value="">{pick(lang, 'Tipo: todos', 'Type: all', 'Tipo: todos')}</option>
+              <option value="avaliacao">{pick(lang, 'Avaliações', 'Reviews', 'Reseñas')}</option>
+              <option value="comentario">{pick(lang, 'Comentários', 'Comments', 'Comentarios')}</option>
+            </select>
+
             <select
               aria-label={pick(lang, 'Plataforma', 'Platform', 'Plataforma')}
               value={filters.platform ?? ''}
@@ -694,6 +718,8 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
               <option value="google">Google</option>
               <option value="tripadvisor">TripAdvisor</option>
               <option value="booking">Booking.com</option>
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
             </select>
 
             <select
@@ -766,12 +792,17 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5 text-xs text-slate-500">
-                  <span className="text-amber-500">{stars(item.rating)}</span>
-                  <span className="font-medium">{platformLabel(item.platform)}</span>
+                  {item.kind === 'comentario'
+                    ? <span className={`rounded-full px-2 py-0.5 text-[11px] ${COMENTARIO_COR[item.platform] || 'bg-slate-100 text-slate-700'}`}>{pick(lang, 'Comentário', 'Comment', 'Comentario')} · {platformLabel(item.platform)}</span>
+                    : <span className="text-amber-500">{stars(item.rating)}</span>}
+                  {item.kind !== 'comentario' && <span className="font-medium">{platformLabel(item.platform)}</span>}
                 </div>
                 <div className="font-medium text-sm text-slate-700 dark:text-slate-300 truncate mb-1">
                   {item.author_name ?? t.anonymous}
                 </div>
+                {item.kind === 'comentario' && item.post_context?.text && (
+                  <div className="text-xs text-slate-500 truncate mb-1">{pick(lang, 'Na publicação', 'On the post', 'En la publicación')} «{item.post_context.text}»</div>
+                )}
                 <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-2">
                   {item.review_text ?? ''}
                 </p>
@@ -804,8 +835,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
               {/* Cabeçalho do review */}
               <div>
                 <div className="flex items-center justify-between text-sm text-slate-500 mb-2">
-                  <span className="text-amber-500 text-base">{stars(selectedItem.rating)}</span>
-                  <span className="font-medium">{platformLabel(selectedItem.platform)}</span>
+                  {selectedItem.kind === 'comentario'
+                    ? <span className={`rounded-full px-2.5 py-0.5 text-xs ${COMENTARIO_COR[selectedItem.platform] || 'bg-slate-100 text-slate-700'}`}>{pick(lang, 'Comentário', 'Comment', 'Comentario')} · {platformLabel(selectedItem.platform)}</span>
+                    : <span className="text-amber-500 text-base">{stars(selectedItem.rating)}</span>}
+                  {selectedItem.kind !== 'comentario' && <span className="font-medium">{platformLabel(selectedItem.platform)}</span>}
                 </div>
                 <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1">
                   {selectedItem.author_name ?? t.anonymous}
@@ -813,7 +846,22 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 <p className="text-xs text-slate-500 mb-3">
                   {formatDate(selectedItem.review_date ?? selectedItem.created_at, lang)}
                 </p>
-                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                {selectedItem.kind === 'comentario' && selectedItem.post_context && (
+                  <div className="flex gap-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-3 mb-3 text-sm">
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {pick(lang, 'Publicação', 'Post', 'Publicación')}{selectedItem.post_context.date ? ` · ${formatDate(selectedItem.post_context.date, lang)}` : ''}
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-200">«{selectedItem.post_context.text || pick(lang, '(sem texto)', '(no text)', '(sin texto)')}»</p>
+                      {selectedItem.post_context.permalink && (
+                        <a href={selectedItem.post_context.permalink} target="_blank" rel="noopener noreferrer" className="text-brand-700 dark:text-brand-300 underline text-xs">
+                          {pick(lang, `Ver no ${platformLabel(selectedItem.platform)}`, `View on ${platformLabel(selectedItem.platform)}`, `Ver en ${platformLabel(selectedItem.platform)}`)}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <p className={`text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap ${selectedItem.kind === 'comentario' ? 'border-l-[3px] border-brand-600 pl-3' : ''}`}>
                   {selectedItem.review_text ?? ''}
                 </p>
                 {/* RJ-16.1: avaliações de 4 ou 5 estrelas passam a post para as redes. */}
@@ -835,7 +883,8 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                     <div className="flex items-center gap-2 mb-2">
                       <CheckCircle size={16} className="text-green-600 dark:text-green-400" />
                       <span className="text-sm font-semibold text-green-800 dark:text-green-200">
-                        {t.statusPublished}
+                        {/* Antes dizia sempre «Publicada no Google», também no Facebook e no Instagram. */}
+                        {pick(lang, `Publicada no ${platformLabel(selectedItem.platform)}`, `Published on ${platformLabel(selectedItem.platform)}`, `Publicada en ${platformLabel(selectedItem.platform)}`)}
                       </span>
                       {selectedItem.published_at && (
                         <span className="text-xs text-green-700 dark:text-green-300 ml-auto">
@@ -954,7 +1003,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                           className="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
                         >
                           <Send size={16} />
-                          {publishModeFor(selectedItem.platform, selectedItem.external_id) === 'facebook' ? t.publishToFacebook : t.publishToGoogle}
+                          {publishModeFor(selectedItem.platform, selectedItem.external_id) === 'facebook' ? t.publishToFacebook : publishModeFor(selectedItem.platform, selectedItem.external_id) === 'instagram' ? pick(lang, 'Responder no Instagram', 'Reply on Instagram', 'Responder en Instagram') : t.publishToGoogle}
                         </button>
                       )
                     )}
@@ -965,7 +1014,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 {!selectedItem.is_published && !selectedItem.external_response_text && selectedItem.response_id === null && (
                   <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
                     <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                      {t.noResponseYet}
+                      {selectedItem.kind === 'comentario' ? pick(lang, 'Este comentário ainda não tem resposta.', 'This comment has no reply yet.', 'Este comentario aún no tiene respuesta.') : t.noResponseYet}
                     </p>
                     <button
                       onClick={handleGenerateForReview}
