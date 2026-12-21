@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Toaster } from 'sonner';
+import { AlertTriangle } from 'lucide-react';
 import { useAuth, useUser, useClerk } from '@clerk/clerk-react';
 import { setAppLang, linguaGuardada, lembrarLingua } from './lib/ui-lang-store';
 import LandingPage from './components/LandingPage';
@@ -450,7 +451,8 @@ function App() {
                 <PricingPage
                   isLoading={isStartingCheckout}
                   onSelectPlan={handleSelectPlan}
-                  error={checkoutError}
+                  // Com a janela de fim de teste aberta, o aviso aparece dentro dela (por trás ninguém o via; revisão do #187).
+                  error={subscription.status === 'expired' ? null : checkoutError}
                 />
                 {subscription.status === 'expired' && (
                   <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
@@ -460,6 +462,12 @@ function App() {
                       <p className="text-slate-600 dark:text-slate-300 mb-5">
                         {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Essencial.', 'The 7-day free trial has ended. To continue, upgrade to the Essencial plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Essencial.')}
                       </p>
+                      {checkoutError && (
+                        <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/30 px-3 py-2.5 mb-5 text-sm text-red-800 dark:text-red-200">
+                          <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+                          <span>{checkoutError}</span>
+                        </p>
+                      )}
                       <div className="flex flex-col sm:flex-row-reverse gap-2 sm:gap-3">
                         <button
                           onClick={() => handleSelectPlan('starter')}
