@@ -74,6 +74,9 @@ router.get("/", requireAuth, async (req: any, res) => {
     const offset = (page - 1) * pageSize;
 
     const platformCond = platformFilter ? sql`AND r.platform = ${platformFilter}` : sql``;
+    // RJ-16.2: filtro «Tipo» (avaliacao | comentario).
+    const kindFilter = req.query.kind === "avaliacao" || req.query.kind === "comentario" ? String(req.query.kind) : "";
+    const kindCond = kindFilter ? sql`AND r.kind = ${kindFilter}` : sql``;
     const ratingCond = ratingFilter ? sql`AND r.rating = ${ratingFilter}` : sql``;
     // 08/12/2026: «Abrir na Caixa de entrada» (Plataformas) pede uma só avaliação, esteja em que página estiver.
     const reviewIdFilter = Number(req.query.reviewId);
@@ -97,6 +100,7 @@ router.get("/", requireAuth, async (req: any, res) => {
     const whereCond = sql`
       WHERE r.establishment_id IN (${sql.join(estIds.map((id) => sql`${id}`), sql`, `)})
       ${platformCond}
+      ${kindCond}
       ${ratingCond}
       ${statusCond}
       ${reviewCond}`;
@@ -106,6 +110,7 @@ router.get("/", requireAuth, async (req: any, res) => {
         r.id, r.platform, r.external_id, r.author_name, r.rating,
         r.review_text, r.language, r.sentiment, r.keywords, r.review_date,
         r.external_response_text, r.external_response_at, r.created_at,
+        r.kind, r.post_context,
         resp.id              AS response_id,
         resp.response_text   AS response_text,
         resp.is_published    AS is_published,
@@ -323,6 +328,25 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
       }).where(eq(responses.id, responseId));
       return res.json({ ok: true, publishedAt });
     }
+    // RJ-16.2: comentário do Instagram — resposta da conta (POST /{comment-id}/replies), pela ligação do Facebook.
+    if (review.platform === "instagram") {
+      const fb = await getFacebookConnection(establishment.id);
+      if (!fb) return res.status(409).json({ message: "O Facebook não está ligado a este negócio." });
+      let replyId: string;
+      try {
+        replyId = await FacebookReviewsService.replyInstagram(review.externalId, fb.pageToken, response.responseText);
+      } catch (error: any) {
+        console.error("[inbox] plataforma falhou:", error?.message);
+        return res.status(502).json({ ok: false, error: "instagram_api_failed", message: "Não foi possível publicar no Instagram. Tente outra vez." });
+      }
+      const publishedAt = new Date();
+      await db.update(responses).set({
+        isPublished: true,
+        publishedAt,
+        learningMeta: { ...((response.learningMeta as any) || {}), instagramReplyId: replyId },
+      }).where(eq(responses.id, responseId));
+      return res.json({ ok: true, publishedAt });
+    }
     if (review.platform !== "google") {
       return res.status(400).json({ message: "Esta plataforma ainda não permite publicar daqui. Copie a resposta e publique na própria plataforma." });
     }
@@ -418,6 +442,19 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
       } catch (error: any) {
         console.error("[inbox] plataforma falhou:", error?.message);
         return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível retirar a resposta do Facebook. Tente outra vez." });
+      }
+      await db.update(responses).set({ isPublished: false, publishedAt: null }).where(eq(responses.id, responseId));
+      return res.json({ ok: true });
+    }
+    if (review.platform === "instagram") {
+      const fb = await getFacebookConnection(establishment.id);
+      const replyId = (response.learningMeta as any)?.instagramReplyId;
+      if (!fb || !replyId) return res.status(409).json({ message: "Não foi possível encontrar a resposta publicada no Instagram." });
+      try {
+        await FacebookReviewsService.deleteReply(replyId, fb.pageToken);
+      } catch (error: any) {
+        console.error("[inbox] plataforma falhou:", error?.message);
+        return res.status(502).json({ ok: false, error: "instagram_api_failed", message: "Não foi possível retirar a resposta do Instagram. Tente outra vez." });
       }
       await db.update(responses).set({ isPublished: false, publishedAt: null }).where(eq(responses.id, responseId));
       return res.json({ ok: true });

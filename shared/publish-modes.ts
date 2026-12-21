@@ -1,10 +1,10 @@
 // RJ-4.7: como se publica a resposta em cada plataforma.
-// - "google" e "facebook": pela API, quando a review veio da sincronização.
+// - "google", "facebook" e "instagram" (comentários, RJ-16.2): pela API, quando veio da sincronização.
 // - "assisted": a plataforma não deixa responder por API (TripAdvisor, Booking) ou a review foi
 //   adicionada à mão. A app copia a resposta e abre a página da plataforma; a pessoa cola e
 //   marca como publicada.
 
-export type PublishMode = "google" | "facebook" | "assisted";
+export type PublishMode = "google" | "facebook" | "instagram" | "assisted";
 
 const ASSISTED_URLS: Record<string, string> = {
   tripadvisor: "https://www.tripadvisor.com/Owners",
@@ -28,6 +28,8 @@ export function publishModeFor(platform?: string | null, externalId?: string | n
   if (isManualExternalId(externalId)) return "assisted";
   if (p === "google") return "google";
   if (p === "facebook") return "facebook";
+  // RJ-16.2: comentários do Instagram (sincronizados pela ligação do Facebook).
+  if (p === "instagram") return "instagram";
   return "assisted";
 }
 

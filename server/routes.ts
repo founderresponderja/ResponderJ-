@@ -64,6 +64,7 @@ import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import Stripe from "stripe";
 import crypto from "crypto";
 import process from "process";
+import { COMMENT_INSTRUCTION } from "./services/facebook-logic.js";
 
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "your-stripe-secret-key", {
@@ -623,13 +624,14 @@ export async function registerRoutes(app: any): Promise<void> {
       let reviewIdInt: number | undefined;
       let reviewEstablishment: any = null;
       let reviewAuthorName: string | null = null;
+      let reviewIsComment = false; // RJ-16.2: comentário numa publicação, não uma avaliação
       if (reviewIdRaw != null) {
         reviewIdInt = Number(reviewIdRaw);
         if (!Number.isInteger(reviewIdInt) || reviewIdInt <= 0) {
           return res.status(400).json({ message: "Avaliação inválida." });
         }
         const [owned] = await db
-          .select({ establishment: establishments, authorName: reviews.authorName })
+          .select({ establishment: establishments, authorName: reviews.authorName, kind: reviews.kind })
           .from(reviews)
           .innerJoin(establishments, eq(reviews.establishmentId, establishments.id))
           .where(and(eq(reviews.id, reviewIdInt), eq(establishments.userId, Number(userId))))
@@ -639,6 +641,7 @@ export async function registerRoutes(app: any): Promise<void> {
         }
         reviewEstablishment = owned.establishment;
         reviewAuthorName = owned.authorName || null;
+        reviewIsComment = owned.kind === "comentario";
         const [existing] = await db
           .select({ id: responses.id })
           .from(responses)
@@ -671,7 +674,7 @@ export async function registerRoutes(app: any): Promise<void> {
         comment: originalMessage,
         platform: platform as any,
         tone: tone || "profissional",
-        extraInstructions,
+        extraInstructions: reviewIsComment ? [COMMENT_INSTRUCTION, extraInstructions].filter(Boolean).join(" ") : extraInstructions,
         businessContext,
         responseType: responseType || "resposta",
         customerName: reviewAuthorName,

@@ -28,12 +28,18 @@ export function facebookAvailableFor(email: string | null | undefined, env: Face
   return !!email && allowed.includes(String(email).trim().toLowerCase());
 }
 
-/** Permissões pedidas: listar páginas, ler as recomendações e responder como a página. */
+/**
+ * Permissões pedidas: listar páginas, ler as recomendações e os comentários e responder como a
+ * página; RJ-16.2: ler e responder aos comentários da conta profissional do Instagram ligada à
+ * página (Instagram API com Facebook Login). Ligações feitas antes têm de ser refeitas para o Instagram.
+ */
 export const FACEBOOK_SCOPES = [
   "pages_show_list",
   "pages_read_engagement",
   "pages_read_user_content",
   "pages_manage_engagement",
+  "instagram_basic",
+  "instagram_manage_comments",
 ];
 
 export interface FacebookRating {
@@ -94,3 +100,69 @@ export function parseSignedRequest(signedRequest: string, appSecret: string): { 
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// RJ-16.2: comentários nas publicações da página do Facebook e da conta do Instagram.
+
+export type PostContext = { id: string; text: string; permalink: string | null; date: string | null };
+export type CommentReview = {
+  platform: "facebook" | "instagram"; kind: "comentario"; externalId: string; authorName: string;
+  reviewText: string; reviewDate: Date; postContext: PostContext;
+};
+
+const postText = (t: unknown) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 280);
+const when = (v: unknown) => { const d = new Date(String(v || "")); return Number.isFinite(d.getTime()) ? d : new Date(); };
+
+export interface FbPost {
+  id: string; message?: string; created_time?: string; permalink_url?: string;
+  comments?: { data?: FbComment[] };
+}
+export interface FbComment {
+  id: string; message?: string; created_time?: string; from?: { id?: string; name?: string };
+  comments?: { data?: { from?: { id?: string } }[] };
+}
+
+/**
+ * Comentários de clientes numa publicação da página, ainda sem resposta da página.
+ * Ficam de fora: os da própria página, os vazios e os que a página já respondeu.
+ */
+export function mapPageComments(post: FbPost, pageId: string): CommentReview[] {
+  const ctx: PostContext = { id: post.id, text: postText(post.message), permalink: post.permalink_url || null, date: post.created_time || null };
+  return (post.comments?.data || [])
+    .filter((c) => c.id && c.from?.id !== pageId && postText(c.message))
+    .filter((c) => !(c.comments?.data || []).some((r) => r.from?.id === pageId))
+    .map((c) => ({
+      platform: "facebook", kind: "comentario", externalId: c.id, authorName: c.from?.name || "Cliente Facebook",
+      reviewText: String(c.message), reviewDate: when(c.created_time), postContext: ctx,
+    }));
+}
+
+export interface IgMedia {
+  id: string; caption?: string; timestamp?: string; permalink?: string; comments_count?: number;
+}
+export interface IgComment {
+  id: string; text?: string; timestamp?: string; username?: string; from?: { id?: string; username?: string };
+  replies?: { data?: { username?: string; from?: { id?: string } }[] };
+}
+
+/**
+ * Comentários de clientes numa publicação do Instagram, ainda sem resposta da conta.
+ * Ficam de fora: os da própria conta, os vazios e os que a conta já respondeu.
+ */
+export function mapInstagramComments(media: IgMedia, comments: IgComment[], account: { id: string; username: string }): CommentReview[] {
+  const ctx: PostContext = { id: media.id, text: postText(media.caption), permalink: media.permalink || null, date: media.timestamp || null };
+  const own = (u?: string, id?: string) => (!!id && id === account.id) || (!!u && u.toLowerCase() === account.username.toLowerCase());
+  return comments
+    .filter((c) => c.id && !own(c.username || c.from?.username, c.from?.id) && postText(c.text))
+    .filter((c) => !(c.replies?.data || []).some((r) => own(r.username, r.from?.id)))
+    .map((c) => ({
+      platform: "instagram", kind: "comentario", externalId: c.id,
+      authorName: c.username || c.from?.username ? `@${c.username || c.from?.username}` : "Cliente Instagram",
+      reviewText: String(c.text), reviewDate: when(c.timestamp), postContext: ctx,
+    }));
+}
+
+/** Instrução para a IA: é um comentário numa publicação, não uma avaliação. */
+export const COMMENT_INSTRUCTION =
+  "Isto é um comentário de um cliente numa publicação das redes sociais do negócio, não uma avaliação. " +
+  "Responda como a página, curto (1 a 3 frases), simpático, e responda à pergunta se houver. Sem assinatura.";

@@ -66,3 +66,12 @@ Passos:
 3. Para cada permissão, gravar um vídeo do fluxo: ligar o Facebook, sincronizar, gerar a resposta e publicá-la. Explicar que a permissão serve para responder às reviews da própria página.
 4. Depois de aprovada, pôr a app em **Live** e criar `FACEBOOK_REVIEWS_ENABLED=true` na Vercel, seguido de Redeploy.
 5. Atualizar a landing page e os planos: o Facebook passa a ter ligação direta.
+
+## Comentários do Instagram e do Facebook (RJ-16.2, 21/12/2026)
+
+A mesma ligação do Facebook passa a ler e responder aos comentários das publicações da página e da conta profissional do Instagram ligada a essa página.
+
+1. Na app da Meta (developers.facebook.com → a tua app → Casos de uso), acrescentar as permissões `instagram_basic` e `instagram_manage_comments` (as do Facebook já lá estão).
+2. A conta do Instagram tem de ser profissional e estar ligada à página do Facebook (nas definições da página → Instagram).
+3. Quem já ligou o Facebook antes tem de **ligar outra vez** (Plataformas → Facebook) para aceitar as permissões novas. Sem isso, as recomendações e os comentários do Facebook continuam a entrar, mas os do Instagram não.
+4. Para o App Review da Meta, o vídeo tem de mostrar também: comentário do Instagram na Caixa de entrada → «Responder com IA» → «Responder no Instagram».

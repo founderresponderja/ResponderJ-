@@ -2,7 +2,7 @@
 // Ler: GET /{page-id}/ratings. Responder: comentário da página na história da recomendação.
 // Até a Meta aprovar a app, só funciona para contas com papel na app (ver docs/FACEBOOK-SETUP.md).
 
-import { facebookAppCredentials, mapFacebookRating, type FacebookRating } from "./facebook-logic.js";
+import { facebookAppCredentials, mapFacebookRating, mapInstagramComments, mapPageComments, type CommentReview, type FacebookRating, type FbPost, type IgMedia } from "./facebook-logic.js";
 
 const GRAPH_VERSION = process.env.FACEBOOK_GRAPH_VERSION || "v25.0";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
@@ -96,6 +96,46 @@ export const FacebookReviewsService = {
   /** Publica a resposta como comentário da página. Devolve o id do comentário (para poder apagar). */
   async reply(storyId: string, pageToken: string, message: string): Promise<string> {
     const data = await graph<{ id: string }>(`/${storyId}/comments`, { access_token: pageToken, message }, "POST");
+    return data.id;
+  },
+
+  /**
+   * RJ-16.2: comentários das publicações recentes da página (últimos 30 dias, até 25 publicações),
+   * ainda sem resposta da página.
+   */
+  async fetchPageComments(pageId: string, pageToken: string, now = new Date()) {
+    const since = Math.floor((now.getTime() - 30 * 86_400_000) / 1000);
+    const data: any = await graph(`/${pageId}/posts`, {
+      access_token: pageToken, since: String(since), limit: "25",
+      fields: "id,message,created_time,permalink_url,comments.limit(50){id,message,created_time,from{id,name},comments.limit(10){from{id}}}",
+    });
+    return ((data.data || []) as FbPost[]).flatMap((p) => mapPageComments(p, pageId));
+  },
+
+  /**
+   * RJ-16.2: comentários da conta profissional do Instagram ligada à página (até 25 publicações
+   * recentes com comentários). Sem conta ligada ou sem as permissões do Instagram, devolve [].
+   */
+  async fetchInstagramComments(pageId: string, pageToken: string) {
+    const page: any = await graph(`/${pageId}`, { access_token: pageToken, fields: "instagram_business_account{id,username}" });
+    const account = page.instagram_business_account;
+    if (!account?.id) return [];
+    const media: any = await graph(`/${account.id}/media`, { access_token: pageToken, fields: "id,caption,timestamp,permalink,comments_count", limit: "25" });
+    const out: CommentReview[] = [];
+    for (const m of (media.data || []) as IgMedia[]) {
+      if (!m.comments_count) continue;
+      const c: any = await graph(`/${m.id}/comments`, {
+        access_token: pageToken, limit: "50",
+        fields: "id,text,timestamp,username,from{id,username},replies{username,from{id}}",
+      });
+      out.push(...mapInstagramComments(m, c.data || [], { id: account.id, username: account.username || "" }));
+    }
+    return out;
+  },
+
+  /** RJ-16.2: responde a um comentário do Instagram como a conta. Devolve o id da resposta. */
+  async replyInstagram(commentId: string, pageToken: string, message: string): Promise<string> {
+    const data = await graph<{ id: string }>(`/${commentId}/replies`, { access_token: pageToken, message }, "POST");
     return data.id;
   },
 

@@ -79,7 +79,8 @@ async function accountSummary(ctx: SofiaContext) {
   };
 }
 
-const PENDING = sql`NOT EXISTS (SELECT 1 FROM responses p WHERE p.review_id = r.id AND p.is_published = true)
+// RJ-16.2: a Sofia fala de avaliações; comentários das redes ficam de fora destas contagens.
+const PENDING = sql`r.kind = 'avaliacao' AND NOT EXISTS (SELECT 1 FROM responses p WHERE p.review_id = r.id AND p.is_published = true)
   AND r.external_response_text IS NULL`;
 
 async function unansweredReviews(ctx: SofiaContext, args: any) {

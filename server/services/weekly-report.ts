@@ -63,6 +63,7 @@ export async function sendWeeklyReports(opts: { now?: Date; deadline: number }) 
         FROM establishments e
         JOIN reviews r ON r.establishment_id = e.id
         WHERE e.user_id = ${owner.id}
+          AND r.kind = 'avaliacao' -- RJ-16.2: o relatório é de avaliações
           AND coalesce(r.review_date, r.created_at) >= ${from} AND coalesce(r.review_date, r.created_at) < ${to}
         ORDER BY e.id`);
       const byBusiness = new Map<number, { name: string; reviews: WeekReview[] }>();

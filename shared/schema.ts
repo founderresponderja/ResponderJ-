@@ -177,6 +177,10 @@ export const reviews = pgTable("reviews", {
   reviewDate: timestamp("review_date"),
   externalResponseText: text("external_response_text"),
   externalResponseAt: timestamp("external_response_at"),
+  // RJ-16.2: «avaliacao» ou «comentario» (comentário numa publicação do Instagram ou do Facebook).
+  kind: text("kind").notNull().default("avaliacao"),
+  // Publicação onde o comentário foi feito: { id, text, permalink, date }.
+  postContext: jsonb("post_context").$type<{ id: string; text: string; permalink: string | null; date: string | null }>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => {
   return {

@@ -46,6 +46,8 @@ test("consulta real: só avaliações novas, por responder, de contas com telem�
     INSERT INTO establishments (user_id, name) VALUES (1, 'O Pátio'), (2, 'Casa B');
   `);
   await pg.exec(readFileSync(new URL("../migrations/20261130_04_push_tokens.sql", import.meta.url), "utf8"));
+  // RJ-16.2: a migração real acrescenta kind (avaliacao | comentario); comentários não contam como avaliações.
+  await pg.exec(readFileSync(new URL("../migrations/20261221_02_review_comments.sql", import.meta.url), "utf8"));
   await pg.exec(`
     INSERT INTO push_tokens (user_id, token) VALUES (1, 'ExponentPushToken[a]');
     INSERT INTO reviews (establishment_id, author_name, rating, created_at) VALUES (1, 'Antiga', 3, now() - interval '2 days');
@@ -54,6 +56,7 @@ test("consulta real: só avaliações novas, por responder, de contas com telem�
     INSERT INTO reviews (establishment_id, author_name, rating) VALUES (1, 'Publicada pela app', 4);
     INSERT INTO responses (review_id, is_published) VALUES (4, true);
     INSERT INTO reviews (establishment_id, author_name, rating) VALUES (2, 'Sem telemóvel', 1);
+    INSERT INTO reviews (establishment_id, author_name, rating, kind) VALUES (1, '@comentario', NULL, 'comentario');
   `);
   const { rows } = await pg.query<any>(NEW_REVIEWS_SQL, [new Date(Date.now() - 60_000)]);
   assert.equal(rows.length, 1);

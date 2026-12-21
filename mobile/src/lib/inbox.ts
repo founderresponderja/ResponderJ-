@@ -20,6 +20,9 @@ export type InboxItem = {
   attempts_count: number | null;
   establishment_id?: number | null;
   establishment_name: string | null;
+  /** RJ-16.2: «comentario» = comentário numa publicação do Instagram ou do Facebook. */
+  kind?: 'avaliacao' | 'comentario' | null;
+  post_context?: { id: string; text: string; permalink: string | null; date: string | null } | null;
 };
 
 export type InboxPage = { items: InboxItem[]; page: number; pageSize: number; total: number };
@@ -39,13 +42,13 @@ const URL_ASSISTIDO: Record<string, string> = {
   facebook: 'https://www.facebook.com/',
 };
 
-export type ModoPublicacao = 'google' | 'facebook' | 'assisted';
+export type ModoPublicacao = 'google' | 'facebook' | 'instagram' | 'assisted';
 
 /** Igual a publishModeFor do site: Google e Facebook sincronizados publicam pela API; o resto é assistido. */
 export function modoPublicacao(platform?: string | null, externalId?: string | null): ModoPublicacao {
   const p = String(platform || '').toLowerCase();
   if (!externalId || String(externalId).startsWith('manual:')) return 'assisted';
-  if (p === 'google' || p === 'facebook') return p;
+  if (p === 'google' || p === 'facebook' || p === 'instagram') return p; // instagram: comentários (RJ-16.2)
   return 'assisted';
 }
 
@@ -55,10 +58,10 @@ export type Estado = 'por-responder' | 'rascunho' | 'aprovada' | 'publicada';
 
 /** Igual a shared/retirar-resposta.ts (a app não importa a pasta shared; um teste compara as duas).
  *  Só no Google e no Facebook, publicadas pela app. */
-export function plataformaParaRetirar(item: Pick<InboxItem, 'platform' | 'external_id' | 'is_published' | 'response_id'>): 'google' | 'facebook' | null {
+export function plataformaParaRetirar(item: Pick<InboxItem, 'platform' | 'external_id' | 'is_published' | 'response_id'>): 'google' | 'facebook' | 'instagram' | null {
   if (!item.is_published || !item.response_id) return null;
   const modo = modoPublicacao(item.platform, item.external_id);
-  return modo === 'google' || modo === 'facebook' ? modo : null;
+  return modo === 'google' || modo === 'facebook' || modo === 'instagram' ? modo : null;
 }
 
 export function estadoDe(item: Pick<InboxItem, 'is_published' | 'external_response_text' | 'response_id' | 'approval_status'>): Estado {

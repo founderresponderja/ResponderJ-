@@ -82,6 +82,7 @@ export const NEW_REVIEWS_SQL = `
          CASE WHEN COUNT(DISTINCT e.id) = 1 THEN MIN(e.name) END AS establishment
     FROM reviews r JOIN establishments e ON e.id = r.establishment_id
    WHERE r.created_at >= $1 AND r.external_response_text IS NULL
+     AND r.kind = 'avaliacao' -- RJ-16.2: a notificação diz «avaliações»; comentários não contam
      AND NOT EXISTS (SELECT 1 FROM responses s WHERE s.review_id = r.id AND s.is_published = true)
      AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = e.user_id)
    GROUP BY e.user_id`;

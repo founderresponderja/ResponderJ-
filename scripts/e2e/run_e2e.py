@@ -56,11 +56,12 @@ class FakeBackend:
         self.unknown = set()     # pedidos sem resposta própria (devolvem [])
         self.next_response_id = 101
         self.agenda = []          # publicações agendadas (calendário do Social)
+        self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
 
-    def handle(self, method, path, body):
+    def handle(self, method, path, body, query=''):
         if method != 'GET':
             self.calls.append((method, path, body))
         if path == '/api/generate-response' and method == 'POST':
@@ -101,6 +102,8 @@ class FakeBackend:
             return {'url': f"{STRIPE}/c/pay/cs_test_e2e_{body['planId']}"}
         if path == '/api/billing/me':
             return self.billing
+        if path.startswith('/api/inbox') and method == 'GET':
+            self.inbox_queries.append(query)
         if path.startswith('/api/inbox'):
             items = list(self.reviews.values())
             return {'items': items, 'page': 1, 'pageSize': 20, 'total': len(items)}
@@ -129,7 +132,8 @@ class FakeBackend:
             body = req.post_data_json if req.post_data else None
         except Exception:
             body = None
-        data = self.handle(req.method, path, body)
+        query = req.url.split('?', 1)[1] if '?' in req.url else ''
+        data = self.handle(req.method, path, body, query)
         route.fulfill(status=200, content_type='application/json', body=json.dumps(data))
 
 
@@ -312,11 +316,36 @@ def fluxo_agenda(browser):
     return erros, b.unknown
 
 
+def fluxo_comentario_instagram(browser):
+    """Comentário do Instagram: filtro «Comentários» → contexto da publicação → IA → Aceitar → «Responder no Instagram»."""
+    c = review(4, 'instagram', '@rita.sousa', 'Isto é só no dia 31 ou também no dia 1? 😍', rating=None)
+    c.update(external_id='17870913679156914', kind='comentario', sentiment=None,
+             post_context={'id': 'm1', 'text': 'Menu de Ano Novo: começamos 2027 com…', 'permalink': 'https://www.instagram.com/p/abc/', 'date': NOW})
+    b = FakeBackend([c])
+    ctx, pg, erros = nova_pagina(browser, b)
+    pg.get_by_label('Tipo').select_option('comentario')
+    expect(pg.get_by_role('button', name=re.compile('Comentário · Instagram'))).to_be_visible()
+    assert any('kind=comentario' in q for q in b.inbox_queries), b.inbox_queries
+    pg.get_by_role('button', name=re.compile('@rita.sousa')).first.click()
+    expect(pg.get_by_text('«Menu de Ano Novo: começamos 2027 com…»').last).to_be_visible()
+    expect(pg.get_by_role('link', name='Ver no Instagram')).to_have_attribute('href', 'https://www.instagram.com/p/abc/')
+    pg.get_by_role('button', name='Responder com IA').click()
+    expect(pg.get_by_text('Obrigado pela visita, @rita.sousa!')).to_be_visible()
+    pg.get_by_role('button', name='Aceitar', exact=True).click()
+    pg.get_by_role('button', name='Responder no Instagram').click()
+    pg.clock.fast_forward(31_000)
+    expect(pg.get_by_text('Publicada no Instagram')).to_be_visible()
+    assert publicacoes(b) == [('POST', '/api/inbox/4/publish', {'responseId': 101})], b.calls
+    ctx.close()
+    return erros, b.unknown
+
+
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
           ('Plano: fim do período gratuito → Essencial → Stripe → plano ativo', fluxo_plano),
           ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),
-          ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda)]
+          ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda),
+          ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram)]
 
 
 def main():
