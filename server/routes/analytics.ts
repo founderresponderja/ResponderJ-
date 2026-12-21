@@ -3,7 +3,7 @@ import type { Express } from "express";
 import { requireAuth, requireFeature } from "../auth.js";
 import { storage } from "../storage.js";
 import { db } from "../db.js";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { establishments, responses, reviews } from "../../shared/schema.js";
 
 export function registerAnalyticsRoutes(app: any) {
@@ -32,7 +32,8 @@ export function registerAnalyticsRoutes(app: any) {
       const establishmentIds = userEstablishments.map((item) => item.id);
 
       const userReviews = establishmentIds.length > 0
-        ? await db.select().from(reviews).where(inArray(reviews.establishmentId, establishmentIds))
+        // RJ-16.2: as estatísticas são de avaliações (comentários das redes não têm estrelas).
+        ? await db.select().from(reviews).where(and(inArray(reviews.establishmentId, establishmentIds), eq(reviews.kind, "avaliacao")))
         : [];
 
       const totalResponses = userResponses.length;

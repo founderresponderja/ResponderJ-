@@ -244,7 +244,18 @@ export default function Avaliacao() {
   return (
     <Ecra topo={insets.top} titulo={item.author_name || t('Cliente', 'Customer', 'Cliente')} subtitulo={`${nomePlataforma(item.platform)}${item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}`}>
       <Cartao style={{ gap: 6 }}>
-        <Text style={{ color: colors.destaque, fontSize: 18 }} accessibilityLabel={e.falado}>{e.visivel}</Text>
+        {item.kind === 'comentario' ? (
+          <>
+            {/* RJ-16.2: comentário numa publicação — sem estrelas, com a publicação. */}
+            <Text style={{ fontSize: 12, color: colors.textoSecundario }}>{t(`Comentário · ${nomePlataforma(item.platform)}`, `Comment · ${nomePlataforma(item.platform)}`, `Comentario · ${nomePlataforma(item.platform)}`)}</Text>
+            {item.post_context?.text ? <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Na publicação', 'On the post', 'En la publicación')} «{item.post_context.text}»</Text> : null}
+            {item.post_context?.permalink ? (
+              <Pressable accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(item.post_context!.permalink!)} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ color: colors.marca, textDecorationLine: 'underline' }}>{t(`Ver no ${nomePlataforma(item.platform)}`, `View on ${nomePlataforma(item.platform)}`, `Ver en ${nomePlataforma(item.platform)}`)}</Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : <Text style={{ color: colors.destaque, fontSize: 18 }} accessibilityLabel={e.falado}>{e.visivel}</Text>}
         <Text>{item.review_text || t('Avaliação sem texto.', 'Review with no text.', 'Reseña sin texto.')}</Text>
         {item.establishment_name ? <Text style={{ fontSize: 12, color: colors.textoSecundario }}>{item.establishment_name}</Text> : null}
       </Cartao>

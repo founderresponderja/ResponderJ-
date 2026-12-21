@@ -140,13 +140,15 @@ function Cartao({ item, semRede }: { item: InboxItem; semRede: boolean }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${autor}, ${item.kind === 'comentario' ? t('comentário', 'comment', 'comentario') : e.falado}, ${nomePlataforma(item.platform)}. ${rotuloEstado(estado)}. ${item.review_text || t('Sem texto.', 'No text.', 'Sin texto.')}`}
-      accessibilityHint={t('Abre a avaliação para gerar e publicar a resposta', 'Opens the review to generate and post the reply', 'Abre la reseña para generar y publicar la respuesta')}
+      accessibilityHint={item.kind === 'comentario'
+        ? t('Abre o comentário para gerar e publicar a resposta', 'Opens the comment to generate and post the reply', 'Abre el comentario para generar y publicar la respuesta')
+        : t('Abre a avaliação para gerar e publicar a resposta', 'Opens the review to generate and post the reply', 'Abre la reseña para generar y publicar la respuesta')}
       // Aberta a partir da lista guardada: a avaliação mostra a faixa e desliga os botões (só nesse caso).
       onPress={() => router.push(semRede ? `/review/${item.id}?${PARAM_SEM_REDE}=1` : `/review/${item.id}`)}
       style={({ pressed }) => ({ backgroundColor: colors.cartao, borderRadius: raio.cartao, borderWidth: 1, borderColor: colors.linha, padding: 14, gap: 6, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{autor}</Text>
-        <Text style={{ color: colors.destaque, fontSize: 15 }}>{e.visivel}</Text>
+        {item.kind === 'comentario' ? null : <Text style={{ color: colors.destaque, fontSize: 15 }}>{e.visivel}</Text>}
       </View>
       <Text style={{ fontSize: 12, color: colors.textoSecundario }}>
         {item.kind === 'comentario' ? `${t('Comentário', 'Comment', 'Comentario')} · ` : ''}{nomePlataforma(item.platform)}{item.establishment_name ? ` · ${item.establishment_name}` : ''}{item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}

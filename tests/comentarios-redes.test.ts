@@ -79,3 +79,22 @@ test("migração: kind com os dois valores e a publicação do comentário", () 
   assert.match(sql, /CHECK \(kind IN \('avaliacao', 'comentario'\)\)/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS post_context jsonb/);
 });
+
+test("comentários fora das contagens de avaliações, da notificação e da automação (revisão do #192)", async () => {
+  const { NEW_REVIEWS_SQL } = await import("../server/services/push-logic.ts");
+  assert.match(NEW_REVIEWS_SQL, /r\.kind = 'avaliacao'/); // a notificação diz «N novas avaliações»
+  const fontes: Array<[string, RegExp]> = [
+    ["../server/services/automation-service.ts", /r\.automation_checked_at IS NULL\s+AND r\.kind = 'avaliacao'/],
+    ["../server/services/weekly-report.ts", /AND r\.kind = 'avaliacao'/],
+    ["../server/routes/analytics.ts", /eq\(reviews\.kind, "avaliacao"\)/],
+    ["../server/sofia/tools.ts", /const PENDING = sql`r\.kind = 'avaliacao' AND/],
+  ];
+  for (const [f, re] of fontes) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), re, f);
+});
+
+test("app: comentários sem estrelas, com a publicação", () => {
+  const lista = readFileSync(new URL("../mobile/src/app/(app)/index.tsx", import.meta.url), "utf8");
+  assert.match(lista, /item\.kind === 'comentario' \? null : <Text[^>]*>\{e\.visivel\}/);
+  const detalhe = readFileSync(new URL("../mobile/src/app/review/[id].tsx", import.meta.url), "utf8");
+  assert.match(detalhe, /item\.post_context\?\.permalink/);
+});
