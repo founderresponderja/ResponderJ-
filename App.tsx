@@ -311,7 +311,7 @@ function App() {
       const session = await createCheckoutSession({ planId }, getToken);
       await redirectToCheckout(session.url);
     } catch (error: any) {
-      setCheckoutError(error.message || 'Falha ao iniciar pagamento.');
+      setCheckoutError(error.message || tr('Não foi possível iniciar o pagamento.', 'Could not start the payment.', 'No se pudo iniciar el pago.'));
     } finally {
       setIsStartingCheckout(false);
     }
