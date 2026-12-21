@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const TRANSLATED = [
   "MainApp", "UpgradeModal", "ReportIssueModal", "ComplaintsPage", "ReviewRequestsPage", "ExtensionPage",
-  "PrivacyDataPage", "Dashboard", "BillingPage", "AgencyOverviewPage", "SocialImagesPanel", "SocialPage", "SocialProfilePanel", "BusinessProfilePage",
+  "PrivacyDataPage", "Dashboard", "BillingPage", "AgencyOverviewPage", "SocialImagesPanel", "SocialCalendarPanel", "SocialPage", "SocialProfilePanel", "BusinessProfilePage",
   "PlatformList", "AgencyClientsManager", "AgencyTeamManagement", "SofiaChat", "ConsentGate", "CookieManagementPage",
   "ReviewToPostModal", "PaperComplaintDialog", "SocialWaiting", "SocialCarouselPanel", "SocialTrendsPanel", "SocialMusicBox", "AIVisibilityPanel", "AccessibilityStatementPage", "DeleteAccountInfoPage", "NoPlanPrivacyView", "AboutPage", "InvitePage", "PublicReviewPage", "ResponseCard", "RegisterPage", "PricingPage", "LandingPage",
 ];

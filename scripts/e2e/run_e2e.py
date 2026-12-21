@@ -55,6 +55,7 @@ class FakeBackend:
         self.calls = []          # (método, caminho, corpo) dos pedidos que mudam o estado
         self.unknown = set()     # pedidos sem resposta própria (devolvem [])
         self.next_response_id = 101
+        self.agenda = []          # publicações agendadas (calendário do Social)
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
@@ -81,6 +82,21 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/social/schedule' and method == 'POST':
+            post = {'id': len(self.agenda) + 1, 'platform': body['platform'], 'text': body['text'], 'imageUrl': None,
+                    'scheduledFor': body['scheduledFor'], 'status': 'agendado', 'establishmentId': body.get('establishmentId')}
+            self.agenda.append(post)
+            return post
+        if path == '/api/social/schedule' and method == 'GET':
+            return {'items': [p for p in self.agenda if p['status'] != 'cancelado']}
+        m = re.fullmatch(r'/api/social/schedule/(\d+)', path)
+        if m and method == 'PATCH':
+            p = next(x for x in self.agenda if x['id'] == int(m.group(1)))
+            p['status'] = body['action']
+            return p
+        if path == '/api/social/history':
+            return [{'id': 7, 'idea': 'Menu de Ano Novo', 'tone': 'warm', 'language': 'pt', 'createdAt': NOW,
+                     'drafts': [{'platform': 'instagram', 'label': 'Instagram', 'content': 'Começamos 2027 com um menu especial!'}]}]
         if path == '/api/billing/create-checkout-session' and method == 'POST':
             return {'url': f"{STRIPE}/c/pay/cs_test_e2e_{body['planId']}"}
         if path == '/api/billing/me':
@@ -91,6 +107,8 @@ class FakeBackend:
         fixed = [
             ('/api/account/preferences', {'emailNotifications': True}),
             ('/api/consents/status', {'pending': [], 'versions': {}}),
+            ('/api/social/usage', {'used': 3, 'limit': 50, 'remaining': 47, 'periodStart': NOW}),
+            ('/api/social/profile', {'establishmentId': None, 'base': {}, 'own': None, 'business': {}, 'effective': {}, 'sources': {}}),
             ('/api/platforms/status', {'platforms': [{'platform': 'google', 'connected': True, 'lastSyncAt': NOW}], 'connections': []}),
             ('/api/business-profile', {'id': 1, 'name': 'O Pátio', 'businessType': 'restaurant', 'city': 'Lisboa'}),
             ('/api/establishments', [{'id': 1, 'name': 'O Pátio'}]),
@@ -124,8 +142,8 @@ def abre_caixa(pg):
     pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))")
 
 
-def nova_pagina(browser, backend, url=URL, caixa=True):
-    ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, locale='pt-PT')
+def nova_pagina(browser, backend, url=URL, caixa=True, timezone=None):
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, locale='pt-PT', **({'timezone_id': timezone} if timezone else {}))
     pg = ctx.new_page()
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
@@ -258,10 +276,47 @@ def fluxo_plano_cancelado(browser):
     return erros, b.unknown
 
 
+def fluxo_agenda(browser):
+    """Social: rascunho → «Agendar» (dia e hora) → aparece no «Calendário» → «Já publiquei»."""
+    b = FakeBackend([])
+    ctx, pg, erros = nova_pagina(browser, b, caixa=False, timezone='Europe/Lisbon')
+    pg.clock.set_system_time(datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc))
+    pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'social'}}))")
+    pg.get_by_role('button', name=re.compile('Menu de Ano Novo')).click()
+    pg.get_by_role('button', name='Agendar', exact=True).click()
+    janela = pg.get_by_role('dialog', name='Agendar publicação')
+    expect(janela).to_be_visible()
+    expect(janela.get_by_label('Rede')).to_have_value('instagram')
+    janela.get_by_label('Dia e hora').fill('2027-01-02T12:00')
+    janela.get_by_role('button', name='Agendar', exact=True).click()
+    expect(janela).to_have_count(0)
+    posts = [c for c in b.calls if c[1] == '/api/social/schedule']
+    assert len(posts) == 1, b.calls
+    corpo = posts[0][2]
+    # 12:00 em Lisboa a 2/1 (inverno, UTC+0) = 12:00 UTC.
+    assert corpo['platform'] == 'instagram' and corpo['text'] == 'Começamos 2027 com um menu especial!' and corpo['scheduledFor'] == '2027-01-02T12:00:00.000Z', corpo
+    pg.get_by_role('tab', name='Calendário').click()
+    expect(pg.get_by_role('heading', name=re.compile('dezembro de 2026', re.I))).to_be_visible()
+    pg.get_by_role('button', name=re.compile('^Seguinte')).click()
+    expect(pg.get_by_role('heading', name=re.compile('janeiro de 2027', re.I))).to_be_visible()
+    chip = pg.get_by_role('button', name=re.compile('12:00, Instagram'))
+    expect(chip).to_be_visible()
+    chip.click()
+    detalhe = pg.get_by_role('dialog', name=re.compile('Instagram'))
+    expect(detalhe.get_by_text('Começamos 2027 com um menu especial!')).to_be_visible()
+    detalhe.get_by_role('button', name='Já publiquei').click()
+    expect(detalhe).to_have_count(0)
+    assert ('PATCH', '/api/social/schedule/1', {'action': 'publicado'}) in b.calls, b.calls
+    expect(pg.get_by_role('button', name=re.compile('Instagram, publicada'))).to_be_visible()
+    ctx.close()
+    return erros, b.unknown
+
+
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
           ('Plano: fim do período gratuito → Essencial → Stripe → plano ativo', fluxo_plano),
-          ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado)]
+          ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),
+          ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda)]
 
 
 def main():

@@ -4,5 +4,7 @@ export function destinoDaNotificacao(data: unknown): string {
   const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   const id = Number(d.reviewId);
   if (d.screen === 'inbox' && Number.isInteger(id) && id > 0) return `/review/${id}`;
+  // Lembrete do calendário do Social: abre o separador Redes sociais da app.
+  if (d.screen === 'social') return '/social';
   return '/';
 }

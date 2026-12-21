@@ -20,10 +20,12 @@
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
-import { and, count, desc, eq, gte, isNull, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lt, ne } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { db, pool } from "../db.js";
-import { establishments, reviews, socialGenerations, socialProfiles } from "../../shared/schema.js";
+import { establishments, reviews, socialGenerations, socialProfiles, socialScheduledPosts } from "../../shared/schema.js";
+import { SCHEDULE_LIMITS, validateSchedule } from "../../shared/social-schedule.js";
+import { requestLang } from "../i18n/messages.js";
 import { canTurnIntoPost, customerDisplayName } from "../../shared/review-post.js";
 import { buildReviewPostPrompt, parseReviewPostResponse, reviewPostResponseSchema, validateFromReviewInput } from "../services/review-post-logic.js";
 import { saveProfilePatch } from "../services/social-profile-store.js";
@@ -955,6 +957,69 @@ router.get("/history", async (req: any, res) => {
     mediaDescription: (r.result as any)?.mediaDescription || "",
     result: undefined,
   })));
+});
+
+// ---------------------------------------------------------------------------------------------
+// Calendário (maqueta aprovada a 21/12/2026): agendar publicações; lembrete na manhã do dia
+// (server/services/social-schedule-service.ts, no agendamento diário).
+// A imagem vai como endereço assinado novo (o do rascunho expira); só imagens da própria conta.
+const scheduleRow = (r: typeof socialScheduledPosts.$inferSelect) => ({
+  id: r.id, platform: r.platform, text: r.text, scheduledFor: r.scheduledFor,
+  imageUrl: r.imageId ? signImageLink(r.imageId, r.userId, Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S, imageSecret()) : null,
+  status: r.status, establishmentId: r.establishmentId, remindedAt: r.remindedAt, publishedAt: r.publishedAt,
+});
+// Agência: o calendário mostra só o negócio escolhido (sem negócio = perfil base da conta).
+const scheduleScope = (q: unknown) => {
+  const n = Number(q);
+  return Number.isInteger(n) && n > 0 ? eq(socialScheduledPosts.establishmentId, n) : isNull(socialScheduledPosts.establishmentId);
+};
+
+router.get("/schedule", async (req: any, res) => {
+  const from = new Date(String(req.query.from || ""));
+  const to = new Date(String(req.query.to || ""));
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from || to.getTime() - from.getTime() > 62 * 86_400_000) {
+    return res.status(400).json({ message: "Pedido inválido." });
+  }
+  const rows = await db.select().from(socialScheduledPosts)
+    .where(and(eq(socialScheduledPosts.userId, req.user.id), ne(socialScheduledPosts.status, "cancelado"), scheduleScope(req.query.establishmentId),
+      gte(socialScheduledPosts.scheduledFor, from), lt(socialScheduledPosts.scheduledFor, to)))
+    .orderBy(asc(socialScheduledPosts.scheduledFor)).limit(500);
+  res.json({ items: rows.map(scheduleRow) });
+});
+
+router.post("/schedule", async (req: any, res) => {
+  const v = validateSchedule(req.body);
+  if ("error" in v) return res.status(400).json({ message: v.error });
+  const { value } = v;
+  if (value.establishmentId !== null) {
+    const owned = await ownedEstablishments(req.user.id);
+    if (!owned.some((e: any) => e.id === value.establishmentId)) return res.status(404).json({ message: "Negócio não encontrado." });
+  }
+  if (value.imageId !== null) {
+    const { rows } = await pool.query("SELECT 1 FROM social_images WHERE id = $1 AND user_id = $2", [value.imageId, req.user.id]);
+    if (!rows.length) value.imageId = null; // imagem de outra conta ou apagada: agenda sem imagem
+  }
+  const [{ n }] = await db.select({ n: count() }).from(socialScheduledPosts)
+    .where(and(eq(socialScheduledPosts.userId, req.user.id), eq(socialScheduledPosts.status, "agendado")));
+  if (Number(n) >= SCHEDULE_LIMITS.maxPerUser) return res.status(429).json({ message: "Tem demasiadas publicações agendadas. Marque ou cancele algumas antes de agendar mais." });
+  const [row] = await db.insert(socialScheduledPosts).values({
+    userId: req.user.id, establishmentId: value.establishmentId, platform: value.platform, text: value.text,
+    imageId: value.imageId, scheduledFor: value.scheduledFor, lang: requestLang(req.headers),
+  }).returning();
+  res.status(201).json(scheduleRow(row));
+});
+
+// Marcar como publicado («Já publiquei») ou cancelar. Só o dono; um cancelado não volta.
+router.patch("/schedule/:id", async (req: any, res) => {
+  const id = Number(req.params.id);
+  const action = String(req.body?.action || "");
+  if (!Number.isInteger(id) || id <= 0 || !["publicado", "cancelado"].includes(action)) return res.status(400).json({ message: "Pedido inválido." });
+  const [row] = await db.update(socialScheduledPosts)
+    .set({ status: action, publishedAt: action === "publicado" ? new Date() : null, updatedAt: new Date() })
+    .where(and(eq(socialScheduledPosts.id, id), eq(socialScheduledPosts.userId, req.user.id), eq(socialScheduledPosts.status, "agendado")))
+    .returning();
+  if (!row) return res.status(404).json({ message: "Publicação agendada não encontrada." });
+  res.json(scheduleRow(row));
 });
 
 export default router;

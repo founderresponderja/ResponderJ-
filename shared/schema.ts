@@ -708,6 +708,23 @@ export const socialProfiles = pgTable("social_profiles", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Calendário do Social (migrations/20261221_01_social_scheduled_posts.sql): publicações agendadas.
+export const socialScheduledPosts = pgTable("social_scheduled_posts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  establishmentId: integer("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
+  platform: text("platform").notNull(),
+  text: text("text").notNull(),
+  imageId: integer("image_id"), // social_images(id) ON DELETE SET NULL (na migração)
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+  status: text("status").notNull().default("agendado"),
+  lang: text("lang").notNull().default("pt"),
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // RJ-13.1 / RJ-13.2: reclamações recebidas por email reencaminhado (Livro de Reclamações, Portal da Queixa).
 export const complaints = pgTable("complaints", {
   id: serial("id").primaryKey(),

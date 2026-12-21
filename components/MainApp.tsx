@@ -40,6 +40,7 @@ import { Theme } from '../App';
 import { useSubscription } from '../hooks/useSubscription';
 import { clientForReview } from '../shared/inbox-focus';
 import { readPortalReturn } from '../utils/portal-return';
+import { abrirCalendarioPedido } from '../shared/social-schedule-link';
 
 // Lazy load heavy tab components
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -119,7 +120,7 @@ const MainApp: React.FC<MainAppProps> = ({
   const [statsTab, setStatsTab] = useState<'reviews' | 'ai'>('reviews');
   // Avaliação que Plataformas pede para abrir na Caixa de entrada.
   const [inboxReviewId, setInboxReviewId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>(() => (abrirCalendarioPedido() ? 'social' : 'overview')); // ?social=calendario: link do lembrete
   // Sair da Caixa de entrada esquece a avaliação pedida por Plataformas.
   useEffect(() => {
     if (activeTab !== 'inbox') setInboxReviewId(null);

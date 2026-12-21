@@ -1,7 +1,7 @@
 // RJ-11.4: envio das notificações de novas avaliações, depois da sincronização diária.
 import { pool } from "../db.js";
 import { withTimeout } from "../utils/timeout.js";
-import { EXPO_PUSH_URL, NEW_REVIEWS_SQL, buildNewReviewMessages, chunk, deadTokens, pushLang, type DeviceToken, type NewReviewsGroup, type PushLang } from "./push-logic.js";
+import { EXPO_PUSH_URL, NEW_REVIEWS_SQL, buildNewReviewMessages, chunk, deadTokens, pushLang, type DeviceToken, type NewReviewsGroup, type PushLang, type PushMessage } from "./push-logic.js";
 
 export async function saveToken(userId: number, token: string, platform: string | null, lang: PushLang) {
   await pool.query(
@@ -27,6 +27,12 @@ export async function notifyNewReviews(since: Date): Promise<{ users: number; se
   const tokensByUser = new Map<number, DeviceToken[]>();
   for (const r of rows as any[]) tokensByUser.set(r.user_id, [...(tokensByUser.get(r.user_id) || []), { token: r.token, lang: pushLang(r.lang) }]);
   const messages = buildNewReviewMessages(groups, tokensByUser);
+  const { sent, removed } = await sendPushMessages(messages);
+  return { users: groups.length, sent, removed };
+}
+
+/** Envia notificações pela Expo e apaga os tokens que já não existem. Usado também pelos lembretes do calendário do Social. */
+export async function sendPushMessages(messages: PushMessage[]): Promise<{ sent: number; removed: number }> {
   let sent = 0;
   const dead: string[] = [];
   for (const batch of chunk(messages)) {
@@ -42,5 +48,5 @@ export async function notifyNewReviews(since: Date): Promise<{ users: number; se
     dead.push(...deadTokens(batch, tickets));
   }
   if (dead.length) await pool.query("DELETE FROM push_tokens WHERE token = ANY($1::text[])", [dead]);
-  return { users: groups.length, sent, removed: dead.length };
+  return { sent, removed: dead.length };
 }

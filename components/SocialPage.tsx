@@ -8,13 +8,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { SOCIAL_OPEN_KEY } from './ReviewToPostModal';
-import { Copy, Download, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
+import { CalendarClock, Copy, Download, ImageIcon, Languages, Loader2, RefreshCw, Plus, AlertTriangle } from 'lucide-react';
 import { SLOW_AFTER_S, SocialRetryError, WorkingBar, useElapsedSeconds } from './SocialWaiting';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
 import SocialProfilePanel from './SocialProfilePanel';
 import SocialImagesPanel from './SocialImagesPanel';
+import SocialCalendarPanel from './SocialCalendarPanel';
+import DialogPanel from './ui/DialogPanel';
+import { PLATFORM_LABEL, SCHEDULE_PLATFORMS, imageIdFromUrl, lisbonLocalToDate, reminderLate, toLisbonLocal, type SchedulePlatform } from '../shared/social-schedule';
+import { abrirCalendarioPedido, esquecerPedido } from '../shared/social-schedule-link';
 import { downloadBlob, fetchBytes, makeZip, type ZipEntry } from '../utils/zip';
 import { extensionFor, postTextFiles, safeName } from '../shared/social-export';
 import { defaultsAfterProfileSave } from '../shared/social-defaults';
@@ -78,7 +82,12 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const TONE_LABEL: Record<string, string> = Object.fromEntries(TONES.map((x) => [x.value, x.label]));
   const LANGUAGES = languages(t);
   const formatDay = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
-  const [section, setSection] = useState<'create' | 'images' | 'profile'>('create');
+  // ?social=calendario (link do email do lembrete) abre logo o calendário.
+  const [section, setSection] = useState<'create' | 'calendar' | 'images' | 'profile'>(() => { const v = abrirCalendarioPedido(); esquecerPedido(); return v ? 'calendar' : 'create'; });
+  // Agendar publicação (maqueta aprovada a 21/12/2026).
+  const [agendar, setAgendar] = useState<{ platform: SchedulePlatform; when: string } | null>(null);
+  const [aAgendar, setAAgendar] = useState(false);
+  const [agendaVersao, setAgendaVersao] = useState(0);
   // Agência: no separador «Perfil e contas» escolhe-se entre o perfil base e o negócio do seletor.
   const [profileScope, setProfileScope] = useState<'base' | 'business'>(establishmentId !== null ? 'business' : 'base');
   const { getToken } = useAuth();
@@ -303,6 +312,29 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const count = text.length;
   const over = count > MAX_CHARS[tab];
 
+  // Valor por omissão do «Dia e hora»: amanhã às 12:00, hora de Portugal continental (o calendário e o lembrete usam essa hora).
+  const amanhaMeioDia = () => `${toLisbonLocal(new Date(Date.now() + 86_400_000)).slice(0, 10)}T12:00`;
+  const abrirAgendar = () => setAgendar({ platform: tab as SchedulePlatform, when: amanhaMeioDia() });
+  const confirmarAgendar = async () => {
+    if (!agendar) return;
+    const quando = lisbonLocalToDate(agendar.when);
+    if (!quando) { notifyError(t('Escolha o dia e a hora.', 'Choose the day and time.', 'Elija el día y la hora.')); return; }
+    setAAgendar(true);
+    try {
+      await api('/api/social/schedule', { method: 'POST', body: JSON.stringify({
+        platform: agendar.platform, text: texts[agendar.platform] ?? '', scheduledFor: quando.toISOString(),
+        imageId: imageIdFromUrl(images[agendar.platform]), establishmentId,
+      }) });
+      notifySuccess(t('Publicação agendada. Está no separador «Calendário».', 'Post scheduled. It is in the “Calendar” tab.', 'Publicación programada. Está en la pestaña «Calendario».'));
+      setAgendar(null);
+      setAgendaVersao((v) => v + 1);
+    } catch (e: any) {
+      notifyError(e?.message || t('Não foi possível agendar.', 'Could not schedule.', 'No se pudo programar.'));
+    } finally {
+      setAAgendar(false);
+    }
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -404,7 +436,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       </div>
 
       <div role="tablist" aria-label={t('Secções', 'Sections', 'Secciones')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
-        {([['create', t('Criar posts', 'Create posts', 'Crear posts')], ['images', t('Imagens', 'Images', 'Imágenes')], ['profile', t('Perfil e contas', 'Profile and accounts', 'Perfil y cuentas')]] as const).map(([key, label]) => (
+        {([['create', t('Criar posts', 'Create posts', 'Crear posts')], ['calendar', t('Calendário', 'Calendar', 'Calendario')], ['images', t('Imagens', 'Images', 'Imágenes')], ['profile', t('Perfil e contas', 'Profile and accounts', 'Perfil y cuentas')]] as const).map(([key, label]) => (
           <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)}
             className={`px-3.5 py-2 text-sm -mb-px border-b-2 ${section === key ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
             {label}
@@ -428,6 +460,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
         </div>
       )}
 
+      {section === 'calendar' && <SocialCalendarPanel api={api} reloadKey={agendaVersao} establishmentId={establishmentId} />}
       {section === 'images' && <SocialImagesPanel api={api} />}
 
       {section === 'profile' && (
@@ -592,6 +625,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                     </p>
                     <div className="flex flex-wrap gap-2 mt-3 items-center">
                       <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"><Copy size={14} aria-hidden /> {t('Copiar texto', 'Copy text', 'Copiar texto')}</button>
+                      {(SCHEDULE_PLATFORMS as readonly string[]).includes(tab) && (
+                        <button type="button" onClick={abrirAgendar} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30"><CalendarClock size={14} aria-hidden /> {t('Agendar', 'Schedule', 'Programar')}</button>
+                      )}
                       {images[tab] && (
                         <button type="button" onClick={downloadImage} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/30"><Download size={14} aria-hidden /> {t('Descarregar imagem', 'Download image', 'Descargar imagen')}</button>
                       )}
@@ -721,6 +757,43 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
           }}
           onClose={() => setCropItemId(null)} />
       )}
+      {agendar && (() => { const q = lisbonLocalToDate(agendar.when); const tarde = q ? reminderLate(q) : null; return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation">
+          <DialogPanel labelledBy="agendar-titulo" onClose={() => !aAgendar && setAgendar(null)}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <h3 id="agendar-titulo" className="text-lg font-bold mb-3">{t('Agendar publicação', 'Schedule post', 'Programar publicación')}</h3>
+            <p className="rounded-lg border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-900/30 text-brand-800 dark:text-brand-200 text-xs px-3 py-2 mb-4">
+              {t('Por agora o Responder Já envia-lhe um lembrete (email e notificação na app) na manhã desse dia; a publicação automática chega quando a Meta e a Google aprovarem a ligação.', 'For now Responder Já sends you a reminder (email and app notification) on the morning of that day; automatic posting will come once Meta and Google approve the connection.', 'Por ahora Responder Já le envía un recordatorio (email y notificación en la app) la mañana de ese día; la publicación automática llegará cuando Meta y Google aprueben la conexión.')}
+            </p>
+            <label htmlFor="agendar-rede" className="block text-sm text-slate-700 dark:text-slate-300 mb-1">{t('Rede', 'Network', 'Red')}</label>
+            <select id="agendar-rede" value={agendar.platform} onChange={(e) => setAgendar({ ...agendar, platform: e.target.value as SchedulePlatform })}
+              className="w-full mb-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+              {(current?.drafts || []).map((d) => d.platform).filter((p) => (SCHEDULE_PLATFORMS as readonly string[]).includes(p)).map((p) => (
+                <option key={p} value={p}>{PLATFORM_LABEL[p as SchedulePlatform]}</option>
+              ))}
+            </select>
+            <label htmlFor="agendar-quando" className="block text-sm text-slate-700 dark:text-slate-300 mb-1">{t('Dia e hora (hora de Portugal continental)', 'Day and time (mainland Portugal time)', 'Día y hora (hora de Portugal continental)')}</label>
+            <input id="agendar-quando" type="datetime-local" value={agendar.when} onChange={(e) => setAgendar({ ...agendar, when: e.target.value })}
+              aria-describedby={tarde ? 'agendar-tarde' : undefined}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
+            {/* O lembrete sai às 3h–4h da manhã (agendamento diário): para hoje já não sai; antes das 4h chega tarde. */}
+            {tarde && (
+              <p id="agendar-tarde" className="text-xs text-amber-800 dark:text-amber-300 mt-1.5">
+                {tarde === 'today'
+                  ? t('Para hoje já não sai lembrete: fica só no calendário.', 'No reminder will be sent for today: it will only be in the calendar.', 'Para hoy ya no se envía recordatorio: queda solo en el calendario.')
+                  : t('O lembrete sai por volta das 3h da manhã: para esta hora chega depois.', 'The reminder goes out at about 3 a.m.: for this time it will arrive late.', 'El recordatorio sale sobre las 3 de la madrugada: para esta hora llegará tarde.')}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 mt-5">
+              <button type="button" onClick={() => setAgendar(null)} disabled={aAgendar} className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm">{t('Cancelar', 'Cancel', 'Cancelar')}</button>
+              <button type="button" onClick={confirmarAgendar} disabled={aAgendar} aria-busy={aAgendar}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-60">
+                {aAgendar && <Loader2 size={14} className="animate-spin" aria-hidden />} {t('Agendar', 'Schedule', 'Programar')}
+              </button>
+            </div>
+          </DialogPanel>
+        </div>
+      ); })()}
     </div>
   );
 };
