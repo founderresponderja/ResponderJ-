@@ -102,6 +102,11 @@ class FakeBackend:
         route.fulfill(status=200, content_type='application/json', body=json.dumps(data))
 
 
+def publicacoes(b):
+    """Pedidos de publicação feitos até agora (tem de haver exatamente um, nunca a dobrar)."""
+    return [c for c in b.calls if c[1].endswith('/publish')]
+
+
 def abre_caixa(pg):
     pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))")
 
@@ -138,10 +143,13 @@ def fluxo_google(browser):
 
     pg.get_by_role('button', name='Publicar resposta no Google').click()
     expect(pg.get_by_text('A publicar em 30 segundos...')).to_be_visible()
-    assert not any(p.endswith('/publish') for _, p, _ in b.calls), 'publicou antes dos 30 s'
-    pg.clock.fast_forward(31_000)
+    # Aos 29 s ainda não pode ter publicado (a pessoa tem 30 s para anular); só depois dos 30 s.
+    pg.clock.fast_forward(29_000)
+    pg.wait_for_timeout(300)
+    assert not publicacoes(b), 'publicou antes dos 30 s'
+    pg.clock.fast_forward(2_000)
     expect(pg.get_by_text('Publicada no Google').first).to_be_visible()
-    assert ('POST', '/api/inbox/1/publish', {'responseId': 101}) in b.calls, b.calls
+    assert publicacoes(b) == [('POST', '/api/inbox/1/publish', {'responseId': 101})], b.calls
     assert b.reviews[1]['is_published'] and b.reviews[1]['response_text'] == texto
     ctx.close()
     return erros, b.unknown
@@ -162,7 +170,7 @@ def fluxo_assistido(browser):
     expect(pg.get_by_role('button', name=re.compile('Publicar resposta'))).to_have_count(0)
     pg.get_by_role('button', name='Já publiquei').click()
     expect(pg.get_by_role('button', name='Já publiquei')).to_have_count(0)
-    assert ('POST', '/api/inbox/2/publish', {'responseId': 101, 'manual': True}) in b.calls, b.calls
+    assert publicacoes(b) == [('POST', '/api/inbox/2/publish', {'responseId': 101, 'manual': True})], b.calls
     assert b.reviews[2]['is_published']
     ctx.close()
     return erros, b.unknown
