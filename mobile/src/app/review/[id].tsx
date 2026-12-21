@@ -40,7 +40,8 @@ export default function Avaliacao() {
   const [semRede, setSemRede] = useState(abertaSemRede === '1');
   const [aTentar, setATentar] = useState(false);
   const textoRef = useRef('');
-  textoRef.current = texto; // texto atual, mesmo se mudar enquanto «Tentar de novo» espera
+  // Texto atual, mesmo se mudar enquanto «Tentar de novo» espera.
+  textoRef.current = texto;
   const [post, setPost] = useState(false);
   const [modoNome, setModoNome] = useState<NameMode>('initial');
   const [aCriarPost, setACriarPost] = useState(false);
