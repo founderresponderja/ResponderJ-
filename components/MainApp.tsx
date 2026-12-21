@@ -390,13 +390,32 @@ const MainApp: React.FC<MainAppProps> = ({
 
         <div className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800">
              <div className="mb-4">
-                <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase mb-1.5 px-1">
-                    <span>{nav.usage}</span>
-                    <span>{subscription.creditsUsedThisPeriod}/{creditLimit}</span>
-                </div>
-                <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-brand-500 transition-all duration-500" style={{ width: `${usagePercentage}%` }}></div>
-                </div>
+                {subscription.planId === 'trial' ? (
+                  // RJ-13.7 (maqueta aprovada a 21/12/2026): plano Gratuito — respostas do mês e data de renovação.
+                  <>
+                    <div className="text-xs text-slate-600 dark:text-slate-300 mb-1.5 px-1">
+                      {tr(`Gratuito · ${subscription.creditsUsedThisPeriod} de ${creditLimit} respostas este mês`, `Free · ${subscription.creditsUsedThisPeriod} of ${creditLimit} replies this month`, `Gratis · ${subscription.creditsUsedThisPeriod} de ${creditLimit} respuestas este mes`)}
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-brand-500 transition-all duration-500" style={{ width: `${usagePercentage}%` }}></div>
+                    </div>
+                    {subscription.renewsAt && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 px-1">
+                        {tr('Renova a', 'Renews on', 'Se renueva el')} {new Date(subscription.renewsAt).toLocaleDateString(lang === 'en' ? 'en-GB' : lang === 'es' ? 'es-ES' : 'pt-PT', { day: '2-digit', month: '2-digit' })}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase mb-1.5 px-1">
+                        <span>{nav.usage}</span>
+                        <span>{subscription.creditsUsedThisPeriod}/{creditLimit}</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-brand-500 transition-all duration-500" style={{ width: `${usagePercentage}%` }}></div>
+                    </div>
+                  </>
+                )}
              </div>
 
              <div className="flex items-center justify-between gap-2">
@@ -426,8 +445,8 @@ const MainApp: React.FC<MainAppProps> = ({
         </header>
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full overflow-y-auto">
-          {/* Banner Trial sem créditos — Fase 4.3c */}
-          {subscription.isTrialing && subscription.creditsRemaining <= 0 && (
+          {/* Plano Gratuito sem respostas este mês (RJ-13.7; antes: teste de 7 dias sem créditos). */}
+          {subscription.planId === 'trial' && subscription.status === 'active' && subscription.creditsRemaining <= 0 && (
             <div
               role="alert"
               className="sticky top-0 z-30 mb-6 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-gradient-to-r from-brand-600 to-indigo-700 text-white shadow-md"
@@ -437,12 +456,12 @@ const MainApp: React.FC<MainAppProps> = ({
                   <span className="text-xl shrink-0" aria-hidden="true">🎯</span>
                   <div className="text-sm leading-snug">
                     <strong className="font-semibold">
-                      {tr(`Já usaste todas as ${subscription.creditsTotal} respostas do período experimental.`, `You have used all ${subscription.creditsTotal} replies of the trial.`, `Has usado las ${subscription.creditsTotal} respuestas del periodo de prueba.`)}
+                      {tr(`Já usou as ${subscription.creditsTotal} respostas deste mês.`, `You have used this month's ${subscription.creditsTotal} replies.`, `Ha usado las ${subscription.creditsTotal} respuestas de este mes.`)}
                     </strong>
                     <span className="block opacity-90">
-                      {subscription.daysUntilPeriodEnd && subscription.daysUntilPeriodEnd > 0
-                        ? tr(`Tem ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'dia' : 'dias'} para experimentar o resto da app.`, `You have ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'day' : 'days'} to try the rest of the app.`, `Tienes ${subscription.daysUntilPeriodEnd} ${subscription.daysUntilPeriodEnd === 1 ? 'día' : 'días'} para probar el resto de la app.`)
-                        : tr('O período experimental está prestes a terminar.', 'The trial is about to end.', 'El periodo de prueba está a punto de terminar.')}
+                      {subscription.renewsAt
+                        ? tr(`Renovam a ${new Date(subscription.renewsAt).toLocaleDateString('pt-PT')}. Para mais respostas, mude de plano.`, `They renew on ${new Date(subscription.renewsAt).toLocaleDateString('en-GB')}. For more replies, change plan.`, `Se renuevan el ${new Date(subscription.renewsAt).toLocaleDateString('es-ES')}. Para más respuestas, cambie de plan.`)
+                        : tr('Para mais respostas, mude de plano.', 'For more replies, change plan.', 'Para más respuestas, cambie de plan.')}
                     </span>
                   </div>
                 </div>
@@ -572,7 +591,7 @@ const MainApp: React.FC<MainAppProps> = ({
                 </div>
               )}
               {activeTab === 'privacy' && <PrivacyDataPage />}
-              {activeTab === 'complaints' && <ComplaintsPage establishmentId={selectedClientId} />}
+              {activeTab === 'complaints' && <ComplaintsPage establishmentId={selectedClientId} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />}
               {activeTab === 'review-requests' && <ReviewRequestsPage establishmentId={selectedClientId} />}
               {activeTab === 'social' && <SocialPage key={`social-${selectedClientId ?? 'base'}`} establishmentId={isAgencyPlan ? selectedClientId : null} isAgency={isAgencyPlan} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />}
               {activeTab === 'extension' && <ExtensionPage />}

@@ -50,9 +50,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
       benefitsDesc: "Responder a todas as avaliações mostra a quem pesquisa que o negócio está atento.",
       ctaTitle: "Experimente com as suas avaliações",
       ctaDesc: "Ligue o Google, gere a primeira resposta e veja se lhe poupa tempo. Sem cartão de crédito.",
-      ctaPrimary: "Começar Teste Gratuito",
+      ctaPrimary: "Começar grátis",
       ctaSecondary: "Ver Planos e Preços",
-      freeTrial: "7 dias grátis",
+      freeTrial: "Grátis para sempre",
       noCard: "Sem cartão de crédito",
       support: "Equipa responde em 1 dia útil",
       aboutUs: "Sobre Nós",
@@ -73,9 +73,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
       benefitsDesc: "Replying to every review shows people searching that the business cares.",
       ctaTitle: "Try it with your own reviews",
       ctaDesc: "Connect Google, generate your first reply and see if it saves you time. No credit card.",
-      ctaPrimary: "Start Free Trial",
+      ctaPrimary: "Start for free",
       ctaSecondary: "View Plans & Pricing",
-      freeTrial: "7 days free",
+      freeTrial: "Free forever",
       noCard: "No credit card",
       support: "Our team replies within 1 working day",
       aboutUs: "About Us",
@@ -96,9 +96,9 @@ const LandingPage: React.FC<LandingPageProps> = ({
       benefitsDesc: "Responder a todas las reseñas muestra a quien busca que el negocio está atento.",
       ctaTitle: "Pruébelo con sus propias reseñas",
       ctaDesc: "Conecte Google, genere la primera respuesta y vea si le ahorra tiempo. Sin tarjeta de crédito.",
-      ctaPrimary: "Empezar Prueba Gratis",
+      ctaPrimary: "Empezar gratis",
       ctaSecondary: "Ver Planes y Precios",
-      freeTrial: "7 días gratis",
+      freeTrial: "Gratis para siempre",
       noCard: "Sin tarjeta de crédito",
       support: "El equipo responde en 1 día laborable",
       aboutUs: "Sobre Nosotros",
@@ -330,7 +330,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-16">
             <button onClick={onNavigateToLogin}
               className="bg-slate-900 hover:bg-slate-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-900 px-8 py-4 rounded-xl text-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
-              {tr('Experimentar 7 dias grátis', 'Try it free for 7 days', 'Probar 7 días gratis')}
+              {tr('Começar grátis', 'Start for free', 'Empezar gratis')}
             </button>
             <span className="text-slate-500 dark:text-slate-400">{copy.noCard}.</span>
           </div>

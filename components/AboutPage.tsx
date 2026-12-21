@@ -83,7 +83,7 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, onNavigate }) => {
       <section className="py-20 bg-gradient-to-br from-brand-900 via-brand-800 to-brand-900 text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">{t('Experimente o Responder Já', 'Try Responder Já', 'Pruebe Responder Já')}</h2>
-          <p className="text-lg text-brand-100 mb-8">{t('7 dias grátis, sem cartão.', '7 days free, no card.', '7 días gratis, sin tarjeta.')}</p>
+          <p className="text-lg text-brand-100 mb-8">{t('Grátis para sempre, sem cartão.', 'Free forever, no card.', 'Gratis para siempre, sin tarjeta.')}</p>
           <button type="button" onClick={() => onNavigate('register')} className="rounded-full bg-white text-brand-700 px-8 py-4 font-bold hover:shadow-lg">
             {t('Testar grátis', 'Try for free', 'Probar gratis')}
           </button>

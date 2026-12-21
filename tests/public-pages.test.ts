@@ -22,7 +22,9 @@ test("página inicial: Redes sociais e Livro de Reclamações em destaque; preç
   assert.match(l, /<section id="livro-reclamacoes"/);
   assert.doesNotMatch(l, /Funcionalidades de SEO/);
   const p = read("shared/plans.ts");
-  assert.equal((p.match(/"Livro de Reclamações"/g) || []).length, 4);
+  // RJ-13.7: nas listas dos três planos pagos; no Gratuito aparece como «não inclui».
+  assert.equal((p.match(/bullets: \[[^\]]*"Livro de Reclamações"/g) || []).length, 3);
+  assert.match(p, /excluded: \["Livro de Reclamações", "Redes sociais"\]/);
   assert.match(p, /"200 gerações para redes sociais\/mês"/);
 });
 

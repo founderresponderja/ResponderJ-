@@ -10,6 +10,8 @@ export interface SubscriptionState {
   status: "active" | "trial" | "expired" | "canceled";
   isTrialing: boolean;
   trialEndsAt: string | null;
+  /** RJ-13.7: plano Gratuito — data em que as 15 respostas renovam. */
+  renewsAt?: string | null;
   creditsRemaining: number;
   creditsTotal: number;
   creditsUsedThisPeriod: number;

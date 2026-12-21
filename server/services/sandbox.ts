@@ -34,12 +34,12 @@ interface SandboxDef {
 
 export const SANDBOXES: SandboxDef[] = [
   {
-    key: "trial", label: "Experimental", description: "7 dias grátis, 10 créditos, ainda a decorrer.",
+    key: "trial", label: "Gratuito", description: "Plano Gratuito (15 respostas/mês), com o mês a decorrer.",
     plan: "trial", credits: 7, creditsUsed: 3, periodDays: 5,
     establishments: [{ name: "Café Central", type: "cafe", platforms: ["google"] }],
   },
   {
-    key: "trial-expirado", label: "Experimental expirado", description: "O período grátis terminou há 2 dias.",
+    key: "trial-expirado", label: "Gratuito por renovar", description: "O mês do Gratuito acabou há 2 dias: o agendamento diário renova as respostas.",
     plan: "trial", credits: 0, creditsUsed: 10, periodDays: -2,
     establishments: [{ name: "Padaria Aurora", type: "bakery", platforms: ["google"] }],
   },

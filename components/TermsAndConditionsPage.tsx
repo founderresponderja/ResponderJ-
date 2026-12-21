@@ -9,7 +9,7 @@ interface TermsAndConditionsPageProps {
 const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack }) => {
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 10 de dezembro de 2026 (versão 2026-12-10)" />
+      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 21 de dezembro de 2026 (versão 2026-12-21)" />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -62,7 +62,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
             <ul>
               <li>Os planos, preços e limites em vigor constam da página de preços. O prestador está isento de IVA ao abrigo do artigo 53.º do Código do IVA: o preço indicado é o preço final e não acresce IVA. Se o regime de IVA mudar, os clientes são avisados antes de qualquer alteração ao preço.</li>
               <li>Cada resposta aprovada gasta 1 crédito do plano. Gerar, refazer (até 3 versões por avaliação) e editar não gastam créditos.</li>
-              <li>O teste gratuito dura 7 dias, inclui 10 respostas e não pede cartão de crédito.</li>
+              <li>O plano Gratuito não tem fim, inclui 15 respostas IA por mês e não pede cartão de crédito. Não inclui o Livro de Reclamações nem as redes sociais.</li>
               <li>A subscrição é mensal e renova-se automaticamente, sem fidelização. O cancelamento produz efeitos no fim do período pago.</li>
               <li>Em caso de falta de pagamento, o acesso pode ser suspenso até à regularização.</li>
             </ul>

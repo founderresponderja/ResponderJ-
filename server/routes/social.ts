@@ -30,6 +30,7 @@ import { canTurnIntoPost, customerDisplayName } from "../../shared/review-post.j
 import { buildReviewPostPrompt, parseReviewPostResponse, reviewPostResponseSchema, validateFromReviewInput } from "../services/review-post-logic.js";
 import { saveProfilePatch } from "../services/social-profile-store.js";
 import { requireAuth } from "../auth.js";
+import { SOCIAL_AI_PATHS, requireSocialPlan } from "../services/social-plan.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
@@ -79,6 +80,8 @@ router.get("/images/:id", async (req: any, res) => {
 });
 
 router.use(requireAuth, generateRateLimit);
+// RJ-13.7: o Gratuito não tem redes sociais (402 antes de qualquer IA ou pesquisa paga, /translate e /trends incluídos).
+router.post(SOCIAL_AI_PATHS, requireSocialPlan);
 
 /** Corta uma chamada à IA ao fim de `ms` (o limite vem do orçamento de withAiRetry, abaixo dos 60 s da Vercel). */
 const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> => {

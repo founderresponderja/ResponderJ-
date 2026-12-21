@@ -42,11 +42,8 @@ export function lifecycleEmailsFor(user: LifecycleUser, now: Date = new Date()):
   const left = end.getTime() - now.getTime();
   const out: Array<{ kind: LifecycleKind; ref: string }> = [];
 
-  if (plan === "trial") {
-    if (left > 0 && left <= 2 * DAY) out.push({ kind: "trial_ending", ref });
-    if (left <= 0 && left > -2 * DAY) out.push({ kind: "trial_expired", ref });
-    return out;
-  }
+  // RJ-13.7: o plano Gratuito não acaba (renova todos os meses): sem emails «o seu teste termina/terminou».
+  if (plan === "trial") return out;
   const threshold = lowCreditsThreshold(plan);
   if (left > 0 && threshold > 0 && Number(user.credits ?? 0) <= threshold) out.push({ kind: "low_credits", ref });
   return out;

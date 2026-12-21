@@ -28,6 +28,12 @@ import { sendMail } from "../services/mailer.js";
 import { requireGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
 import { withTimeout } from "../utils/timeout.js";
 import { createHash } from "node:crypto";
+
+// RJ-13.7 (decisão de 21/12/2026): Livro de Reclamações só a partir do Essencial. No Gratuito não se
+// mostra nem se testa o endereço e não se acrescentam reclamações à mão. As que já existem, e as que
+// ainda chegam por email (uma conta que desceu e deixou a regra do Gmail ativa), continuam visíveis e
+// respondíveis, porque têm prazos legais; o teste mensal da ligação deixa de ser enviado.
+import { requireComplaintsPlan } from "../services/complaints-plan.js";
 import { businessDaysLeft } from "../../shared/business-days.js";
 import { REVIEW_LANGUAGE_PROMPT, detectReviewLanguage } from "../../shared/review-languages.js";
 import { looksLikePdf, pdfToText } from "../services/pdf-text.js";
@@ -82,7 +88,7 @@ function present(c: typeof complaints.$inferSelect, today = new Date()) {
   };
 }
 
-router.get("/address", requireAuth, async (req: any, res) => {
+router.get("/address", requireAuth, requireComplaintsPlan, async (req: any, res) => {
   const userId = Number(req.user.id);
   const owned = await ownedEstablishmentIds(userId);
   const requested = req.query.establishmentId ? Number(req.query.establishmentId) : owned[0];
@@ -169,7 +175,7 @@ router.patch("/:id", requireAuth, async (req: any, res) => {
   res.json(present(updated));
 });
 
-router.post("/test-connection", requireAuth, async (req: any, res) => {
+router.post("/test-connection", requireAuth, requireComplaintsPlan, async (req: any, res) => {
   const userId = Number(req.user.id);
   const owned = await ownedEstablishmentIds(userId);
   const id = Number(req.body?.establishmentId) || owned[0];
@@ -277,7 +283,7 @@ router.get("/:id/delivery", requireAuth, async (req: any, res) => {
 
 const PAPER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-router.post("/paper/read", requireAuth, async (req: any, res) => {
+router.post("/paper/read", requireAuth, requireComplaintsPlan, async (req: any, res) => {
   const owned = await ownedEstablishmentIds(Number(req.user.id));
   const id = Number(req.body?.establishmentId) || owned[0];
   if (!id || !owned.includes(id)) return res.status(404).json({ message: "Negócio não encontrado." });
@@ -296,7 +302,7 @@ router.post("/paper/read", requireAuth, async (req: any, res) => {
 export const MAX_LRE_PDF_BASE64 = 3_900_000;
 
 // RJ-13.1 (maqueta aprovada a 14/12/2026): ficha do LRE em PDF, lida no servidor sem IA. O PDF não é guardado.
-router.post("/paper/pdf", requireAuth, async (req: any, res) => {
+router.post("/paper/pdf", requireAuth, requireComplaintsPlan, async (req: any, res) => {
   const owned = await ownedEstablishmentIds(Number(req.user.id));
   const id = Number(req.body?.establishmentId) || owned[0];
   if (!id || !owned.includes(id)) return res.status(404).json({ message: "Negócio não encontrado." });
@@ -321,7 +327,7 @@ router.post("/paper/pdf", requireAuth, async (req: any, res) => {
   });
 });
 
-router.post("/paper", requireAuth, async (req: any, res) => {
+router.post("/paper", requireAuth, requireComplaintsPlan, async (req: any, res) => {
   const userId = Number(req.user.id);
   const owned = await ownedEstablishmentIds(userId);
   const id = Number(req.body?.establishmentId) || owned[0];

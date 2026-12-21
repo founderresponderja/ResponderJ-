@@ -51,14 +51,16 @@ const num = (n: number, unlimited: string) => (isUnlimited(n) ? unlimited : Stri
 /** Planos e preços tirados da fonte única (shared/plans.ts): se um preço mudar, a Sofia acompanha. */
 export function plansSummary(lang: ChatLanguage): string {
   const t = {
-    pt: { month: "/mês", free: "grátis", days: "dias", resp: "respostas de IA por mês", plat: "plataformas", est: "estabelecimentos", users: "utilizadores", unl: "ilimitadas" },
-    en: { month: "/month", free: "free", days: "days", resp: "AI replies per month", plat: "platforms", est: "locations", users: "users", unl: "unlimited" },
-    es: { month: "/mes", free: "gratis", days: "días", resp: "respuestas de IA al mes", plat: "plataformas", est: "establecimientos", users: "usuarios", unl: "ilimitadas" },
+    pt: { month: "/mês", free: "grátis", forever: "para sempre", noComplaints: "sem Livro de Reclamações nem redes sociais", days: "dias", resp: "respostas de IA por mês", plat: "plataformas", est: "estabelecimentos", users: "utilizadores", unl: "ilimitadas" },
+    en: { month: "/month", free: "free", forever: "forever", noComplaints: "no Complaints Book or social media", days: "days", resp: "AI replies per month", plat: "platforms", est: "locations", users: "users", unl: "unlimited" },
+    es: { month: "/mes", free: "gratis", forever: "para siempre", noComplaints: "sin Libro de Reclamaciones ni redes sociales", days: "días", resp: "respuestas de IA al mes", plat: "plataformas", est: "establecimientos", users: "usuarios", unl: "ilimitadas" },
   }[lang];
   return PLAN_KEYS.map((k) => {
     const p = PLANS[k];
-    const price = p.priceEur === 0 ? `${t.free}${p.trialDays ? ` (${p.trialDays} ${t.days})` : ""}` : `${eur(p.priceEur)}${t.month}`;
-    return `- ${p.label}: ${price}; ${num(p.monthlyResponses, t.unl)} ${t.resp}; ${num(p.maxPlatforms, t.unl)} ${t.plat}; ${num(p.maxEstablishments, t.unl)} ${t.est}; ${num(p.users, t.unl)} ${t.users}.`;
+    // RJ-13.7: o Gratuito não acaba; não inclui o Livro de Reclamações nem as redes sociais.
+    const price = p.priceEur === 0 ? `${t.free} (${t.forever})` : `${eur(p.priceEur)}${t.month}`;
+    const extra = p.complaints ? "" : `; ${t.noComplaints}`;
+    return `- ${p.label}: ${price}; ${num(p.monthlyResponses, t.unl)} ${t.resp}; ${num(p.maxPlatforms, t.unl)} ${t.plat}; ${num(p.maxEstablishments, t.unl)} ${t.est}; ${num(p.users, t.unl)} ${t.users}${extra}.`;
   }).concat(`- ${VAT_NOTE[lang]}.`).join("\n");
 }
 
@@ -81,24 +83,24 @@ Planes actuales (usa solo estos valores; no inventes precios, descuentos ni func
   }[lang];
   const howTo = {
     pt: `Como começar (são os passos reais; não inventes outros botões nem outros campos):
-1. A pessoa já está no site www.responderja.pt: não lhe digas para ir ao site. No canto superior direito, carregue em «Testar Grátis».
+1. A pessoa já está no site www.responderja.pt: não lhe digas para ir ao site. No canto superior direito, carregue em «Começar grátis».
 2. No ecrã «Criar Conta», carregue em «Continuar com Google», ou escreva o email e uma palavra-passe e carregue em «Continuar»; o email confirma-se com um código de 6 algarismos enviado por email.
 3. Aceite os Termos e a Política de Privacidade.
-4. A conta começa sozinha no plano Experimental: 7 dias, sem cartão. Não se escolhe plano no registo; para mudar de plano, mais tarde, use o menu «Planos & Faturação».
+4. A conta começa sozinha no plano Gratuito: para sempre, 15 respostas IA por mês, sem cartão (sem Livro de Reclamações nem redes sociais). Não se escolhe plano no registo; para mudar de plano, mais tarde, use o menu «Planos & Faturação».
 5. Em «Plataformas», ligue o Google para importar as avaliações. Nas outras plataformas (Booking, TripAdvisor…) cola-se a avaliação e copia-se a resposta.
 Se já tiver conta, carregue em «Entrar na Conta».`,
     en: `How to get started (these are the real steps; never invent other buttons or fields):
-1. The visitor is already on www.responderja.pt: don't tell them to go to the website. Top right, click «Start Free Trial».
+1. The visitor is already on www.responderja.pt: don't tell them to go to the website. Top right, click «Start for free».
 2. On the «Criar Conta» screen (shown in Portuguese) click «Continuar com Google», or enter an email and a password («Palavra-passe») and click «Continuar»; the email is confirmed with a 6-digit code sent by email.
 3. Accept the Terms and the Privacy Policy.
-4. The account starts on the Experimental plan automatically: 7 days, no card. No plan is chosen at sign-up; to change plan later, use the «Planos & Faturação» menu.
+4. The account starts on the Free plan automatically: forever, 15 AI replies a month, no card (no Complaints Book or social media). No plan is chosen at sign-up; to change plan later, use the «Planos & Faturação» menu.
 5. In «Plataformas», connect Google to import the reviews. For other platforms (Booking, TripAdvisor…) paste the review and copy the reply.
 Existing customers click «Login».`,
     es: `Cómo empezar (son los pasos reales; no inventes otros botones ni campos):
-1. La persona ya está en www.responderja.pt: no le digas que vaya a la web. Arriba a la derecha, pulse «Prueba Gratis».
+1. La persona ya está en www.responderja.pt: no le digas que vaya a la web. Arriba a la derecha, pulse «Empezar gratis».
 2. En la pantalla «Criar Conta» (aparece en portugués), pulse «Continuar com Google», o escriba el email y una contraseña («Palavra-passe») y pulse «Continuar»; el email se confirma con un código de 6 dígitos enviado por email.
 3. Acepte los Términos y la Política de Privacidad.
-4. La cuenta empieza sola en el plan Experimental: 7 días, sin tarjeta. No se elige plan al registrarse; para cambiar de plan, más tarde, use el menú «Planos & Faturação».
+4. La cuenta empieza sola en el plan Gratis: para siempre, 15 respuestas IA al mes, sin tarjeta (sin Libro de Reclamaciones ni redes sociales). No se elige plan al registrarse; para cambiar de plan, más tarde, use el menú «Planos & Faturação».
 5. En «Plataformas», conecte Google para importar las reseñas. En otras plataformas (Booking, TripAdvisor…) se pega la reseña y se copia la respuesta.
 Si ya tiene cuenta, pulse «Entrar».`,
   }[lang];

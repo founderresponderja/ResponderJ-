@@ -12,7 +12,8 @@ test("a lista de cada plano bate com os limites reais, em PT/EN/ES", () => {
     const p = PLANS[key];
     for (const [lang, bullets, videoWord] of [["pt", p.marketing.bullets, "vídeos com IA"], ["en", p.marketing.en.bullets, "AI videos"], ["es", p.marketing.es.bullets, "vídeos con IA"]] as const) {
       assert.ok(bullets.some((b) => b.startsWith(`${p.monthlyResponses} `)), `${key}/${lang}: respostas`);
-      assert.ok(bullets.some((b) => b.startsWith(`${p.monthlySocialGenerations} `)), `${key}/${lang}: gerações`);
+      const geracoes = bullets.some((b) => b.startsWith(`${p.monthlySocialGenerations} `));
+      assert.equal(geracoes, p.monthlySocialGenerations > 0, `${key}/${lang}: gerações`); // RJ-13.7: o Gratuito não tem
       const video = bullets.find((b) => b.includes(videoWord));
       if (p.socialVideosPerMonth > 0) assert.ok(video?.startsWith(`${p.socialVideosPerMonth} `), `${key}/${lang}: vídeos`);
       else assert.equal(video, undefined, `${key}/${lang}: sem vídeo`);

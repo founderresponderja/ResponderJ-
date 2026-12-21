@@ -23,7 +23,7 @@ export const translations = {
     },
     nav: {
       login: "Entrar na conta",
-      startFree: "Testar grátis",
+      startFree: "Começar grátis",
       back: "Voltar",
       usage: "Consumo mensal",
       upgrade: "Mudar de plano",
@@ -41,13 +41,13 @@ export const translations = {
       heroTitle: "Já tem clientes, fornecedores e contas para tratar.",
       heroHighlight: "As avaliações, as reclamações e as redes, deixe-as connosco.",
       heroDesc: "Responder a quem o avalia e manter as redes ativas conta, mas não é o seu ofício. O Responder Já prepara as respostas e os posts com IA; revê, aprova em minutos e volta ao seu trabalho.",
-      ctaPrimary: "Começar agora - 7 dias grátis",
+      ctaPrimary: "Começar agora - grátis",
       pricingTitle: "Planos e preços",
       pricingDesc: "Preços por mês, sem fidelização. IVA não aplicável (art. 53.º do CIVA)."
     },
     pricing: {
       month: "/mês",
-      trial: "Teste gratuito",
+      trial: "Gratuito",
       regular: "Essencial",
       pro: "Profissional",
       agency: "Agência",
@@ -242,7 +242,7 @@ export const translations = {
     },
     nav: {
       login: "Login",
-      startFree: "Start Free Trial",
+      startFree: "Start for free",
       back: "Back",
       usage: "Monthly Usage",
       upgrade: "Upgrade Plan",
@@ -260,13 +260,13 @@ export const translations = {
       heroTitle: "You already have customers, suppliers and accounts to handle.",
       heroHighlight: "Leave reviews, complaints and social media to us.",
       heroDesc: "Replying to reviews and keeping your social media active matters, but it isn't your trade. Responder Já drafts the replies and posts with AI; you review, approve in minutes and get back to work.",
-      ctaPrimary: "Start Free Trial",
+      ctaPrimary: "Start now - free",
       pricingTitle: "Plans and pricing",
       pricingDesc: "Monthly prices, no lock-in. VAT not applicable (art. 53 of the Portuguese VAT Code)."
     },
     pricing: {
       month: "/month",
-      trial: "Free Trial",
+      trial: "Free",
       regular: "Essencial",
       pro: "Pro",
       agency: "Agency",
@@ -461,7 +461,7 @@ export const translations = {
     },
     nav: {
       login: "Entrar",
-      startFree: "Prueba Gratis",
+      startFree: "Empezar gratis",
       back: "Volver",
       usage: "Uso Mensual",
       upgrade: "Mejorar Plan",
@@ -479,13 +479,13 @@ export const translations = {
       heroTitle: "Ya tiene clientes, proveedores y cuentas que atender.",
       heroHighlight: "Las reseñas, las reclamaciones y las redes, déjelas en nuestras manos.",
       heroDesc: "Responder a quien le valora y mantener las redes activas importa, pero no es su oficio. Responder Já prepara las respuestas y los posts con IA; usted revisa, aprueba en minutos y vuelve a su trabajo.",
-      ctaPrimary: "Probar Gratis Ahora",
+      ctaPrimary: "Empezar ahora - gratis",
       pricingTitle: "Planes y precios",
       pricingDesc: "Precios mensuales, sin permanencia. IVA no aplicable (art. 53.º del CIVA portugués)."
     },
     pricing: {
       month: "/mes",
-      trial: "Prueba Gratis",
+      trial: "Gratis",
       regular: "Essencial",
       pro: "Pro",
       agency: "Agencia",

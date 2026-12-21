@@ -86,13 +86,16 @@ test("IP do visitante vem do primeiro endereço de x-forwarded-for", () => {
 // Resposta errada vista a 30/11 («Aceda ao website… clique em **Registo**… escolha o plano»).
 test("instruções têm os passos reais do registo, com os nomes dos botões do site", () => {
   const pt = publicSystemInstruction("pt");
-  for (const t of ["Testar Grátis", "Continuar com Google", "Entrar na Conta", "Plataformas", "Planos & Faturação", "sem cartão", "não lhe digas para ir ao site"]) {
+  for (const t of ["Começar grátis", "Continuar com Google", "Entrar na Conta", "Plataformas", "Planos & Faturação", "sem cartão", "não lhe digas para ir ao site"]) {
     assert.ok(pt.includes(t), `pt: falta «${t}»`);
   }
   assert.ok(/Não se escolhe plano no registo/.test(pt));
-  assert.ok(publicSystemInstruction("en").includes("Start Free Trial"));
-  assert.ok(publicSystemInstruction("es").includes("Prueba Gratis"));
+  assert.ok(publicSystemInstruction("en").includes("Start for free"));
+  assert.ok(publicSystemInstruction("es").includes("Empezar gratis"));
   for (const lang of ["pt", "en", "es"] as const) assert.match(publicSystemInstruction(lang), /markdown/);
+  // RJ-13.7: o nome tem de ser o do botão do site (utils/translations.ts → startFree).
+  const tr = readFileSync(new URL("../utils/translations.ts", import.meta.url), "utf8");
+  for (const b of ["Começar grátis", "Start for free", "Empezar gratis"]) assert.ok(tr.includes(`startFree: "${b}"`), b);
 });
 
 test("respostas sem marcação markdown (o chat mostra texto simples)", () => {

@@ -1,6 +1,6 @@
 // Nomes dos planos iguais aos do site (shared/plans.ts → label).
 export const NOME_PLANO: Record<string, string> = {
-  trial: 'Experimental',
+  trial: 'Gratuito',
   starter: 'Essencial',
   pro: 'Profissional',
   agency: 'Agência',

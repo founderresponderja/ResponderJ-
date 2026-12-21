@@ -102,12 +102,11 @@ export function requireAuth(req: any, res: any, next: NextFunction) {
           }
           user = existing.clerkUserId ? existing : await storage.setUserClerkId(existing.id, clerkUserId);
         } else {
-          // Trial a partir do primeiro login; duração e créditos vêm de shared/plans.ts (RJ-2.1).
-          const { PLANS } = await import("../shared/plans.js");
-          const TRIAL_DURATION_DAYS = PLANS.trial.trialDays ?? 7;
+          // Plano Gratuito a partir do primeiro login (RJ-13.7: para sempre, 15 respostas por mês,
+          // renovadas no mesmo dia do mês seguinte). Créditos vêm de shared/plans.ts (RJ-2.1).
+          const { PLANS, nextMonthlyRenewal } = await import("../shared/plans.js");
           const now = new Date();
-          const trialEnd = new Date(now);
-          trialEnd.setDate(trialEnd.getDate() + TRIAL_DURATION_DAYS);
+          const trialEnd = nextMonthlyRenewal(now);
 
           // O primeiro carregamento faz vários pedidos ao mesmo tempo e todos tentavam criar a conta:
           // o segundo falhava (email repetido) e esse pedido dava erro. Agora quem perde a corrida

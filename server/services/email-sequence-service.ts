@@ -19,7 +19,7 @@ export const emailSequenceService = {
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #0F5F66;">Olá ${user.firstName},</h1>
             <p>Bem-vindo à plataforma que vai revolucionar a sua gestão de reviews.</p>
-            <p>A sua conta foi criada e o período de teste de 7 dias começou.</p>
+            <p>A sua conta foi criada no plano Gratuito: 15 respostas com IA por mês, sem cartão e sem fim.</p>
             <br>
             <a href="${dashboardUrl}" style="background-color: #0F5F66; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Aceder ao Dashboard</a>
           </div>

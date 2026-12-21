@@ -6,11 +6,10 @@ import { lifecycleEmailsFor, lowCreditsThreshold, lifecycleEmailContent } from "
 const now = new Date("2026-11-17T12:00:00Z");
 const inHours = (h: number) => new Date(now.getTime() + h * 3600 * 1000);
 
-test("teste a acabar (nas próximas 48 h) e teste acabado (nas últimas 48 h)", () => {
-  assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: inHours(30) }, now).map((e) => e.kind), ["trial_ending"]);
-  assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: inHours(-5) }, now).map((e) => e.kind), ["trial_expired"]);
-  assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: inHours(100) }, now), []);
-  assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: inHours(-100) }, now), []);
+test("plano Gratuito (RJ-13.7): nunca acaba, por isso não há emails de fim de teste", () => {
+  for (const h of [30, -5, 100, -100]) {
+    assert.deepEqual(lifecycleEmailsFor({ email: "a@b.pt", subscriptionPlan: "trial", currentPeriodEnd: inHours(h) }, now), []);
+  }
 });
 
 test("poucos créditos: 10% do plano, no mínimo 5", () => {

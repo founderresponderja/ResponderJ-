@@ -195,7 +195,9 @@ export async function sendMonthlyConnectionTests(opts: { now?: Date; deadline: n
   const stats = { checked: 0, sent: 0, failed: 0 };
   const rows = await db.select({
     id: establishments.id, lastInboundAt: establishments.complaintsLastInboundAt, testSentAt: establishments.complaintsTestSentAt,
-  }).from(establishments).where(sql`${establishments.complaintsLastInboundAt} IS NOT NULL`).limit(500);
+  }).from(establishments).innerJoin(users, eq(establishments.userId, users.id))
+    // RJ-13.7: o Gratuito não tem Livro de Reclamações, por isso não recebe o teste mensal.
+    .where(sql`${establishments.complaintsLastInboundAt} IS NOT NULL AND ${users.subscriptionPlan} IS DISTINCT FROM 'trial'`).limit(500);
   for (const r of rows) {
     if (Date.now() > opts.deadline) break;
     stats.checked++;

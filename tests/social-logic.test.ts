@@ -40,8 +40,8 @@ describe("validação dos pedidos", () => {
 });
 
 describe("limites", () => {
-  test("gerações por mês: 5 / 20 / 60 / 200; administradores sem limite", () => {
-    assert.equal(socialMonthlyLimit({ subscriptionPlan: "trial" }), 5);
+  test("gerações por mês: 0 / 20 / 60 / 200; administradores sem limite", () => {
+    assert.equal(socialMonthlyLimit({ subscriptionPlan: "trial" }), 0); // RJ-13.7: o Gratuito não inclui redes sociais
     assert.equal(socialMonthlyLimit({ subscriptionPlan: "starter" }), 20);
     assert.equal(socialMonthlyLimit({ subscriptionPlan: "pro" }), 60);
     assert.equal(socialMonthlyLimit({ subscriptionPlan: "agency" }), 200);

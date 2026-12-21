@@ -11,7 +11,7 @@ import {
   acceptCost,
   isPaidPlan,
 } from "../server/services/billing-logic.ts";
-import { PLANS, normalizePlan } from "../shared/plans.ts";
+import { PLANS, normalizePlan, nextMonthlyRenewal } from "../shared/plans.ts";
 import { PLAN_CAPABILITIES } from "../shared/planCapabilities.ts";
 
 const ENV = {
@@ -157,13 +157,14 @@ describe("aplicar subscrição ao utilizador", () => {
     assert.equal(r.update.currentPeriodEnd.getTime(), keepEnd.getTime());
   });
 
-  test("cancelamento: volta ao experimental, sem créditos, acesso termina já", () => {
+  test("cancelamento: passa ao plano Gratuito com 15 respostas e renova daqui a um mês (RJ-13.7)", () => {
     const u = subscriptionDeletedUpdate(now);
     assert.equal(u.subscriptionPlan, "trial");
     assert.equal(u.selectedPlan, "trial");
-    assert.equal(u.credits, 0);
+    assert.equal(u.credits, 15);
     assert.equal(u.stripeSubscriptionId, null);
-    assert.equal(u.currentPeriodEnd.getTime(), now.getTime());
+    assert.equal(u.currentPeriodEnd.getTime(), nextMonthlyRenewal(now).getTime());
+    assert.ok(u.currentPeriodEnd.getTime() > now.getTime());
   });
 });
 

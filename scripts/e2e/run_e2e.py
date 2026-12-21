@@ -4,7 +4,7 @@ Corre os fluxos completos no Chromium, no site compilado, com um servidor falso 
 (Clerk, Gemini, Google e Stripe simulados). O servidor falso guarda o estado entre pedidos, por
 isso cada passo só passa se a app enviar o pedido certo e mostrar o que o servidor devolveu.
 
-Fluxos: avaliação → resposta (Google e modo assistido) e fim do período gratuito → plano Essencial → Stripe.
+Fluxos: avaliação → resposta (Google e modo assistido) e plano pago por renovar → plano Essencial → Stripe.
 Uso: bash scripts/e2e/run.sh   (ou npm run e2e)
 """
 import functools, http.server, json, os, re, sys, threading
@@ -31,8 +31,9 @@ PLANO_ATIVO = {'role': 'customer', 'planId': 'pro', 'status': 'active', 'isTrial
                'creditsRemaining': 120, 'creditsTotal': 150, 'creditsUsedThisPeriod': 30, 'currentPeriodStart': NOW,
                'currentPeriodEnd': NOW, 'platformsConnected': 1, 'platformsLimit': 3, 'stripeCustomerId': 'cus_1',
                'stripeSubscriptionId': 'sub_1', 'capabilities': {'hasAnalytics': True}}
-# Fim do período gratuito: sem plano (como em produção, o /api/billing/me devolve status «expired»).
-FIM_DE_TESTE = {'role': 'customer', 'planId': 'trial', 'status': 'expired', 'isTrialing': False, 'creditsRemaining': 0,
+# Plano pago por renovar: sem plano (como em produção, o /api/billing/me devolve status «expired»).
+# RJ-13.7: o Gratuito já não acaba; a janela fica para um plano pago que não foi renovado.
+FIM_DE_TESTE = {'role': 'customer', 'planId': 'starter', 'status': 'expired', 'isTrialing': False, 'creditsRemaining': 0,
                 'creditsTotal': 10, 'creditsUsedThisPeriod': 10, 'capabilities': {}}
 
 
@@ -98,6 +99,8 @@ class FakeBackend:
         if path == '/api/social/history':
             return [{'id': 7, 'idea': 'Menu de Ano Novo', 'tone': 'warm', 'language': 'pt', 'createdAt': NOW,
                      'drafts': [{'platform': 'instagram', 'label': 'Instagram', 'content': 'Começamos 2027 com um menu especial!'}]}]
+        if path == '/api/billing/portal' and method == 'POST':
+            return {'url': f'{STRIPE}/p/portal_e2e'}
         if path == '/api/billing/create-checkout-session' and method == 'POST':
             return {'url': f"{STRIPE}/c/pay/cs_test_e2e_{body['planId']}"}
         if path == '/api/billing/me':
@@ -233,11 +236,11 @@ def fluxo_assistido(browser):
 
 
 def fluxo_plano(browser):
-    """Fim do período gratuito → «Mudar para Essencial» → Stripe (teste) → «Pagar» → volta à app com o plano ativo."""
+    """Plano pago por renovar → «Mudar para Essencial» → Stripe (teste) → «Pagar» → volta à app com o plano ativo."""
     b = FakeBackend([review(3, 'google', 'Rita Sousa', 'Excelente.')], billing=FIM_DE_TESTE)
     ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
     visitas = stripe_falso(pg)
-    janela = pg.get_by_role('dialog', name='O seu período gratuito terminou')
+    janela = pg.get_by_role('dialog', name='O seu plano terminou')
     expect(janela).to_be_visible()
     janela.get_by_role('button', name='Mudar para Essencial').click()
     pg.wait_for_url(f'{STRIPE}/**')
@@ -252,7 +255,7 @@ def fluxo_plano(browser):
     b.billing = dict(PLANO_ATIVO, planId='starter', isTrialing=False)
     pg.clock.fast_forward(2_500)
     expect(pg.get_by_role('button', name='Caixa de entrada').first).to_be_visible(timeout=10_000)
-    expect(pg.get_by_text('O seu período gratuito terminou')).to_have_count(0)
+    expect(pg.get_by_text('O seu plano terminou')).to_have_count(0)
     expect(pg.get_by_text('Não tem um plano ativo.', exact=False)).to_have_count(0)
     # A app limpa o checkout=success e o session_id do endereço (não ficam no histórico nem num favorito).
     assert 'checkout=' not in pg.url and 'session_id' not in pg.url, pg.url
@@ -261,7 +264,7 @@ def fluxo_plano(browser):
 
 
 def fluxo_plano_cancelado(browser):
-    """Fim do período gratuito → Stripe → «Voltar» → a app avisa que o pagamento foi cancelado e continua sem plano."""
+    """Plano pago por renovar → Stripe → «Voltar» → a app avisa que o pagamento foi cancelado e continua sem plano."""
     b = FakeBackend([], billing=FIM_DE_TESTE)
     ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
     stripe_falso(pg)
@@ -270,7 +273,7 @@ def fluxo_plano_cancelado(browser):
     pg.get_by_role('link', name='Voltar').click()
     pg.wait_for_url(re.compile(r'127\.0\.0\.1'))
     # O aviso tem de estar dentro da janela de fim de teste (por trás dela ninguém o via) e ser lido pelo leitor de ecrã.
-    janela = pg.get_by_role('dialog', name='O seu período gratuito terminou')
+    janela = pg.get_by_role('dialog', name='O seu plano terminou')
     expect(janela).to_be_visible()
     expect(janela.get_by_role('alert')).to_have_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')
     expect(pg.get_by_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')).to_have_count(1)
@@ -340,10 +343,27 @@ def fluxo_comentario_instagram(browser):
     return erros, b.unknown
 
 
+def fluxo_plano_gratuito(browser):
+    """RJ-13.7: plano pago por renovar → «Gratuito» abre o portal do Stripe (cancelar), sem terminar a sessão."""
+    b = FakeBackend([], billing=FIM_DE_TESTE)
+    ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
+    visitas = stripe_falso(pg)
+    janela = pg.get_by_role('dialog', name='O seu plano terminou')
+    expect(janela).to_be_visible()
+    pg.evaluate("document.querySelector('.fixed.inset-0').remove()")  # a janela fica por cima; aqui testa-se o cartão
+    pg.get_by_role('heading', name='Gratuito').locator('xpath=..').get_by_role('button', name='Selecionar plano').click()
+    pg.wait_for_url(f'{STRIPE}/**')
+    assert visitas == [f'{STRIPE}/p/portal_e2e'], visitas
+    assert ('POST', '/api/billing/portal', {}) in b.calls, b.calls
+    ctx.close()
+    return erros, b.unknown
+
+
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
-          ('Plano: fim do período gratuito → Essencial → Stripe → plano ativo', fluxo_plano),
+          ('Plano: pago por renovar → Essencial → Stripe → plano ativo', fluxo_plano),
           ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),
+          ('Plano: por renovar → «Gratuito» → portal do Stripe (sem terminar a sessão)', fluxo_plano_gratuito),
           ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda),
           ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram)]
 

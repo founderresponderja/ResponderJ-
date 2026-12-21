@@ -3,7 +3,7 @@
 // base de dados e com o Stripe (billing-service.ts, routes/billing.ts, routes.ts) usa estas
 // funções e só trata de ler e gravar.
 
-import { PLANS } from "../../shared/plans.js";
+import { PLANS, nextMonthlyRenewal } from "../../shared/plans.js";
 import { PLATFORM_LABELS } from "../../shared/publish-modes.js";
 
 export type PaidPlan = "starter" | "pro" | "agency";
@@ -210,15 +210,18 @@ export function subscriptionAccess(status: string | null | undefined): "active" 
   }
 }
 
-/** Subscrição cancelada: volta ao Experimental, sem créditos, com o acesso a terminar já. */
+/** Subscrição cancelada: passa ao plano Gratuito (RJ-13.7), com as 15 respostas do mês. */
 export function subscriptionDeletedUpdate(now: Date = new Date()) {
+  // RJ-13.7: ao acabar a subscrição a conta passa ao plano Gratuito (15 respostas por mês), em vez de
+  // ficar sem plano e sem respostas.
   return {
     selectedPlan: "trial",
     subscriptionPlan: "trial",
     stripeSubscriptionId: null,
-    credits: 0,
+    credits: PLANS.trial.monthlyResponses,
     creditsUsedThisPeriod: 0,
-    currentPeriodEnd: now,
+    currentPeriodStart: now,
+    currentPeriodEnd: nextMonthlyRenewal(now),
     updatedAt: now,
   };
 }
@@ -296,4 +299,14 @@ export type StripeLocale = "auto" | "en" | "es";
 
 export function stripeLocale(lang: unknown): StripeLocale {
   return lang === "en" ? "en" : lang === "es" ? "es" : "auto";
+}
+
+/**
+ * RJ-13.7 (revisão do #193): um evento de cancelamento só passa a conta ao Gratuito se for a subscrição atual.
+ * Sem subscrição gravada e já no Gratuito, um evento repetido ou fora de ordem não pode voltar a dar
+ * as 15 respostas (antes dava 0, e repetir não fazia mal).
+ */
+export function revokesToFree(user: { stripeSubscriptionId?: string | null; subscriptionPlan?: string | null }, subscriptionId: string): boolean {
+  if (user.stripeSubscriptionId) return user.stripeSubscriptionId === subscriptionId;
+  return (user.subscriptionPlan || "trial") !== "trial";
 }

@@ -14,6 +14,7 @@ import { PlanId } from './types';
 import { getViewAs, stopViewAs } from './utils/viewAs';
 import ConsentGate from './components/ConsentGate';
 import { LangProvider, useT } from './utils/i18n';
+import { buildAuthHeaders } from './utils/api';
 import { PLANS } from './shared/plans';
 import { notifyError } from './utils/notify';
 import DialogPanel from './components/ui/DialogPanel';
@@ -207,7 +208,7 @@ function App() {
         await subscription.refresh();
         setCheckoutError(null);
         // O Stripe volta logo ao success_url, mas o webhook que ativa o plano pode chegar segundos depois:
-        // sem voltar a perguntar, quem acabou de pagar via «O seu período gratuito terminou» (revisão do #187).
+        // sem voltar a perguntar, quem acabou de pagar via a janela «O seu plano terminou» (revisão do #187).
         setConfirmarPagamento(CONFIRMAR_PAGAMENTO_TENTATIVAS);
       } else if (checkout === 'cancelled') {
         setCheckoutError(tr('Pagamento cancelado. Pode tentar outra vez quando quiser.', 'Payment cancelled. You can try again whenever you like.', 'Pago cancelado. Puede volver a intentarlo cuando quiera.'));
@@ -289,6 +290,23 @@ function App() {
   };
 
   const handleSelectPlan = async (planId: PlanId) => {
+    // RJ-13.7: com sessão iniciada e um plano pago por renovar, «Gratuito» abre o portal do Stripe para
+    // cancelar a subscrição; o webhook passa a conta ao Gratuito. Antes terminava a sessão e ia para o registo.
+    if (planId === 'trial' && isSignedIn) {
+      try {
+        setCheckoutError(null);
+        setIsStartingCheckout(true);
+        const res = await fetch('/api/billing/portal', { method: 'POST', headers: await buildAuthHeaders({ getToken }), body: '{}' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.url) throw new Error(data?.error || data?.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
+        window.location.href = data.url;
+      } catch (error: any) {
+        setCheckoutError(error.message || tr('Não foi possível abrir o Stripe.', 'Could not open Stripe.', 'No se pudo abrir Stripe.'));
+      } finally {
+        setIsStartingCheckout(false);
+      }
+      return;
+    }
     if (planId === 'trial') {
       try {
         if (isSignedIn) {
@@ -458,9 +476,9 @@ function App() {
                   <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
                     {/* Foco preso na janela e devolvido ao fechar (DialogPanel). Sem onClose: Escape não fecha, porque a janela não tem «fechar». */}
                     <DialogPanel labelledBy="fim-teste-titulo" className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
-                      <h3 id="fim-teste-titulo" className="text-xl font-bold mb-2">{tr('O seu período gratuito terminou', 'Your free trial has ended', 'Su periodo de prueba ha terminado')}</h3>
+                      <h3 id="fim-teste-titulo" className="text-xl font-bold mb-2">{tr('O seu plano terminou', 'Your plan has ended', 'Su plan ha terminado')}</h3>
                       <p className="text-slate-600 dark:text-slate-300 mb-5">
-                        {tr('O período gratuito de 7 dias terminou. Para continuar, mude para o plano Essencial.', 'The 7-day free trial has ended. To continue, upgrade to the Essencial plan.', 'El periodo de prueba de 7 días ha terminado. Para continuar, cambie al plan Essencial.')}
+                        {tr('O período pago terminou sem renovação. Para continuar, mude para o plano Essencial.', 'The paid period ended without renewal. To continue, upgrade to the Essencial plan.', 'El periodo de pago terminó sin renovación. Para continuar, cambie al plan Essencial.')}
                       </p>
                       {checkoutError && (
                         <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/30 px-3 py-2.5 mb-5 text-sm text-red-800 dark:text-red-200">

@@ -25,17 +25,17 @@ L = {
     'pt': {'nav': NAV, 'ver_passos': 'Ver passos', 'falta_passo': 'Falta 1 passo', 'nova_manual': 'Nova resposta manual',
            'perfil_contas': 'Perfil e contas', 'portal': 'Voltou da gestão da subscrição', 'retirar': 'Retirar do Google',
            'retirar_janela': 'Retirar a resposta do Google?',
-           'sem_plano': {'expired': 'O seu período gratuito terminou', 'canceled': 'Não tem um plano ativo.', 'erro': 'Não foi possível carregar o seu plano'},
+           'sem_plano': {'expired': 'O seu plano terminou', 'canceled': 'Não tem um plano ativo.', 'erro': 'Não foi possível carregar o seu plano'},
            'privacidade': 'Privacidade e dados', 'voltar_planos': 'Voltar aos planos'},
     'en': {'nav': ['Complaints', 'Request reviews', 'Chrome extension'], 'ver_passos': 'Show steps', 'falta_passo': '1 step left',
            'nova_manual': 'New manual reply', 'perfil_contas': 'Profile and accounts', 'portal': "You're back from managing your subscription",
            'retirar': 'Remove from Google', 'retirar_janela': 'Remove the reply from Google?',
-           'sem_plano': {'expired': 'Your free trial has ended', 'canceled': 'You have no active plan.', 'erro': 'Could not load your plan'},
+           'sem_plano': {'expired': 'Your plan has ended', 'canceled': 'You have no active plan.', 'erro': 'Could not load your plan'},
            'privacidade': 'Privacy and data', 'voltar_planos': 'Back to plans'},
     'es': {'nav': ['Reclamaciones', 'Pedir reseñas', 'Extensión de Chrome'], 'ver_passos': 'Ver pasos', 'falta_passo': 'Falta 1 paso',
            'nova_manual': 'Nueva respuesta manual', 'perfil_contas': 'Perfil y cuentas', 'portal': 'Ha vuelto de la gestión de la suscripción',
            'retirar': 'Retirar de Google', 'retirar_janela': '¿Retirar la respuesta de Google?',
-           'sem_plano': {'expired': 'Su periodo de prueba ha terminado', 'canceled': 'No tiene un plan activo.', 'erro': 'No se pudo cargar su plan'},
+           'sem_plano': {'expired': 'Su plan ha terminado', 'canceled': 'No tiene un plan activo.', 'erro': 'No se pudo cargar su plan'},
            'privacidade': 'Privacidad y datos', 'voltar_planos': 'Volver a los planes'},
 }
 # Línguas da app além do português, com o <html lang> esperado (utils/i18n-core.ts, localeOf).
@@ -202,8 +202,8 @@ def ecras_de_clique(ctx, results, sfx, w, dark, lang):
         pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
 
 def ecras_sem_plano(ctx, results, sfx, dark, lang):
-    # Site sem plano ativo (#170, #173): janela de fim de teste, faixa, «Privacidade e dados» e ecrã de erro.
-    for estado, nome in [('expired', 'fim de teste'), ('canceled', 'planos com faixa'), ('erro', 'erro ao carregar o plano')]:
+    # Site sem plano ativo (#170, #173): janela de plano por renovar (RJ-13.7), faixa, «Privacidade e dados» e ecrã de erro.
+    for estado, nome in [('expired', 'plano por renovar'), ('canceled', 'planos com faixa'), ('erro', 'erro ao carregar o plano')]:
         pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4182/app?estado={estado}', wait_until='load'); pg.wait_for_timeout(2500)
         esperado = L[lang]['sem_plano'][estado]
         if pg.get_by_text(esperado).count() == 0: raise SystemExit(f'O ecrã sem plano «{nome}» não abriu.')
