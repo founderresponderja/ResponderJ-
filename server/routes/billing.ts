@@ -65,9 +65,16 @@ export function registerBillingRoutes(app: any) {
   // Reads exclusively from the DB; Stripe is updated only via webhooks.
   app.get("/api/billing/me", requireAuth, async (req: any, res: any) => {
     try {
-      const user = req.user;
+      let user = req.user;
       if (!user) {
         return res.status(401).json({ message: "Inicie sessão para continuar." });
+      }
+      // RJ-13.7: mês do Gratuito acabado, ou plano dado à mão sem Stripe e acabado → renova já,
+      // em vez de deixar a conta sem plano até ao agendamento diário.
+      const { freePlanRenewal } = await import("../../shared/plans.js");
+      if (freePlanRenewal(user)) {
+        const { renewFreePlanFor } = await import("../services/free-plan-renewal.js");
+        if (await renewFreePlanFor(Number(user.id))) user = (await storage.getUser(user.id)) ?? user;
       }
 
       // Plan capabilities (imported lazily to avoid circular deps at module load)
@@ -93,13 +100,15 @@ export function registerBillingRoutes(app: any) {
       if (user.isAdmin || user.isSuperAdmin) {
         // Administradores têm sempre acesso, sem subscrição Stripe.
         status = "active";
-      } else if (planId !== "trial") {
+      } else if (planId === "trial") {
+        // RJ-13.7: o plano Gratuito não acaba (as respostas renovam todos os meses).
+        status = "active";
+      } else {
         // Ativo com subscrição Stripe, ou até ao fim do período pago/atribuído
         // (plano dado pelo backoffice, ou subscrição cancelada que ainda não chegou ao fim).
+        // Depois disso o agendamento diário passa a conta ao Gratuito (free-plan-renewal.ts).
         const periodEnd = user.currentPeriodEnd ? new Date(user.currentPeriodEnd).getTime() : 0;
         status = user.stripeSubscriptionId || periodEnd > now.getTime() ? "active" : "expired";
-      } else if (!isTrialing) {
-        status = "expired";
       }
 
       // Count connected social platforms for the current user (direct DB query)
@@ -133,8 +142,10 @@ export function registerBillingRoutes(app: any) {
           : null,
         planId,
         status,
-        isTrialing: Boolean(isTrialing),
-        trialEndsAt: trialEndsAt ? new Date(trialEndsAt).toISOString() : null,
+        // RJ-13.7: já não há período de teste; currentPeriodEnd do Gratuito é a data em que as respostas renovam.
+        isTrialing: false,
+        trialEndsAt: null,
+        renewsAt: planId === "trial" && trialEndsAt ? new Date(trialEndsAt).toISOString() : null,
         creditsRemaining,
         creditsTotal,
         creditsUsedThisPeriod,

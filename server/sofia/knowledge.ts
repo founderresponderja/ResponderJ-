@@ -18,7 +18,8 @@ export function plansKnowledge(): string {
       p.features.hasClientManagement ? "gestão de clientes e equipa" : null,
       p.features.hasAdvancedAnalytics ? "análises avançadas" : p.features.hasAnalytics ? "análises" : null,
     ].filter(Boolean).join(", ");
-    const trial = p.trialDays ? `, dura ${p.trialDays} dias, sem cartão` : "";
+    // RJ-13.7: o Gratuito é para sempre, sem cartão, sem Livro de Reclamações nem redes sociais.
+    const trial = p.priceEur === 0 ? ", para sempre, sem cartão, sem Livro de Reclamações nem redes sociais" : "";
     return `- ${p.label}: ${formatPriceEur(p.priceEur)}; ${p.monthlyResponses} respostas de IA por mês; ${n(p.maxEstablishments, "estabelecimento(s)")}; ${n(p.users, "utilizador(es)")}${trial}${extras ? `; inclui ${extras}` : ""}.`;
   });
   return `PLANOS (valores oficiais; não há outros):\n${lines.join("\n")}`;

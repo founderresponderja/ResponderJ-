@@ -51,14 +51,16 @@ const num = (n: number, unlimited: string) => (isUnlimited(n) ? unlimited : Stri
 /** Planos e preços tirados da fonte única (shared/plans.ts): se um preço mudar, a Sofia acompanha. */
 export function plansSummary(lang: ChatLanguage): string {
   const t = {
-    pt: { month: "/mês", free: "grátis", days: "dias", resp: "respostas de IA por mês", plat: "plataformas", est: "estabelecimentos", users: "utilizadores", unl: "ilimitadas" },
-    en: { month: "/month", free: "free", days: "days", resp: "AI replies per month", plat: "platforms", est: "locations", users: "users", unl: "unlimited" },
-    es: { month: "/mes", free: "gratis", days: "días", resp: "respuestas de IA al mes", plat: "plataformas", est: "establecimientos", users: "usuarios", unl: "ilimitadas" },
+    pt: { month: "/mês", free: "grátis", forever: "para sempre", noComplaints: "sem Livro de Reclamações nem redes sociais", days: "dias", resp: "respostas de IA por mês", plat: "plataformas", est: "estabelecimentos", users: "utilizadores", unl: "ilimitadas" },
+    en: { month: "/month", free: "free", forever: "forever", noComplaints: "no Complaints Book or social media", days: "days", resp: "AI replies per month", plat: "platforms", est: "locations", users: "users", unl: "unlimited" },
+    es: { month: "/mes", free: "gratis", forever: "para siempre", noComplaints: "sin Libro de Reclamaciones ni redes sociales", days: "días", resp: "respuestas de IA al mes", plat: "plataformas", est: "establecimientos", users: "usuarios", unl: "ilimitadas" },
   }[lang];
   return PLAN_KEYS.map((k) => {
     const p = PLANS[k];
-    const price = p.priceEur === 0 ? `${t.free}${p.trialDays ? ` (${p.trialDays} ${t.days})` : ""}` : `${eur(p.priceEur)}${t.month}`;
-    return `- ${p.label}: ${price}; ${num(p.monthlyResponses, t.unl)} ${t.resp}; ${num(p.maxPlatforms, t.unl)} ${t.plat}; ${num(p.maxEstablishments, t.unl)} ${t.est}; ${num(p.users, t.unl)} ${t.users}.`;
+    // RJ-13.7: o Gratuito não acaba; não inclui o Livro de Reclamações nem as redes sociais.
+    const price = p.priceEur === 0 ? `${t.free} (${t.forever})` : `${eur(p.priceEur)}${t.month}`;
+    const extra = p.complaints ? "" : `; ${t.noComplaints}`;
+    return `- ${p.label}: ${price}; ${num(p.monthlyResponses, t.unl)} ${t.resp}; ${num(p.maxPlatforms, t.unl)} ${t.plat}; ${num(p.maxEstablishments, t.unl)} ${t.est}; ${num(p.users, t.unl)} ${t.users}${extra}.`;
   }).concat(`- ${VAT_NOTE[lang]}.`).join("\n");
 }
 

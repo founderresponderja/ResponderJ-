@@ -95,6 +95,16 @@ export default async function handler(req: Request, res: Response) {
     console.error("[cron] complaint alerts failed:", complaintDeadlines.error);
   }
 
+  // RJ-13.7: plano Gratuito — renova as 15 respostas do mês e passa ao Gratuito quem ficou sem plano.
+  let freePlans: any = null;
+  try {
+    const { renewFreePlans } = await import("../../server/services/free-plan-renewal.js");
+    freePlans = await renewFreePlans();
+  } catch (err: any) {
+    freePlans = { error: err?.message || "free plan renewal failed" };
+    console.error("[cron] free plan renewal failed:", freePlans.error);
+  }
+
   // Calendário do Social (21/12/2026): lembrete na manhã do dia das publicações agendadas.
   let socialSchedule: any = null;
   try {
@@ -150,7 +160,7 @@ export default async function handler(req: Request, res: Response) {
     await db.insert(adminAuditLog).values({
       actorUserId: null,
       action: "cron_sync",
-      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests, socialSchedule, aiVisibility, weeklyReports, durationMs: Date.now() - started },
+      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests, socialSchedule, freePlans, aiVisibility, weeklyReports, durationMs: Date.now() - started },
     });
   } catch (logErr: any) {
     console.error("[cron] could not record run:", logErr?.message);

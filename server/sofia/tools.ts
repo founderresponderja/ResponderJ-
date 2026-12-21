@@ -70,7 +70,8 @@ async function accountSummary(ctx: SofiaContext) {
     SELECT platform, status, last_sync_at FROM social_platform_connections WHERE user_id = ${u.id} ORDER BY platform`);
   return {
     plan: c.plan.label,
-    trial: c.plan.key === "trial" ? { daysLeft: c.daysLeft } : null,
+    // RJ-13.7: o Gratuito não acaba; periodEnds é a data em que as 15 respostas renovam.
+    freePlan: c.plan.key === "trial" ? { renewsAt: c.periodEnd ? c.periodEnd.toISOString() : null, includesComplaints: false, includesSocial: false } : null,
     credits: { remaining: c.remaining, monthly: c.total },
     periodEnds: c.periodEnd ? c.periodEnd.toISOString() : null,
     cancelAtPeriodEnd: Boolean(u.cancelAtPeriodEnd),
@@ -248,6 +249,6 @@ export async function nudgeFacts(ctx: SofiaContext): Promise<NudgeFacts> {
     expiredConnections: conns.map((r: any) => r.platform),
     unansweredTotal, unansweredNegativeOld,
     creditsRemaining: c.remaining, creditsTotal: c.total,
-    trialDaysLeft: c.plan.key === "trial" ? c.daysLeft : null,
+    trialDaysLeft: null, // RJ-13.7: já não há período de teste
   };
 }

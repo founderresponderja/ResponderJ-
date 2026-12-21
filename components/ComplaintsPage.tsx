@@ -4,7 +4,7 @@
 // sai da app (email com prova de envio, ou carta em PDF) e as folhas em papel entram por fotografia.
 import React, { useCallback, useEffect, useState } from 'react';
 import { useT, useLang, localeOf } from '../utils/i18n';
-import { AlertTriangle, CheckCircle2, Clock, Plus, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Lock, Plus, RefreshCw } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
@@ -49,7 +49,7 @@ function DeadlineBadge({ item }: { item: ComplaintItem }) {
   );
 }
 
-const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establishmentId }) => {
+const ComplaintsPage: React.FC<{ establishmentId?: number | null; onGoToPlans?: () => void }> = ({ establishmentId, onGoToPlans }) => {
   const { getToken } = useAuth();
   const t = useT();
   const formatDate = makeFormatDate(localeOf(useLang()));
@@ -60,22 +60,34 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ComplaintItem | null>(null);
   const [paperOpen, setPaperOpen] = useState(false);
+  // RJ-13.7: plano Gratuito — sem Livro de Reclamações (as que já existem continuam visíveis).
+  const [locked, setLocked] = useState(false);
   const query = establishmentId ? `?establishmentId=${establishmentId}` : '';
 
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
     const headers = await buildAuthHeaders({ getToken });
     const res = await fetch(path, { ...init, headers: { ...headers, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.message || t('O pedido falhou.', 'The request failed.', 'La solicitud ha fallado.'));
+    if (!res.ok) {
+      const err: any = new Error(data?.message || t('O pedido falhou.', 'The request failed.', 'La solicitud ha fallado.'));
+      err.code = data?.code;
+      throw err;
+    }
     return data;
   }, [getToken, t]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [addr, list] = await Promise.all([api(`/api/complaints/address${query}`), api(`/api/complaints${query}`)]);
-      setConn(addr);
-      if (addr.businessName) setBusinessName(addr.businessName);
+      const [addrR, list] = await Promise.all([api(`/api/complaints/address${query}`).then((v) => ({ ok: true as const, v }), (e) => ({ ok: false as const, e })), api(`/api/complaints${query}`)]);
+      if (!addrR.ok) {
+        if ((addrR.e as any)?.code !== 'complaints_plan_required') throw addrR.e;
+        setLocked(true); setConn(null);
+      } else {
+        const addr = addrR.v;
+        setLocked(false); setConn(addr);
+        if (addr.businessName) setBusinessName(addr.businessName);
+      }
       // Os testes e confirmações técnicas não são reclamações: não entram na lista.
       setItems((list.items || []).filter((i: ComplaintItem) => i.source !== 'teste_ligacao' && i.source !== 'confirmacao_reencaminhamento'));
     } catch (error: any) {
@@ -138,7 +150,19 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
 
       {conn && <ComplaintsConnection info={conn} businessName={businessName || t('o seu negócio', 'your business', 'su negocio')} onTest={test} onRefresh={load} onCopy={copy} />}
 
-      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6">
+      {/* RJ-13.7 (maqueta aprovada a 21/12/2026): no plano Gratuito o Livro de Reclamações fica bloqueado. */}
+      {locked && (
+        <div className="text-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8">
+          <Lock size={32} className="mx-auto text-brand-600 dark:text-brand-300" aria-hidden />
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-3">{t('Livro de Reclamações a partir do Essencial', 'Complaints Book from the Essencial plan', 'Libro de Reclamaciones a partir del Essencial')}</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 max-w-md mx-auto">{t('Receba as reclamações do Livro Eletrónico e do Portal da Queixa num só sítio, com a contagem dos 15 dias úteis e avisos de prazo.', 'Get complaints from the Electronic Complaints Book and Portal da Queixa in one place, with the 15-working-day count and deadline alerts.', 'Reciba las reclamaciones del Libro Electrónico y del Portal da Queixa en un solo sitio, con el recuento de 15 días hábiles y avisos de plazo.')}</p>
+          {onGoToPlans && (
+            <button type="button" onClick={onGoToPlans} className="mt-4 inline-flex px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">{t('Ver planos', 'See plans', 'Ver planes')}</button>
+          )}
+        </div>
+      )}
+
+      <div className={`grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 ${locked && items.length === 0 ? 'hidden' : ''}`}>
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm text-slate-500">{t(`${openCount} por responder · ${items.length} no total`, `${openCount} to answer · ${items.length} in total`, `${openCount} por responder · ${items.length} en total`)}</p>
@@ -148,7 +172,7 @@ const ComplaintsPage: React.FC<{ establishmentId?: number | null }> = ({ establi
               </button>
             )}
           </div>
-          {!loading && items.length === 0 && (
+          {!loading && !locked && items.length === 0 && (
             <div className="p-6 text-center text-sm text-slate-500 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">
               {t('Ainda não chegou nenhuma reclamação. Depois de criar a regra no seu email, aparecem aqui sozinhas.', 'No complaints yet. Once the rule is set up in your email, they show up here by themselves.', 'Aún no ha llegado ninguna reclamación. Cuando cree la regla en su email, aparecerán aquí solas.')}
             </div>
