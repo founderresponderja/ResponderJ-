@@ -95,6 +95,16 @@ export default async function handler(req: Request, res: Response) {
     console.error("[cron] complaint alerts failed:", complaintDeadlines.error);
   }
 
+  // Calendário do Social (21/12/2026): lembrete na manhã do dia das publicações agendadas.
+  let socialSchedule: any = null;
+  try {
+    const { sendScheduleReminders } = await import("../../server/services/social-schedule-service.js");
+    socialSchedule = await sendScheduleReminders({ deadline: started + 55000 });
+  } catch (err: any) {
+    socialSchedule = { error: err?.message || "social schedule reminders failed" };
+    console.error("[cron] social schedule reminders failed:", socialSchedule.error);
+  }
+
   // Reclamações (08/12/2026): teste mensal da regra de reencaminhamento no email de cada negócio.
   let complaintTests: any = null;
   try {
@@ -140,7 +150,7 @@ export default async function handler(req: Request, res: Response) {
     await db.insert(adminAuditLog).values({
       actorUserId: null,
       action: "cron_sync",
-      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests, aiVisibility, weeklyReports, durationMs: Date.now() - started },
+      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests, socialSchedule, aiVisibility, weeklyReports, durationMs: Date.now() - started },
     });
   } catch (logErr: any) {
     console.error("[cron] could not record run:", logErr?.message);

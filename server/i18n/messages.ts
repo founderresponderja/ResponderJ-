@@ -332,6 +332,15 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Chegou ao limite de 20 pesquisas de tendências em 24 horas. Tente mais tarde.": ["You have reached the limit of 20 trend searches in 24 hours. Please try later.", "Ha alcanzado el límite de 20 búsquedas de tendencias en 24 horas. Inténtelo más tarde."],
   "A IA não encontrou tendências agora. Tente outra vez ou mude o setor.": ["The AI found no trends right now. Try again or change the sector.", "La IA no ha encontrado tendencias ahora. Inténtelo de nuevo o cambie el sector."],
   "A IA não devolveu imagem. Tente outra vez.": ["The AI didn't return an image. Please try again.", "La IA no ha devuelto ninguna imagen. Inténtelo de nuevo."],
+  // Calendário do Social (21/12/2026)
+  "Escolha a rede social.": ["Choose the social network.", "Elija la red social."],
+  "Escreva o texto da publicação.": ["Write the text of the post.", "Escriba el texto de la publicación."],
+  "O texto é demasiado longo.": ["The text is too long.", "El texto es demasiado largo."],
+  "Escolha o dia e a hora.": ["Choose the day and time.", "Elija el día y la hora."],
+  "Escolha um dia e hora no futuro.": ["Choose a day and time in the future.", "Elija un día y una hora en el futuro."],
+  "Só pode agendar até um ano à frente.": ["You can only schedule up to one year ahead.", "Solo puede programar hasta un año en adelante."],
+  "Tem demasiadas publicações agendadas. Marque ou cancele algumas antes de agendar mais.": ["You have too many scheduled posts. Mark or cancel some before scheduling more.", "Tiene demasiadas publicaciones programadas. Marque o cancele algunas antes de programar más."],
+  "Publicação agendada não encontrada.": ["Scheduled post not found.", "Publicación programada no encontrada."],
 };
 
 /** Mensagens com números ou nomes no meio. */
