@@ -39,6 +39,8 @@ export default function Avaliacao() {
   // botões que precisam do servidor indisponíveis (maqueta aprovada a 21/12/2026).
   const [semRede, setSemRede] = useState(abertaSemRede === '1');
   const [aTentar, setATentar] = useState(false);
+  const textoRef = useRef('');
+  textoRef.current = texto; // texto atual, mesmo se mudar enquanto «Tentar de novo» espera
   const [post, setPost] = useState(false);
   const [modoNome, setModoNome] = useState<NameMode>('initial');
   const [aCriarPost, setACriarPost] = useState(false);
@@ -105,7 +107,7 @@ export default function Avaliacao() {
       if (!guardarItens(d.items || [], desde)) return;
       const achado = (d.items || []).find((i) => i.id === item.id);
       // Mantém o texto que a pessoa editou sem rede; só o troca se não foi mexido (revisão do #190).
-      if (achado) { setItem(achado); if (texto === (item.response_text || '')) setTexto(achado.response_text || ''); }
+      if (achado) { setItem(achado); if (textoRef.current === (item.response_text || '')) setTexto(achado.response_text || ''); }
       setSemRede(false);
     } catch (e) {
       if (!eSemRede(e)) setSemRede(false);
@@ -291,7 +293,7 @@ export default function Avaliacao() {
         <>
           <TextInput
             accessibilityLabel={t('Texto da resposta', 'Reply text', 'Texto de la respuesta')}
-            editable={editavel && !ocupado}
+            editable={editavel && !ocupado && !aTentar}
             multiline
             value={texto}
             onChangeText={setTexto}

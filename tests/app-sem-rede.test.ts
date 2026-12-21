@@ -91,7 +91,8 @@ test("Caixa: a faixa sai quando não há lista guardada a mostrar e ao mudar de 
 
 test("Avaliação sem rede: o texto editado fica e «Criar o post» também fica indisponível", () => {
   const src = readFileSync(new URL("../mobile/src/app/review/[id].tsx", import.meta.url), "utf8");
-  assert.match(src, /if \(texto === \(item\.response_text \|\| ''\)\) setTexto/);
+  assert.match(src, /if \(textoRef\.current === \(item\.response_text \|\| ''\)\) setTexto/);
+  assert.match(src, /editable=\{editavel && !ocupado && !aTentar\}/);
   assert.match(src, /onPress=\{criarPost\} aCarregar=\{aCriarPost\} desativado=\{semRede\}/);
   assert.doesNotMatch(src, /estaSemRede/);
 });
@@ -100,4 +101,7 @@ test("a escrita no disco é esperada (write devolve uma Promise no SDK 58)", () 
   const src = readFileSync(new URL("../mobile/src/lib/sem-rede-disco.ts", import.meta.url), "utf8");
   assert.match(src, /await f\.write\(/);
   assert.match(src, /Paths\.cache/);
+  // Ao abrir com outra conta apaga só os ficheiros dessa conta (o da atual pode estar a ser escrito).
+  assert.match(src, /if \(dono !== null && dono !== conta\) item\.delete\(\)/);
+  assert.doesNotMatch(src.slice(src.indexOf('limparSeOutraConta')), /apagarPasta\(\); return;/);
 });

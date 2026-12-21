@@ -49,7 +49,9 @@ export async function limparSeOutraConta(conta: string): Promise<void> {
     if (!d.exists) return;
     for (const item of d.list()) {
       if (!(item instanceof File)) continue;
-      if (contaDoGuardado(await item.text()) !== conta) { apagarPasta(); return; }
+      // Só os ficheiros de outra conta: o da conta atual pode estar a ser escrito agora (revisão do #190).
+      const dono = contaDoGuardado(await item.text());
+      if (dono !== null && dono !== conta) item.delete();
     }
   } catch {
     // nada a fazer
