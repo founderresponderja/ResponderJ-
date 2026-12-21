@@ -4,6 +4,7 @@ Corre os fluxos completos no Chromium, no site compilado, com um servidor falso 
 (Clerk, Gemini, Google e Stripe simulados). O servidor falso guarda o estado entre pedidos, por
 isso cada passo só passa se a app enviar o pedido certo e mostrar o que o servidor devolveu.
 
+Fluxos: avaliação → resposta (Google e modo assistido) e fim do período gratuito → plano Essencial → Stripe.
 Uso: bash scripts/e2e/run.sh   (ou npm run e2e)
 """
 import functools, http.server, json, os, re, sys, threading
@@ -25,6 +26,16 @@ def serve(directory, port):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 
+STRIPE = 'https://checkout.stripe.com'
+PLANO_ATIVO = {'role': 'customer', 'planId': 'pro', 'status': 'active', 'isTrialing': False, 'trialEndsAt': None,
+               'creditsRemaining': 120, 'creditsTotal': 150, 'creditsUsedThisPeriod': 30, 'currentPeriodStart': NOW,
+               'currentPeriodEnd': NOW, 'platformsConnected': 1, 'platformsLimit': 3, 'stripeCustomerId': 'cus_1',
+               'stripeSubscriptionId': 'sub_1', 'capabilities': {'hasAnalytics': True}}
+# Fim do período gratuito: sem plano (como em produção, o /api/billing/me devolve status «expired»).
+FIM_DE_TESTE = {'role': 'customer', 'planId': 'trial', 'status': 'expired', 'isTrialing': False, 'creditsRemaining': 0,
+                'creditsTotal': 10, 'creditsUsedThisPeriod': 10, 'capabilities': {}}
+
+
 def review(id, platform, author, text, rating=5):
     # Dados inventados (o repositório é público).
     return {'id': id, 'platform': platform, 'external_id': f'{platform[0]}{id}', 'author_name': author, 'rating': rating,
@@ -38,8 +49,9 @@ def review(id, platform, author, text, rating=5):
 class FakeBackend:
     """Servidor falso: responde aos pedidos /api/ e regista os que mudam o estado."""
 
-    def __init__(self, reviews):
+    def __init__(self, reviews, billing=None):
         self.reviews = {r['id']: r for r in reviews}
+        self.billing = dict(billing or PLANO_ATIVO)
         self.calls = []          # (método, caminho, corpo) dos pedidos que mudam o estado
         self.unknown = set()     # pedidos sem resposta própria (devolvem [])
         self.next_response_id = 101
@@ -69,18 +81,19 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/billing/create-checkout-session' and method == 'POST':
+            return {'url': f"{STRIPE}/c/pay/cs_test_e2e_{body['planId']}"}
+        if path == '/api/billing/me':
+            return self.billing
         if path.startswith('/api/inbox'):
             items = list(self.reviews.values())
             return {'items': items, 'page': 1, 'pageSize': 20, 'total': len(items)}
         fixed = [
             ('/api/account/preferences', {'emailNotifications': True}),
+            ('/api/consents/status', {'pending': [], 'versions': {}}),
             ('/api/platforms/status', {'platforms': [{'platform': 'google', 'connected': True, 'lastSyncAt': NOW}], 'connections': []}),
             ('/api/business-profile', {'id': 1, 'name': 'O Pátio', 'businessType': 'restaurant', 'city': 'Lisboa'}),
             ('/api/establishments', [{'id': 1, 'name': 'O Pátio'}]),
-            ('/api/billing/me', {'role': 'customer', 'planId': 'pro', 'status': 'active', 'isTrialing': False, 'trialEndsAt': None,
-                                 'creditsRemaining': 120, 'creditsTotal': 150, 'creditsUsedThisPeriod': 30, 'currentPeriodStart': NOW,
-                                 'currentPeriodEnd': NOW, 'platformsConnected': 1, 'platformsLimit': 3, 'stripeCustomerId': 'cus_1',
-                                 'stripeSubscriptionId': 'sub_1', 'capabilities': {'hasAnalytics': True}}),
             ('/api/analytics', {'totalReviews': 2, 'averageRating': 5, 'responseRate': 0, 'ratingDistribution': [], 'trend': [], 'platforms': []}),
             ('/api/user', {'id': 1, 'email': 'ana@exemplo.pt', 'firstName': 'Ana', 'subscriptionPlan': 'pro', 'credits': 100, 'role': 'customer'}),
             ('/api/me', {'id': 1, 'email': 'ana@exemplo.pt', 'firstName': 'Ana', 'role': 'customer'}),
@@ -111,16 +124,35 @@ def abre_caixa(pg):
     pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))")
 
 
-def nova_pagina(browser, backend):
+def nova_pagina(browser, backend, url=URL, caixa=True):
     ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, locale='pt-PT')
     pg = ctx.new_page()
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
     pg.clock.install()  # o «Publicar» espera 30 s (para dar tempo a anular): o relógio falso salta essa espera
+    # Sem rede para fora: o Stripe.js é trocado por um Stripe vazio e o resto (imagens, letras) fica vazio,
+    # para os testes não dependerem de serviços externos nem falharem quando estão em baixo.
+    pg.route(re.compile(r'^https?://(?!127\.0\.0\.1)'), lambda r: r.fulfill(status=200, content_type='application/javascript', body='window.Stripe=function(){return {};};')
+             if 'js.stripe.com' in r.request.url else r.fulfill(status=204, body=''))
     pg.route('**/api/**', backend.route)
-    pg.goto(URL, wait_until='load')
-    abre_caixa(pg)
+    pg.goto(url, wait_until='load')
+    if caixa: abre_caixa(pg)
     return ctx, pg, erros
+
+
+def stripe_falso(pg):
+    """Checkout do Stripe simulado: uma página com «Pagar» e «Voltar». «Pagar» faz o que o webhook do Stripe
+    faria (ativa o plano no servidor falso) e volta à app pelo success_url de server/routes/billing.ts;
+    «Voltar» usa o cancel_url."""
+    visitas = []
+    def handler(route):
+        visitas.append(route.request.url)
+        route.fulfill(status=200, content_type='text/html', body=(
+            '<!doctype html><html lang="pt"><title>Stripe Checkout (teste)</title><body>'
+            f'<a href="{URL}?app=completa&checkout=success&session_id=cs_test_e2e">Pagar</a> '
+            f'<a href="{URL}?app=completa&checkout=cancelled">Voltar</a></body></html>'))
+    pg.route(f'{STRIPE}/**', handler)
+    return visitas
 
 
 def fluxo_google(browser):
@@ -176,8 +208,52 @@ def fluxo_assistido(browser):
     return erros, b.unknown
 
 
+def fluxo_plano(browser):
+    """Fim do período gratuito → «Mudar para Essencial» → Stripe (teste) → «Pagar» → volta à app com o plano ativo."""
+    b = FakeBackend([review(3, 'google', 'Rita Sousa', 'Excelente.')], billing=FIM_DE_TESTE)
+    ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
+    visitas = stripe_falso(pg)
+    janela = pg.get_by_role('dialog', name='O seu período gratuito terminou')
+    expect(janela).to_be_visible()
+    janela.get_by_role('button', name='Mudar para Essencial').click()
+    pg.wait_for_url(f'{STRIPE}/**')
+    assert [c for c in b.calls if c[1] == '/api/billing/create-checkout-session'] == \
+        [('POST', '/api/billing/create-checkout-session', {'planId': 'starter'})], b.calls
+    assert visitas == [f'{STRIPE}/c/pay/cs_test_e2e_starter'], visitas
+    # O webhook do Stripe ativa o plano antes de a pessoa voltar à app.
+    b.billing = dict(PLANO_ATIVO, planId='starter', isTrialing=False)
+    pg.get_by_role('link', name='Pagar').click()
+    pg.wait_for_url(re.compile(r'127\.0\.0\.1'))
+    expect(pg.get_by_role('button', name='Caixa de entrada').first).to_be_visible(timeout=10_000)
+    expect(pg.get_by_text('O seu período gratuito terminou')).to_have_count(0)
+    expect(pg.get_by_text('Não tem um plano ativo.', exact=False)).to_have_count(0)
+    # A app limpa o checkout=success e o session_id do endereço (não ficam no histórico nem num favorito).
+    assert 'checkout=' not in pg.url and 'session_id' not in pg.url, pg.url
+    ctx.close()
+    return erros, b.unknown
+
+
+def fluxo_plano_cancelado(browser):
+    """Fim do período gratuito → Stripe → «Voltar» → a app avisa que o pagamento foi cancelado e continua sem plano."""
+    b = FakeBackend([], billing=FIM_DE_TESTE)
+    ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
+    stripe_falso(pg)
+    pg.get_by_role('button', name='Mudar para Essencial').click()
+    pg.wait_for_url(f'{STRIPE}/**')
+    pg.get_by_role('link', name='Voltar').click()
+    pg.wait_for_url(re.compile(r'127\.0\.0\.1'))
+    expect(pg.get_by_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')).to_be_attached()
+    expect(pg.get_by_role('dialog', name='O seu período gratuito terminou')).to_be_visible()
+    expect(pg.get_by_role('button', name='Caixa de entrada')).to_have_count(0)
+    assert 'checkout=' not in pg.url, pg.url
+    ctx.close()
+    return erros, b.unknown
+
+
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
-          ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido)]
+          ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
+          ('Plano: fim do período gratuito → Essencial → Stripe → plano ativo', fluxo_plano),
+          ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado)]
 
 
 def main():
