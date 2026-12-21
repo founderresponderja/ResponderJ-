@@ -144,6 +144,8 @@ def stripe_falso(pg):
     """Checkout do Stripe simulado: uma página com «Pagar» e «Voltar». «Pagar» faz o que o webhook do Stripe
     faria (ativa o plano no servidor falso) e volta à app pelo success_url de server/routes/billing.ts;
     «Voltar» usa o cancel_url."""
+    # Os endereços de regresso copiam o success_url e o cancel_url de server/routes/billing.ts
+    # (`/?checkout=success&session_id=…` e `/?checkout=cancelled`): se lá mudarem, mudar aqui também.
     visitas = []
     def handler(route):
         visitas.append(route.request.url)
@@ -220,10 +222,13 @@ def fluxo_plano(browser):
     assert [c for c in b.calls if c[1] == '/api/billing/create-checkout-session'] == \
         [('POST', '/api/billing/create-checkout-session', {'planId': 'starter'})], b.calls
     assert visitas == [f'{STRIPE}/c/pay/cs_test_e2e_starter'], visitas
-    # O webhook do Stripe ativa o plano antes de a pessoa voltar à app.
-    b.billing = dict(PLANO_ATIVO, planId='starter', isTrialing=False)
     pg.get_by_role('link', name='Pagar').click()
     pg.wait_for_url(re.compile(r'127\.0\.0\.1'))
+    # Como no Stripe real, a pessoa volta antes de o webhook ativar o plano: a app ainda vê o plano expirado...
+    expect(janela).to_be_visible()
+    # ...e o webhook chega depois. A app tem de voltar a perguntar (de 2 em 2 s) até ver o plano ativo.
+    b.billing = dict(PLANO_ATIVO, planId='starter', isTrialing=False)
+    pg.clock.fast_forward(2_500)
     expect(pg.get_by_role('button', name='Caixa de entrada').first).to_be_visible(timeout=10_000)
     expect(pg.get_by_text('O seu período gratuito terminou')).to_have_count(0)
     expect(pg.get_by_text('Não tem um plano ativo.', exact=False)).to_have_count(0)
@@ -242,6 +247,8 @@ def fluxo_plano_cancelado(browser):
     pg.wait_for_url(f'{STRIPE}/**')
     pg.get_by_role('link', name='Voltar').click()
     pg.wait_for_url(re.compile(r'127\.0\.0\.1'))
+    # Por agora o aviso só existe na página, por trás da janela de fim de teste (a pessoa não o vê).
+    # Mudar para dentro da janela, com role="alert", depois de aprovada a maqueta (revisão do #187).
     expect(pg.get_by_text('Pagamento cancelado. Pode tentar outra vez quando quiser.')).to_be_attached()
     expect(pg.get_by_role('dialog', name='O seu período gratuito terminou')).to_be_visible()
     expect(pg.get_by_role('button', name='Caixa de entrada')).to_have_count(0)

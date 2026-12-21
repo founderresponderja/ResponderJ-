@@ -27,6 +27,8 @@ const CookieManagementPage = lazy(() => import('./components/CookieManagementPag
 const AccessibilityStatementPage = lazy(() => import('./components/AccessibilityStatementPage'));
 const DeleteAccountInfoPage = lazy(() => import('./components/DeleteAccountInfoPage'));
 const NoPlanPrivacyView = lazy(() => import('./components/NoPlanPrivacyView'));
+const CONFIRMAR_PAGAMENTO_TENTATIVAS = 10;
+const CONFIRMAR_PAGAMENTO_INTERVALO_MS = 2000;
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'));
 const TermsAndConditionsPage = lazy(() => import('./components/TermsAndConditionsPage'));
 const Backoffice = lazy(() => import('./components/Backoffice'));
@@ -183,6 +185,17 @@ function App() {
     }
   }, []);
 
+  // Depois de pagar: volta a pedir o plano de 2 em 2 s (até 10 vezes) enquanto não estiver ativo.
+  const [confirmarPagamento, setConfirmarPagamento] = useState(0);
+  const planoAtivo = subscription.status === 'active' || subscription.isTrialing;
+  const refreshPlano = subscription.refresh;
+  useEffect(() => {
+    if (!confirmarPagamento) return;
+    if (planoAtivo) { setConfirmarPagamento(0); return; }
+    const t = setTimeout(() => { void refreshPlano(); setConfirmarPagamento((n) => n - 1); }, CONFIRMAR_PAGAMENTO_INTERVALO_MS);
+    return () => clearTimeout(t);
+  }, [confirmarPagamento, planoAtivo, refreshPlano]);
+
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const checkout = query.get('checkout');
@@ -192,6 +205,9 @@ function App() {
       if (checkout === 'success') {
         await subscription.refresh();
         setCheckoutError(null);
+        // O Stripe volta logo ao success_url, mas o webhook que ativa o plano pode chegar segundos depois:
+        // sem voltar a perguntar, quem acabou de pagar via «O seu período gratuito terminou» (revisão do #187).
+        setConfirmarPagamento(CONFIRMAR_PAGAMENTO_TENTATIVAS);
       } else if (checkout === 'cancelled') {
         setCheckoutError(tr('Pagamento cancelado. Pode tentar outra vez quando quiser.', 'Payment cancelled. You can try again whenever you like.', 'Pago cancelado. Puede volver a intentarlo cuando quiera.'));
       }
