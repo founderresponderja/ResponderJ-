@@ -159,7 +159,6 @@ export interface NudgeFacts {
   expiredConnections?: string[];    // plataformas com ligação expirada/desligada
   creditsRemaining?: number;
   creditsTotal?: number;            // -1 = sem limite
-  trialDaysLeft?: number | null;
   incidentsOverdue?: number;
   incidentsDueSoon?: number;        // vencem nas próximas 24 h
   criticalOpen?: number;

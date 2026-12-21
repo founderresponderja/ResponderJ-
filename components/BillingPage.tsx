@@ -166,7 +166,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
   const credits = sub.creditsRemaining ?? billingInfo?.credits ?? 0;
   const monthlyLimit = subscription?.plan?.monthlyResponses || planDef.monthlyResponses;
   const usersLimit = planDef.users;
-  const statusKey = subscription?.status || (sub.isTrialing ? 'trialing' : sub.status);
+  const statusKey = subscription?.status || sub.status; // «trialing» só vem do próprio Stripe
   const invoices = billingInfo?.invoices || [];
 
   return (
@@ -231,7 +231,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
                                 <div>
                                     <CardTitle className="text-lg">{t.plan} {currentPlanName}</CardTitle>
                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month}` : sub.isTrialing ? tr('Período experimental, sem custos', 'Trial period, no cost', 'Periodo de prueba, sin coste') : tr('Sem custos', 'No cost', 'Sin coste')} 
+                                        {subscription ? `${formatEur(Number(subscription.plan.price))}${translations[lang].pricing.month}` : tr('Sem custos', 'No cost', 'Sin coste')} 
                                         {subscription && (subscription.cancelAtPeriodEnd
                                             ? ` • ${tr('Cancelada: termina a', 'Cancelled: ends on', 'Cancelada: termina el')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`
                                             : ` • ${tr('Renovação:', 'Renews:', 'Renovación:')} ${new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)}`)}

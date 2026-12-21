@@ -47,11 +47,11 @@ test("navegação respeita o perfil", () => {
 });
 
 test("avisos do cliente", () => {
-  const n = computeNudges("customer", { expiredConnections: ["google"], unansweredNegativeOld: 2, creditsRemaining: 1, creditsTotal: 50, trialDaysLeft: null });
+  const n = computeNudges("customer", { expiredConnections: ["google"], unansweredNegativeOld: 2, creditsRemaining: 1, creditsTotal: 50 });
   assert.deepEqual(n.map((x) => x.id), ["conn-google", "negative-old", "credits-low"]);
   assert.equal(computeNudges("customer", { unansweredTotal: 3, creditsRemaining: 40, creditsTotal: 50 }).length, 0);
-  // O membro da agência não recebe avisos de créditos nem de período experimental (são do dono).
-  assert.equal(computeNudges("agency_member", { creditsRemaining: 0, creditsTotal: 500, trialDaysLeft: 1 }).length, 0);
+  // O membro da agência não recebe avisos de créditos (são do dono).
+  assert.equal(computeNudges("agency_member", { creditsRemaining: 0, creditsTotal: 500 }).length, 0);
 });
 
 test("avisos do backoffice", () => {

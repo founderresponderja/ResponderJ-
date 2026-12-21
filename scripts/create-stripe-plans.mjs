@@ -12,9 +12,8 @@ const stripe = new Stripe(stripeSecret, {
 const plans = [
   {
     id: "trial",
-    name: "Trial",
+    name: "Gratuito",
     amount: 0,
-    trial: true,
     description: "Gratuito para sempre, 15 respostas IA por mes, sem cartao",
   },
   {
@@ -52,7 +51,7 @@ for (const plan of plans) {
     nickname: plan.name,
     metadata: {
       planId: plan.id,
-      trialDays: plan.trial ? "7" : "0",
+      trialDays: "0", // RJ-13.7: o Gratuito não é um teste, não tem dias
     },
   });
 
