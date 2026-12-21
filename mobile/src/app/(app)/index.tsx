@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { epocaAtual } from '@/lib/epoca-conta';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
-import { Cabecalho, Text, TextoErro } from '@/components/ui';
+import { Cabecalho, FaixaSemRede, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import {
   dataCurta, estadoDe, estrelas, guardarItens, nomePlataforma, rotuloEstado,
@@ -13,6 +13,8 @@ import {
 import { colors, espaco, ouro, raio } from '@/theme';
 import { nomeSaudacao, t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
+import { eSemRede, horaGuardada, marcarSemRede } from '@/lib/sem-rede';
+import { guardarCaixa, lerCaixa } from '@/lib/sem-rede-disco';
 
 const POR_PAGINA = 25;
 const filtros = (): { valor: Filtro; rotulo: string }[] => [
@@ -33,7 +35,11 @@ export default function CaixaDeEntrada() {
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aCarregarMais, setACarregarMais] = useState(false);
   const [erro, setErro, vezErro] = useErro();
+  // Sem rede: hora da lista guardada no telemóvel que está a ser mostrada (maqueta de 21/12/2026).
+  const [guardadaAs, setGuardadaAs] = useState<string | null>(null);
   const pedido = useRef(0);
+  const itensRef = useRef<InboxItem[]>([]);
+  itensRef.current = itens;
 
   const carregar = useCallback(async (f: Filtro, p: number) => {
     const meu = ++pedido.current;
@@ -45,15 +51,31 @@ export default function CaixaDeEntrada() {
       const data = await api<InboxPage>(`/inbox${q}`);
       if (meu !== pedido.current) return;
       if (!guardarItens(data.items, desde)) return; // a conta mudou durante o pedido
-      setItens((atual) => (p === 1 ? data.items : [...atual, ...data.items]));
+      const lista = p === 1 ? data.items : [...itensRef.current, ...data.items];
+      setItens(lista);
       setTotal(data.total);
       setPagina(p);
+      setGuardadaAs(null); marcarSemRede(false);
+      if (user?.id) void guardarCaixa(user.id, f, lista, data.total);
     } catch (e) {
-      if (meu === pedido.current) setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'));
+      if (meu !== pedido.current) return;
+      if (eSemRede(e)) {
+        // Sem rede: mostra a última lista guardada desta conta, se houver; senão o erro de sempre.
+        const g = await lerCaixa(user?.id, f);
+        if (meu !== pedido.current || desde !== epocaAtual()) return;
+        if (g) {
+          guardarItens(g.itens, desde);
+          setItens(g.itens); setTotal(g.total); setPagina(Math.ceil(g.itens.length / POR_PAGINA) || 1);
+          setGuardadaAs(horaGuardada(g.guardadoEm)); marcarSemRede(true);
+          return;
+        }
+        marcarSemRede(true);
+      }
+      setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'));
     } finally {
       if (meu === pedido.current) { setAAtualizar(false); setACarregarMais(false); }
     }
-  }, [api]);
+  }, [api, user?.id]);
 
   // Recarrega ao voltar do ecrã da avaliação (o estado pode ter mudado).
   useFocusEffect(useCallback(() => { carregar(filtro, 1); }, [carregar, filtro]));
@@ -90,8 +112,10 @@ export default function CaixaDeEntrada() {
         keyExtractor={(i) => String(i.id)}
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={() => carregar(filtro, 1)} tintColor={colors.marca} />}
         onEndReachedThreshold={0.4}
-        onEndReached={() => { if (haMais && !aCarregarMais && !aAtualizar) carregar(filtro, pagina + 1); }}
-        ListHeaderComponent={erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : undefined}
+        onEndReached={() => { if (haMais && !guardadaAs && !aCarregarMais && !aAtualizar) carregar(filtro, pagina + 1); }}
+        ListHeaderComponent={guardadaAs ? (
+          <FaixaSemRede>{t(`Sem rede. A mostrar as avaliações guardadas às ${guardadaAs}. Puxe para baixo para tentar de novo.`, `No connection. Showing the reviews saved at ${guardadaAs}. Pull down to try again.`, `Sin conexión. Se muestran las reseñas guardadas a las ${guardadaAs}. Deslice hacia abajo para volver a intentarlo.`)}</FaixaSemRede>
+        ) : erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : undefined}
         ListEmptyComponent={aAtualizar ? undefined : (
           <Text style={{ color: colors.textoSecundario, textAlign: 'center', marginTop: espaco.xl }}>
             {filtro === 'pending' ? t('Não há avaliações por responder.', 'No reviews awaiting a reply.', 'No hay reseñas por responder.') : t('Ainda não há avaliações.', 'No reviews yet.', 'Aún no hay reseñas.')}

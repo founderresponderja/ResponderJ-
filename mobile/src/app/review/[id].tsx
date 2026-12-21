@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Cartao, CartaoAvaliacao, Pilula, Text } from '@/components/ui';
+import { Botao, Cartao, CartaoAvaliacao, FaixaSemRede, Pilula, Text } from '@/components/ui';
+import { eSemRede, estaSemRede, marcarSemRede } from '@/lib/sem-rede';
 import { useApi } from '@/lib/api';
 import {
   atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, plataformaParaRetirar, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
@@ -34,6 +35,10 @@ export default function Avaliacao() {
   const [aProcurar, setAProcurar] = useState(() => !itemEmCache(Number(id)));
   const [ocupado, setOcupado] = useState<null | 'gerar' | 'refazer' | 'aprovar' | 'publicar' | 'retirar'>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  // Aberta a partir da lista guardada sem rede (ou um pedido falhou por falta de rede): faixa e
+  // botões que precisam do servidor indisponíveis (maqueta aprovada a 21/12/2026).
+  const [semRede, setSemRede] = useState(estaSemRede);
+  const [aTentar, setATentar] = useState(false);
   const [post, setPost] = useState(false);
   const [modoNome, setModoNome] = useState<NameMode>('initial');
   const [aCriarPost, setACriarPost] = useState(false);
@@ -87,7 +92,24 @@ export default function Avaliacao() {
     setItem({ ...item, ...patch });
   };
   const anunciar = (msg: string) => { setAviso(msg); AccessibilityInfo.announceForAccessibility(msg); };
-  const falhou = (e: unknown, msg: string) => anunciar(e instanceof Error && e.message ? e.message : msg);
+  const falhou = (e: unknown, msg: string) => {
+    if (eSemRede(e)) { marcarSemRede(true); setSemRede(true); return; }
+    anunciar(e instanceof Error && e.message ? e.message : msg);
+  };
+  const tentarDeNovo = async () => {
+    if (!item) return;
+    setATentar(true);
+    const desde = epocaAtual();
+    try {
+      const d = await api<{ items: InboxItem[] }>(`/inbox?reviewId=${item.id}`);
+      if (!guardarItens(d.items || [], desde)) return;
+      const achado = (d.items || []).find((i) => i.id === item.id);
+      if (achado) { setItem(achado); setTexto(achado.response_text || ''); }
+      marcarSemRede(false); setSemRede(false);
+    } catch (e) {
+      if (!eSemRede(e)) { marcarSemRede(false); setSemRede(false); }
+    } finally { setATentar(false); }
+  };
 
   if (!item) {
     return (
@@ -226,7 +248,7 @@ export default function Avaliacao() {
       {/* RJ-16.1 (maqueta C, aprovada a 30/11/2026): avaliação de 4 ou 5 estrelas -> post. */}
       {canTurnIntoPost(item.rating, item.review_text) ? (
         !post ? (
-          <Botao titulo={`✦ ${t('Transformar em post', 'Turn into a post', 'Convertir en post')}`} variante="destaque" onPress={() => setPost(true)} />
+          <Botao titulo={`✦ ${t('Transformar em post', 'Turn into a post', 'Convertir en post')}`} variante="destaque" onPress={() => setPost(true)} desativado={semRede} />
         ) : (
           <View style={{ gap: espaco.md }}>
             <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Nome do cliente no post', 'Customer name in the post', 'Nombre del cliente en el post')}</Text>
@@ -251,12 +273,19 @@ export default function Avaliacao() {
         )
       ) : null}
 
+      {semRede ? (
+        <View style={{ gap: espaco.sm }}>
+          <FaixaSemRede>{t('Sem rede. Pode ler a avaliação; para gerar ou publicar a resposta precisa de rede.', 'No connection. You can read the review; to generate or post the reply you need a connection.', 'Sin conexión. Puede leer la reseña; para generar o publicar la respuesta necesita conexión.')}</FaixaSemRede>
+          <Botao titulo={t('Tentar de novo', 'Try again', 'Volver a intentarlo')} variante="contorno" onPress={tentarDeNovo} aCarregar={aTentar} />
+        </View>
+      ) : null}
+
       <Text style={{ fontSize: 13, color: colors.textoSecundario }} accessibilityRole="header">{t('Resposta', 'Reply', 'Respuesta')} · {rotuloEstado(estado)}</Text>
 
       {item.external_response_text && !item.response_id ? (
         <Cartao><Text>{item.external_response_text}</Text></Cartao>
       ) : estado === 'por-responder' ? (
-        <Botao titulo={t('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')} onPress={gerar} aCarregar={ocupado === 'gerar'} />
+        <Botao titulo={t('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')} onPress={gerar} aCarregar={ocupado === 'gerar'} desativado={semRede} />
       ) : (
         <>
           <TextInput
@@ -269,17 +298,17 @@ export default function Avaliacao() {
           />
           {estado === 'rascunho' ? (
             <View style={{ gap: espaco.sm }}>
-              <Botao titulo={t('Aprovar resposta', 'Approve reply', 'Aprobar respuesta')} onPress={aprovar} aCarregar={ocupado === 'aprovar'} />
-              <Botao titulo={t('Refazer', 'Redo', 'Rehacer')} variante="contorno" onPress={refazer} aCarregar={ocupado === 'refazer'} />
+              <Botao titulo={t('Aprovar resposta', 'Approve reply', 'Aprobar respuesta')} onPress={aprovar} aCarregar={ocupado === 'aprovar'} desativado={semRede} />
+              <Botao titulo={t('Refazer', 'Redo', 'Rehacer')} variante="contorno" onPress={refazer} aCarregar={ocupado === 'refazer'} desativado={semRede} />
             </View>
           ) : null}
           {plataformaParaRetirar(item) ? (
             <Botao
               titulo={t(`Retirar do ${nomePlataforma(item.platform)}`, `Remove from ${nomePlataforma(item.platform)}`, `Retirar de ${nomePlataforma(item.platform)}`)}
-              variante="contorno" perigo onPress={retirar} aCarregar={ocupado === 'retirar'} />
+              variante="contorno" perigo onPress={retirar} aCarregar={ocupado === 'retirar'} desativado={semRede} />
           ) : null}
           {estado === 'aprovada' && modo !== 'assisted' ? (
-            <Botao titulo={t(`Publicar no ${nomePlataforma(item.platform)}`, `Post on ${nomePlataforma(item.platform)}`, `Publicar en ${nomePlataforma(item.platform)}`)} onPress={() => publicar(false)} aCarregar={ocupado === 'publicar'} />
+            <Botao titulo={t(`Publicar no ${nomePlataforma(item.platform)}`, `Post on ${nomePlataforma(item.platform)}`, `Publicar en ${nomePlataforma(item.platform)}`)} onPress={() => publicar(false)} aCarregar={ocupado === 'publicar'} desativado={semRede} />
           ) : null}
           {estado === 'aprovada' && modo === 'assisted' ? (
             <View style={{ gap: espaco.sm }}>
@@ -287,7 +316,7 @@ export default function Avaliacao() {
                 {t(`${nomePlataforma(item.platform)} não deixa publicar pela app: copie a resposta, cole-a na plataforma e depois marque como publicada.`, `${nomePlataforma(item.platform)} does not allow posting from the app: copy the reply, paste it on the platform, then mark it as posted.`, `${nomePlataforma(item.platform)} no permite publicar desde la app: copie la respuesta, péguela en la plataforma y luego márquela como publicada.`)}
               </Text>
               <Botao titulo={t(`Copiar resposta e abrir ${nomePlataforma(item.platform)}`, `Copy reply and open ${nomePlataforma(item.platform)}`, `Copiar respuesta y abrir ${nomePlataforma(item.platform)}`)} onPress={copiarEAbrir} />
-              <Botao titulo={t('Já publiquei', 'I have posted it', 'Ya la publiqué')} variante="contorno" onPress={() => publicar(true)} aCarregar={ocupado === 'publicar'} />
+              <Botao titulo={t('Já publiquei', 'I have posted it', 'Ya la publiqué')} variante="contorno" onPress={() => publicar(true)} aCarregar={ocupado === 'publicar'} desativado={semRede} />
             </View>
           ) : null}
         </>

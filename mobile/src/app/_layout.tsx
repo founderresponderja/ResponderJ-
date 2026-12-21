@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { Text } from '@/components/ui';
 import { colors, espaco } from '@/theme';
 import { contaMudou, limparDadosDaConta } from '@/lib/conta';
+import '@/lib/sem-rede-disco'; // regista a limpeza do disco ao sair da conta (lib/sem-rede.ts)
 
 SplashScreen.preventAutoHideAsync();
 
