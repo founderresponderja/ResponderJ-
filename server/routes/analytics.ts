@@ -39,7 +39,11 @@ export function registerAnalyticsRoutes(app: any) {
       const totalResponses = userResponses.length;
       const totalReviewsReceived = userReviews.length;
       const pendingApprovals = userResponses.filter((item) => item.approvalStatus === "pending").length;
-      const responseRate = totalReviewsReceived > 0 ? (totalResponses / totalReviewsReceived) * 100 : 0;
+      // Taxa de resposta: avaliações com resposta / avaliações recebidas. Antes contava todas as respostas
+      // (também a comentários e as do gerador avulso) e podia passar de 100 % (revisão do #192).
+      const reviewIds = new Set(userReviews.map((r) => r.id));
+      const answered = new Set(userResponses.filter((r) => r.reviewId != null && reviewIds.has(r.reviewId)).map((r) => r.reviewId));
+      const responseRate = totalReviewsReceived > 0 ? Math.min(100, (answered.size / totalReviewsReceived) * 100) : 0;
 
       const ratingByPlatform: Record<string, { sum: number; count: number }> = {};
       for (const reviewItem of userReviews) {

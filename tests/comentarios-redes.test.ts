@@ -98,3 +98,8 @@ test("app: comentários sem estrelas, com a publicação", () => {
   const detalhe = readFileSync(new URL("../mobile/src/app/review/[id].tsx", import.meta.url), "utf8");
   assert.match(detalhe, /item\.post_context\?\.permalink/);
 });
+
+test("taxa de resposta só com avaliações respondidas, nunca acima de 100 %", () => {
+  const src = readFileSync(new URL("../server/routes/analytics.ts", import.meta.url), "utf8");
+  assert.match(src, /Math\.min\(100, \(answered\.size \/ totalReviewsReceived\) \* 100\)/);
+});
