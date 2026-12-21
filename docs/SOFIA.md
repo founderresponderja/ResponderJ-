@@ -26,7 +26,7 @@ Está em `server/sofia/knowledge.ts`, com texto curto e em português de Portuga
 ## Avisos proativos
 
 `/api/sofia/nudges` calcula, sem usar IA, o que merece atenção:
-- **Clientes:** ligação expirada, reviews negativas sem resposta há mais de 3 dias, créditos a acabar, período experimental a terminar.
+- **Clientes:** ligação expirada, reviews negativas sem resposta há mais de 3 dias, créditos a acabar.
 - **Backoffice:** erros fora do prazo, erros críticos, erros a vencer nas próximas 24 horas, erros técnicos novos.
 
 Os avisos aparecem num balão junto ao botão da Sofia e podem ser dispensados (ficam dispensados até ao dia seguinte).

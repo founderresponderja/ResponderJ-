@@ -79,10 +79,6 @@ interface MainAppProps {
   toggleTheme: () => void;
   onNavigateToPrivacy: () => void;
   onNavigateToTerms?: () => void;
-  isTrialActive?: boolean;
-  trialDaysRemaining?: number;
-  trialResponsesUsed?: number;
-  trialLimit?: number;
   onTrialResponseUsed?: () => Promise<void> | void;
 }
 
@@ -106,10 +102,6 @@ const MainApp: React.FC<MainAppProps> = ({
   toggleTheme, 
   onNavigateToPrivacy,
   onNavigateToTerms,
-  isTrialActive = false,
-  trialDaysRemaining = 0,
-  trialResponsesUsed = 0,
-  trialLimit = 10,
   onTrialResponseUsed
 }) => {
   const { signOut } = useClerk();
@@ -445,7 +437,7 @@ const MainApp: React.FC<MainAppProps> = ({
         </header>
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full overflow-y-auto">
-          {/* Plano Gratuito sem respostas este mês (RJ-13.7; antes: teste de 7 dias sem créditos). */}
+          {/* Plano Gratuito sem respostas este mês (RJ-13.7). */}
           {subscription.planId === 'trial' && subscription.status === 'active' && subscription.creditsRemaining <= 0 && (
             <div
               role="alert"
@@ -498,13 +490,6 @@ const MainApp: React.FC<MainAppProps> = ({
           )}
           <Suspense fallback={<TabSkeleton />}>
             <div key={activeTab} className="animate-fade-in">
-              {isTrialActive && (
-                <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 px-4 py-3">
-                  <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-                    {tr(`${trialDaysRemaining} dias restantes do período experimental (${trialResponsesUsed}/${trialLimit} respostas usadas)`, `${trialDaysRemaining} days left in your trial (${trialResponsesUsed}/${trialLimit} replies used)`, `${trialDaysRemaining} días restantes del periodo de prueba (${trialResponsesUsed}/${trialLimit} respuestas usadas)`)}
-                  </p>
-                </div>
-              )}
 
               {activeTab === 'overview' && (
                 <div className="space-y-8">

@@ -159,7 +159,6 @@ export interface NudgeFacts {
   expiredConnections?: string[];    // plataformas com ligação expirada/desligada
   creditsRemaining?: number;
   creditsTotal?: number;            // -1 = sem limite
-  trialDaysLeft?: number | null;
   incidentsOverdue?: number;
   incidentsDueSoon?: number;        // vencem nas próximas 24 h
   criticalOpen?: number;
@@ -195,10 +194,7 @@ export function computeNudges(audience: SofiaAudience, f: NudgeFacts): Nudge[] {
     out.push({ id: "credits-low", level: "warning", destination: "pricing",
       text: f.creditsRemaining <= 0 ? "Os créditos de respostas acabaram." : `Restam ${plural(f.creditsRemaining, "crédito", "créditos")} de respostas.` });
   }
-  if (audience !== "agency_member" && f.trialDaysLeft !== null && f.trialDaysLeft !== undefined && f.trialDaysLeft >= 0 && f.trialDaysLeft <= 2) {
-    out.push({ id: "trial-ending", level: "warning", destination: "pricing",
-      text: f.trialDaysLeft === 0 ? "O período experimental termina hoje." : `O período experimental termina daqui a ${plural(f.trialDaysLeft, "dia", "dias")}.` });
-  }
+  // RJ-13.7: o plano Gratuito não acaba, por isso deixou de haver o aviso de fim do teste.
   return out;
 }
 

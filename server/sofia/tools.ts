@@ -255,6 +255,5 @@ export async function nudgeFacts(ctx: SofiaContext): Promise<NudgeFacts> {
     expiredConnections: conns.map((r: any) => r.platform),
     unansweredTotal, unansweredNegativeOld,
     creditsRemaining: c.remaining, creditsTotal: c.total,
-    trialDaysLeft: null, // RJ-13.7: já não há período de teste
   };
 }
