@@ -4,11 +4,13 @@
 import { novaEpoca } from './epoca-conta';
 import { limparAvaliacoes } from './inbox';
 import { limparGeracoes } from './social';
+import { apagarGuardado } from './sem-rede';
 
 export function limparDadosDaConta(): void {
   novaEpoca(); // pedidos da conta antiga que ainda estejam a correr já não guardam nada
   limparAvaliacoes();
   limparGeracoes();
+  apagarGuardado(); // avaliações guardadas no telemóvel para abrir sem rede
 }
 
 /**

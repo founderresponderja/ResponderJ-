@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alturaControlo, colors, espaco, fonte, petroleo, raio } from '@/theme';
+import { alturaControlo, colors, espaco, fonte, ouro, petroleo, raio } from '@/theme';
 import { estrelas } from '@/lib/inbox';
 import { anunciarAgora, type ErroMostrado } from '@/lib/anunciar-erro';
 
@@ -32,6 +32,7 @@ export function Botao({
   aCarregar = false,
   escuro = false,
   perigo = false,
+  desativado = false,
   style,
 }: {
   titulo: string;
@@ -42,19 +43,21 @@ export function Botao({
   escuro?: boolean;
   /** Contorno vermelho: ações que desfazem algo (ex.: retirar uma resposta publicada). */
   perigo?: boolean;
+  /** Indisponível (ex.: sem rede): cinzento, não reage e o leitor de ecrã diz «indisponível». */
+  desativado?: boolean;
   style?: ViewStyle;
 }) {
-  const fundo = variante === 'principal' ? colors.marca : variante === 'destaque' ? colors.destaque : 'transparent';
-  const corTexto =
+  const fundo = desativado ? colors.linha : variante === 'principal' ? colors.marca : variante === 'destaque' ? colors.destaque : 'transparent';
+  const corTexto = desativado ? colors.textoSecundario :
     variante === 'principal' ? '#FFFFFF' : variante === 'destaque' ? colors.marcaEscura : escuro ? '#FFFFFF' : perigo ? colors.perigo : colors.marca;
-  const borda = variante === 'contorno' ? (escuro ? '#9FB9BB' : perigo ? colors.perigo : colors.marca) : 'transparent';
+  const borda = desativado ? colors.linha : variante === 'contorno' ? (escuro ? '#9FB9BB' : perigo ? colors.perigo : colors.marca) : 'transparent';
   return (
     <Pressable
       accessibilityRole="button"
       // Com aCarregar o texto dá lugar ao indicador: sem o rótulo, o leitor de ecrã dizia só «botão».
       accessibilityLabel={titulo}
-      accessibilityState={{ busy: aCarregar }}
-      onPress={aCarregar ? undefined : onPress}
+      accessibilityState={{ busy: aCarregar, disabled: desativado }}
+      onPress={aCarregar || desativado ? undefined : onPress}
       style={({ pressed }) => [
         {
           height: alturaControlo,
@@ -186,5 +189,17 @@ export function CartaoAvaliacao({ rating, quote, signature, logo, largura = 220,
           {logo ? <Image source={{ uri: logo }} accessibilityIgnoresInvertColors style={{ width: 23 * k, height: 23 * k, borderRadius: 4 * k }} /> : null}
         </View>
       </View>
+  );
+}
+
+/** Faixa «Sem rede» (maqueta aprovada a 21/12/2026): fundo ouro claro, lida pelo leitor de ecrã. */
+export function FaixaSemRede({ children, style }: { children: string; style?: ViewStyle }) {
+  useEffect(() => { AccessibilityInfo.announceForAccessibility(children); }, [children]);
+  return (
+    <View accessibilityRole="alert"
+      style={[{ flexDirection: 'row', gap: 8, backgroundColor: ouro[50], borderWidth: 1, borderColor: ouro[300], borderRadius: raio.controlo, padding: 12 }, style]}>
+      <Text style={{ color: ouro[900], fontSize: 13 }} accessibilityElementsHidden importantForAccessibility="no">⚠</Text>
+      <Text style={{ color: ouro[900], fontSize: 13, flexShrink: 1 }}>{children}</Text>
+    </View>
   );
 }

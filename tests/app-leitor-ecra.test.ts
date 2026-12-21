@@ -25,7 +25,9 @@ test("Campo: o TextInput leva o rótulo e o texto visível não é lido duas vez
 test("Botao: o nome fica mesmo enquanto carrega", () => {
   const botao = block("export function Botao(");
   assert.match(botao, /accessibilityLabel=\{titulo\}/);
-  assert.match(botao, /accessibilityState=\{\{ busy: aCarregar \}\}/);
+  assert.match(botao, /accessibilityState=\{\{ busy: aCarregar, disabled: desativado \}\}/);
+  // Indisponível (sem rede, 21/12/2026): não reage ao toque e o leitor de ecrã diz «indisponível».
+  assert.match(botao, /onPress=\{aCarregar \|\| desativado \? undefined : onPress\}/);
 });
 
 test("TextoErro anuncia a mensagem quando aparece ou muda", () => {
