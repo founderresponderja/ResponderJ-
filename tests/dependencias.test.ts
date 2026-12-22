@@ -1,6 +1,7 @@
 // 22/12/2026: só se instala e só se publica o que se usa. Nenhum pacote corre código durante a instalação
 // (é por aí que entram os ataques à cadeia de fornecimento do npm).
 import { test } from "node:test";
+import { arrancarApp } from "./setup/app-inteira.ts";
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
@@ -41,7 +42,8 @@ test("GitHub: ações numa versão exata e chaves só depois de instalar", () =>
   }
 });
 
-test("a API só tem endereços que um ecrã, a app, a extensão ou outro serviço usa", () => {
+test("os endereços escritos com app.get, app.post… só existem se um ecrã, a app, a extensão ou outro serviço os usar", () => {
+  // Os dos «router» não entram aqui: o caminho completo depende de onde cada ficheiro é montado.
   const listar = (p: string) => execSync(`git ls-files --cached --others --exclude-standard ${p}`, { cwd: raiz }).toString().trim().split("\n")
     .filter((f) => /\.(ts|tsx|js)$/.test(f)).map((f) => { try { return read(f); } catch { return ""; } }).join("\n");
   const usam = listar("components lib hooks services utils App.tsx mobile/src extension");
@@ -62,4 +64,21 @@ test("cabeçalhos da API: nada de páginas, e nenhuma promessa que o código nã
   const src = read("server/middleware/security.ts");
   assert.match(src, /default-src 'none'; frame-ancestors 'none'/);
   assert.doesNotMatch(read("server/routes.ts") + src, /X-GDPR-Compliant|X-Portuguese-Law|replit/i);
+  // Com a app a correr: os primeiros grupos de endereços ficavam de fora.
+  const app = await arrancarApp();
+  try {
+    for (const caminho of ["/api/account/export", "/api/complaints", "/api/platforms/status", "/api/extension/me", "/api/social/usage", "/api/inbox"]) {
+      const { cabecalhos } = await app.pedir(null, "GET", caminho);
+      assert.match(cabecalhos.get("content-security-policy") || "", /default-src 'none'/, caminho);
+      assert.deepEqual([cabecalhos.get("x-frame-options"), cabecalhos.get("x-content-type-options")], ["DENY", "nosniff"], caminho);
+    }
+  } finally { await app.fechar(); }
+});
+
+test("a Sofia só fala do que os clientes têm: sem respostas automáticas nem análises avançadas", async () => {
+  const { knowledgeFor } = await import("../server/sofia/knowledge.ts");
+  const texto = knowledgeFor("customer");
+  assert.match(texto, /Profissional: 49,99/);
+  assert.doesNotMatch(texto, /respostas automáticas|análises avançadas|prepara respostas para as reviews novas/i);
+  assert.match(texto, /A app não responde sozinha/);
 });

@@ -9,6 +9,12 @@
 - `npm audit fix`: 26 vulnerabilidades em produção (3 críticas, 12 altas, 11 moderadas) → 0.
 - Removidas por não serem usadas: `@sendgrid/mail` (o email é pelo Resend), `archiver`, `connect-pg-simple`, `express-session`, `passport`, `passport-local` (o login é só Clerk desde a RJ-1.2) e `google-auth-library` (o `@google/genai` traz a sua). Menos 107 pacotes instalados.
 
+## Limpeza de 22/12/2026
+- **Instalar não corre código dos pacotes:** `ignore-scripts=true` no `.npmrc` (site e `mobile`). Nenhum pacote que usamos precisa dos scripts de instalação; se um novo precisar, corre-se só o dele, à mão, depois de o ler.
+- Pacotes que ninguém usava: 676 → 643 instalados, sem versões mudadas.
+- Ações do GitHub presas ao código exato (SHA), com a versão em comentário. Para atualizar: trocar os dois.
+- 27 ficheiros e 32 endereços da API sem nenhum ecrã que os usasse.
+
 ## O que fica
 - `drizzle-kit` (só desenvolvimento, para gerar migrações) tem 4 avisos moderados no servidor de desenvolvimento do `esbuild` antigo que usa. Não vai para produção. A correção exige mudar de versão principal; rever quando o `drizzle-kit` atualizar.
 

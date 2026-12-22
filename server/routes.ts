@@ -8,7 +8,8 @@ import { registerRouteGroups } from "./utils/route-registration.js";
 import { recordAppError } from "./services/error-tracking.js";
 import { setupAuth, requireAuth, requireFeature } from "./auth.js";
 import { 
-  applySecurity, 
+  applySecurity,
+  securityHeaders,
   authRateLimit, 
   apiRateLimit, 
   adminRateLimit, 
@@ -76,6 +77,9 @@ export async function setupAuthRoutes(app: any): Promise<void> {
 }
 
 export async function registerRoutes(app: any): Promise<void> {
+  // Antes de tudo: metade dos endereços é registada antes do applySecurity e saía sem estes cabeçalhos.
+  app.use("/api", securityHeaders);
+
   // Filtro de "SQL injection" por padrões de texto removido a 18/11/2026: bloqueava pedidos
   // legítimos (o regresso da autorização Google com "--" no código; reviews com "#", aspas ou
   // palavras como "update"). A proteção real é usar sempre consultas com parâmetros (Drizzle),
