@@ -7,9 +7,9 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 
 test("Caixa de entrada no telemóvel: lista OU avaliação escolhida, com «voltar»", () => {
   const s = read("components/Inbox.tsx");
-  assert.match(s, /w-full md:w-80 flex-shrink-0 flex-col gap-3 \$\{selectedItem \? 'hidden md:flex' : 'flex'\}/);
-  assert.match(s, /\$\{selectedItem \? 'block' : 'hidden md:block'\}/);
-  assert.match(s, /onClick=\{showAllReviews\}[\s\S]{0,120}md:hidden/);
+  assert.match(s, /w-full lg:w-80 flex-shrink-0 flex-col gap-3 \$\{selectedItem \? 'hidden lg:flex' : 'flex'\}/);
+  assert.match(s, /\$\{selectedItem \? 'block' : 'hidden lg:block'\}/);
+  assert.match(s, /onClick=\{showAllReviews\}[\s\S]{0,120}lg:hidden/);
   assert.doesNotMatch(s, /<div className="w-80 flex-shrink-0/);
 });
 

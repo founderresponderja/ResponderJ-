@@ -155,12 +155,20 @@ def teste_foco(pg, telemovel):
     pg.get_by_role('button', name='Cancelar agendamento').press('Enter'); espera_foco(pg, 'social-calendario-mes', 'depois de cancelar um agendamento')
 
 def teste_tablet(pg):
-    # Caixa de entrada em tablet: «Aceitar» tem de receber o clique (revisão do #195: a coluna estreitava e os botões sobrepunham-se).
-    pg.set_viewport_size({'width': 768, 'height': 1024}); abre_separador(pg, 'inbox')
-    pg.locator('button', has_text='Demorou muito.').first.click(); pg.wait_for_timeout(700)
-    b = pg.get_by_role('button', name='Aceitar', exact=True); b.scroll_into_view_if_needed()
-    livre = b.evaluate("e=>{const r=e.getBoundingClientRect();let n=0;for(let x=r.left;x<r.right;x++)if(e.contains(document.elementFromPoint(x,r.top+r.height/2)))n++;return n}")
-    if livre < 30: raise SystemExit(f'Caixa de entrada a 768 px: «Aceitar» só tem {livre} px onde se possa tocar.')
+    # Caixa de entrada até 1023 px: a lista ou a avaliação, e os 4 botões dentro do ecrã. Mede sem deslizar: o ecrã
+    # corta o que sobra à direita (overflow-hidden), e deslizar até ao botão escondia o problema. A 1024 px, lado a lado.
+    for w in (768, 820, 1023, 1024):
+        pg.set_viewport_size({'width': w, 'height': 1180}); abre_separador(pg, 'inbox')
+        item = pg.locator('button', has_text='Demorou muito.').first
+        item.press('Enter'); pg.wait_for_timeout(700)
+        if item.is_visible() != (w >= 1024): raise SystemExit(f'Caixa de entrada a {w} px: a lista devia estar ' + ('ao lado da avaliação.' if w >= 1024 else 'escondida.'))
+        if w >= 1024: continue
+        espera_foco(pg, 'rj-avaliacao-titulo', f'ao abrir uma avaliação a {w} px')
+        for nome in ('Aceitar', 'Refazer (1/3)', 'Editar', 'Descartar'):
+            b = pg.get_by_role('button', name=nome, exact=True)
+            ok = b.evaluate("e=>{const r=e.getBoundingClientRect(),y=r.top+r.height/2;return r.left>=0&&r.right<=innerWidth&&[r.left+3,(r.left+r.right)/2,r.right-3].every(x=>e.contains(document.elementFromPoint(x,y)))}")
+            if not ok: raise SystemExit(f'Caixa de entrada a {w} px: «{nome}» fica cortado ou tapado.')
+        pg.get_by_role('button', name='Todas as avaliações').press('Enter'); espera_foco(pg, 'rj-avaliacao-2', f'ao voltar à lista a {w} px')
 
 def teste_chave(pg):
     abre_separador(pg, 'overview'); pg.get_by_role('button', name='Extensão de Chrome').first.click(); pg.wait_for_timeout(1200)

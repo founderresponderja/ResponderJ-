@@ -429,9 +429,8 @@ const MainApp: React.FC<MainAppProps> = ({
         </div>
       </div>
 
-      {/* min-w-0: um conteúdo largo (calendário) desliza dentro da sua região em vez de alargar a coluna e ficar cortado.
-          Não na Caixa de entrada em tablet: aí a coluna da avaliação ficava estreita de mais e os botões sobrepunham-se (revisão do #195). */}
-      <div className={`flex-1 ${activeTab === 'inbox' ? 'max-md:min-w-0' : 'min-w-0'} md:ml-64 flex flex-col min-h-screen`}>
+      {/* min-w-0: um conteúdo largo (calendário) desliza dentro da sua região em vez de alargar a coluna e ficar cortado. */}
+      <div className="flex-1 min-w-0 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
             <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
             {/* No telemóvel o menu fechado está invisível: este é o título (h1) da página. */}
