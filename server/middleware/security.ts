@@ -8,7 +8,6 @@ import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import process from 'process';
 import { Buffer } from 'buffer';
-import { domainManager } from '../config/domains.js';
 
 // Rate limiting store
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
@@ -22,77 +21,17 @@ export const clearRateLimit = () => {
 };
 
 
-// 🔒 CABEÇALHOS DE SEGURANÇA MULTI-DOMÍNIO COM DOMAIN MANAGER
-const getAllowedDomains = () => {
-  const baseDomains = domainManager.getAllowedDomains();
-  
-  // Expandir com wildcards para CSP
-  const expandedDomains = baseDomains.flatMap(domain => [
-    domain,
-    `*.${domain}`,
-    `www.${domain}`
-  ]);
-  
-  // Adicionar domínios específicos para desenvolvimento
-  expandedDomains.push('*.replit.dev', '*.replit.app');
-  
-  console.log('🔒 Security headers configured for', baseDomains.length, 'domains');
-  return Array.from(new Set(expandedDomains)); // Remove duplicatas
-};
-
-// Security headers middleware with custom domain support
-export const securityHeaders = (req: Request, res: Response, next: NextFunction) => {
-  // Content Security Policy
-  const nonce = crypto.randomBytes(16).toString('base64');
-  const allowedDomains = getAllowedDomains();
-  
-  // CSP para desenvolvimento - MELHORADA (remover unsafe-eval)
-  if (process.env.NODE_ENV === 'development') {
-    (res as any).setHeader('Content-Security-Policy', [
-      `default-src 'self' ${allowedDomains.join(' ')}`,
-      `script-src 'self' 'unsafe-inline' *.stripe.com *.google.com *.googleapis.com ${allowedDomains.join(' ')} 'wasm-unsafe-eval'`,
-      `style-src 'self' 'unsafe-inline' fonts.googleapis.com ${allowedDomains.join(' ')}`,
-      `font-src 'self' fonts.gstatic.com ${allowedDomains.join(' ')}`,
-      `img-src 'self' data: blob: *.stripe.com *.google.com *.googleapis.com ${allowedDomains.join(' ')}`,
-      `media-src 'self' blob: storage.googleapis.com`,
-      `connect-src 'self' *.stripe.com *.google.com *.googleapis.com ws://localhost:* wss: ${allowedDomains.join(' ')}`,
-      `frame-ancestors 'none'`,
-      `form-action 'self' ${allowedDomains.join(' ')}`,
-      `base-uri 'self'`,
-      `worker-src 'self' blob:`
-    ].join('; '));
-  } else {
-    // CSP mais restritiva para produção
-    (res as any).setHeader('Content-Security-Policy', [
-      `default-src 'self' ${allowedDomains.join(' ')}`,
-      `script-src 'self' 'nonce-${nonce}' *.stripe.com *.google.com *.googleapis.com ${allowedDomains.join(' ')}`,
-      `style-src 'self' 'unsafe-inline' fonts.googleapis.com ${allowedDomains.join(' ')}`,
-      `font-src 'self' fonts.gstatic.com ${allowedDomains.join(' ')}`,
-      `img-src 'self' data: blob: *.stripe.com *.google.com *.googleapis.com ${allowedDomains.join(' ')}`,
-      `media-src 'self' blob: storage.googleapis.com`,
-      `connect-src 'self' *.stripe.com *.google.com *.googleapis.com wss: ${allowedDomains.join(' ')} ${allowedDomains.map(d => `wss://${d.replace('*', 'ws')}`).join(' ')}`,
-      `frame-ancestors 'none'`,
-      `form-action 'self' ${allowedDomains.join(' ')}`,
-      `base-uri 'self'`
-    ].join('; '));
-  }
-
-  // Security headers
-  (res as any).setHeader('X-Frame-Options', 'DENY');
-  (res as any).setHeader('X-Content-Type-Options', 'nosniff');
-  (res as any).setHeader('X-XSS-Protection', '1; mode=block');
-  (res as any).setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  (res as any).setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
-  
-  // HSTS (apenas em HTTPS)
-  if ((req as any).secure || (req as any).get('X-Forwarded-Proto') === 'https') {
-    (res as any).setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
-  }
-
-  // Remove headers que revelam informação do servidor
+// Cabeçalhos das respostas da API: só dados e ficheiros, nunca páginas (as páginas têm os seus em vercel.json).
+export const securityHeaders = (_req: Request, res: Response, next: NextFunction) => {
+  const headers: Record<string, string> = {
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  };
+  for (const [name, value] of Object.entries(headers)) (res as any).setHeader(name, value);
   (res as any).removeHeader('X-Powered-By');
-  (res as any).removeHeader('Server');
-
   next();
 };
 
@@ -199,7 +138,7 @@ export const securityLogger = (req: any, res: any, next: any) => {
   };
 
   // Log response when finished
-  res.on('finish', async () => {
+  res.on('finish', () => {
     const duration = Date.now() - startTime;
     const fullLogData = {
       ...logData,
@@ -211,58 +150,6 @@ export const securityLogger = (req: any, res: any, next: any) => {
     // Log apenas eventos de segurança críticos (GDPR compliant)
     if (res.statusCode >= 400) {
       console.log('SECURITY ALERT:', JSON.stringify(fullLogData));
-    }
-    
-    // Import and use SecurityLogService for structured logging
-    try {
-      // Import dinâmico para evitar dependência circular
-      const { SecurityLogService } = await import('../services/security-log-service.js');
-      
-      // Determine log level and type based on status code and endpoint
-      let level: 'info' | 'warning' | 'error' | 'critical' = 'info';
-      let type: 'auth' | 'access' | 'rate_limit' | 'error' | 'audit' = 'access';
-      let details = `${req.method} ${sanitizeUrl(req.url)}`;
-
-      if (res.statusCode === 401) {
-        level = 'error';
-        type = 'auth';
-        details = 'Unauthorized access attempt';
-      } else if (res.statusCode === 403) {
-        level = 'error';
-        type = 'access';
-        details = 'Forbidden access attempt';
-      } else if (res.statusCode === 429) {
-        level = 'warning';
-        type = 'rate_limit';
-        details = 'Rate limit exceeded';
-      } else if (res.statusCode >= 500) {
-        level = 'critical';
-        type = 'error';
-        details = `Server error ${res.statusCode}`;
-      } else if (req.url.includes('/admin')) {
-        type = 'audit';
-        details = `Admin access: ${req.method} ${req.url}`;
-      }
-
-      // Add to SecurityLogService
-      if (SecurityLogService && typeof SecurityLogService.addLog === 'function') {
-        SecurityLogService.addLog({
-          level,
-          type,
-          ip: req.ip || 'unknown',
-          userAgent: req.get('User-Agent') || 'unknown',
-          endpoint: req.url,
-          userId: (req as any).user?.id,
-          details,
-          statusCode: res.statusCode
-        });
-      }
-
-    } catch (error) {
-      // Falha silenciosa no logging para não afectar o request
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('Security logging failed:', error);
-      }
     }
   });
 

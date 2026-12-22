@@ -107,7 +107,7 @@ test("respostas sem marcação markdown (o chat mostra texto simples)", () => {
 });
 
 // 08/12/2026 (handoff #3): as instruções tratavam o visitante por «tu» («carrega», «escreve», «pulsa»),
-// não davam o email da equipa e a rota Express (server/routes/ai-chat.ts) tinha outras instruções,
+// não davam o email da equipa e uma segunda rota (retirada a 22/12/2026) tinha outras instruções,
 // com «Gemini 2.5», «CRM» e suporte@responderja.com (endereço que não é nosso).
 test("Sofia pública: trata por você (PT) e usted (ES) e dá o email da equipa", () => {
   const pt = publicSystemInstruction("pt");
@@ -117,12 +117,6 @@ test("Sofia pública: trata por você (PT) e usted (ES) e dá o email da equipa"
   assert.match(es, /«usted»/);
   assert.doesNotMatch(es, /\b(pulsa|escribe el email|Acepta los|usa el menú|conecta Google)\b/);
   for (const lang of ["pt", "en", "es"] as const) assert.ok(publicSystemInstruction(lang).includes("geral@responderja.pt"), lang);
-});
-
-test("rota Express da Sofia usa as instruções da Sofia pública, sem textos antigos", () => {
-  const src = readFileSync(new URL("../server/routes/ai-chat.ts", import.meta.url), "utf8");
-  assert.match(src, /preparePublicChat\(req\.body\)/);
-  assert.doesNotMatch(src, /És a Sofia|Gemini 2\.5|CRM|Sê concisa/);
 });
 
 test("nenhum texto do servidor ou do site indica o email errado suporte@responderja.com", () => {
@@ -135,7 +129,5 @@ test("mensagem de erro da Sofia num só sítio e com tradução", async () => {
   const { SOFIA_DOWN } = await import("../server/services/sofia-public.ts");
   const { translateMessage } = await import("../server/i18n/messages.ts");
   assert.notEqual(translateMessage(SOFIA_DOWN, "en"), SOFIA_DOWN);
-  for (const f of ["api/index.ts", "server/routes/ai-chat.ts"]) {
-    assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /const SOFIA_DOWN =/, f);
-  }
+  assert.doesNotMatch(readFileSync(new URL("../api/index.ts", import.meta.url), "utf8"), /const SOFIA_DOWN =/);
 });

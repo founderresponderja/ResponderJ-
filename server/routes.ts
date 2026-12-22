@@ -10,16 +10,13 @@ import { recordAppError } from "./services/error-tracking.js";
 import { setupAuth, requireAuth, requireFeature } from "./auth.js";
 import { publicAccount } from "./services/account-logic.js";
 import { 
-  applySecurity, 
+  applySecurity,
+  securityHeaders,
   authRateLimit, 
   apiRateLimit, 
   adminRateLimit, 
   generateRateLimit 
 } from "./middleware/security.js";
-import { 
-  legalComplianceHeaders,
-  updateCookieConsent,
-} from "./middleware/gdpr-compliance.js";
 import { trialRateLimit } from "./middleware/trial-rate-limiting.js";
 import { businessProfileValues } from "./services/business-profile-logic.js";
 import { 
@@ -28,25 +25,12 @@ import {
   isAgencyOwnerMiddleware
 } from './middleware/auth.js';
 
-// Import services dynamically to avoid circular dependencies issues on startup
-import { emailService } from "./services/email-service.js";
-import { onboardingEmailService } from "./services/onboarding-email.js";
-import { trialService } from "./services/trial-service.js";
-import { referralService } from "./services/referral-service.js";
-
 // Route imports
-import landingPageRoutes from "./routes/admin/landing-page.js";
-import { registerSecurityDashboardRoutes } from "./routes/security-dashboard.js";
-import { registerSystemRoutes } from "./routes/system.js";
-import { setupEmailSequenceRoutes } from './routes/email-sequence.js';
 import { registerAnalyticsRoutes } from "./routes/analytics.js"; 
-import { registerAutomationRoutes } from "./routes/automation.js"; 
 import { registerBillingRoutes } from "./routes/billing.js"; 
-import { registerContentRoutes } from "./routes/content.js"; 
 import reviewsRouter from "./routes/reviews.js";
 import reviewsAiRouter from "./routes/reviews-ai.js";
 import inboxRouter from "./routes/inbox.js";
-import sofiaChatRoutes from "./routes/ai-chat.js"; // NEW IMPORT
 import platformIntegrationsRoutes from "./routes/platform-integrations.js";
 import accountRoutes from "./routes/account.js";
 import consentRoutes from "./routes/consents.js";
@@ -95,14 +79,14 @@ export async function setupAuthRoutes(app: any): Promise<void> {
 }
 
 export async function registerRoutes(app: any): Promise<void> {
-  app.use(legalComplianceHeaders);
+  // Antes de tudo: metade dos endereços é registada antes do applySecurity e saía sem estes cabeçalhos.
+  app.use("/api", securityHeaders);
+
   // Filtro de "SQL injection" por padrões de texto removido a 18/11/2026: bloqueava pedidos
   // legítimos (o regresso da autorização Google com "--" no código; reviews com "#", aspas ou
   // palavras como "update"). A proteção real é usar sempre consultas com parâmetros (Drizzle),
   // sem nunca juntar texto do utilizador ao SQL — confirmado no código.
-  
-  // SOFIA AI CHAT ROUTE
-  app.use("/api/ai", sofiaChatRoutes);
+
   app.use("/api/platforms", platformIntegrationsRoutes);
   // RJ-7.1: exportação e apagamento dos dados pessoais (RGPD).
   app.use("/api/account", accountRoutes);
@@ -122,44 +106,6 @@ export async function registerRoutes(app: any): Promise<void> {
   // Exceções antigas retiradas a 30/11/2026: /api/suggestions (não montada) e emails de teste
   // em /api/auth/login|register (o login é só pelo Clerk desde a RJ-1.2).
   app.use(applySecurity);
-
-  const requireAdmin = (req: any, res: any, next: any) => {
-    if (!req.user?.isAdmin) {
-      return res.status(403).json({ message: "Acesso negado - Apenas administradores" });
-    }
-    next();
-  };
-  
-  app.post('/api/cookie-consent', updateCookieConsent);
-  
-  app.post('/api/contact', async (req: any, res: any) => {
-    try {
-      const { name, email, message } = req.body;
-      if (!name?.trim() || !email?.trim() || !message?.trim()) {
-        return res.status(400).json({ message: "Campos obrigatórios em falta" });
-      }
-
-      console.log('📧 Contacto recebido:', { name, email, message });
-      
-      res.status(200).json({
-        message: "Mensagem enviada com sucesso",
-        received: true
-      });
-    } catch (error) {
-      res.status(500).json({ message: "Erro interno do servidor" });
-    }
-  });
-
-  await registerRouteGroups([
-    { name: "admin/landing-page", register: async () => {
-      const landingPageRoutes = (await import('./routes/admin/landing-page.js')).default;
-      app.use('/api/admin/landing-page', requireAuth, requireAdmin, landingPageRoutes);
-    } },
-    { name: "admin/content", register: async () => {
-      const adminContentRoutes = (await import("./routes/admin/content.js")).default;
-      app.use("/api/admin/content", requireAuth, requireAdmin, adminContentRoutes);
-    } },
-  ], reportRouteFailure);
 
   // Invitation Routes
   app.get('/api/invitations/:token', async (req: any, res: any) => {
@@ -930,8 +876,6 @@ export async function registerRoutes(app: any): Promise<void> {
 
   // Rotas finais: cada grupo registado à parte; uma falha já não esconde as seguintes (RJ-0.1).
   await registerRouteGroups([
-    { name: "security-dashboard", register: () => registerSecurityDashboardRoutes(app) },
-    { name: "system", register: () => registerSystemRoutes(app) },
     // Backoffice novo (operadores). As rotas antigas admin-management (criar utilizadores com
     // password, mudar papéis sem controlo) e admin/technical (descarregar o código-fonte)
     // foram removidas: contornavam a regra de um só super administrador.
@@ -939,21 +883,11 @@ export async function registerRoutes(app: any): Promise<void> {
       const backofficeRoutes = (await import("./routes/backoffice.js")).default;
       app.use("/api/backoffice", backofficeRoutes);
     } },
-    { name: "admin/reports", register: async () => {
-      const reportsRoutes = (await import("./routes/reports.js")).default;
-      app.use("/api/admin/reports", requireAuth, requireAdmin, reportsRoutes);
-    } },
-    { name: "ai-training", register: async () => {
-      const aiTrainingRoutes = (await import("./routes/ai-training.js")).default;
-      app.use("/api/ai-training", aiTrainingRoutes);
-    } },
     { name: "reviews", register: () => app.use("/api/reviews", reviewsRouter) },
     { name: "reviews-ai", register: () => app.use("/api/reviews-ai", reviewsAiRouter) },
     { name: "inbox", register: () => app.use("/api/inbox", inboxRouter) },
     { name: "analytics", register: () => registerAnalyticsRoutes(app) },
-    { name: "automation", register: () => registerAutomationRoutes(app) },
     { name: "billing", register: () => registerBillingRoutes(app) },
-    { name: "content", register: () => registerContentRoutes(app) },
   ], reportRouteFailure);
 }
 

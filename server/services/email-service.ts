@@ -147,7 +147,7 @@ export class EmailService {
                 
                 <p style="font-size: 12px; color: #666;">Pode editar ou apagar esta resposta no painel da plataforma.</p>
                 <div style="text-align: center; margin-top: 20px;">
-                  <a href="https://responderja.com/dashboard" style="display: inline-block; background: #0F5F66; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px;">Aceder ao Dashboard</a>
+                  <a href="https://www.responderja.pt/dashboard" style="display: inline-block; background: #0F5F66; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px;">Aceder ao Dashboard</a>
                 </div>
             </div>
         </div>

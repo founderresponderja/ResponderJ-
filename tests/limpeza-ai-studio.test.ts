@@ -25,7 +25,3 @@ test(".env.example só tem variáveis em uso (sem AI Studio, OpenAI nem SendGrid
   for (const k of ["GEMINI_API_KEY", "OPENAI_API_KEY", "SENDGRID_API_KEY", "AI Studio"]) assert.ok(!env.includes(k), `ainda tem ${k}`);
   assert.doesNotMatch(env, /^API_KEY=/m);
 });
-
-test("auditoria de segurança verifica as credenciais da IA reais, não GEMINI_API_KEY", () => {
-  assert.doesNotMatch(read("server/services/security-audit-service.ts"), /GEMINI_API_KEY/);
-});

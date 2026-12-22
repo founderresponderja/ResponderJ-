@@ -14,9 +14,8 @@ export function plansKnowledge(): string {
   const lines = PLAN_KEYS.map((k) => {
     const p = PLANS[k];
     const extras = [
-      p.features.hasAutoResponse ? "respostas automáticas" : null,
       p.features.hasClientManagement ? "gestão de clientes e equipa" : null,
-      p.features.hasAdvancedAnalytics ? "análises avançadas" : p.features.hasAnalytics ? "análises" : null,
+      p.features.hasAnalytics ? "análises" : null,
     ].filter(Boolean).join(", ");
     // RJ-13.7: o Gratuito é para sempre, sem cartão, sem Livro de Reclamações nem redes sociais.
     const trial = p.priceEur === 0 ? ", para sempre, sem cartão, sem Livro de Reclamações nem redes sociais" : "";
@@ -37,7 +36,7 @@ RESPOSTAS E CRÉDITOS
 - "Refazer" pede outra versão (até 3 tentativas por review); "Editar" permite mudar o texto; "Descartar" apaga a proposta.
 - Gerar e refazer não gastam créditos. Só "Aceitar" gasta 1 crédito. Depois de aceite, a resposta pode ser publicada no Google (ou no Facebook, quando ligado); nas outras plataformas, copia-se e cola-se na própria plataforma.
 - Os créditos são mensais, de acordo com o plano, e renovam no início de cada período.
-- Respostas automáticas (planos com essa funcionalidade): todas as noites, a app prepara respostas para as reviews novas. Ficam pendentes para revisão e só gastam crédito quando são aceites.
+- A app não responde sozinha: cada resposta é pedida por uma pessoa e só sai depois de aceite.
 
 LIGAÇÃO AO GOOGLE
 - Liga-se em Plataformas → Ligar Google, com a conta Google que gere o perfil do negócio.

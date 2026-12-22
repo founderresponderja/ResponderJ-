@@ -289,9 +289,13 @@ def fluxo_publicar_sem_perder(browser):
         pg.get_by_role('button', name='Responder com IA').click()
         pg.get_by_role('button', name='Aceitar', exact=True).click()
         expect(pg.get_by_role('button', name='Publicar resposta no Google')).to_be_visible()
-    publica(1); publica(5)
+    publica(1)
+    primeiro_aviso = pg.locator('[data-sonner-toast]').first.element_handle()
+    publica(5)
     publicadas([1])  # a primeira sai logo que se publica a segunda (antes era cancelada sem aviso)
-    expect(pg.get_by_role('button', name='Desfazer')).to_have_count(1)  # o aviso da primeira já saiu
+    # Durante um instante há dois avisos: espera que o da primeira saia da página antes de contar os que ficam.
+    pg.wait_for_function('(aviso) => !aviso.isConnected', arg=primeiro_aviso)
+    expect(pg.get_by_role('button', name='Desfazer')).to_have_count(1)
     pg.get_by_role('button', name='Desfazer').click()
     pg.clock.fast_forward(40_000); pg.wait_for_timeout(300)
     publicadas([1])  # desfeita: não sai

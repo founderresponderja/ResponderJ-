@@ -30,9 +30,7 @@ test("o PDF cabe no limite do pedido (4 MB em base64)", () => {
   const maxBytes = Number(dialog.match(/MAX_LRE_PDF_BYTES = ([\d_]+)/)![1].replace(/_/g, ""));
   assert.ok(Math.ceil(maxBytes / 3) * 4 <= maxB64, "o limite do ecrã tem de caber no do servidor");
   assert.ok(maxB64 < 4 * 1024 * 1024 - 2000, "e o do servidor no limite do express.json");
-  for (const entry of ["api/index.ts", "server/index.ts"]) {
-    assert.match(read(entry), /\/api\/complaints\/paper['"], express\.json\(\{ limit: ['"]4mb['"] \}\)/, `${entry}: 4 MB para /paper/*`);
-  }
+  assert.match(read("api/index.ts"), /\/api\/complaints\/paper['"], express\.json\(\{ limit: ['"]4mb['"] \}\)/, "4 MB para /paper/*");
 });
 
 test("guardar: livro eletrónico fica como Livro de Reclamações, sem duplicar o mesmo número", () => {
