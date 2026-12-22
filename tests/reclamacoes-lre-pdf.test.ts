@@ -81,9 +81,9 @@ test("se a lista de anexos falhar, a reclamação diz que os anexos não foram l
   assert.match(text, /Anexos: não foi possível ler/);
 });
 
-test("o PDF é fechado depois de lido (memória da função) e o download tem tempo-limite", () => {
+test("o PDF lê-se à parte, que é sempre fechado no fim (memória da função), e o download tem tempo-limite", () => {
   const pdfText = readFileSync(new URL("../server/services/pdf-text.ts", import.meta.url), "utf8");
-  assert.match(pdfText, /finally \{[\s\S]*loadingTask\.destroy\(\)/);
+  assert.match(pdfText, /finally\([^\n]*worker\.terminate\(\)/);
   const webhook = readFileSync(new URL("../server/routes/incidents.ts", import.meta.url), "utf8");
   assert.match(webhook, /fetch\(url, \{ signal: AbortSignal\.timeout\(15_000\) \}\)/);
 });
