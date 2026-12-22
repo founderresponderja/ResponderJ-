@@ -11,7 +11,6 @@ import {
   checkoutTaxParams,
   envFlag,
   stripeLocale,
-  invoiceSubscriptionId,
   STRIPE_APP,
 } from "../services/billing-logic.js";
 import { requestLang } from "../i18n/messages.js";
@@ -249,7 +248,9 @@ export function registerBillingRoutes(app: any) {
       }
 
       // Objeto (não "let") para o TypeScript não estreitar o valor a null depois do switch.
-      const outcome: { error: string | null } = { error: null };
+      const outcome: { error: string | null; ignored: boolean } = { error: null, ignored: false };
+      /** De outro produto da mesma conta Stripe: fica registado como ignorado, para se perceber porque não fez nada. */
+      const note = (result: { reason?: string }) => { outcome.ignored = result.reason === "other_product"; };
       const fail = (where: string, error: any) => {
         outcome.error = `${where}: ${error?.message || error}`;
         console.error(`[webhook] ${where} failed:`, error);
@@ -275,7 +276,7 @@ export function registerBillingRoutes(app: any) {
             }
             if (session.subscription) {
               const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
-              await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true });
+              note(await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true }));
             }
             console.log(`[webhook] checkout completed for customer ${session.customer}`);
           } catch (error: any) {
@@ -287,7 +288,7 @@ export function registerBillingRoutes(app: any) {
         case 'customer.subscription.created': {
           const subscription = event.data.object as Stripe.Subscription;
           try {
-            await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true });
+            note(await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true }));
           } catch (error: any) {
             fail("customer.subscription.created", error);
           }
@@ -297,7 +298,7 @@ export function registerBillingRoutes(app: any) {
         case 'customer.subscription.updated': {
           const subscription = event.data.object as Stripe.Subscription;
           try {
-            await BillingService.syncSubscriptionToDatabase(subscription);
+            note(await BillingService.syncSubscriptionToDatabase(subscription));
           } catch (error: any) {
             fail("customer.subscription.updated", error);
           }
@@ -307,7 +308,7 @@ export function registerBillingRoutes(app: any) {
         case 'customer.subscription.deleted': {
           const subscription = event.data.object as Stripe.Subscription;
           try {
-            await BillingService.handleSubscriptionDeleted(subscription);
+            note(await BillingService.handleSubscriptionDeleted(subscription));
           } catch (error: any) {
             fail("customer.subscription.deleted", error);
           }
@@ -315,16 +316,8 @@ export function registerBillingRoutes(app: any) {
         }
 
         case 'invoice.payment_failed': {
-          const failedInvoice = event.data.object as Stripe.Invoice;
-          const failedSubscription = invoiceSubscriptionId(failedInvoice);
           try {
-            if (failedSubscription) {
-              await BillingService.handlePaymentFailure(
-                failedSubscription,
-                failedInvoice.id,
-                { message: "Pagamento falhado" }
-              );
-            }
+            note(await BillingService.handlePaymentFailure(event.data.object as Stripe.Invoice));
           } catch (error: any) {
             fail("invoice.payment_failed", error);
           }
@@ -366,7 +359,9 @@ export function registerBillingRoutes(app: any) {
       await db.update(stripeEvents)
         .set(outcome.error
           ? { status: "failed", error: outcome.error.slice(0, 1000) }
-          : { status: "processed", processedAt: new Date() })
+          : outcome.ignored
+            ? { status: "ignored", error: "De outro produto da mesma conta Stripe.", processedAt: new Date() }
+            : { status: "processed", processedAt: new Date() })
         .where(eq(stripeEvents.id, event.id));
       if (outcome.error) return res.status(500).json({ received: true, processed: false });
       res.json({ received: true, verified: true });

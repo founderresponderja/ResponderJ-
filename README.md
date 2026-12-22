@@ -10,7 +10,7 @@ Produção: https://www.responderja.pt
 - **Reclamações:** resposta assistida e controlo de prazos (15 dias úteis no Livro de Reclamações).
 - **Social:** textos por rede (LinkedIn, X, Instagram, Facebook, TikTok), hashtags e SEO, carrossel do Instagram, sugestões de música, tendências e vídeo com IA (Veo). Também fotos e vídeos enviados pelo cliente, guardados 30 dias num bucket do Google Cloud em Frankfurt.
 - **Sofia:** assistente da app.
-- **Planos e pagamentos:** Stripe (Experimental, Essencial, Profissional e Agência).
+- **Planos e pagamentos:** Stripe (Gratuito, Essencial, Profissional e Agência). A conta Stripe é partilhada com outros produtos: uma subscrição criada à mão no painel precisa dos metadados `app=responderja`, `userId` (número da conta) e `planId` (`starter`, `pro` ou `agency`); sem a marca é ignorada.
 - **App móvel:** Expo, em `mobile/` (ver `docs/APPS.md`).
 
 ## Tecnologia

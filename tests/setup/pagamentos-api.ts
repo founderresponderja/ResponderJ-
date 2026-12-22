@@ -50,8 +50,8 @@ export async function arrancar() {
     const res = await verdadeiro(`${base}/api/billing/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "stripe-signature": signature }, body: payload });
     return { status: res.status, corpo: await res.json() };
   };
-  const pedir = async (conta: number, caminho: string, corpo: unknown) => {
-    const res = await verdadeiro(base + caminho, { method: "POST", headers: { "Content-Type": "application/json", "x-conta": String(conta) }, body: JSON.stringify(corpo) });
+  const pedir = async (conta: number, caminho: string, corpo?: unknown) => {
+    const res = await verdadeiro(base + caminho, { method: corpo ? "POST" : "GET", headers: { "Content-Type": "application/json", "x-conta": String(conta) }, body: corpo ? JSON.stringify(corpo) : undefined });
     return { status: res.status, corpo: await res.json() };
   };
   const conta = async (id: number) => (await pg.query<any>("SELECT * FROM users WHERE id = $1", [id])).rows[0];

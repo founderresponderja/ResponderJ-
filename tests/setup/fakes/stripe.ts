@@ -7,6 +7,7 @@ export default class Stripe extends (Verdadeiro as any) {
     super(...args);
     const eu = this as any;
     eu.subscriptions = { retrieve: async (id: string) => { const s = stripeFalso.subscricoes.get(id); if (!s) throw new Error(`No such subscription: ${id}`); return s; } };
+    eu.invoices = { list: async () => ({ data: [] }) };
     eu.prices = { list: async ({ lookup_keys: [chave] }: any) => ({ data: [{ id: `price_${chave}` }] }) };
     eu.checkout = { sessions: { create: async (p: any) => { stripeFalso.checkouts.push(p); return { id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" }; } } };
   }

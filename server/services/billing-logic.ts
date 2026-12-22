@@ -77,10 +77,28 @@ export function resolvePaidPlan(input: {
  */
 export const STRIPE_APP = "responderja";
 
+/** Com a marca de outro produto: nunca é nosso, mesmo que o cliente do Stripe seja o mesmo. */
+export const isOtherApp = (metadata?: Record<string, string> | null) => !!metadata?.app && metadata.app !== STRIPE_APP;
+
+/** Fim do período pago (segundos). Desde a versão 2025-03-31 da API do Stripe está nos items; antes, na subscrição. */
+export const subscriptionPeriodEnd = (sub: any): number | null => sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end ?? null;
+
 /** Subscrição de uma fatura. Desde a versão 2025-03-31 da API do Stripe está em `parent`; antes, em `subscription`. */
 export function invoiceSubscriptionId(invoice: any): string | null {
   const sub = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription;
   return (typeof sub === "string" ? sub : sub?.id) || null;
+}
+
+/** Email de pagamento falhado. O que acontece ao plano depende de o Stripe ainda voltar a tentar. */
+export function paymentFailedEmail(invoice: any, firstName: string | null | undefined, baseUrl: string): { subject: string; text: string } {
+  const number = invoice?.number || invoice?.id;
+  const plans = `${baseUrl} → Planos`;
+  const body = invoice?.billing_reason === "subscription_create"
+    ? `O primeiro pagamento da sua subscrição do Responder Já não passou (fatura ${number}), por isso o plano ainda não ficou ativo.\n\nPara o ativar, escolha-o outra vez em ${plans} e use outro método de pagamento.`
+    : invoice?.next_payment_attempt
+      ? `Não conseguimos cobrar a renovação da sua subscrição do Responder Já (fatura ${number}).\n\nO seu plano continua ativo enquanto voltamos a tentar nos próximos dias. Para evitar a interrupção, atualize o cartão em ${plans} → "Gerir subscrição e pagamento".`
+      : `Não conseguimos cobrar a renovação da sua subscrição do Responder Já (fatura ${number}) e já não vamos voltar a tentar.\n\nA sua conta passa ao plano Gratuito, com 15 respostas por mês. Os seus negócios, avaliações e respostas continuam guardados. Para voltar ao seu plano, escolha-o em ${plans}.`;
+  return { subject: "O pagamento da sua subscrição falhou", text: `Olá${firstName ? ` ${firstName}` : ""},\n\n${body}\n\nEquipa Responder Já` };
 }
 
 /**
