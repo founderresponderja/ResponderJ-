@@ -410,6 +410,7 @@ export function translateMessage(text: string, lang: MsgLang): string {
   const idx = lang === "en" ? 0 : 1;
   const exact = MESSAGES[text];
   if (exact) return exact[idx];
+  if (text.length > 600) return text; // as nossas mensagens são curtas; o resto não se traduz
   for (const [re, en, es] of PATTERNS) if (re.test(text)) return text.replace(re, idx === 0 ? en : es);
   return text;
 }

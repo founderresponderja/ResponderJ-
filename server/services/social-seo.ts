@@ -12,6 +12,8 @@
  * Funções puras: tests/social-seo.test.ts.
  */
 
+import { trimEndLines } from "../utils/plain-text.js";
+
 export type SeoNetwork = "linkedin" | "twitter" | "instagram" | "facebook" | "tiktok" | "google_business";
 
 interface SeoRule {
@@ -163,7 +165,7 @@ export function enforceHashtags(text: string, max: number, keep: string[] = []):
   }
   // Sem «\r» solto no fim (quebras de linha do Windows).
   const joined = result.join("\n");
-  return { text: emptied.size ? joined.replace(/(?:\r?\n|\r)+$/, "") : joined, removed };
+  return { text: emptied.size ? trimEndLines(joined) : joined, removed };
 }
 
 /** Índice da primeira linha com texto que ficou no resultado. */

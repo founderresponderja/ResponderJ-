@@ -1,10 +1,10 @@
 
 /**
  * MIDDLEWARE DE SEGURANÇA AVANÇADA - RESPONDER JÁ
- * Implementa headers de segurança e validação de entrada (CSRF: ver origin-check.ts)
+ * Implementa headers de segurança (CSRF: ver origin-check.ts)
  */
 
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import process from 'process';
 import { Buffer } from 'buffer';
@@ -153,48 +153,8 @@ export const createRateLimit = (
   };
 };
 
-// Input sanitization middleware
-export const sanitizeInput = (req: any, res: any, next: any) => {
-  const sanitizeValue = (value: any): any => {
-    if (typeof value === 'string') {
-      // Remove scripts maliciosos
-      value = value.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-      
-      // Remove event handlers
-      value = value.replace(/on\w+\s*=\s*["\'][^"\']*["\']/gi, '');
-      
-      // Remove javascript: protocol
-      value = value.replace(/javascript:/gi, '');
-      
-      // Trim excessive whitespace
-      value = value.trim();
-      
-      return value;
-    } else if (typeof value === 'object' && value !== null) {
-      const sanitized: any = Array.isArray(value) ? [] : {};
-      for (const key in value) {
-        sanitized[key] = sanitizeValue(value[key]);
-      }
-      return sanitized;
-    }
-    
-    return value;
-  };
-
-  if (req.body) {
-    req.body = sanitizeValue(req.body);
-  }
-
-  if (req.query) {
-    req.query = sanitizeValue(req.query);
-  }
-
-  if (req.params) {
-    req.params = sanitizeValue(req.params);
-  }
-
-  next();
-};
+// sanitizeInput removido a 22/12/2026: alterava o que as pessoas escrevem e não protegia nada. O texto do
+// utilizador é mostrado como texto (React); quando é preciso HTML, trata-se à saída. Ver tests/textos-grandes.test.ts.
 
 // SQL injection prevention middleware
 // sqlInjectionProtection removido (falsos positivos; ver server/routes.ts).
@@ -314,10 +274,8 @@ export const securityLogger = (req: any, res: any, next: any) => {
 export const applySecurity = (req: any, res: any, next: any) => {
   securityLogger(req, res, () => {
     securityHeaders(req, res, () => {
-      sanitizeInput(req, res, () => {
-        // RJ-1.6: a proteção CSRF passou para originCheck (middleware/origin-check.ts).
-        next();
-      });
+      // RJ-1.6: a proteção CSRF passou para originCheck (middleware/origin-check.ts).
+      next();
     });
   });
 };
