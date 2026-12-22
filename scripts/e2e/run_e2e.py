@@ -362,6 +362,16 @@ def fluxo_ligar_google(browser):
     pg.goto(f'{URL}?app=completa&platformConnect=google&status=finish&ticket={"b2" * 32}')
     expect(pg.get_by_text('Google ligado. A importar as avaliações…')).to_be_visible()
     expect(pg.get_by_role('button', name='Desligar').first).to_be_visible()
+    # Desligar e trocar logo de negócio: quando a resposta chega, o cartão continua a ser o do negócio escolhido.
+    por_responder = []
+    pg.route('**/api/platforms/disconnect/**', lambda r: por_responder.append(r))
+    pg.get_by_role('button', name='Desligar').first.click()
+    pg.locator('select').first.select_option('10')
+    expect(pg.get_by_role('button', name='Desligar')).to_have_count(0)
+    with pg.expect_response(re.compile('/api/platforms/status')):
+        por_responder[0].fulfill(status=200, content_type='application/json', body='{}')
+    pg.wait_for_timeout(300)
+    expect(pg.get_by_role('button', name='Desligar')).to_have_count(0)
     ctx.close()
     erros += agencia
     ctx, pg, outros = nova_pagina(browser, b, url=f'{URL}?app=completa&social=calendario', caixa=False)

@@ -120,7 +120,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       const data = await response.json().catch(() => ({}));
       if (!response.ok) notifyError(data?.error || tr('Não foi possível ligar a página.', 'Could not connect the page.', 'No se pudo conectar la página.'));
       else notifySuccess(tr(`Página ${data.pageName} ligada.`, `Page ${data.pageName} connected.`, `Página ${data.pageName} conectada.`));
-      await loadStatus();
+      await loadStatusNow.current();
     } finally {
       setLoadingPlatform(null);
     }
@@ -185,7 +185,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
         window.location.href = data.oauthUrl;
         return;
       }
-      await loadStatus();
+      await loadStatusNow.current();
     } finally {
       setLoadingPlatform(null);
     }
@@ -206,7 +206,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
         headers,
         body: JSON.stringify({ establishmentId }),
       });
-      await loadStatus();
+      await loadStatusNow.current();
     } finally {
       setLoadingPlatform(null);
     }

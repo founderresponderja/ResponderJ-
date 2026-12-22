@@ -197,7 +197,14 @@ test("um membro só vê e só desliga as chaves da extensão que criou", async (
   assert.deepEqual(await nomes(MEMBRO), ["Do membro"]);
   assert.deepEqual(await nomes(DONO), ["Do dono", "Do membro"]);
   assert.equal((await app.pedir(MEMBRO, "DELETE", `/api/extension/keys/${doDono}`)).status, 404);
-  for (const k of [doDono, doMembro]) assert.equal((await app.pedir(DONO, "DELETE", `/api/extension/keys/${k}`)).status, 200);
+  // O limite de 5 conta as que cada um vê: as do dono não deixam um membro sem poder criar a dele.
+  const criar = async (conta: number) => app.pedir(conta, "POST", "/api/extension/keys", { label: "Mais" });
+  const mais = [await criar(DONO), await criar(DONO), await criar(DONO)];
+  assert.deepEqual(mais.map((m) => m.status), [200, 200, 200]);
+  assert.equal((await criar(DONO)).status, 400);
+  mais.push(await criar(MEMBRO));
+  assert.equal(mais[3].status, 200);
+  for (const k of [doDono, doMembro, ...mais.map((m) => m.corpo.id)]) assert.equal((await app.pedir(DONO, "DELETE", `/api/extension/keys/${k}`)).status, 200);
 });
 
 test("a chave da extensão de um membro deixa de funcionar quando ele é suspenso", async () => {
