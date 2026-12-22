@@ -243,6 +243,7 @@ export async function resetSandbox(key: SandboxKey) {
 
 /** Na primeira entrada, a sandbox ainda não tem dados: cria-os. Se o plano dela acabou, repõe-o sem apagar nada. */
 export async function ensureSandboxSeeded(key: SandboxKey) {
+  if (key === "membro") await ensureSandboxSeeded("agencia"); // o membro trabalha na conta da agência: é o plano dela que conta
   const user = await getSandboxUser(key);
   if (!user) throw new Error(`Conta-sandbox em falta: ${key}`);
   const def = SANDBOXES.find((s) => s.key === key)!;

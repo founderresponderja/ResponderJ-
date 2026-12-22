@@ -308,6 +308,14 @@ def ecras_de_clique(ctx, results, sfx, w, dark, lang):
         if dark: escuro_app(pg)
         pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
 
+# Texto e controlos do conteúdo que passam as margens do ecrã. Mede cada um: o ecrã corta o que sobra (overflow-hidden), por isso
+# a largura da página dá sempre certa. O que está dentro de uma zona que desliza na horizontal não conta.
+FORA_DO_ECRA = ("()=>{const m=document.querySelector('main'),fora=[];for(const e of m.querySelectorAll('*')){"
+                "if(!e.matches('button,select,input,textarea')&&![...e.childNodes].some(n=>n.nodeType===3&&n.nodeValue.trim()))continue;"
+                "const r=e.getBoundingClientRect();if(!r.width||!r.height||r.left>=-1&&r.right<=innerWidth+1)continue;"
+                "let p=e.parentElement;while(p!==m&&!/auto|scroll/.test(getComputedStyle(p).overflowX))p=p.parentElement;"
+                "if(p===m)fora.push(`«${(e.textContent||e.id).trim().slice(0,40)}» de ${Math.round(r.left)} a ${Math.round(r.right)}`)}return fora}")
+
 def ecras_agencia(ctx, results, sfx, w, dark):
     # Plano Agência (22/12/2026: nunca tinha sido verificado): escolha do negócio, quadro, negócios, equipa e as janelas de cada um.
     def abre(botao_menu=None):
@@ -316,8 +324,8 @@ def ecras_agencia(ctx, results, sfx, w, dark):
             if w < 1280: abre_menu(pg)
             pg.locator('#menu-lateral, nav').get_by_role('button', name=botao_menu, exact=True).first.click(); pg.wait_for_timeout(1200)
         if dark: escuro_app(pg); pg.wait_for_timeout(300)
-        largura = pg.evaluate('()=>document.documentElement.scrollWidth')
-        if largura > w: raise SystemExit(f'Plano Agência, «{botao_menu or "Visão geral"}»: a página tem {largura} px (ecrã de {w}).')
+        fora = pg.evaluate(FORA_DO_ECRA)
+        if fora: raise SystemExit(f'Plano Agência, «{botao_menu or "Visão geral"}» ({w} px): fora do ecrã: {"; ".join(fora[:3])}.')
         return pg
     pg = abre()
     if pg.get_by_label('Negócio:').count() != 1: raise SystemExit('Plano Agência: a escolha do negócio não tem nome.')

@@ -19,7 +19,8 @@ test("quadro da Agência: pendentes são as que estão por responder; a média s
       (3, 1, 'google', 'avaliacao', 4, 'positive', NULL),              -- respondida pela app
       (4, 1, 'facebook', 'avaliacao', NULL, 'positive', NULL),         -- recomendação sem estrelas: pendente, fora da média (antes valia 0)
       (5, 1, 'instagram', 'comentario', NULL, NULL, NULL),             -- comentário: não é avaliação
-      (6, 3, 'google', 'avaliacao', 1, 'negative', NULL);
+      (6, 3, 'google', 'avaliacao', 1, 'negative', NULL),
+      (7, 1, 'booking', 'avaliacao', 9, 'positive', 'Obrigado!');      -- nota fora de 1 a 5: não entra na média
     INSERT INTO responses (id, review_id, user_id, response_text, is_published, approved_at, created_at) VALUES
       (1, 3, 7, 'Obrigado, Rui!', true, now() - interval '1 day', now()),
       (2, 1, 7, 'Rascunho', false, NULL, now()),                       -- por aceitar: não é resposta dada
@@ -29,7 +30,7 @@ test("quadro da Agência: pendentes são as que estão por responder; a média s
   const { rows } = await pg.query<any>(AGENCY_OVERVIEW_SQL, [7, new Date(Date.now() - 7 * 86400000)]);
   assert.deepEqual(rows, [
     { clientId: 1, clientName: "O Pátio", logoUrl: null, pendingReviews: 2, averageRating: 4, responsesThisWeek: 1, connectedPlatforms: ["google"] },
-    { clientId: 2, clientName: "Sem avaliações", logoUrl: null, pendingReviews: 0, averageRating: 0, responsesThisWeek: 0, connectedPlatforms: [] },
+    { clientId: 2, clientName: "Sem avaliações", logoUrl: null, pendingReviews: 0, averageRating: null, responsesThisWeek: 0, connectedPlatforms: [] },
   ]);
 });
 
@@ -42,4 +43,13 @@ test("demonstração com o plano acabado ou mudado: ao entrar volta ao plano del
   assert.ok(pro!.currentPeriodEnd!.getTime() > Date.now());
   assert.equal((await pg.query<any>("SELECT count(*)::int AS n FROM establishments WHERE user_id = 12")).rows[0].n, 1);
   assert.equal((await ensureSandboxSeeded("trial"))!.credits, 3); // a do Gratuito não se mexe: renova no agendamento
+});
+
+test("demonstração «Membro de agência»: repõe também o plano da agência, onde o membro trabalha", async () => {
+  const { ensureSandboxSeeded, sandboxEmail } = await import("../server/services/sandbox.ts");
+  await pg.query("INSERT INTO users (id, email, is_sandbox, subscription_plan, agency_id, current_period_end) VALUES (14, $1, true, 'agency', NULL, now() - interval '1 day'), (15, $2, true, 'agency', 1, now() + interval '5 days')", [sandboxEmail("agencia"), sandboxEmail("membro")]);
+  await pg.exec("INSERT INTO establishments (id, user_id, name) VALUES (52, 14, 'Clínica Sorriso')");
+  await ensureSandboxSeeded("membro");
+  const { rows } = await pg.query<any>("SELECT subscription_plan, current_period_end > now() AS ativo FROM users WHERE id = 14");
+  assert.deepEqual(rows, [{ subscription_plan: "agency", ativo: true }]); // com o período acabado, a app abria em «O seu plano terminou»
 });
