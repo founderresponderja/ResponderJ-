@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { PLANS } from "../../shared/plans.js";
 import { storage } from "../storage.js";
-import { resolvePaidPlan, computeSubscriptionSync, subscriptionDeletedUpdate, subscriptionAccess, revokesToFree } from "./billing-logic.js";
+import { STRIPE_APP, resolvePaidPlan, computeSubscriptionSync, subscriptionDeletedUpdate, subscriptionAccess, revokesToFree } from "./billing-logic.js";
 import { sendMail } from "./mailer.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_mock", {
@@ -190,6 +190,12 @@ export class BillingService {
       metadataPlanId: metadata.planId,
       env: process.env,
     });
+    // Chegou aqui só pelo número de utilizador nos metadados, sem preço nosso nem a nossa marca: é de outro produto
+    // da mesma conta Stripe. Ignora sem erro (com erros repetidos, o Stripe desliga o endereço dos avisos).
+    if (user.stripeCustomerId !== customerId && via !== "price" && via !== "lookup_key" && metadata.app !== STRIPE_APP) {
+      console.log(`[billing.sync] ignoring subscription ${subscription.id}: not from this product (price ${priceId})`);
+      return { updated: false, reason: "other_product" };
+    }
     if (!planId) {
       throw new Error(
         `Preço desconhecido ${priceId} na subscrição ${subscription.id} (utilizador ${user.id}). ` +

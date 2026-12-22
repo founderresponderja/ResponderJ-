@@ -72,10 +72,23 @@ export function resolvePaidPlan(input: {
 }
 
 /**
+ * Marca das compras do Responder Já no Stripe (metadata.app). A conta Stripe é partilhada com outros produtos
+ * da Amplia e os avisos deles também chegam aqui, com números de utilizador e nomes de plano que podem ser iguais.
+ */
+export const STRIPE_APP = "responderja";
+
+/** Subscrição de uma fatura. Desde a versão 2025-03-31 da API do Stripe está em `parent`; antes, em `subscription`. */
+export function invoiceSubscriptionId(invoice: any): string | null {
+  const sub = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription;
+  return (typeof sub === "string" ? sub : sub?.id) || null;
+}
+
+/**
  * Parâmetros fiscais do checkout (IVA automático, morada e NIF / número de IVA europeu,
  * códigos promocionais). Só ligados com STRIPE_TAX_CHECKOUT=true: no live o Stripe Tax ainda
  * não está configurado e, sem ele, o Stripe recusa o checkout com automatic_tax.
  * Com cliente já existente, o Stripe só aceita guardar a morada/nome se customer_update o permitir.
+ * Os códigos promocionais (PILOTO50) também se ligam sozinhos, com STRIPE_PROMO_CODES=true: não dependem do IVA.
  */
 export function checkoutTaxParams(options: { enabled: boolean; existingCustomer: boolean }): Record<string, any> {
   if (!options.enabled) return {};

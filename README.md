@@ -69,4 +69,4 @@ Em `docs/`:
 
 ## Segredos
 
-Nenhuma chave secreta vai para o repositório nem para o código do browser. Só as chaves públicas de propósito (`VITE_CLERK_PUBLISHABLE_KEY` e `VITE_STRIPE_PUBLISHABLE_KEY`) chegam ao browser. Os valores estão nas variáveis da Vercel. `.env.example` só tem nomes e exemplos.
+Nenhuma chave secreta vai para o repositório nem para o código do browser. Só a chave pública de propósito (`VITE_CLERK_PUBLISHABLE_KEY`) chega ao browser. Os valores estão nas variáveis da Vercel. `.env.example` só tem nomes e exemplos.

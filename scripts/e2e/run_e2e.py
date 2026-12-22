@@ -182,10 +182,11 @@ def nova_pagina(browser, backend, url=URL, caixa=True, timezone=None):
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
     pg.clock.install()  # o «Publicar» espera 30 s (para dar tempo a anular): o relógio falso salta essa espera
-    # Sem rede para fora: o Stripe.js é trocado por um Stripe vazio e o resto (imagens, letras) fica vazio,
+    # Sem rede para fora: o resto (imagens, letras) fica vazio,
     # para os testes não dependerem de serviços externos nem falharem quando estão em baixo.
-    pg.route(re.compile(r'^https?://(?!127\.0\.0\.1)'), lambda r: r.fulfill(status=200, content_type='application/javascript', body='window.Stripe=function(){return {};};')
-             if 'js.stripe.com' in r.request.url else r.fulfill(status=204, body=''))
+    pg.route(re.compile(r'^https?://(?!127\.0\.0\.1)'), lambda r: r.fulfill(status=204, body=''))
+    # O pagamento abre a página do Stripe: o script deles (e os cookies que põe) não pode voltar ao site.
+    pg.on('request', lambda r: 'js.stripe.com' in r.url and erros.append(f'pediu {r.url}'))
     pg.route('**/api/**', backend.route)
     pg.goto(url, wait_until='load')
     if caixa: abre_caixa(pg)

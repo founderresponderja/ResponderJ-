@@ -11,6 +11,8 @@ import {
   checkoutTaxParams,
   envFlag,
   stripeLocale,
+  invoiceSubscriptionId,
+  STRIPE_APP,
 } from "../services/billing-logic.js";
 import { requestLang } from "../i18n/messages.js";
 import Stripe from "stripe";
@@ -264,7 +266,8 @@ export function registerBillingRoutes(app: any) {
             // Sem isto o primeiro pagamento não encontrava o utilizador e o plano não era aplicado.
             const refUserId = Number(session.client_reference_id);
             const sessionCustomer = typeof session.customer === "string" ? session.customer : (session.customer as any)?.id;
-            if (sessionCustomer && Number.isInteger(refUserId) && refUserId > 0) {
+            // Só nas nossas compras: outro produto da mesma conta Stripe pode ter um utilizador com o mesmo número.
+            if (session.metadata?.app === STRIPE_APP && sessionCustomer && Number.isInteger(refUserId) && refUserId > 0) {
               const refUser = await storage.getUser(refUserId);
               if (refUser && !refUser.stripeCustomerId) {
                 await storage.updateUserStripeCustomerId(refUserId, sessionCustomer);
@@ -313,7 +316,7 @@ export function registerBillingRoutes(app: any) {
 
         case 'invoice.payment_failed': {
           const failedInvoice = event.data.object as Stripe.Invoice;
-          const failedSubscription = (failedInvoice as any).subscription;
+          const failedSubscription = invoiceSubscriptionId(failedInvoice);
           try {
             if (failedSubscription) {
               await BillingService.handlePaymentFailure(
@@ -459,8 +462,8 @@ export function registerBillingRoutes(app: any) {
       // RJ-6.3: quem já é cliente Stripe (ex.: voltou a subscrever) usa o mesmo cliente,
       // para o pagamento chegar à conta certa e não se criarem clientes duplicados.
       const existingCustomerId = (await storage.getUser(req.user?.id).catch(() => undefined))?.stripeCustomerId || null;
-      // IVA automático, morada e NIF / número de IVA europeu, códigos promocionais (PILOTO50).
-      // Só com STRIPE_TAX_CHECKOUT=true (ambiente de testes); o live fica igual até ao «aprovo live».
+      // IVA automático, morada e NIF / número de IVA europeu: só com STRIPE_TAX_CHECKOUT=true.
+      // Códigos promocionais (PILOTO50): também com STRIPE_PROMO_CODES=true. Sem as variáveis, o live fica igual.
       const taxParams = checkoutTaxParams({
         enabled: envFlag(process.env.STRIPE_TAX_CHECKOUT),
         existingCustomer: !!existingCustomerId,
@@ -470,9 +473,11 @@ export function registerBillingRoutes(app: any) {
         locale: stripeLocale(requestLang(req.headers)),
         ...(existingCustomerId ? { customer: existingCustomerId } : { customer_email: email }),
         ...taxParams,
+        ...(envFlag(process.env.STRIPE_PROMO_CODES) ? { allow_promotion_codes: true } : {}),
         // RJ-6.3: identificam o utilizador quando o Stripe avisa do pagamento (webhook).
         client_reference_id: String(req.user?.id || ""),
         metadata: {
+          app: STRIPE_APP,
           userId: String(req.user?.id || ""),
           clerkUserId: clerkUserId || "",
           planId: planId || "",
@@ -480,6 +485,7 @@ export function registerBillingRoutes(app: any) {
         },
         subscription_data: {
           metadata: {
+            app: STRIPE_APP,
             userId: String(req.user?.id || ""),
             clerkUserId: clerkUserId || "",
             planId: planId || "",
