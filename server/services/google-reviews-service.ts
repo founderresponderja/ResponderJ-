@@ -125,12 +125,12 @@ export class GoogleReviewsService {
   /**
    * Avaliações de um local, 50 por página, as mais recentes primeiro. Depois de `deadline` não pede mais páginas e
    * devolve o que já leu (`cut`). A primeira lê-se sempre: renovar o acesso também gasta tempo, e uma ligação sem nada
-   * lido contava como sincronizada.
+   * lido contava como sincronizada. `recent`: só a primeira página, para as passagens de hora a hora.
    */
-  static async fetchReviews(location: GoogleLocation, accessToken: string, deadline?: number) {
+  static async fetchReviews(location: GoogleLocation, accessToken: string, { deadline, recent }: { deadline?: number; recent?: boolean } = {}) {
     return this.fetchAllPages<GoogleReview>(
       `https://mybusiness.googleapis.com/v4/${location.name}/reviews?pageSize=50&orderBy=updateTime%20desc`,
-      "reviews", accessToken, `reviews of ${location.name}`, 20, deadline,
+      "reviews", accessToken, `reviews of ${location.name}`, recent ? 1 : 20, deadline,
     );
   }
 
@@ -205,7 +205,7 @@ export class GoogleReviewsService {
       pageToken = payload.nextPageToken || "";
       if (!pageToken) return { items, cut: false };
     }
-    console.warn(`[google] ${label}: stopped after ${maxPages} pages`);
+    if (maxPages > 1) console.warn(`[google] ${label}: stopped after ${maxPages} pages`);
     return { items, cut: false };
   }
 

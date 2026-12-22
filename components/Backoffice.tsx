@@ -669,17 +669,36 @@ const AiTab = ({ api }: { api: Api }) => {
   );
 };
 
-/** O que ficou por fazer na sincronização da noite: ligações que não couberam no tempo e ligações com erro. */
+/** O que ficou por fazer numa sincronização: ligações que não couberam no tempo e ligações com erro. */
 const syncLeftovers = (d: any) => {
   const n = (x: any, um: string, varios: string) => (x > 0 ? ` · ${x} ${x === 1 ? um : varios}` : '');
-  return n(d?.pendingConnections, 'ligação ficou para a noite seguinte', 'ligações ficaram para a noite seguinte') + n(d?.failedConnections, 'ligação com erro', 'ligações com erro');
+  return n(d?.pendingConnections, 'ligação ficou para a passagem seguinte', 'ligações ficaram para a passagem seguinte') + n(d?.failedConnections, 'ligação com erro', 'ligações com erro');
+};
+
+type SyncRun = { action: string; createdAt: string; details: any };
+
+/** Última execução de um agendamento. `hours`: sem correr há mais tempo do que isto, o agendamento pode estar parado. */
+const RunLine = ({ title, runs, action, hours }: { title: string; runs: SyncRun[] | null; action: string; hours: number }) => {
+  const last = runs?.find((r) => r.action === action);
+  return (
+    <div>
+      <div className="font-medium">{title}</div>
+      {!runs ? <div className="text-slate-500">A carregar…</div> : !last ? (
+        <div className="text-amber-700">Ainda não há registo de nenhuma execução.</div>
+      ) : (
+        <div className={last.details?.ok ? 'text-emerald-700' : 'text-red-600'}>
+          Última execução: {fmtDate(last.createdAt, true)} · {last.details?.ok ? `OK, ${last.details?.imported ?? 0} reviews novas${syncLeftovers(last.details)}` : `Erro: ${last.details?.error}`}
+          {Date.now() - new Date(last.createdAt).getTime() > hours * 3600 * 1000 && <span className="ml-2 text-amber-700">(há mais de {hours} horas: o agendamento pode não estar a correr)</span>}
+        </div>
+      )}
+    </div>
+  );
 };
 
 const SyncTab = ({ api }: { api: Api }) => {
   const { data, error } = useLoad(() => api<SyncRow[]>('/sync'), []);
-  const runs = useLoad(() => api<{ createdAt: string; details: any }[]>('/cron-runs'), []);
+  const runs = useLoad(() => api<SyncRun[]>('/cron-runs'), []);
   if (!data) return <Loading error={error} />;
-  const lastRun = runs.data?.[0];
   const failing = data.filter((r) => r.lastOk === false).length;
   const stale = data.filter((r) => !r.lastSyncAt || Date.now() - new Date(r.lastSyncAt).getTime() > 36 * 3600 * 1000).length;
   return (
@@ -689,16 +708,10 @@ const SyncTab = ({ api }: { api: Api }) => {
         <Stat label="Com erro na última sincronização" value={failing} />
         <Stat label="Sem sincronizar há +36 h" value={stale} />
       </div>
-      <div className={`${card} p-4 text-sm`}>
-        <div className="font-medium">Agendamento diário (03:00 UTC)</div>
-        {!runs.data ? <div className="text-slate-500">A carregar…</div> : !lastRun ? (
-          <div className="text-amber-700">Ainda não há registo de nenhuma execução.</div>
-        ) : (
-          <div className={lastRun.details?.ok ? 'text-emerald-700' : 'text-red-600'}>
-            Última execução: {fmtDate(lastRun.createdAt, true)} · {lastRun.details?.ok ? `OK, ${lastRun.details?.imported ?? 0} reviews novas${syncLeftovers(lastRun.details)}` : `Erro: ${lastRun.details?.error}`}
-            {lastRun.createdAt && Date.now() - new Date(lastRun.createdAt).getTime() > 30 * 3600 * 1000 && <span className="ml-2 text-amber-700">(há mais de 30 horas: o agendamento pode não estar a correr)</span>}
-          </div>
-        )}
+      <div className={`${card} space-y-3 p-4 text-sm`}>
+        {/* De noite não corre: das 22h às 8h são 10 horas, mais os 15 minutos que a Vercel pode atrasar. */}
+        <RunLine title="De hora a hora (8h às 22h)" runs={runs.data} action="hourly_sync" hours={12} />
+        <RunLine title="Agendamento diário (03:00 UTC)" runs={runs.data} action="cron_sync" hours={30} />
       </div>
       <div className={`${card} overflow-x-auto`}>
         <table className="w-full text-sm">

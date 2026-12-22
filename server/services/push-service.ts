@@ -1,8 +1,8 @@
-// RJ-11.4: envio das notificações de novas avaliações, depois da sincronização diária.
+// RJ-11.4: envio das notificações de novas avaliações, depois de cada sincronização agendada.
 import { pool } from "../db.js";
 import { ACTIVE_MEMBER_SQL } from "./agency-membership.js";
 import { withTimeout } from "../utils/timeout.js";
-import { EXPO_PUSH_URL, NEW_REVIEWS_SQL, buildNewReviewMessages, chunk, deadTokens, pushLang, type DeviceToken, type NewReviewsGroup, type PushLang, type PushMessage } from "./push-logic.js";
+import { CLAIM_NEW_REVIEWS_SQL, EXPO_PUSH_URL, buildNewReviewMessages, chunk, deadTokens, pushLang, type DeviceToken, type NewReviewsGroup, type PushLang, type PushMessage } from "./push-logic.js";
 
 /** `memberId`: o membro da equipa que usa este telemóvel (null = o dono da conta). */
 export async function saveToken(userId: number, token: string, platform: string | null, lang: PushLang, memberId: number | null = null) {
@@ -25,19 +25,19 @@ export async function removeToken(userId: number, token: string) {
   await pool.query("DELETE FROM push_tokens WHERE user_id = $1 AND token = $2", [userId, token]);
 }
 
-async function newReviewGroups(since: Date): Promise<NewReviewsGroup[]> {
-  const { rows } = await pool.query(NEW_REVIEWS_SQL, [since]);
-  return rows as NewReviewsGroup[];
-}
-
-export async function notifyNewReviews(since: Date): Promise<{ users: number; sent: number; removed: number }> {
-  const groups = await newReviewGroups(since);
+/** Avisa das avaliações novas por responder. Cada uma avisa uma só vez; se o envio falhar, fica para a passagem seguinte. */
+export async function notifyNewReviews(): Promise<{ users: number; sent: number; removed: number }> {
+  const groups = (await pool.query(CLAIM_NEW_REVIEWS_SQL)).rows as (NewReviewsGroup & { reviewIds: number[] })[];
   if (!groups.length) return { users: 0, sent: 0, removed: 0 };
-  const tokensByUser = new Map<number, DeviceToken[]>();
-  for (const r of await tokensFor(groups.map((g) => g.userId))) tokensByUser.set(r.user_id, [...(tokensByUser.get(r.user_id) || []), { token: r.token, lang: pushLang(r.lang) }]);
-  const messages = buildNewReviewMessages(groups, tokensByUser);
-  const { sent, removed } = await sendPushMessages(messages);
-  return { users: groups.length, sent, removed };
+  try {
+    const tokensByUser = new Map<number, DeviceToken[]>();
+    for (const r of await tokensFor(groups.map((g) => g.userId))) tokensByUser.set(r.user_id, [...(tokensByUser.get(r.user_id) || []), { token: r.token, lang: pushLang(r.lang) }]);
+    const { sent, removed } = await sendPushMessages(buildNewReviewMessages(groups, tokensByUser));
+    return { users: groups.length, sent, removed };
+  } catch (error) {
+    await pool.query("UPDATE reviews SET notified_at = NULL WHERE id = ANY($1::int[])", [groups.flatMap((g) => g.reviewIds)]);
+    throw error;
+  }
 }
 
 /** Envia notificações pela Expo e apaga os tokens que já não existem. Usado também pelos lembretes do calendário do Social. */

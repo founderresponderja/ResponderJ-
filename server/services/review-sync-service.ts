@@ -6,13 +6,15 @@ import { GoogleReviewsService } from "./google-reviews-service.js";
 import { planGoogleSync } from "./google-reviews-logic.js";
 
 type PlatformName = "google" | "tripadvisor" | "booking" | "facebook";
+/** `deadline`: hora a partir da qual não se começa mais nada. `recent`: lê só as avaliações mais recentes (hora a hora); a noite lê todas. */
+type SyncOptions = { deadline?: number; recent?: boolean };
 
 export const reviewSyncService = {
   /**
-   * Começa pelas ligações há mais tempo sem sincronizar. `pending`: as que não couberam no prazo e ficam para a noite
+   * Começa pelas ligações há mais tempo sem sincronizar. `pending`: as que não couberam no prazo e ficam para a passagem
    * seguinte. `failed`: as que deram um erro inesperado (uma não pára as outras).
    */
-  async syncAllConnectedPlatforms(opts: { deadline?: number } = {}): Promise<{ total: number; pending: number; failed: number }> {
+  async syncAllConnectedPlatforms(opts: SyncOptions = {}): Promise<{ total: number; pending: number; failed: number }> {
     const rows = await db.select({ id: socialPlatformConnections.id }).from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
       .orderBy(sql`${socialPlatformConnections.lastSyncAt} ASC NULLS FIRST`);
     let total = 0, failed = 0;
@@ -39,7 +41,7 @@ export const reviewSyncService = {
     return this.syncConnections(rows);
   },
 
-  async syncConnections(rows: any[], opts: { deadline?: number } = {}): Promise<{ total: number }> {
+  async syncConnections(rows: any[], opts: SyncOptions = {}): Promise<{ total: number }> {
     const grouped: Record<PlatformName, typeof rows> = {
       google: [],
       tripadvisor: [],
@@ -65,7 +67,7 @@ export const reviewSyncService = {
    * `failed`: ligações que o Google recusou (o motivo fica em meta.lastSync). `waiting`: a conta tem vários locais e
    * falta escolher o deste negócio.
    */
-  async syncGoogle(connections: any[], opts: { deadline?: number } = {}): Promise<{ imported: number; failed: number; waiting: number }> {
+  async syncGoogle(connections: any[], opts: SyncOptions = {}): Promise<{ imported: number; failed: number; waiting: number }> {
     let imported = 0, failed = 0, waiting = 0;
     for (const connection of connections) {
       if (!connection.establishmentId) {
@@ -79,7 +81,7 @@ export const reviewSyncService = {
         const accessToken = await GoogleReviewsService.getValidAccessToken(connection.id);
         const location = await locationOf(connection, accessToken);
         if (!location) { waiting++; continue; }
-        const { items, cut } = await GoogleReviewsService.fetchReviews(location, accessToken, opts.deadline);
+        const { items, cut } = await GoogleReviewsService.fetchReviews(location, accessToken, opts);
         const inserted = await this.saveGoogleReviews(connection.establishmentId, items.map((review) => ({ ...review, locationName: location.name })));
         // Leitura cortada pelo prazo: guarda o que leu e marca a ligação à mesma. Sem a marca, uma ligação enorme
         // voltava a ser a primeira todas as noites e mais ninguém sincronizava (revisão do #207).

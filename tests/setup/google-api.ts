@@ -18,7 +18,7 @@ export async function resolve(specifier, context, next) {
 }
 `), import.meta.url);
 
-type Avaliacao = { reviewId: string; autor: string; estrelas: string; texto: string; resposta?: string; estadoResposta?: string };
+type Avaliacao = { reviewId: string; autor: string; estrelas: string; texto: string; criada?: string; resposta?: string; estadoResposta?: string };
 const LOCAL = "accounts/111/locations/222";
 const nomeDe = (local: string) => LOCAL.replace("222", local);
 
@@ -45,7 +45,7 @@ export class GoogleFalso {
   private ver(nome: string, a: Avaliacao) {
     return {
       name: nome, reviewId: a.reviewId, reviewer: { displayName: a.autor }, starRating: a.estrelas, comment: a.texto,
-      createTime: "2026-12-01T12:00:00Z", updateTime: "2026-12-01T12:00:00Z",
+      createTime: a.criada ?? "2026-12-01T12:00:00Z", updateTime: "2026-12-01T12:00:00Z",
       ...(a.resposta ? { reviewReply: { comment: a.resposta, updateTime: "2026-12-02T12:00:00Z", reviewReplyState: a.estadoResposta || "APPROVED" } } : {}),
     };
   }

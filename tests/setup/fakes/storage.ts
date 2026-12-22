@@ -1,7 +1,7 @@
 // Em vez de server/storage.ts (usa sintaxe que o executor de testes do Node não lê): só o que estas rotas pedem.
 import { eq } from "drizzle-orm";
 import { db } from "./db.ts";
-import { establishments, users } from "../../../shared/schema.ts";
+import { establishments, responses, users } from "../../../shared/schema.ts";
 
 /** Autorização do Google a meio: a conta 1 pediu para ligar o negócio 11 (o segundo dela). */
 export const PEDIDO_DO_NEGOCIO_11 = "11".repeat(16);
@@ -15,5 +15,7 @@ export const storage = {
   createOAuthState: async (linha: any) => { estados.set(linha.state, linha); return linha; },
   deleteOAuthState: async (state: string) => { estados.delete(state); },
   cleanupExpiredOAuthStates: async () => {},
+  getAutomationRules: async () => [] as any[],
+  createAiResponse: async (linha: any) => (await db.insert(responses).values(linha).returning())[0],
   ensureEstablishmentForUser: async (userId: number) => (await db.select().from(establishments).where(eq(establishments.userId, userId)).limit(1))[0],
 };

@@ -40,7 +40,7 @@ RESPOSTAS E CRÉDITOS
 
 LIGAÇÃO AO GOOGLE
 - Liga-se em Plataformas → Ligar Google, com a conta Google que gere o perfil do negócio.
-- As reviews são sincronizadas quando se liga a conta e todas as noites.
+- As reviews são sincronizadas quando se liga a conta, de hora a hora das 8h às 22h (hora de Lisboa) e uma vez durante a noite. Em Plataformas, «Sincronizar Google» vai buscá-las na hora.
 - Se a ligação expirar, as reviews novas deixam de chegar: é preciso voltar a ligar em Plataformas.
 
 PAGAMENTOS

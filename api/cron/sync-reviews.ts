@@ -1,14 +1,13 @@
 import type { Request, Response } from "express";
 import { timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { db } from "../../server/db.js";
-import { adminAuditLog } from "../../shared/schema.js";
 import { reviewSyncService } from "../../server/services/review-sync-service.js";
 import { isReportDay } from "../../server/services/weekly-report-logic.js";
+import { closeRun, hourlySyncAlive, openRun, step } from "../../server/utils/scheduled-run.js";
 
 /**
  * Agendamento diário (vercel.json → crons, 03:00 UTC): avisos com data marcada, sincronização das reviews de todas as
- * ligações, regras de respostas automáticas (RJ-3.4) e emails.
+ * ligações, regras de respostas automáticas (RJ-3.4) e emails. De dia, as avaliações novas chegam de hora a hora
+ * (api/schedules/hourly-reviews.ts); aqui leem-se todas, para apanhar o que mudou nas antigas.
  * Prazos (22/12/2026): contam do início, pela ordem dos passos, e cabem nos 300 s da função (vercel.json). O prazo é a hora
  * a partir da qual o passo não começa mais nada; o que já começou ainda acaba. O que não couber fica para a noite seguinte.
  * tests/agendamento-diario.test.ts confirma que cada passo tem tempo mesmo quando os outros gastam o deles todo.
@@ -19,30 +18,6 @@ function secretMatches(provided: string, expected: string): boolean {
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/** Corre um passo. Se falhar, o erro fica registado e os seguintes continuam. */
-async function step(name: string, run: () => Promise<any>): Promise<any> {
-  try {
-    return await run();
-  } catch (err: any) {
-    console.error(`[cron] ${name} failed:`, err?.message);
-    return { error: err?.message || `${name} failed` };
-  }
-}
-
-/** Abre o registo da execução. É o que fica no backoffice se a Vercel cortar a função a meio. */
-async function openRun(): Promise<number | null> {
-  const row = await step("open run record", async () => (await db.insert(adminAuditLog)
-    .values({ actorUserId: null, action: "cron_sync", details: { ok: false, error: "A execução foi interrompida antes do fim." } })
-    .returning({ id: adminAuditLog.id }))[0]);
-  return row.id ?? null;
-}
-
-async function closeRun(id: number | null, details: Record<string, any>) {
-  await step("record run", async () => id === null
-    ? await db.insert(adminAuditLog).values({ actorUserId: null, action: "cron_sync", details })
-    : await db.update(adminAuditLog).set({ details }).where(eq(adminAuditLog.id, id)));
 }
 
 export default async function handler(req: Request, res: Response) {
@@ -65,7 +40,7 @@ export default async function handler(req: Request, res: Response) {
   // Relatório semanal: segunda, com repescagem à terça. Nas outras noites esse tempo vai para a sincronização.
   const reportNight = isReportDay(now);
   const extra = reportNight ? 0 : 20;
-  const runId = await openRun();
+  const runId = await openRun("cron_sync");
 
   // 1) Avisos com data marcada, antes de tudo o que pode demorar.
   // RJ-13.2: prazo das reclamações (15 dias úteis). Um dia falhado é um prazo legal em risco.
@@ -88,9 +63,10 @@ export default async function handler(req: Request, res: Response) {
   // RJ-3.4: respostas automáticas (plano Pro e Agência).
   const automation = await step("automation", async () =>
     (await import("../../server/services/automation-service.js")).automationService.processNewReviewsBatch({ deadline: at(170 + extra) }));
-  // RJ-11.4: notificação no telemóvel das avaliações novas desta execução que ficaram por responder
-  // (as respondidas pelas regras automáticas não contam).
-  const push = await step("push", async () => (await import("../../server/services/push-service.js")).notifyNewReviews(now));
+  // RJ-11.4: o aviso no telemóvel sai de dia, na sincronização de hora a hora: às 3h acordava as pessoas. Se essa estiver
+  // parada, sai daqui; mais vale a esta hora do que nunca.
+  const alive = await step("hourly sync check", hourlySyncAlive);
+  const push = alive === true ? { waiting: "8h" } : await step("push", async () => (await import("../../server/services/push-service.js")).notifyNewReviews());
 
   // 4) Planos e emails.
   // RJ-13.7: plano Gratuito — renova as 15 respostas do mês e passa ao Gratuito quem ficou sem plano.
@@ -111,7 +87,7 @@ export default async function handler(req: Request, res: Response) {
   const aiVisibility = reportNight ? null : await step("ai visibility", async () =>
     (await import("../../server/services/ai-visibility-service.js")).runDueVisibilityTests({ deadline: at(285), now }));
 
-  await closeRun(runId, {
+  await closeRun(runId, "cron_sync", {
     ok: !error, error, imported: sync.total ?? 0,
     // null = não se sabe (a sincronização falhou).
     pendingConnections: sync.pending ?? null, failedConnections: sync.failed ?? null,

@@ -12,6 +12,14 @@
     },
     "api/cron/sync-reviews.ts": {
       "maxDuration": 300
+    },
+    "api/schedules/hourly-reviews.ts": {
+      "maxDuration": 180,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "crons": [
@@ -20,6 +28,13 @@
       "schedule": "0 3 * * *"
     }
   ],
+  "schedules": {
+    "hourly-reviews": {
+      "schedule": "0 8-22 * * *",
+      "timezone": "Europe/Lisbon",
+      "function": "api/schedules/hourly-reviews"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

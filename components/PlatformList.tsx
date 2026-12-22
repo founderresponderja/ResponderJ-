@@ -262,7 +262,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     {
       name: Platform.GOOGLE,
       key: 'google',
-      description: tr('Avaliações do Google Maps e da Pesquisa, sincronizadas todos os dias.', 'Reviews from Google Maps and Search, synced every day.', 'Reseñas de Google Maps y de la Búsqueda, sincronizadas a diario.'),
+      description: tr('Avaliações do Google Maps e da Pesquisa, sincronizadas de hora a hora, das 8h às 22h.', 'Reviews from Google Maps and Search, synced every hour from 8 am to 10 pm.', 'Reseñas de Google Maps y de la Búsqueda, sincronizadas cada hora, de 8 a 22 h.'),
       url: "https://www.google.com/business/",
       color: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900"
     },

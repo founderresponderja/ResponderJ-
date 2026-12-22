@@ -81,8 +81,8 @@ test("migração: kind com os dois valores e a publicação do comentário", () 
 });
 
 test("comentários fora das contagens de avaliações, da notificação e da automação (revisão do #192)", async () => {
-  const { NEW_REVIEWS_SQL } = await import("../server/services/push-logic.ts");
-  assert.match(NEW_REVIEWS_SQL, /r\.kind = 'avaliacao'/); // a notificação diz «N novas avaliações»
+  const { CLAIM_NEW_REVIEWS_SQL } = await import("../server/services/push-logic.ts");
+  assert.match(CLAIM_NEW_REVIEWS_SQL, /r\.kind = 'avaliacao'/); // a notificação diz «N novas avaliações»
   const fontes: Array<[string, RegExp]> = [
     ["../server/services/automation-service.ts", /r\.automation_checked_at IS NULL\s+AND r\.kind = 'avaliacao'/],
     ["../server/services/weekly-report.ts", /AND r\.kind = 'avaliacao'/],

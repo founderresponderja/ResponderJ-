@@ -71,18 +71,27 @@ export function deadTokens(messages: PushMessage[], tickets: any[]): string[] {
 }
 
 /**
- * Avaliações criadas desde $1, por conta: só das contas com telemóvel registado e só as que
- * continuam por responder (nem resposta da plataforma nem resposta publicada pela app).
+ * Marca e devolve, por conta, as avaliações que ainda não deram aviso: só das contas com telemóvel registado e só as que
+ * continuam por responder (nem resposta da plataforma nem resposta publicada pela app). Marcar e ler no mesmo pedido
+ * impede dois avisos quando duas passagens se cruzam.
+ * As antigas (a primeira importação traz anos de avaliações) e as escritas à mão não são novidade para ninguém.
  */
-export const NEW_REVIEWS_SQL = `
-  SELECT e.user_id AS "userId", COUNT(*)::int AS count,
-         MAX(r.id) AS "reviewId",
-         (ARRAY_AGG(r.author_name ORDER BY r.id DESC))[1] AS author,
-         (ARRAY_AGG(r.rating ORDER BY r.id DESC))[1] AS rating,
-         CASE WHEN COUNT(DISTINCT e.id) = 1 THEN MIN(e.name) END AS establishment
-    FROM reviews r JOIN establishments e ON e.id = r.establishment_id
-   WHERE r.created_at >= $1 AND r.external_response_text IS NULL
-     AND r.kind = 'avaliacao' -- RJ-16.2: a notificação diz «avaliações»; comentários não contam
-     AND NOT EXISTS (SELECT 1 FROM responses s WHERE s.review_id = r.id AND s.is_published = true)
-     AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = e.user_id)
-   GROUP BY e.user_id`;
+export const CLAIM_NEW_REVIEWS_SQL = `
+  WITH claimed AS (
+    UPDATE reviews r SET notified_at = now()
+      FROM establishments e
+     WHERE e.id = r.establishment_id AND r.notified_at IS NULL
+       AND r.created_at > now() - interval '3 days' AND coalesce(r.review_date, r.created_at) > now() - interval '3 days'
+       AND r.external_id NOT LIKE 'manual:%' AND r.external_response_text IS NULL
+       AND r.kind = 'avaliacao' -- RJ-16.2: a notificação diz «avaliações»; comentários não contam
+       AND NOT EXISTS (SELECT 1 FROM responses s WHERE s.review_id = r.id AND s.is_published = true)
+       AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = e.user_id)
+    RETURNING r.id, r.author_name, r.rating, e.user_id, e.id AS establishment_id, e.name
+  )
+  SELECT user_id AS "userId", COUNT(*)::int AS count, ARRAY_AGG(id) AS "reviewIds",
+         MAX(id) AS "reviewId",
+         (ARRAY_AGG(author_name ORDER BY id DESC))[1] AS author,
+         (ARRAY_AGG(rating ORDER BY id DESC))[1] AS rating,
+         CASE WHEN COUNT(DISTINCT establishment_id) = 1 THEN MIN(name) END AS establishment
+    FROM claimed
+   GROUP BY user_id`;
