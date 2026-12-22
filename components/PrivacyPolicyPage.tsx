@@ -87,7 +87,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Erros técnicos:</strong> 90 dias. <strong>Registo de emails enviados:</strong> 12 meses. <strong>Registo de ações de administração:</strong> 24 meses.</li>
               <li><strong>Faturação:</strong> 10 anos, por obrigação fiscal.</li>
               <li><strong>Marketing:</strong> até à retirada do consentimento.</li>
-              <li><strong>Extensão para o Chrome:</strong> o texto da avaliação e as respostas preparadas a partir da extensão não são guardados na nossa base de dados. No navegador do cliente, a última resposta fica até ser feita outra, até desligar a extensão ou até fechar o Chrome; a chave e o negócio escolhido ficam até desligar a extensão. No servidor guardamos uma impressão digital da chave (que não permite recuperá-la), os seus 4 últimos caracteres, o nome dado à chave e as datas de criação, de último uso e de desativação, enquanto a conta existir.</li>
+              <li><strong>Extensão para o Chrome:</strong> o texto da avaliação e as respostas preparadas a partir da extensão não são guardados na nossa base de dados. No navegador do cliente ficam, só em memória, o texto da última avaliação e as respostas, até ser feito outro pedido, até desligar a chave na própria extensão ou até fechar o Chrome. Com o menu do botão direito, o texto selecionado e o endereço da página ficam também em memória até a extensão os usar ou até fechar o Chrome. A chave e o negócio escolhido ficam no navegador até desligar a chave na própria extensão. No servidor guardamos uma impressão digital da chave (que não permite recuperá-la), os seus 4 últimos caracteres, o nome dado à chave e as datas de criação, de último uso e de desativação, enquanto a conta existir.</li>
             </ul>
 
             <h2>7. Subcontratantes</h2>
@@ -144,17 +144,17 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             <h2>14. Extensão para o Google Chrome</h2>
             <p>A extensão serve para uma única coisa: preparar respostas a avaliações na página onde o cliente as está a ler.</p>
             <ul>
-              <li><strong>Quando lê a página:</strong> só quando o cliente abre a extensão (no ícone, no menu do botão direito ou com o atalho de teclado). Nesse momento lê o texto selecionado e o endereço do separador. O endereço serve para reconhecer a plataforma da avaliação e não sai do navegador.</li>
-              <li><strong>O que envia:</strong> o texto da avaliação, a plataforma, o negócio escolhido e a chave, por ligação cifrada e só para o Responder Já, quando o cliente pede uma resposta.</li>
+              <li><strong>Quando lê a página:</strong> só quando o cliente abre a extensão (no ícone, no menu do botão direito ou com o atalho de teclado). Nesse momento lê o texto selecionado e o endereço do separador. O endereço serve para reconhecer a plataforma da avaliação e não sai do navegador. Se o cliente carregar em «Inserir na página», a extensão procura nesse momento a caixa de resposta, vendo que caixas de texto existem e se estão vazias; essa informação não é guardada nem enviada.</li>
+              <li><strong>O que envia:</strong> quando o cliente pede uma resposta, o texto da avaliação, a plataforma, o negócio escolhido e a chave. Ao ligar a extensão e sempre que a abre, só a chave, para mostrar os créditos e os negócios da conta. Tudo por ligação cifrada e só para o Responder Já.</li>
               <li><strong>O que não faz:</strong> não regista as páginas visitadas, não lê páginas em segundo plano e não publica respostas. O cliente copia a resposta, ou manda inseri-la na caixa de texto da página, e é ele que a publica.</li>
               <li><strong>Para que não usamos os dados:</strong> não os vendemos, não os usamos para publicidade nem para avaliar crédito, e não os passamos a terceiros além dos subcontratantes necessários para preparar a resposta (secção 7).</li>
-              <li><strong>Como desligar:</strong> na própria extensão ou na área de cliente, desativando a chave. Remover a extensão do Chrome apaga o que ela guardou no navegador.</li>
+              <li><strong>Como desligar:</strong> «Desligar esta chave», na extensão, apaga deste navegador a chave, o negócio escolhido e a última geração, mas a chave continua válida na conta. Desligar a chave na área de cliente torna-a inválida, mas não apaga o que está no navegador. Para as duas coisas, é preciso fazer ambas. Remover a extensão do Chrome também apaga o que ela guardou no navegador.</li>
             </ul>
             <p>A utilização dos dados recebidos através da extensão cumpre a Política de Dados do Utilizador da Chrome Web Store, incluindo os requisitos de Utilização Limitada (Limited Use).</p>
 
             <h2>15. Alterações a esta Política</h2>
             <p>
-              Esta Política pode ser atualizada por motivos legais ou operacionais. A versão em vigor está sempre nesta página, com a data da última atualização. Alterações relevantes são comunicadas e pedimos nova aceitação ao entrar.
+              Esta Política pode ser atualizada por motivos legais ou operacionais. A versão em vigor está sempre nesta página, com a data da última atualização. Alterações relevantes são comunicadas e pedimos nova aceitação ao entrar na plataforma pelo site.
             </p>
           </div>
 

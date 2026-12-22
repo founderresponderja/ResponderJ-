@@ -20,3 +20,15 @@ test("a extensão continua a pedir só o que a Política descreve", () => {
   assert.deepEqual(m.host_permissions, ["https://www.responderja.pt/*"]);
   assert.equal(m.content_scripts, undefined, "não lê páginas em segundo plano");
 });
+
+test("o que fica no navegador, o que é enviado e o que «Desligar» apaga estão como a Política diz", () => {
+  const popup = read("extension/popup.js");
+  const background = read("extension/background.js");
+  assert.match(background, /storage\.session\.set\(\{\s*pendingReview: \{ text: [\s\S]*?url: /, "botão direito: texto e endereço, só em memória");
+  assert.match(popup, /storage\.local\.remove\(\["extensionKey", "establishmentId"\]\);\s*await forgetReview\(\);/);
+  assert.match(popup, /storage\.session\.remove\("job"\)/);
+  const guardados = [...(popup + background).matchAll(/storage\.local\.set\(\{ (\w+)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(guardados, ["establishmentId", "extensionKey"], "no disco só ficam a chave e o negócio");
+  assert.match(page, /«Desligar esta chave», na extensão, apaga deste navegador a chave, o negócio escolhido e a última geração/);
+  assert.match(page, /só a chave, para mostrar os créditos e os negócios da conta/);
+});
