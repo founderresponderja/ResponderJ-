@@ -51,7 +51,8 @@ async function countConnectedPlatforms(userId: number, establishmentId: number) 
   const rows = await db.select().from(socialPlatformConnections).where(and(
     eq(socialPlatformConnections.userId, userId),
     eq(socialPlatformConnections.establishmentId, establishmentId),
-    eq(socialPlatformConnections.status, "connected"),
+    // As que esperam pela escolha da página ou do local também ocupam o lugar: senão, ligava-se outra pelo meio.
+    inArray(socialPlatformConnections.status, ["connected", "pending_page", "pending_location"]),
   ));
   return rows.length;
 }
@@ -389,7 +390,7 @@ async function finishConnection(input: { platform: string; code: string; userId:
     if (platform === "google") {
       const tokenData = await exchangeGoogleCodeForTokens(code);
       if (!tokenData.access_token) return "token_exchange_failed";
-      const locations = await GoogleReviewsService.listLocations(tokenData.access_token);
+      const { locations, partial } = await GoogleReviewsService.listLocations(tokenData.access_token);
       if (locations.length === 0) return "no_locations";
       const inUse = await locationsInUse(owner);
       if (locations.every((l) => inUse.has(locationId(l.name)))) return "location_in_use";
@@ -400,13 +401,14 @@ async function finishConnection(input: { platform: string; code: string; userId:
         eq(socialPlatformConnections.establishmentId, owner.establishmentId),
       ));
       const current = locationId((before?.meta as any)?.location?.name);
-      const location = locations.length === 1 ? locations[0] : locations.find((l) => locationId(l.name) === current);
+      // Com um só local fica logo esse, a não ser que a lista tenha vindo incompleta: aí escolhe a pessoa.
+      const location = locations.length === 1 && !partial ? locations[0] : locations.find((l) => locationId(l.name) === current);
       const connectionId = await upsertConnection({
         ...owner, platform, accessToken: tokenData.access_token, refreshToken: tokenData.refresh_token || "", status: "pending_location",
         tokenExpiresAt: new Date(Date.now() + (tokenData.expires_in || 3600) * 1000),
         meta: { oauthConnectedAt, mode: "oauth_api", scope: tokenData.scope || "", tokenType: tokenData.token_type || "Bearer", locations },
       });
-      return location && !(await connectLocation(connectionId, owner, location)) ? "connected" : "choose_location";
+      return location && (await connectLocation(connectionId, owner, location)).connected ? "connected" : "choose_location";
     }
     // RJ-4.7 (Facebook): código -> token de utilizador longo -> páginas que a pessoa gere.
     const { userToken, expiresAt } = await FacebookReviewsService.exchangeCode(code, FACEBOOK_CALLBACK_URL);
@@ -488,8 +490,9 @@ router.post("/google/select-location", requireAuth, async (req, res) => {
   if (!conn) return res.status(404).json({ error: "Não há nenhuma ligação do Google à espera de local." });
   const location = ((conn.meta as any)?.locations || []).find((l: any) => locationId(l.name) === id);
   if (!location) return res.status(404).json({ error: "Esse local não está nesta conta do Google. Volte a ligar o Google." });
-  const usedBy = await connectLocation(conn.id, { userId, establishmentId }, location);
-  if (usedBy) return res.status(409).json({ error: `Esse local já está ligado a ${usedBy}.`, code: "location_in_use" });
+  const result = await connectLocation(conn.id, { userId, establishmentId }, location);
+  if (result.usedBy) return res.status(409).json({ error: `Esse local já está ligado a ${result.usedBy}.`, code: "location_in_use" });
+  if (result.gone) return res.status(404).json({ error: "Não há nenhuma ligação do Google à espera de local." });
   return res.json({ connected: true, pageName: location.label });
 });
 
@@ -529,7 +532,7 @@ router.get("/sync/google", requireAuth, async (req, res) => {
   const rows = await db.select().from(socialPlatformConnections).where(and(
     eq(socialPlatformConnections.userId, userId),
     eq(socialPlatformConnections.platform, "google"),
-    eq(socialPlatformConnections.status, "connected"),
+    inArray(socialPlatformConnections.status, ["connected", "pending_location"]),
     eq(socialPlatformConnections.establishmentId, establishmentId),
   ));
 

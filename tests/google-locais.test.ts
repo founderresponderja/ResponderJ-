@@ -42,7 +42,8 @@ test("conta Google com vários locais: pergunta qual é o deste negócio e só i
   const antes = await estado(11);
   assert.deepEqual([antes.connected, antes.status], [false, "pending_location"]);
   assert.deepEqual(antes.pages.map((p: any) => p.name), ["O Pátio · Cais do Sodré", "O Pátio · Belém", "O Pátio · Alfama"]);
-  assert.equal((await sincronizar(11)).status, 404, "sem local escolhido não há nada a sincronizar");
+  const semLocal = await sincronizar(11);
+  assert.deepEqual([semLocal.status, semLocal.corpo.code], [409, "choose_location"], "diz o que falta, em vez de «Google não ligado»");
 
   const belem = antes.pages.find((p: any) => p.name.endsWith("Belém"));
   assert.deepEqual((await escolher(11, belem.id)).corpo, { connected: true, pageName: "O Pátio · Belém" });
@@ -116,6 +117,38 @@ test("ligações feitas antes desta mudança: com um local, ficam com ele; com v
   assert.deepEqual([google.connected, google.status, google.pages.length], [false, "pending_location", 3]);
 });
 
+test("desligar a meio de uma sincronização: a ligação continua desligada", async () => {
+  for (const preparar of [() => t.google.porEm("222", uma("cais-1")), tresLocais]) {
+    await t.limpar();
+    preparar();
+    const responder = t.google.responder.bind(t.google);
+    // Enquanto o Google responde, a pessoa desliga.
+    t.google.responder = (async (url: URL, ...resto: [string, any]) => { if (url.pathname.endsWith("/locations")) await desligar(10); return responder(url, ...resto); }) as any;
+    try { await sincronizar(10); } finally { t.google.responder = responder; }
+    const [{ status, access_token, refresh_token }] = await t.sql("SELECT status, access_token, refresh_token FROM social_platform_connections WHERE id = 1");
+    assert.deepEqual([status, access_token, refresh_token], ["disconnected", null, null]);
+  }
+});
+
+test("desligar enquanto a chave se renova: a chave nova não fica guardada", async () => {
+  t.google.porEm("222", uma("cais-1"));
+  await t.sql("UPDATE social_platform_connections SET token_expires_at = now() - interval '1 minute' WHERE id = 1");
+  const responder = t.google.responder.bind(t.google);
+  t.google.responder = (async (url: URL, ...resto: [string, any]) => { if (url.hostname === "oauth2.googleapis.com") await desligar(10); return responder(url, ...resto); }) as any;
+  try { await sincronizar(10); } finally { t.google.responder = responder; }
+  const [{ status, access_token }] = await t.sql("SELECT status, access_token FROM social_platform_connections WHERE id = 1");
+  assert.deepEqual([status, access_token], ["disconnected", null]);
+});
+
+test("limite de plataformas: uma ligação à espera de local também conta", async () => {
+  tresLocais();
+  await t.sql("UPDATE users SET subscription_plan = 'trial', selected_plan = 'trial' WHERE id = 1");
+  try {
+    assert.equal(await ligar(11), "choose_location");
+    assert.equal((await t.pedir("POST", "/api/platforms/connect/facebook", { establishmentId: 11 })).status, 402);
+  } finally { await t.sql("UPDATE users SET subscription_plan = 'pro', selected_plan = NULL WHERE id = 1"); }
+});
+
 test("um local que falha não impede os outros de sincronizar", async () => {
   tresLocais();
   await desligar(10);
@@ -131,11 +164,54 @@ test("um local que falha não impede os outros de sincronizar", async () => {
   assert.equal(falhou.location.label, "O Pátio · Cais do Sodré", "e continua com o local dele");
 });
 
+test("mudar de local a meio de uma passagem por todas as ligações: importa o novo, não o antigo", async () => {
+  tresLocais();
+  await desligar(10);
+  await ligar(10); await ligar(11);
+  const [cais, belem, alfama] = (await estado(10)).pages;
+  await escolher(10, cais.id); await escolher(11, belem.id);
+  await t.sql("UPDATE social_platform_connections SET last_sync_at = CASE establishment_id WHEN 10 THEN now() - interval '2 days' ELSE now() - interval '1 day' END");
+  const { reviewSyncService } = await import("../server/services/review-sync-service.ts");
+  const responder = t.google.responder.bind(t.google);
+  let mudou = false;
+  // Enquanto o Google responde sobre o negócio 10, a pessoa troca o local do 11.
+  t.google.responder = (async (url: URL, ...resto: [string, any]) => {
+    if (!mudou && url.pathname.endsWith("/222/reviews")) { mudou = true; await desligar(11); await ligar(11); await escolher(11, alfama.id); }
+    return responder(url, ...resto);
+  }) as any;
+  try { await reviewSyncService.syncAllConnectedPlatforms(); } finally { t.google.responder = responder; }
+  assert.deepEqual([await importadas(10), await importadas(11)], [["cais-1"], ["alfama-1"]]);
+});
+
 test("um grupo de locais sem acesso não esconde os outros", async () => {
   tresLocais();
   t.google.contas = ["999", "111"];
   assert.equal(await ligar(11), "choose_location");
   assert.equal((await estado(11)).pages.length, 3);
+});
+
+test("um grupo de locais que não respondeu: com um só à vista, pergunta na mesma", async () => {
+  t.google.porEm("222", uma("cais-1"));
+  t.google.contas = ["999", "111"];
+  assert.equal(await ligar(11), "choose_location");
+  const { pages } = await estado(11);
+  assert.deepEqual(pages.map((p: any) => p.name), ["O Pátio"]);
+  assert.equal((await escolher(11, pages[0].id)).status, 200);
+  assert.equal((await sincronizar(10)).corpo.code, "choose_location", "e as ligações antigas também");
+});
+
+test("Sofia: à espera de local não é «expirou», e uma plataforma desligada de propósito não dá aviso", async () => {
+  const { nudgeFacts } = await import("../server/sofia/tools.ts");
+  const { computeNudges } = await import("../server/sofia/sofia-logic.ts");
+  const avisos = async () => computeNudges("customer", await nudgeFacts({ audience: "customer", user: { id: 1, subscriptionPlan: "pro", credits: 100 } } as any)).map((n) => `${n.id}: ${n.text}`);
+  const mudar = (estado: string) => t.sql("UPDATE social_platform_connections SET status = $1 WHERE platform = 'google'", [estado]);
+  assert.deepEqual(await avisos(), []);
+  await mudar("expired");
+  assert.match((await avisos()).join(), /^conn-google: A ligação ao Google expirou/);
+  await mudar("pending_location");
+  assert.match((await avisos()).join(), /^choose-google: Falta escolher o local do Google/);
+  await mudar("disconnected");
+  assert.deepEqual(await avisos(), []);
 });
 
 test("só o dono do negócio escolhe, e só entre os locais da conta dele", async () => {

@@ -1,5 +1,5 @@
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "../db.js";
 import { socialPlatformConnections } from "../../shared/schema.js";
 import { decryptSensitiveData, encryptSensitiveData } from "../encryption.js";
@@ -84,7 +84,7 @@ export class GoogleReviewsService {
         await db
           .update(socialPlatformConnections)
           .set({ status: "expired", updatedAt: new Date() })
-          .where(eq(socialPlatformConnections.id, connectionId));
+          .where(and(eq(socialPlatformConnections.id, connectionId), ne(socialPlatformConnections.status, "disconnected")));
         throw new Error(
           `Connection ${connectionId} refresh_token expired or revoked — user must reconnect`
         );
@@ -115,7 +115,8 @@ export class GoogleReviewsService {
         tokenExpiresAt: newExpiresAt,
         updatedAt: new Date(),
       })
-      .where(eq(socialPlatformConnections.id, connectionId));
+      // Se a pessoa desligou entretanto, a chave nova não se guarda: desligar apaga-as.
+      .where(and(eq(socialPlatformConnections.id, connectionId), ne(socialPlatformConnections.status, "disconnected")));
 
     console.log(`[F8] Connection ${connectionId} refreshed, expires at ${newExpiresAt.toISOString()}`);
     return newAccessToken;
@@ -212,8 +213,9 @@ export class GoogleReviewsService {
    * Locais que a pessoa gere no Perfil da Empresa.
    * RJ-4.1: a Business Information API devolve "locations/{id}", mas a API de reviews (v4)
    * precisa de "accounts/{a}/locations/{l}"; o readMask é obrigatório.
+   * `partial`: um grupo de locais não respondeu e podem faltar locais.
    */
-  static async listLocations(accessToken: string): Promise<GoogleLocation[]> {
+  static async listLocations(accessToken: string): Promise<{ locations: GoogleLocation[]; partial: boolean }> {
     const { items: accounts } = await this.fetchAllPages<{ name: string }>(
       `${this.accountManagementUrl}/accounts?pageSize=20`, "accounts", accessToken, "accounts", 10,
     );
@@ -233,6 +235,6 @@ export class GoogleReviewsService {
       }
     }
     if (raw.length === 0 && refused) throw refused;
-    return toGoogleLocations(raw);
+    return { locations: toGoogleLocations(raw), partial: !!refused };
   }
 }

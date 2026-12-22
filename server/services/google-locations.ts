@@ -21,19 +21,22 @@ export async function locationsInUse({ userId, establishmentId }: Business, tx: 
   return new Map(rows.map((r) => [locationId((r.meta as any)?.location?.name), r.business] as const).filter(([id]) => id));
 }
 
-/** Liga o negócio a este local. Se outro negócio da conta já o tiver, não muda nada e devolve o nome desse negócio. */
-export async function connectLocation(connectionId: number, business: Business, location: GoogleLocation): Promise<string | null> {
+/** `usedBy`: outro negócio da conta já tem este local. `gone`: a ligação foi desligada entretanto. Nos dois casos não muda nada. */
+export type ConnectLocationResult = { connected: boolean; usedBy?: string; gone?: true };
+
+export async function connectLocation(connectionId: number, business: Business, location: GoogleLocation): Promise<ConnectLocationResult> {
   return db.transaction(async (tx) => {
     // Uma escolha de cada vez por conta: dois negócios podem pedir o mesmo local ao mesmo tempo.
     await tx.execute(sql`SELECT id FROM users WHERE id = ${business.userId} FOR UPDATE`);
     const usedBy = (await locationsInUse(business, tx)).get(locationId(location.name));
-    if (usedBy) return usedBy;
-    await tx.update(connections).set({
+    if (usedBy) return { connected: false, usedBy };
+    const updated = await tx.update(connections).set({
       status: "connected",
       meta: sql`(coalesce(${connections.meta}, '{}'::jsonb) - 'locations') || ${JSON.stringify({ location })}::jsonb`,
       updatedAt: new Date(),
-    }).where(eq(connections.id, connectionId));
-    return null;
+      // Sem esta condição, desligar a meio de uma sincronização voltava a dar a ligação como ligada, já sem chaves.
+    }).where(and(eq(connections.id, connectionId), ne(connections.status, "disconnected"))).returning({ id: connections.id });
+    return updated.length ? { connected: true } : { connected: false, gone: true };
   });
 }
 
@@ -43,14 +46,18 @@ export async function connectLocation(connectionId: number, business: Business, 
  */
 export async function locationOf(connection: { id: number; userId: number | null; establishmentId: number; meta: any }, accessToken: string): Promise<GoogleLocation | null> {
   if (connection.meta?.location?.name) return connection.meta.location;
-  const locations = await GoogleReviewsService.listLocations(accessToken);
+  const { locations, partial } = await GoogleReviewsService.listLocations(accessToken);
   if (locations.length === 0) throw new Error("Esta conta do Google não gere nenhum local.");
   const business = { userId: connection.userId ?? 0, establishmentId: connection.establishmentId };
-  if (locations.length === 1 && !(await connectLocation(connection.id, business, locations[0]))) return locations[0];
+  if (locations.length === 1 && !partial) {
+    const { connected, gone } = await connectLocation(connection.id, business, locations[0]);
+    if (connected) return locations[0];
+    if (gone) return null;
+  }
   await db.update(connections).set({
     status: "pending_location",
     meta: sql`coalesce(${connections.meta}, '{}'::jsonb) || ${JSON.stringify({ locations })}::jsonb`,
     updatedAt: new Date(),
-  }).where(eq(connections.id, connection.id));
+  }).where(and(eq(connections.id, connection.id), ne(connections.status, "disconnected")));
   return null;
 }

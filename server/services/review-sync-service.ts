@@ -13,16 +13,18 @@ export const reviewSyncService = {
    * seguinte. `failed`: as que deram um erro inesperado (uma não pára as outras).
    */
   async syncAllConnectedPlatforms(opts: { deadline?: number } = {}): Promise<{ total: number; pending: number; failed: number }> {
-    const rows = await db.select().from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
+    const rows = await db.select({ id: socialPlatformConnections.id }).from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
       .orderBy(sql`${socialPlatformConnections.lastSyncAt} ASC NULLS FIRST`);
     let total = 0, failed = 0;
-    for (const [i, row] of rows.entries()) {
+    for (const [i, { id }] of rows.entries()) {
       if (opts.deadline && Date.now() > opts.deadline) return { total, pending: rows.length - i, failed };
       try {
-        total += (await this.syncConnections([row], opts)).total;
+        // Lida só na sua vez: entretanto a pessoa pode ter desligado, ou trocado o local do negócio.
+        const now = await db.select().from(socialPlatformConnections).where(and(eq(socialPlatformConnections.id, id), eq(socialPlatformConnections.status, "connected")));
+        total += (await this.syncConnections(now, opts)).total;
       } catch (err: any) {
         failed++;
-        console.error(`[sync] connection ${row.id} failed:`, err?.message);
+        console.error(`[sync] connection ${id} failed:`, err?.message);
       }
     }
     return { total, pending: 0, failed };
@@ -71,6 +73,7 @@ export const reviewSyncService = {
         console.warn(`[sync] connection ${connection.id} has no establishment_id; skipped`);
         continue;
       }
+      if (connection.status === "pending_location") { waiting++; continue; }
       try {
         // Sem acesso válido não há nada a fazer; o erro fica registado em meta.lastSync.
         const accessToken = await GoogleReviewsService.getValidAccessToken(connection.id);
