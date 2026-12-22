@@ -7,6 +7,7 @@ import { Copy, Loader2 } from 'lucide-react';
 import { useT, useLang, localeOf } from '../utils/i18n';
 import { notifyError, notifySuccess } from '../utils/notify';
 import DialogPanel from './ui/DialogPanel';
+import { recuperarFoco } from '../utils/teclado';
 import { PLATFORM_LABEL, lisbonDay, lisbonTime, monthGrid, monthRange, type SchedulePlatform } from '../shared/social-schedule';
 
 export type ScheduledPost = {
@@ -90,6 +91,8 @@ export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentI
         : t('Agendamento cancelado.', 'Schedule cancelled.', 'Programación cancelada.'));
       setAberto(null);
       await load();
+      // Cancelada, a publicação sai do calendário e levava o foco com ela.
+      recuperarFoco('social-calendario-mes');
     } catch (e: any) {
       notifyError(e?.message || t('O pedido falhou.', 'The request failed.', 'La solicitud ha fallado.'));
     } finally {
@@ -102,11 +105,11 @@ export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentI
   return (
     <div className="pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="text-xl font-bold" aria-live="polite">{tituloMes}</h2>
+        <h2 id="social-calendario-mes" tabIndex={-1} className="text-xl font-bold outline-none" aria-live="polite">{tituloMes}</h2>
         <div className="flex gap-1.5">
-          <button type="button" className={nav} onClick={() => mudarMes(-1)}>‹ {t('Anterior', 'Previous', 'Anterior')}</button>
+          <button type="button" className={nav} onClick={() => mudarMes(-1)}><span aria-hidden="true">‹</span> {t('Anterior', 'Previous', 'Anterior')}</button>
           <button type="button" className={nav} onClick={irHoje}>{t('Hoje', 'Today', 'Hoy')}</button>
-          <button type="button" className={nav} onClick={() => mudarMes(1)}>{t('Seguinte', 'Next', 'Siguiente')} ›</button>
+          <button type="button" className={nav} onClick={() => mudarMes(1)}>{t('Seguinte', 'Next', 'Siguiente')} <span aria-hidden="true">›</span></button>
         </div>
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
@@ -114,9 +117,11 @@ export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentI
       </p>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300 mb-3">{error}</p>}
       {loading && !items.length ? (
-        <p className="text-sm text-slate-500 flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden /> {t('A carregar…', 'Loading…', 'Cargando…')}</p>
+        <p role="status" className="text-sm text-slate-500 flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden /> {t('A carregar…', 'Loading…', 'Cargando…')}</p>
       ) : (
-        <div className="overflow-x-auto">
+        /* No telemóvel a tabela desliza para o lado: com foco, também desliza com as setas do teclado. */
+        /* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */
+        <div className="overflow-x-auto" role="region" tabIndex={0} aria-busy={loading} aria-label={t('Calendário', 'Calendar', 'Calendario')}>
           <table className="w-full min-w-[640px] table-fixed border-collapse rounded-xl overflow-hidden text-xs">
             <caption className="sr-only">{t(`Publicações agendadas em ${tituloMes}`, `Scheduled posts in ${tituloMes}`, `Publicaciones programadas en ${tituloMes}`)}</caption>
             <thead>
@@ -136,9 +141,13 @@ export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentI
                         </span>
                         {doDia.map((p) => (
                           <button key={p.id} type="button" onClick={() => setAberto(p)}
-                            aria-label={`${nomeDia(day)}, ${lisbonTime(new Date(p.scheduledFor))}, ${PLATFORM_LABEL[p.platform]}${p.status === 'publicado' ? `, ${t('publicada', 'posted', 'publicada')}` : ''}: ${p.text.slice(0, 60)}`}
-                            className={`block w-full text-left mt-1 rounded-md px-1.5 py-1 leading-snug line-clamp-2 break-words ${CHIP[p.platform]} ${p.status === 'publicado' ? 'line-through opacity-70' : ''}`}>
-                            {lisbonTime(new Date(p.scheduledFor))} {PLATFORM_LABEL[p.platform]} · {p.text}
+                            className={`relative block w-full text-left mt-1 rounded-md px-1.5 py-1 leading-snug line-clamp-2 break-words ${CHIP[p.platform]} ${p.status === 'publicado' ? 'line-through opacity-70' : ''}`}>
+                            {/* «relative» no botão: sem ele, o texto só para o leitor de ecrã alargava a página no telemóvel (revisão do #195).
+                                O nome do botão inclui o texto que se vê (WCAG 2.5.3); o dia e o estado são só para o leitor de ecrã.
+                                90 caracteres chegam para as duas linhas à vista e evitam ouvir o post inteiro. */}
+                            <span className="sr-only">{nomeDia(day)}, </span>
+                            {lisbonTime(new Date(p.scheduledFor))} {PLATFORM_LABEL[p.platform]} · {p.text.length > 90 ? `${p.text.slice(0, 90)}…` : p.text}
+                            {p.status === 'publicado' && <span className="sr-only">, {t('publicada', 'posted', 'publicada')}</span>}
                           </button>
                         ))}
                       </td>

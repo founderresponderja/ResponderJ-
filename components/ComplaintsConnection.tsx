@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Copy, ExternalLink, Loader2, MessageCircle, RefreshCw } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { setasNoGrupo } from '../utils/teclado';
 import { Card, CardContent } from './ui/Card';
 
 export type ConnectionState = 'por_ligar' | 'a_verificar' | 'ligado' | 'sem_resposta';
@@ -138,7 +139,7 @@ const ComplaintsConnection: React.FC<{
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-3 mb-1.5" id="complaints-provider">{t('Qual é o seu email?', 'Which email do you use?', '¿Qué email usa?')}</p>
             <div role="radiogroup" aria-labelledby="complaints-provider" className="inline-flex flex-wrap rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1 gap-1">
               {providers.map((p) => (
-                <button key={p.key} type="button" role="radio" aria-checked={provider === p.key} onClick={() => setProvider(p.key)}
+                <button key={p.key} type="button" role="radio" aria-checked={provider === p.key} tabIndex={provider === p.key ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setProvider(p.key)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${provider === p.key ? 'bg-brand-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{p.label}</button>
               ))}
             </div>

@@ -152,7 +152,8 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
 
   if (loading) {
       return (
-          <div className="flex justify-center items-center h-96">
+          <div role="status" className="flex justify-center items-center h-96">
+              <span className="sr-only">{tr('A carregar…', 'Loading…', 'Cargando…')}</span>
               <Loader2 className="w-8 h-8 animate-spin text-brand-600" />
           </div>
       );
@@ -177,7 +178,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
                 <p className="text-slate-500 dark:text-slate-400">{t.subtitle}</p>
             </div>
             {error && (
-                <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-sm border border-red-100 flex items-center gap-2">
+                <div role="alert" className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-sm border border-red-100 flex items-center gap-2">
                     <AlertCircle size={16} /> {error}
                 </div>
             )}
@@ -213,7 +214,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="grid w-full grid-cols-4 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+            <TabsList aria-label={t.title} className="grid w-full grid-cols-4 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                 <TabsTrigger value="overview" className="rounded-lg">{t.tabs.overview}</TabsTrigger>
                 <TabsTrigger value="subscription" className="rounded-lg">{t.tabs.subscription}</TabsTrigger>
                 <TabsTrigger value="invoices" className="rounded-lg">{t.tabs.invoices}</TabsTrigger>
@@ -353,6 +354,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
                             <button 
                                 onClick={() => handleUpgrade(plan.id)}
                                 disabled={currentPlanName === plan.name || redirecting}
+                                aria-label={`${currentPlanName === plan.name ? t.current : t.select}: ${plan.name}`}
                                 className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${
                                     currentPlanName === plan.name
                                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
@@ -392,6 +394,7 @@ const BillingPage: React.FC<BillingPageProps> = ({ theme, lang, returnedFromPort
                                         <div className="flex items-center gap-2">
                                             <a 
                                                 href={invoice.invoiceUrl} 
+                                                aria-label={`PDF ${tr('da fatura', 'of invoice', 'de la factura')} #${invoice.id.slice(-8)}`}
                                                 target="_blank" 
                                                 rel="noreferrer"
                                                 className="flex items-center gap-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-1.5 rounded text-xs font-medium transition-colors text-slate-700 dark:text-slate-300"

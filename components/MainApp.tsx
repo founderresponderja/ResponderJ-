@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
+import { setasNoGrupo } from '../utils/teclado';
 
 import InboxPage from './Inbox';
 import { Logo } from './Logo';
@@ -428,7 +429,9 @@ const MainApp: React.FC<MainAppProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
+      {/* min-w-0: um conteúdo largo (calendário) desliza dentro da sua região em vez de alargar a coluna e ficar cortado.
+          Não na Caixa de entrada em tablet: aí a coluna da avaliação ficava estreita de mais e os botões sobrepunham-se (revisão do #195). */}
+      <div className={`flex-1 ${activeTab === 'inbox' ? 'max-md:min-w-0' : 'min-w-0'} md:ml-64 flex flex-col min-h-screen`}>
         <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
             <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
             {/* No telemóvel o menu fechado está invisível: este é o título (h1) da página. */}
@@ -528,13 +531,16 @@ const MainApp: React.FC<MainAppProps> = ({
                   {/* RJ-16.4: separador «Visibilidade na IA» (maqueta aprovada a 30/11/2026). */}
                   <div role="tablist" aria-label={tr('Estatísticas', 'Statistics', 'Estadísticas')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
                     {([['reviews', tr('Avaliações', 'Reviews', 'Reseñas')], ['ai', tr('Visibilidade na IA', 'AI visibility', 'Visibilidad en IA')]] as const).map(([key, label]) => (
-                      <button key={key} type="button" role="tab" aria-selected={statsTab === key} onClick={() => setStatsTab(key)}
+                      <button key={key} id={`estatisticas-${key}`} type="button" role="tab" aria-selected={statsTab === key} aria-controls="estatisticas-painel" tabIndex={statsTab === key ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setStatsTab(key)}
                         className={`px-3.5 py-2 text-sm -mb-px border-b-2 inline-flex items-center gap-2 ${statsTab === key ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
                         {label}
                         {key === 'ai' && <span className="rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-bold uppercase text-amber-800">{tr('Novo', 'New', 'Nuevo')}</span>}
                       </button>
                     ))}
                   </div>
+                  <div role="tabpanel" id="estatisticas-painel" aria-labelledby={`estatisticas-${statsTab}`}>
+                  {/* Suspense próprio: com o de cima, abrir um separador pela 1.ª vez escondia os separadores e o foco perdia-se. */}
+                  <Suspense fallback={<TabSkeleton />}>
                   {statsTab === 'reviews' ? (
                     <Dashboard
                       currentPlan={subscription.planId}
@@ -543,6 +549,8 @@ const MainApp: React.FC<MainAppProps> = ({
                   ) : (
                     <AIVisibilityPanel establishmentId={isAgencyPlan ? selectedClientId : null} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />
                   )}
+                  </Suspense>
+                  </div>
                 </div>
               )}
               {activeTab === 'team' && isAgencyPlan && canManageTeam && <AgencyTeamManagement />}

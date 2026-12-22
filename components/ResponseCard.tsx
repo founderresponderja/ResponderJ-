@@ -4,6 +4,7 @@ import { ReviewData } from '../types';
 import { Copy, Check, MessageSquare, CircleAlert, Heart, SquarePen, Save, X, RefreshCw, Smile, Meh, Frown, ThumbsUp, Trash2, ShieldCheck } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
+import { recuperarFoco } from '../utils/teclado';
 
 interface ResponseCardProps {
   review: ReviewData;
@@ -51,7 +52,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
   if (!review.generatedResponse) return null;
 
   const handleCopy = async () => {
-    if (!isApproved) return;
+    if (!isApproved || copied) return;
     try {
       await navigator.clipboard.writeText(review.generatedResponse || '');
       setCopied(true);
@@ -70,11 +71,13 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
     if (!onAccept || isWorking) return;
     await onAccept(editedText.trim());
     setIsEditing(false);
+    recuperarFoco('rj-resposta');
   };
 
   const handleCancelEdit = () => {
     setEditedText(review.generatedResponse || '');
     setIsEditing(false);
+    recuperarFoco('rj-editar-btn');
   };
 
   const getSentimentBadge = (sentiment?: string) => {
@@ -130,7 +133,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
           )}
           <button
             onClick={handleCopy}
-            disabled={!isApproved || copied || isEditing}
+            disabled={!isApproved || isEditing}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
               !isApproved
                 ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
@@ -143,6 +146,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
             {copied ? <Check size={16} /> : <Copy size={16} />}
             {copied ? (t.copied || 'Copiado') : (t.copy || 'Copiar')}
           </button>
+          <span role="status" className="sr-only">{copied ? tr('Texto copiado.', 'Text copied.', 'Texto copiado.') : ''}</span>
         </div>
       </div>
 
@@ -157,7 +161,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
           ))}
           {!isApproved && !isDiscarded && (
             <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
-              Tentativa {attempts} de 3
+              {tr(`Tentativa ${attempts} de 3`, `Attempt ${attempts} of 3`, `Intento ${attempts} de 3`)}
             </span>
           )}
         </div>
@@ -166,6 +170,8 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
           <div className="animate-fade-in">
             <textarea
               ref={textareaRef}
+              id="rj-editar-resposta"
+              aria-label={tr('Texto da resposta', 'Reply text', 'Texto de la respuesta')}
               value={editedText}
               onChange={(e) => setEditedText(e.target.value)}
               className="w-full p-3 rounded-lg border-2 border-brand-200 dark:border-brand-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:border-brand-500 focus:ring-0 transition-colors resize-none leading-relaxed"
@@ -199,7 +205,7 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
             <ShieldCheck size={20} className="text-green-600 dark:text-green-400 flex-shrink-0" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-green-800 dark:text-green-200">
-                {status === 'edited' ? 'Resposta editada e aceite' : 'Resposta aceite'}
+                {status === 'edited' ? tr('Resposta editada e aceite', 'Reply edited and accepted', 'Respuesta editada y aceptada') : tr('Resposta aceite', 'Reply accepted', 'Respuesta aceptada')}
               </p>
               <p className="text-xs text-green-700 dark:text-green-300">
                 {tr('Foi descontado 1 crédito. Já pode copiar o texto.', '1 credit was used. You can now copy the text.', 'Se ha descontado 1 crédito. Ya puede copiar el texto.')}
@@ -233,7 +239,8 @@ const ResponseCard: React.FC<ResponseCardProps> = ({
               <RefreshCw size={14} className={isWorking ? 'animate-spin' : ''} /> {tr('Refazer', 'Redo', 'Rehacer')} ({attempts}/3)
             </button>
             <button
-              onClick={() => setIsEditing(true)}
+              id="rj-editar-btn"
+              onClick={() => { setIsEditing(true); recuperarFoco('rj-editar-resposta'); }}
               disabled={isWorking}
               className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
             >

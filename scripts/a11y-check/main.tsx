@@ -12,9 +12,18 @@ const now = new Date().toISOString();
 const review = (id: number, rating: number, text: string, extra: any = {}) => ({ id, platform: 'google', external_id: 'g' + id, author_name: 'Rui Matos', rating, review_text: text, language: 'pt', sentiment: rating >= 4 ? 'positive' : 'negative', keywords: [], review_date: now, external_response_text: null, external_response_at: null, created_at: now, response_id: null, response_text: null, is_published: null, published_at: null, approval_status: null, attempts_count: 0, response_tone: null, response_language: null, establishment_id: 1, establishment_name: 'O Pátio', ...extra });
 // Reclamação do livro eletrónico já respondida, à espera de ser marcada na plataforma (mostra «Falta 1 passo»).
 const complaint = { id: 7, establishmentId: 1, source: 'livro_reclamacoes', kind: 'reclamacao', status: 'respondida', legalDeadline: true, originVerified: true, fromEmail: 'nao-responder@livroreclamacoes.pt', subject: 'Nova reclamação', reference: 'ROR00000000099999901', receivedAt: now, dueAt: now, businessDaysLeft: 10, responseText: 'Lamentamos a espera.', respondedAt: now, replySentAt: now, platformMarkedAt: null, consumerName: 'Maria Teste', consumerEmail: 'maria@example.com', consumerAddress: null, complaintDate: now, extracted: true, extractedAt: now, replyChannel: 'email', replyTo: 'maria@example.com', body: 'O atendimento demorou muito.', preview: 'O atendimento demorou muito.', businessName: 'O Pátio' };
+// ?chaves=1: já há uma chave da extensão de Chrome (teste_chave).
+const comChaves = new URLSearchParams(location.search).get('chaves') === '1';
+// Domingo da semana do dia 15 deste mês: a coluna mais à direita do calendário (largura no telemóvel).
+const domingo = (() => { const d = new Date(); d.setUTCDate(15); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(15 + ((7 - d.getUTCDay()) % 7)); return d.toISOString(); })();
+const agenda = [{ id: 31, platform: 'instagram', text: 'Menu de Natal no Pátio.', imageUrl: null, scheduledFor: now, status: 'agendado' }, { id: 32, platform: 'facebook', text: 'Reservas abertas.', imageUrl: null, scheduledFor: domingo, status: 'publicado' }];
+// Comentário do Instagram na caixa única (RJ-16.2).
+const comentario = review(4, 0, 'Têm opções sem glúten?', { kind: 'comentario', platform: 'instagram', rating: null, author_name: 'cliente_teste', post_context: { id: 'p1', text: 'Menu de Natal', permalink: 'https://www.instagram.com/p/exemplo/', date: now } });
+const caixa: any[] = [review(1, 5, 'Comida excelente e serviço muito simpático.'), review(2, 2, 'Demorou muito.', { response_id: 9, response_text: 'Lamentamos a espera.', approval_status: 'pending' }), review(3, 4, 'Muito bom, voltaremos.', { response_id: 11, response_text: 'Obrigado, volte sempre!', approval_status: 'approved', is_published: true, published_at: now }), comentario, review(5, 0, 'Recomendo.', { platform: 'facebook', rating: null })];
+// Resposta fixa, ou função (endereço, pedido) quando o pedido muda os dados.
 const FIX: Array<[RegExp, any]> = [
   [/\/api\/account\/preferences/, { emailNotifications: true }],
-  [/\/api\/inbox/, { items: [review(1, 5, 'Comida excelente e serviço muito simpático.'), review(2, 2, 'Demorou muito.', { response_id: 9, response_text: 'Lamentamos a espera.', approval_status: 'pending' }), review(3, 4, 'Muito bom, voltaremos.', { response_id: 11, response_text: 'Obrigado, volte sempre!', approval_status: 'approved', is_published: true, published_at: now })], page: 1, pageSize: 20, total: 3 }],
+  [/\/api\/inbox/, () => ({ items: caixa.map((r) => ({ ...r })), page: 1, pageSize: 20, total: caixa.length })],
   [/\/api\/platforms\/status/, { platforms: [{ platform: 'google', connected: true, lastSyncAt: now }], connections: [] }],
   // Reclamações: endereço de reencaminhamento já ligado e uma reclamação do livro eletrónico (dados fictícios).
   [/\/api\/complaints\/address/, { establishmentId: 1, address: 'reclamacoes-abc123@suporte.responderja.pt', ownerEmail: 'ana@exemplo.pt', forwardCode: 'abc123', lastInboundAt: now, testSentAt: now, testReceivedAt: now, state: 'ligado' }],
@@ -24,6 +33,15 @@ const FIX: Array<[RegExp, any]> = [
   [/\/api\/business-profile/, { id: 1, name: 'O Pátio', businessType: 'restaurant', city: 'Lisboa' }],
   [/\/api\/establishments/, [{ id: 1, name: 'O Pátio' }]],
   [/\/api\/social\/profile/, { establishmentId: null, base: {}, own: null, business: {}, effective: {}, sources: {} }],
+  // Calendário do Social (#191): uma publicação por fazer e outra já publicada, hoje. Cancelada, sai da lista.
+  [/\/api\/social\/schedule\?/, () => ({ items: agenda.filter((a) => a.status !== 'cancelado') })],
+  [/\/api\/social\/schedule\/\d+$/, (url: string, init?: any) => { const a = agenda.find((x) => url.endsWith(`/${x.id}`))!; a.status = JSON.parse(init.body).action; return a; }],
+  [/\/api\/social\/history/, [{ id: 5, idea: 'Menu de Natal', tone: 'warm', language: 'pt-PT', createdAt: now, drafts: [
+    { platform: 'instagram', label: 'Instagram', content: 'Menu de Natal no Pátio.', imagePrompt: 'mesa de Natal', aspectRatio: '1:1' },
+    { platform: 'facebook', label: 'Facebook', content: 'O Pátio tem menu de Natal.', imagePrompt: 'mesa de Natal', aspectRatio: '1:1' },
+    { platform: 'twitter', label: 'X', content: 'Menu de Natal.', imagePrompt: 'mesa de Natal', aspectRatio: '16:9' }] }]],
+  [/\/api\/extension\/keys/, (_u: string, init?: any) => (init?.method === 'POST' ? { id: 2, key: 'rjx_' + 'A'.repeat(32), label: 'Chrome' } : { items: comChaves ? [{ id: 1, label: 'Chrome', lastFour: 'a1b2', createdAt: now, lastUsedAt: null }] : [] })],
+  [/\/api\/responses\/9\/accept/, () => { caixa[1].approval_status = 'approved'; return { ok: true }; }],
   [/\/api\/social\/usage/, { used: 3, limit: 50 }],
   [/\/api\/ai-visibility/, { settings: null, suggestions: ['Qual é o melhor restaurante em Lisboa?'], runs: [] }],
   [/\/api\/analytics/, { totalReviews: 2, averageRating: 3.5, responseRate: 50, ratingDistribution: [], trend: [], platforms: [] }],
@@ -44,7 +62,7 @@ window.fetch = async (input: any, init?: any) => {
   }
   const hit = FIX.find(([re]) => re.test(url));
   if (!hit) (window as any).__unmocked.push(url);
-  return new Response(JSON.stringify(hit ? hit[1] : []), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(!hit ? [] : typeof hit[1] === 'function' ? hit[1](url, init) : hit[1]), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
 
 const lang = (new URLSearchParams(location.search).get('lang') as any) || 'pt';

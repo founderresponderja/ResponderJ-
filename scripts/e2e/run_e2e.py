@@ -306,7 +306,7 @@ def fluxo_agenda(browser):
     expect(pg.get_by_role('heading', name=re.compile('dezembro de 2026', re.I))).to_be_visible()
     pg.get_by_role('button', name=re.compile('^Seguinte')).click()
     expect(pg.get_by_role('heading', name=re.compile('janeiro de 2027', re.I))).to_be_visible()
-    chip = pg.get_by_role('button', name=re.compile('12:00, Instagram'))
+    chip = pg.get_by_role('button', name=re.compile('12:00 Instagram'))
     expect(chip).to_be_visible()
     chip.click()
     detalhe = pg.get_by_role('dialog', name=re.compile('Instagram'))
@@ -314,7 +314,7 @@ def fluxo_agenda(browser):
     detalhe.get_by_role('button', name='Já publiquei').click()
     expect(detalhe).to_have_count(0)
     assert ('PATCH', '/api/social/schedule/1', {'action': 'publicado'}) in b.calls, b.calls
-    expect(pg.get_by_role('button', name=re.compile('Instagram, publicada'))).to_be_visible()
+    expect(pg.get_by_role('button', name=re.compile('Instagram · .*, publicada'))).to_be_visible()
     ctx.close()
     return erros, b.unknown
 

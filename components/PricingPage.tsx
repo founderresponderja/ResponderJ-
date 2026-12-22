@@ -71,6 +71,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ isLoading, onSelectPlan, erro
               <button
                 onClick={() => onSelectPlan(plan.id)}
                 disabled={isLoading}
+                aria-label={isLoading ? undefined : `${t('Selecionar plano', 'Select plan', 'Seleccionar plan')} ${plan.title}`}
                 className="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isLoading ? <><Loader2 size={16} className="animate-spin" /> {t('A processar…', 'Processing…', 'Procesando…')}</> : t('Selecionar plano', 'Select plan', 'Seleccionar plan')}
@@ -91,7 +92,7 @@ const PricingPage: React.FC<PricingPageProps> = ({ isLoading, onSelectPlan, erro
         )}
 
         {error ? (
-          <p className="text-red-600 dark:text-red-400 text-sm mt-4 text-center">{error}</p>
+          <p role="alert" className="text-red-600 dark:text-red-400 text-sm mt-4 text-center">{error}</p>
         ) : null}
       </div>
     </div>

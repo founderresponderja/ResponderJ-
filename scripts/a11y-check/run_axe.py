@@ -84,6 +84,89 @@ def teste_menu(pg):
         pg.keyboard.press('Tab')
         if pg.evaluate("()=>!!document.activeElement.closest('#menu-lateral')"): raise SystemExit('Menu do telemóvel: fechado, mas o Tab entra nele.')
 
+def abre_separador(pg, tab, query=''):
+    pg.goto('http://127.0.0.1:4182/' + query, wait_until='load'); pg.wait_for_timeout(1500)
+    pg.evaluate("t=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:t}}))", tab); pg.wait_for_timeout(1200)
+
+def foco(pg):
+    return pg.evaluate("()=>{const e=document.activeElement;return !e||e===document.body?'(perdido)':(e.id||e.getAttribute('aria-label')||e.textContent.trim().slice(0,60))}")
+
+def espera_foco(pg, esperado, quando):
+    pg.wait_for_timeout(700)
+    atual = foco(pg)
+    if esperado not in atual: raise SystemExit(f'Teclado: {quando}, o foco ficou em «{atual}» (esperado «{esperado}»).')
+
+def teste_setas(pg):
+    # Separadores e grupos de opções: um só Tab entra no grupo e as setas mudam e escolhem.
+    def grupo(papel, nome, tecla, ids):
+        for i, esperado in enumerate(ids):
+            if i: pg.keyboard.press(tecla); pg.wait_for_timeout(500)
+            g = pg.get_by_role(papel, name=nome, exact=True).first
+            filho = 'tab' if papel == 'tablist' else 'radio'
+            estado = 'aria-selected' if filho == 'tab' else 'aria-checked'
+            sel = g.locator(f'[role={filho}][{estado}=true]')
+            if sel.count() != 1 or esperado not in sel.first.inner_text(): raise SystemExit(f'Setas em «{nome}»: esperado «{esperado}» escolhido.')
+            if g.locator(f'[role={filho}][tabindex="0"]').count() != 1: raise SystemExit(f'Setas em «{nome}»: o Tab tem de entrar no grupo uma só vez.')
+            if i and not sel.first.evaluate('e=>e===document.activeElement'): raise SystemExit(f'Setas em «{nome}»: o foco não acompanhou.')
+            if papel == 'tablist':
+                p = sel.first.get_attribute('aria-controls')
+                if not p or pg.locator(f'[id="{p}"][role=tabpanel]').count() != 1: raise SystemExit(f'Separador «{esperado}» sem painel ligado.')
+    abre_separador(pg, 'social')
+    pg.get_by_role('radio', name='Todas as redes').focus(); grupo('radiogroup', 'Redes', 'ArrowRight', ['Todas as redes', 'Escolher', 'Todas as redes'])
+    pg.get_by_role('tab', name='Criar posts').focus(); grupo('tablist', 'Secções', 'ArrowRight', ['Criar posts', 'Calendário', 'Imagens', 'Perfil e contas', 'Criar posts'])
+    pg.keyboard.press('End'); pg.wait_for_timeout(500); espera_foco(pg, 'social-seccao-profile', 'com End nos separadores')
+    pg.keyboard.press('Home'); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Menu de Natal').first.click(); pg.wait_for_timeout(500)
+    pg.get_by_role('tab', name='Instagram').focus(); grupo('tablist', 'Redes sociais', 'ArrowRight', ['Instagram', 'Facebook', 'X'])
+    pg.get_by_role('button', name='Nova ideia').press('Enter'); espera_foco(pg, 'social-idea', 'depois de «Nova ideia»')
+    abre_separador(pg, 'analytics'); pg.get_by_role('tab', name='Avaliações').focus(); grupo('tablist', 'Estatísticas', 'ArrowRight', ['Avaliações', 'Visibilidade na IA'])
+    abre_separador(pg, 'pricing'); pg.locator('[role=tablist] [role=tab]').first.focus(); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(500)
+    if pg.locator('[role=tabpanel]').count() != 1: raise SystemExit('Planos e faturação: separadores sem painel ligado.')
+
+def teste_foco(pg, telemovel):
+    # O botão usado desaparece depois da ação: o foco tem de ir para um sítio com sentido, não para o <body>.
+    abre_separador(pg, 'inbox')
+    if pg.get_by_text('2 de 5 estrelas').count() == 0: raise SystemExit('Caixa de entrada: as estrelas não se leem por palavras.')
+    if pg.locator('button', has_text='Recomendo.').get_by_text('Sem classificação').count() != 1: raise SystemExit('Caixa de entrada: uma recomendação sem estrelas é lida como nota.')
+    item = pg.locator('button', has_text='Demorou muito.').first
+    item.press('Enter')
+    if telemovel:
+        espera_foco(pg, 'rj-avaliacao-titulo', 'ao abrir uma avaliação no telemóvel')
+        pg.get_by_role('button', name='Todas as avaliações').press('Enter'); espera_foco(pg, 'rj-avaliacao-2', 'ao voltar à lista no telemóvel')
+        item.press('Enter'); pg.wait_for_timeout(500)
+    else:
+        espera_foco(pg, 'rj-avaliacao-2', 'ao abrir uma avaliação no computador')
+        if item.get_attribute('aria-current') != 'true': raise SystemExit('Caixa de entrada: a avaliação aberta não está marcada (aria-current).')
+    pg.get_by_role('button', name='Editar').press('Enter'); espera_foco(pg, 'rj-editar-resposta', 'ao carregar em «Editar»')
+    if pg.get_by_role('textbox', name='Texto da resposta').count() != 1: raise SystemExit('O campo de edição da resposta não tem nome.')
+    pg.get_by_role('button', name='Cancelar').press('Enter'); espera_foco(pg, 'rj-editar-btn', 'ao cancelar a edição')
+    pg.get_by_role('button', name='Aceitar', exact=True).press('Enter'); espera_foco(pg, 'rj-resposta', 'depois de aceitar a resposta')
+    # Calendário: cancelar tira a publicação do mês; o foco vai para o nome do mês.
+    abre_separador(pg, 'social'); pg.get_by_role('tab', name='Calendário').click(); pg.wait_for_timeout(700)
+    if telemovel:
+        # A página não pode alargar; o calendário desliza dentro da sua região, também com as setas.
+        largura = pg.evaluate("()=>document.documentElement.scrollWidth")
+        if largura > 390: raise SystemExit(f'Calendário no telemóvel: a página tem {largura} px (ecrã de 390).')
+        r = pg.get_by_role('region', name='Calendário'); r.focus()
+        for _ in range(5): pg.keyboard.press('ArrowRight')
+        pg.wait_for_timeout(500)
+        if r.evaluate('e=>e.scrollLeft') < 50: raise SystemExit('Calendário no telemóvel: não desliza com as setas.')
+    pg.get_by_role('button', name='Instagram · Menu de Natal').press('Enter'); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Cancelar agendamento').press('Enter'); espera_foco(pg, 'social-calendario-mes', 'depois de cancelar um agendamento')
+
+def teste_tablet(pg):
+    # Caixa de entrada em tablet: «Aceitar» tem de receber o clique (revisão do #195: a coluna estreitava e os botões sobrepunham-se).
+    pg.set_viewport_size({'width': 768, 'height': 1024}); abre_separador(pg, 'inbox')
+    pg.locator('button', has_text='Demorou muito.').first.click(); pg.wait_for_timeout(700)
+    b = pg.get_by_role('button', name='Aceitar', exact=True); b.scroll_into_view_if_needed()
+    livre = b.evaluate("e=>{const r=e.getBoundingClientRect();let n=0;for(let x=r.left;x<r.right;x++)if(e.contains(document.elementFromPoint(x,r.top+r.height/2)))n++;return n}")
+    if livre < 30: raise SystemExit(f'Caixa de entrada a 768 px: «Aceitar» só tem {livre} px onde se possa tocar.')
+
+def teste_chave(pg):
+    abre_separador(pg, 'overview', '?chaves=1'); pg.get_by_role('button', name='Extensão de Chrome').first.click(); pg.wait_for_timeout(1200)
+    pg.get_by_role('button', name='Criar chave').press('Enter'); espera_foco(pg, 'chave-nova', 'depois de criar uma chave da extensão')
+    pg.get_by_role('button', name='Desligar a chave que termina em a1b2').press('Enter'); espera_foco(pg, 'criar-chave', 'depois de desligar a chave')
+
 def confirma_separador(pg, lang, tab):
     esperado = MENU[lang][TABS.index(tab)]
     atual = pg.evaluate(ATIVO)
@@ -195,7 +278,7 @@ def ecras_de_clique(ctx, results, sfx, w, dark, lang):
     if pg.get_by_role('dialog', name=L[lang]['retirar_janela']).count() == 0: raise SystemExit('A janela de confirmação não abriu.')
     check(pg, results, f'app:inbox confirmar retirar ({sfx})'); pg.close()
     # Cada avaliação numa página nova: no telemóvel, abrir uma esconde a lista.
-    for text in ['Comida excelente', 'Demorou muito']:
+    for text in ['Comida excelente', 'Demorou muito', 'Têm opções sem glúten']:
         pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
         pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))"); pg.wait_for_timeout(1500)
         if dark: escuro_app(pg)
@@ -239,6 +322,9 @@ def main():
                 confirma_separador(pg, 'pt', tab)
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
+            if not dark:
+                testes = [teste_setas, lambda p: teste_foco(p, False), teste_chave, teste_tablet] if w == 1280 else [lambda p: teste_foco(p, True)]
+                for f in testes: pg = ctx.new_page(); f(pg); pg.close()
             ecras_de_clique(ctx, results, sfx, w, dark, 'pt')
             ecras_sem_plano(ctx, results, sfx, dark, 'pt')
             ctx.close()
