@@ -148,13 +148,18 @@ async function effectiveProfile(user: any, establishmentId: number | null): Prom
   return withBusinessDefaults(merged, await businessLayer(user, establishmentId)).effective;
 }
 
+/** Texto SQL com $1, $2… e os seus valores, para correr dentro de uma transação do Drizzle. */
+const withParams = (text: string, params: unknown[]) =>
+  sql.join(text.split(/(\$\d+)/).map((p) => (/^\$\d+$/.test(p) ? sql`${params[Number(p.slice(1)) - 1]}` : sql.raw(p))));
+
+type On = Pick<typeof db, "execute" | "select">;
+
 /** `on`: dentro de uma transação, para contar e reservar sem outro pedido pelo meio. */
-async function usage(userId: number, on: Pick<typeof db, "execute" | "select"> = db) {
+async function usage(userId: number, on: On = db) {
   const since = monthStartUtc();
   const minuteAgo = new Date(Date.now() - 60_000);
   // Pesado: um vídeo conta 5 gerações (MONTH_USAGE_SQL).
-  const [q0, q1, q2] = MONTH_USAGE_SQL.split(/\$[12]/);
-  const { rows: [month] } = await on.execute(sql`${sql.raw(q0)}${userId}${sql.raw(q1)}${since.toISOString()}::timestamptz${sql.raw(q2)}`) as any;
+  const { rows: [month] } = await on.execute(withParams(MONTH_USAGE_SQL, [userId, since.toISOString()])) as any;
   const [minute] = await on.select({ n: count() }).from(socialGenerations)
     .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, minuteAgo), ne(socialGenerations.kind, "trends")));
   return { usedThisMonth: Number(month?.used || 0), videosThisMonth: Number(month?.videos || 0), usedLastMinute: Number(minute?.n || 0), periodStart: since };
@@ -167,10 +172,13 @@ type NewGeneration = Omit<typeof socialGenerations.$inferInsert, "id" | "userId"
  * durante a contagem): pedidos ao mesmo tempo não passam o limite, e a última vaga não é recusada a todos.
  * Devolve o motivo da recusa ou o id da linha reservada.
  */
-async function reserve<R>(userId: number, values: NewGeneration, refuse: (u: Awaited<ReturnType<typeof usage>>) => R | null): Promise<{ refused: R } | { id: number }> {
+async function reserve<R, C = Awaited<ReturnType<typeof usage>>>(
+  userId: number, values: NewGeneration, refuse: (u: C) => R | null,
+  counts: (userId: number, on: On) => Promise<C> = usage as any, // as tendências têm contadores próprios
+): Promise<{ refused: R } | { id: number }> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('social_generations'), ${userId}::int)`);
-    const refused = refuse(await usage(userId, tx as any));
+    const refused = refuse(await counts(userId, tx as any));
     if (refused !== null) return { refused };
     const [row] = await tx.insert(socialGenerations).values({ ...values, userId }).returning({ id: socialGenerations.id });
     return row;
@@ -485,16 +493,16 @@ const isFreePlan = (user: any) => normalizePlan(user?.subscriptionPlan || user?.
 const isAdminUser = (user: any) => !!(user?.isAdmin || user?.isSuperAdmin);
 
 /** Pesquisas de tendências feitas (mês, dia e último minuto). Não contam como gerações. */
-async function trendsCounts(userId: number) {
-  const { rows } = await pool.query(
+async function trendsCounts(userId: number, on: On = db) {
+  const { rows } = await on.execute(withParams(
     // As falhadas contam para os travões por dia e por minuto (a pesquisa Google paga-se na mesma), mas
     // não gastam as 3 do plano gratuito (revisor de PR, #133).
     `SELECT count(*) FILTER (WHERE created_at >= $2 AND COALESCE(result->>'failed', '') <> 'true')::int AS month,
             count(*) FILTER (WHERE created_at >= now() - interval '1 day')::int AS day,
             count(*) FILTER (WHERE created_at >= now() - interval '1 minute')::int AS minute
        FROM social_generations WHERE user_id = $1 AND kind = 'trends'`,
-    [userId, monthStartUtc()],
-  );
+    [userId, monthStartUtc().toISOString()],
+  )) as any;
   return { usedMonth: Number(rows[0]?.month || 0), usedDay: Number(rows[0]?.day || 0), usedMinute: Number(rows[0]?.minute || 0) };
 }
 
@@ -509,32 +517,26 @@ router.post("/trends", async (req: any, res) => {
   if (input.ok === false) return res.status(400).json({ message: input.error });
   const establishmentId = await resolveEstablishment(req.user.id, req.body?.establishmentId);
   if (establishmentId === undefined) return res.status(404).json({ message: "Negócio não encontrado." });
-  // Reserva a pesquisa antes de chamar a IA e conta com ela: dois pedidos em paralelo não passam o limite.
-  const [reserved] = await db.insert(socialGenerations).values({
-    userId: req.user.id, kind: "trends", idea: input.value.sector || null, language: input.value.language, result: { pending: true },
-  }).returning({ id: socialGenerations.id });
-  // Recusada pelos limites: a reserva sai. A IA falhou: fica marcada como falhada (conta nos travões).
-  const logDb = (what: string) => (e: any) => console.error(`[social] tendências: ${what} falhou:`, e?.message || e);
-  const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'trends'", [reserved.id, req.user.id]).catch(logDb("retirar a reserva"));
-  const markFailed = () => pool.query(`UPDATE social_generations SET result = '{"failed":true}'::jsonb WHERE id = $1 AND user_id = $2 AND kind = 'trends'`, [reserved.id, req.user.id]).catch(logDb("marcar como falhada"));
-  let counts: Awaited<ReturnType<typeof trendsCounts>>;
-  try {
-    counts = await trendsCounts(req.user.id);
-  } catch (error: any) {
-    await markFailed(); // não gasta uma das 3 do plano gratuito
-    throw error;
-  }
-  // Os contadores já incluem esta pesquisa: compara-se como se ainda não existisse.
-  const quota = trendsQuota({ isFree: isFreePlan(req.user), isAdmin: isAdminUser(req.user), usedMonth: counts.usedMonth - 1, usedDay: counts.usedDay - 1, usedMinute: counts.usedMinute - 1 });
-  if (quota.allowed === false) {
-    await release();
-    const reason = (quota as { reason: string }).reason;
+  // Reserva a pesquisa antes de chamar a IA: dois pedidos em paralelo não passam o limite nem se recusam um ao outro.
+  let remaining = -1;
+  const reserved = await reserve(req.user.id, {
+    kind: "trends", idea: input.value.sector || null, language: input.value.language, result: { pending: true },
+  }, (c) => {
+    const quota = trendsQuota({ isFree: isFreePlan(req.user), isAdmin: isAdminUser(req.user), ...c });
+    remaining = quota.remaining;
+    return quota.allowed === false ? quota.reason : null;
+  }, trendsCounts);
+  if ("refused" in reserved) {
+    const reason = reserved.refused;
     return res.status(429).json(reason === "free_limit"
       ? { message: "Já usou as 3 pesquisas de tendências do plano gratuito. Nos planos pagos não há limite.", code: "trends_free_limit" }
       : reason === "daily"
         ? { message: "Chegou ao limite de 20 pesquisas de tendências em 24 horas. Tente mais tarde.", code: "trends_daily_limit" }
         : { message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "trends_burst" });
   }
+  // A IA falhou: fica marcada como falhada (conta nos travões, porque a pesquisa Google paga-se na mesma).
+  const markFailed = () => pool.query(`UPDATE social_generations SET result = '{"failed":true}'::jsonb WHERE id = $1 AND user_id = $2 AND kind = 'trends'`, [reserved.id, req.user.id])
+    .catch((e: any) => console.error("[social] tendências: marcar como falhada falhou:", e?.message || e));
   const model = mainModel();
   const started = Date.now();
   try {
@@ -554,7 +556,7 @@ router.post("/trends", async (req: any, res) => {
     const grounding = groundingFrom(run.value);
     await pool.query("UPDATE social_generations SET result = $3::jsonb WHERE id = $1 AND user_id = $2",
       [reserved.id, req.user.id, JSON.stringify({ trends: parsed.value, ...input.value, sources: grounding.sources, queries: grounding.queries, model, usage, ms: Date.now() - started })]);
-    res.json({ trends: parsed.value, sources: grounding.sources, queries: grounding.queries, searchSuggestions: grounding.searchSuggestions, remaining: quota.remaining });
+    res.json({ trends: parsed.value, sources: grounding.sources, queries: grounding.queries, searchSuggestions: grounding.searchSuggestions, remaining });
   } catch (error: any) {
     await markFailed();
     logGeneration({ kind: "trends", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || 1, usage: NO_USAGE, ok: false, error: String(error?.message || error) });

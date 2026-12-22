@@ -86,7 +86,7 @@ test("servidor: tendências não contam como gerações; reserva antes da IA; Go
   assert.equal((src.match(/ne\(socialGenerations\.kind, "trends"\)/g) || []).length, 1, "fora do minuto das gerações");
   // Fora do mês das gerações: provado a correr a rota em tests/social-api.test.ts.
   const route = src.slice(src.indexOf('router.post("/trends"'), src.indexOf("// ---- Carrossel do Instagram"));
-  assert.ok(route.indexOf("db.insert(socialGenerations)") < route.indexOf("requireGenAI()"), "reserva antes de chamar a IA");
+  assert.ok(route.indexOf("await reserve(") > 0 && route.indexOf("await reserve(") < route.indexOf("requireGenAI()"), "reserva antes de chamar a IA");
   assert.doesNotMatch(route, /await guard\(req, res\)/, "não gasta gerações");
   assert.match(route, /tools: \[\{ googleSearch: \{\} \}\]/);
   assert.match(src, /trends: await trendsUsage\(req\.user\)/);
@@ -121,5 +121,6 @@ test("tendências: nova pesquisa limpa os resultados antigos; falhas da base de 
   assert.ok(panel.indexOf("setFound(null);") < panel.indexOf("await api('/api/social/trends'"));
   const route = read("server/routes/social.ts").slice(read("server/routes/social.ts").indexOf('router.post("/trends"'));
   assert.doesNotMatch(route.slice(0, route.indexOf("// ---- Carrossel")), /\.catch\(\(\) => undefined\)/, "sem erros calados");
-  assert.match(route, /counts = await trendsCounts\(req\.user\.id\);\n\s+\} catch \(error: any\) \{\n\s+await markFailed\(\);/);
+  // Contar e reservar é uma só transação: se a base de dados falhar, não fica reserva nenhuma.
+  assert.match(route, /await reserve\(req\.user\.id, \{\n\s+kind: "trends"/);
 });
