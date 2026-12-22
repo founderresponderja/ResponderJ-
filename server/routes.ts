@@ -57,9 +57,10 @@ import extensionRoutes from "./routes/extension.js";
 import socialRoutes from "./routes/social.js";
 import pushRoutes from "./routes/push.js";
 
-import { db } from "./db.js";
+import { db, pool } from "./db.js";
+import { AGENCY_OVERVIEW_SQL } from "./services/agency-overview-sql.js";
 import { users, establishments, reviews, responses, socialPlatformConnections, agencyMembers, agencies } from "../shared/schema.js";
-import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import Stripe from "stripe";
 import crypto from "crypto";
@@ -492,43 +493,11 @@ export async function registerRoutes(app: any): Promise<void> {
       const weekStart = new Date();
       weekStart.setDate(weekStart.getDate() - 7);
 
-      const clients = await db.select().from(establishments).where(eq(establishments.userId, userId)).limit(5);
-      const rows = await Promise.all(clients.map(async (client) => {
-        const clientReviews = await db.select().from(reviews).where(eq(reviews.establishmentId, client.id));
-        const pendingReviews = clientReviews.filter((r) => !r.sentiment || r.sentiment === 'neutral').length;
-        const avgRating = clientReviews.length
-          ? (clientReviews.reduce((acc, item) => acc + Number(item.rating || 0), 0) / clientReviews.length)
-          : 0;
-
-        const thisWeekResponses = await db.select().from(responses).where(and(
-          eq(responses.userId, userId),
-          gte(responses.createdAt, weekStart),
-        ));
-        const thisWeekCount = thisWeekResponses.filter((r) => {
-          const rev = clientReviews.find((cr) => cr.id === r.reviewId);
-          return !!rev;
-        }).length;
-
-        const connected = await db.select().from(socialPlatformConnections).where(and(
-          eq(socialPlatformConnections.userId, userId),
-          eq(socialPlatformConnections.establishmentId, client.id),
-          eq(socialPlatformConnections.status, "connected"),
-        ));
-
-        return {
-          clientId: client.id,
-          clientName: client.name,
-          logoUrl: client.logoUrl,
-          pendingReviews,
-          averageRating: Number(avgRating.toFixed(2)),
-          responsesThisWeek: thisWeekCount,
-          connectedPlatforms: connected.map((c) => c.platform),
-        };
-      }));
+      const { rows } = await pool.query(AGENCY_OVERVIEW_SQL, [userId, weekStart]);
 
       res.json({
         month: monthStart.toISOString(),
-        totalClients: clients.length,
+        totalClients: rows.length,
         clients: rows,
       });
     } catch (error) {

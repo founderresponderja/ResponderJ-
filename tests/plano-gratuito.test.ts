@@ -43,7 +43,7 @@ test("consulta real (Postgres): faz o mesmo que freePlanRenewal", async () => {
   await pg.exec(`
     CREATE TABLE users (id serial PRIMARY KEY, subscription_plan text, selected_plan text, credits integer,
       credits_used_this_period integer, current_period_start timestamp, current_period_end timestamp,
-      stripe_subscription_id text, is_admin boolean, is_super_admin boolean);
+      stripe_subscription_id text, is_admin boolean, is_super_admin boolean, is_sandbox boolean);
     INSERT INTO users (subscription_plan, credits, credits_used_this_period, current_period_end, stripe_subscription_id, is_admin) VALUES
       ('trial', 0, 15, now() - interval '1 day', NULL, NULL),    -- 1: Gratuito com o mês acabado → renova
       ('trial', 3, 12, now() + interval '5 days', NULL, NULL),   -- 2: ainda dentro do mês → igual
@@ -54,6 +54,12 @@ test("consulta real (Postgres): faz o mesmo que freePlanRenewal", async () => {
   `);
   const { rows } = await pg.query<{ id: number }>(FREE_PLAN_RENEWAL_SQL, [15, null]);
   assert.deepEqual(rows.map((r) => r.id).sort(), [1, 3, 6]);
+  // Demonstrações (22/12/2026): as dos planos pagos não têm Stripe e passavam todas ao Gratuito; a do Gratuito renova.
+  await pg.exec(`INSERT INTO users (id, subscription_plan, credits, current_period_end, is_sandbox) VALUES
+    (90, 'agency', 85, now() - interval '1 day', true), (91, 'trial', 0, now() - interval '1 day', true)`);
+  assert.deepEqual((await pg.query<{ id: number }>(FREE_PLAN_RENEWAL_SQL, [15, null])).rows.map((r) => r.id), [91]);
+  assert.equal((await pg.query<any>("SELECT subscription_plan FROM users WHERE id = 90")).rows[0].subscription_plan, "agency");
+  await pg.exec("DELETE FROM users WHERE id >= 90");
   const all = (await pg.query<any>("SELECT id, subscription_plan, credits, credits_used_this_period, current_period_end > now() + interval '27 days' AS mes FROM users ORDER BY id")).rows;
   for (const id of [1, 3, 6]) assert.deepEqual(all[id - 1], { id, subscription_plan: "trial", credits: 15, credits_used_this_period: 0, mes: true });
   assert.equal(all[1].credits, 3);

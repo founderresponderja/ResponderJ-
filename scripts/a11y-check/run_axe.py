@@ -308,6 +308,27 @@ def ecras_de_clique(ctx, results, sfx, w, dark, lang):
         if dark: escuro_app(pg)
         pg.get_by_text(text).first.click(); pg.wait_for_timeout(1000); check(pg, results, f'app:inbox «{text}» ({sfx})'); pg.close()
 
+def ecras_agencia(ctx, results, sfx, w, dark):
+    # Plano Agência (22/12/2026: nunca tinha sido verificado): escolha do negócio, quadro, negócios, equipa e as janelas de cada um.
+    def abre(botao_menu=None):
+        pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/?plano=agency', wait_until='load'); pg.wait_for_timeout(1800)
+        if botao_menu:
+            if w < 1280: abre_menu(pg)
+            pg.locator('#menu-lateral, nav').get_by_role('button', name=botao_menu, exact=True).first.click(); pg.wait_for_timeout(1200)
+        if dark: escuro_app(pg); pg.wait_for_timeout(300)
+        largura = pg.evaluate('()=>document.documentElement.scrollWidth')
+        if largura > w: raise SystemExit(f'Plano Agência, «{botao_menu or "Visão geral"}»: a página tem {largura} px (ecrã de {w}).')
+        return pg
+    pg = abre()
+    if pg.get_by_label('Negócio:').count() != 1: raise SystemExit('Plano Agência: a escolha do negócio não tem nome.')
+    check(pg, results, f'agência: visão geral ({sfx})'); pg.close()
+    for menu, janela in [('Agência', 'Adicionar negócio'), ('Agência', 'Editar O Pátio'), ('Agência', 'Remover O Pátio'), ('Equipa', 'Convidar membro')]:
+        pg = abre(menu)
+        if f'agência: {menu} ({sfx})' not in results: check(pg, results, f'agência: {menu} ({sfx})')
+        pg.get_by_role('button', name=janela).first.click(); pg.wait_for_timeout(700)
+        if pg.get_by_role('dialog').count() == 0: raise SystemExit(f'Plano Agência: a janela «{janela}» não abriu.')
+        check(pg, results, f'agência: janela «{janela}» ({sfx})'); pg.close()
+
 def ecras_sem_plano(ctx, results, sfx, dark, lang):
     # Site sem plano ativo (#170, #173): janela de plano por renovar (RJ-13.7), faixa, «Privacidade e dados» e ecrã de erro.
     for estado, nome in [('expired', 'plano por renovar'), ('canceled', 'planos com faixa'), ('erro', 'erro ao carregar o plano')]:
@@ -351,6 +372,7 @@ def main():
                 for f in testes: pg = ctx.new_page(); f(pg); pg.close()
             ecras_de_clique(ctx, results, sfx, w, dark, 'pt')
             ecras_sem_plano(ctx, results, sfx, dark, 'pt')
+            ecras_agencia(ctx, results, sfx, w, dark)
             ctx.close()
         # Área de cliente em inglês e espanhol (computador, modo claro), separadores e ecrãs de clique: textos traduzidos têm outros
         # tamanhos e rótulos, e <html lang> tem de seguir a língua (WCAG 3.1.1).

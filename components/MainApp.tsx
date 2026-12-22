@@ -471,8 +471,9 @@ const MainApp: React.FC<MainAppProps> = ({
           {isAgencyPlan && (
             <div className="mb-4 flex items-center justify-end">
               <div className="flex items-center gap-2 text-sm">
-                <span className="text-slate-500 dark:text-slate-400">{tr('Negócio:', 'Business:', 'Negocio:')}</span>
+                <label htmlFor="negocio-escolhido" className="text-slate-500 dark:text-slate-400">{tr('Negócio:', 'Business:', 'Negocio:')}</label>
                 <select
+                  id="negocio-escolhido"
                   value={selectedClientId || ''}
                   onChange={(e) => setSelectedClientId(e.target.value ? Number(e.target.value) : null)}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"

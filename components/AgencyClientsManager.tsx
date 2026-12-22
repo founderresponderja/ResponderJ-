@@ -104,7 +104,7 @@ const AgencyClientsManager = ({ clients, selectedId, canManage, limit, onSelect,
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">{t('Negócios', 'Businesses', 'Negocios')}</h3>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t('Negócios', 'Businesses', 'Negocios')}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {limit === -1 ? t(`${clients.length} negócios`, `${clients.length} businesses`, `${clients.length} negocios`) : t(`${clients.length} de ${limit} negócios do plano`, `${clients.length} of ${limit} businesses in the plan`, `${clients.length} de ${limit} negocios del plan`)}. {t('A Caixa de entrada, as plataformas e as respostas seguem o negócio escolhido.', 'The Inbox, platforms and replies follow the chosen business.', 'La Bandeja de entrada, las plataformas y las respuestas siguen el negocio elegido.')}
           </p>

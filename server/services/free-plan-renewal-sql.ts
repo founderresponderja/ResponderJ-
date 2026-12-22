@@ -1,5 +1,6 @@
 // RJ-13.7: renovação mensal do plano Gratuito ($1 = respostas por mês; $2 = só esta conta, ou NULL para todas).
 // Ver free-plan-renewal.ts. As condições ficam no UPDATE para não apanhar um webhook do Stripe a meio.
+// As contas de demonstração dos planos pagos não têm Stripe: sem a exceção, passavam todas ao Gratuito.
 export const FREE_PLAN_RENEWAL_SQL = `
   UPDATE users
      SET subscription_plan = 'trial', selected_plan = 'trial',
@@ -8,6 +9,7 @@ export const FREE_PLAN_RENEWAL_SQL = `
    WHERE stripe_subscription_id IS NULL
      AND COALESCE(is_admin, false) = false
      AND COALESCE(is_super_admin, false) = false
+     AND NOT (COALESCE(is_sandbox, false) AND COALESCE(subscription_plan, 'trial') <> 'trial')
      AND (current_period_end IS NULL OR current_period_end <= now())
      AND ($2::integer IS NULL OR id = $2::integer)
   RETURNING id`;
