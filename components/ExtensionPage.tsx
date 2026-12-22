@@ -6,7 +6,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
-import { recuperarFoco } from '../utils/teclado';
+import { focarNovo, recuperarFoco } from '../utils/teclado';
 
 interface KeyItem { id: number; label: string | null; lastFour: string; createdAt: string; lastUsedAt: string | null }
 
@@ -46,7 +46,7 @@ const ExtensionPage: React.FC = () => {
       const data = await api('/api/extension/keys', { method: 'POST', body: JSON.stringify({ label: 'Chrome' }) });
       setNewKey(data.key);
       // A chave só aparece uma vez: o foco vai para ela, para o leitor de ecrã a ler e o Copiar ficar a seguir.
-      requestAnimationFrame(() => document.getElementById('chave-nova')?.focus());
+      focarNovo('chave-nova');
       await load();
     } catch (e: any) {
       notifyError(e?.message || t('Não foi possível criar a chave.', 'Could not create the key.', 'No se pudo crear la clave.'));

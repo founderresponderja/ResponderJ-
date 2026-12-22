@@ -154,6 +154,14 @@ def teste_foco(pg, telemovel):
     pg.get_by_role('button', name='Instagram · Menu de Natal').press('Enter'); pg.wait_for_timeout(500)
     pg.get_by_role('button', name='Cancelar agendamento').press('Enter'); espera_foco(pg, 'social-calendario-mes', 'depois de cancelar um agendamento')
 
+def teste_tablet(pg):
+    # Caixa de entrada em tablet: «Aceitar» tem de receber o clique (revisão do #195: a coluna estreitava e os botões sobrepunham-se).
+    pg.set_viewport_size({'width': 768, 'height': 1024}); abre_separador(pg, 'inbox')
+    pg.locator('button', has_text='Demorou muito.').first.click(); pg.wait_for_timeout(700)
+    b = pg.get_by_role('button', name='Aceitar', exact=True); b.scroll_into_view_if_needed()
+    livre = b.evaluate("e=>{const r=e.getBoundingClientRect();let n=0;for(let x=r.left;x<r.right;x++)if(e.contains(document.elementFromPoint(x,r.top+r.height/2)))n++;return n}")
+    if livre < 30: raise SystemExit(f'Caixa de entrada a 768 px: «Aceitar» só tem {livre} px onde se possa tocar.')
+
 def teste_chave(pg):
     abre_separador(pg, 'overview'); pg.get_by_role('button', name='Extensão de Chrome').first.click(); pg.wait_for_timeout(1200)
     pg.get_by_role('button', name='Criar chave').press('Enter'); espera_foco(pg, 'chave-nova', 'depois de criar uma chave da extensão')
@@ -331,7 +339,7 @@ def main():
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
             if not dark:
-                testes = [teste_setas, lambda p: teste_foco(p, False), teste_chave] if w == 1280 else [lambda p: teste_foco(p, True)]
+                testes = [teste_setas, lambda p: teste_foco(p, False), teste_chave, teste_tablet] if w == 1280 else [lambda p: teste_foco(p, True)]
                 for f in testes: pg = ctx.new_page(); f(pg); pg.close()
             ecras_de_clique(ctx, results, sfx, w, dark, 'pt')
             ecras_sem_plano(ctx, results, sfx, dark, 'pt')
