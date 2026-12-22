@@ -55,67 +55,97 @@ export function normalizeName(s: string): string {
 }
 
 const ARTICLES = new Set(["o", "a", "os", "as", "the", "el", "la", "los", "las"]);
-const LINKS = new Set(["de", "do", "da", "dos", "das", "del", "e", "y", "of", "di", "du"]);
+const LINKS = new Set(["de", "do", "da", "dos", "das", "del", "e", "y", "and", "of", "di", "du"]);
+/** «Silva & Filhos» e «Silva e Filhos» são o mesmo nome. */
+const AND = new Set(["e", "y", "and"]);
 // Palavras que muitos negócios têm no nome: sozinhas não chegam para dizer que o negócio aparece.
 const EVERYWHERE = new Set(["restaurante", "restaurant"]);
-const TYPES = new Set(["restaurante", "restaurant", "cafe", "cafetaria", "bar", "hotel", "hostel", "casa", "quinta", "loja", "clinica", "clinic", "pastelaria",
-  "padaria", "tasca", "taberna", "marisqueira", "churrasqueira", "cervejaria", "pizzaria", "pizzeria", "snack", "salao", "salon", "barbearia", "cabeleireiro", "imobiliaria"]);
+/** Tipos que um restaurante não é: «Hotel Central» não é o «Restaurante Central». */
+const NOT_FOOD = new Set(["hotel", "hostel", "guesthouse", "resort", "spa", "loja", "tienda", "boutique", "clinica", "clinic", "dentaria", "farmacia",
+  "salao", "salon", "barbearia", "cabeleireiro", "peluqueria", "imobiliaria"]);
+const TYPES = new Set([...EVERYWHERE, ...NOT_FOOD, "cafe", "cafetaria", "bar", "pub", "casa", "quinta", "pastelaria", "padaria", "gelataria", "tasca", "taberna",
+  "marisqueira", "churrasqueira", "cervejaria", "pizzaria", "pizzeria", "snack"]);
+/** A mesma cidade noutras línguas (a resposta vem na língua da pergunta). */
+const CITIES = [["lisboa", "lisbon"], ["porto", "oporto"], ["sevilla", "sevilha", "seville"], ["cordoba", "cordova"], ["coruna", "corunha"], ["zaragoza", "saragoca"],
+  ["braga"], ["coimbra"], ["leiria"], ["aveiro"], ["evora"], ["setubal"], ["cascais"], ["sintra"], ["funchal"], ["madrid"], ["barcelona"], ["malaga"], ["bilbao"]];
 
 const wordsOf = (s: string) => normalizeName(s).split(" ").filter(Boolean);
 
+/** Palavras da cidade, também noutras línguas. Sem cidade indicada, as maiores de Portugal e Espanha. */
+function cityWordsOf(city: string): Set<string> {
+  const words = wordsOf(city);
+  return new Set([...words, ...CITIES.filter((c) => !words.length || c.some((w) => words.includes(w))).flat()]);
+}
+
 /** Nomes próprios de um texto: palavras seguidas com maiúscula, ligadas por «de», «do»… («Pátio das Cantigas»). */
-function properNames(text: string): string[][] {
+function properNames(text: string, anyCase = false): string[][] {
   const names: string[][] = [];
   let cur: string[] = [];
   let links: string[] = [];
   let end = -1;
   const close = () => { if (cur.length) names.push(cur); cur = []; links = []; };
-  const src = String(text || "").replace(/\*\*/g, "");
+  const src = String(text || "").replace(/\*\*/g, "").replace(/\s[1-5]\s*(estrelas|estrellas|stars?|\*+)(?=\W|$)/gi, "");
   for (const m of src.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’&-]*/gu)) {
     const w = normalizeName(m[0]);
     // Só espaço ou «&» entre palavras do mesmo nome; pontuação separa.
     if (cur.length && !/^\s(&\s)?$/.test(src.slice(end, m.index))) close();
     end = m.index! + m[0].length;
-    if (/^[\p{Lu}\p{N}]/u.test(m[0])) {
+    if (anyCase || /^[\p{Lu}\p{N}]/u.test(m[0])) {
       if (ARTICLES.has(w) && cur.length) close(); // «Visite O Pátio»: o artigo com maiúscula começa outro nome
       cur.push(...links, ...w.split(" ").filter(Boolean));
       links = [];
-    } else if (cur.length && LINKS.has(w) && w !== "e" && w !== "y") links.push(w); // «Café Central e Bar Azul» são dois nomes
+    } else if (cur.length && LINKS.has(w) && !AND.has(w)) links.push(w); // «Café Central e Bar Azul» são dois nomes
     else close();
   }
   close();
   return names;
 }
 
+/** O nome completo está no texto, com maiúsculas nas palavras próprias? («com sal e pimenta» não é o «Sal & Pimenta».) */
+function hasFullName(text: string, biz: string[], distinct: string[], anyCase: boolean): boolean {
+  const words = [...String(text || "").matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)]
+    .map((m) => ({ w: normalizeName(m[0]), cap: anyCase || /^[\p{Lu}\p{N}]/u.test(m[0]) })).filter((x) => x.w && !AND.has(x.w));
+  const wanted = biz.filter((w) => !AND.has(w));
+  return words.some((_, i) => wanted.every((w, k) => words[i + k]?.w === w && (words[i + k].cap || !distinct.includes(w))));
+}
+
 /**
  * O negócio aparece no texto? Um nome com duas ou mais palavras próprias («Marisqueira do Lis Azul») tem de aparecer
  * completo ou com todas elas no mesmo nome. Com uma só («O Pátio»), o nome encontrado não pode ter mais nada de seu:
- * «Pátio das Cantigas» e «esplanada no pátio» são outra coisa. A cidade não conta («O Pátio Leiria»).
+ * «Pátio das Cantigas» e «esplanada no pátio» são outra coisa. Sem nenhuma («Hotel Leiria», «Tasca do Zé») tem de ser
+ * igual. A cidade não conta («O Pátio Leiria»). `anyCase`: o texto já é um nome («noma»), as minúsculas contam.
  */
-export function mentions(text: string, businessName: string, city = ""): boolean {
+export function mentions(text: string, businessName: string, city = "", anyCase = false): boolean {
   const biz = wordsOf(businessName);
   if (!biz.length) return false;
-  const cityWords = new Set(wordsOf(city));
-  const own = biz.filter((w) => w.length >= 3 && !TYPES.has(w) && !LINKS.has(w) && !ARTICLES.has(w));
-  const withoutCity = own.filter((w) => !cityWords.has(w));
-  const distinct = withoutCity.length ? withoutCity : own;
-  const full = ` ${wordsOf(text).join(" ")} `.includes(` ${biz.join(" ")} `);
-  if (distinct.length !== 1 && full) return true;
-  if (!distinct.length) return false;
+  const cityWords = cityWordsOf(city);
+  const distinct = biz.filter((w) => w.length >= 3 && !TYPES.has(w) && !LINKS.has(w) && !ARTICLES.has(w) && !cityWords.has(w));
+  if (distinct.length > 1 && hasFullName(text, biz, distinct, anyCase)) return true;
+  const names = properNames(text, anyCase);
+  if (!distinct.length) {
+    const plain = (ws: string[]) => ws.filter((w) => !ARTICLES.has(w) && !LINKS.has(w));
+    const onlyGeneric = plain(biz).every((w) => TYPES.has(w) || cityWords.has(w));
+    const core = (ws: string[]) => plain(ws).filter((w) => (onlyGeneric || !EVERYWHERE.has(w)) && (!cityWords.has(w) || biz.includes(w))).join(" ");
+    return names.some((name) => core(name) === core(biz));
+  }
   const bizTypes = biz.filter((w) => TYPES.has(w) && !EVERYWHERE.has(w));
+  const bizIsRestaurant = !bizTypes.length && biz.some((w) => EVERYWHERE.has(w));
   // «Casa da Praia»: sem «Casa», «Praia» é outra coisa. «Hotel Miramar» pode aparecer só como «Miramar».
   const typeIsName = bizTypes.some((w) => LINKS.has(biz[biz.indexOf(w) + 1]));
-  return properNames(text).some((name) => {
+  return names.some((name) => {
     if (!distinct.every((w) => name.includes(w))) return false;
     if (distinct.length > 1) return true;
     const types = name.filter((w) => TYPES.has(w) && !EVERYWHERE.has(w));
-    if (bizTypes.length && types.some((w) => !bizTypes.includes(w))) return false;
+    // «Hotel Quinta do Lago» é a «Quinta do Lago»; «Hotel Central» não é o «Café Central».
+    if (bizTypes.length && types.length && !types.some((w) => bizTypes.includes(w))) return false;
+    if (bizIsRestaurant && types.some((w) => NOT_FOOD.has(w))) return false;
     if (typeIsName && !types.length) return false;
     return name.every((w) => biz.includes(w) || cityWords.has(w) || TYPES.has(w) || LINKS.has(w) || ARTICLES.has(w));
   });
 }
 
-const NUMBERED = /^(\d{1,2})[.)]\s+/;
+/** «1. », «1) », «**1. », «### 1. ». */
+const NUMBERED = /^(?:#{1,6}\s*)?(?:\*\*)?(\d{1,2})[.)](?:\*\*)?\s+/;
 const BULLET = /^[-*•]\s+/;
 
 /** O nome recomendado numa linha da lista: o que está a negrito, ou o que vem antes do travessão, dos dois pontos ou da vírgula. */
@@ -130,14 +160,14 @@ export function findMention(answer: string, businessName: string, city = ""): Om
   const numbered = lines.filter((l) => NUMBERED.test(l));
   // Primeiro os nomes recomendados: «Tasca do Zé – perto do Pátio» não é o 1.º lugar do Pátio.
   const items = numbered.length ? numbered : lines.filter((l) => BULLET.test(l));
-  const i = items.findIndex((l) => mentions(headOf(l), businessName, city));
+  const i = items.findIndex((l) => mentions(headOf(l), businessName, city) || mentions(headOf(l), businessName, city, true));
   if (i >= 0) return { appears: true, position: Number(NUMBERED.exec(items[i])?.[1] ?? i + 1), excerpt: excerptOf(items[i]) };
   const line = lines.find((l) => mentions(l, businessName, city));
   return { appears: !!line, position: null, excerpt: line ? excerptOf(line) : "" };
 }
 
 function excerptOf(s: string, max = 160): string {
-  const clean = s.replace(/^(\d{1,2}[.)]|[-*•])\s+/, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  const clean = s.replace(NUMBERED, "").replace(BULLET, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
 }
 
