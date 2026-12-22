@@ -429,7 +429,7 @@ const MainApp: React.FC<MainAppProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
             <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
             {/* No telemóvel o menu fechado está invisível: este é o título (h1) da página. */}

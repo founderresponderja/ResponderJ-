@@ -32,17 +32,32 @@ export function setasNoGrupo(e: KeyboardEvent<HTMLElement>) {
   itens[i].click();
 }
 
+/** O elemento com o foco já não serve: saiu da página, ficou escondido ou desativado (o navegador só o larga depois). */
+function semFoco(ativo: Element | null): boolean {
+  return focoPerdido(ativo, document.body, !!ativo && document.contains(ativo)) || !ativo!.getClientRects().length || ativo!.matches(':disabled');
+}
+
 /**
  * Depois de uma ação que faz desaparecer (ou desativar) o botão com o foco: põe o foco no primeiro destino que
- * existir, mas só se ele se perdeu mesmo. Se a pessoa já foi para outro sítio, não lhe tira o foco.
+ * existir, mas só se ele se perdeu mesmo. Espera até 600 ms pelo novo ecrã e para logo que a pessoa vá para
+ * outro sítio. Com uma janela aberta, nunca leva o foco para trás dela.
  */
 export function recuperarFoco(...ids: string[]) {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  const inicio = document.activeElement;
+  const fim = performance.now() + 600;
+  const tentar = () => {
     const ativo = document.activeElement;
-    if (!focoPerdido(ativo, document.body, !!ativo && document.contains(ativo))) return;
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el && el.offsetParent !== null && !(el as HTMLButtonElement).disabled) { el.focus({ preventScroll: false }); return; }
-    }
-  }));
+    if (semFoco(ativo)) {
+      const janelas = Array.from(document.querySelectorAll('[aria-modal="true"]'));
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el || !el.getClientRects().length || el.matches(':disabled')) continue;
+        if (janelas.length && !janelas.some((j) => j.contains(el))) return;
+        el.focus();
+        return;
+      }
+    } else if (ativo !== inicio) return;
+    if (performance.now() < fim) requestAnimationFrame(tentar);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(tentar));
 }
