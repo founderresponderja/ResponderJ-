@@ -24,6 +24,7 @@ jobs:
   compilar:
     name: Compilar no Expo (EAS)
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: mobile
@@ -40,4 +41,9 @@ jobs:
         with:
           eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
-      - run: eas build --platform ${{ inputs.plataforma }} --profile ${{ inputs.perfil }} --non-interactive --no-wait
+      # Espera pelo fim (20 a 30 minutos): verde aqui quer dizer que há app para instalar.
+      - run: eas build --platform ${{ inputs.plataforma }} --profile ${{ inputs.perfil }} --non-interactive --json > "$RUNNER_TEMP/build.json"
+      - name: Resultado (e a fase que falhou, se falhou)
+        if: always()
+        shell: bash
+        run: node scripts/registo-expo.mjs "$RUNNER_TEMP/build.json" | tee -a "$GITHUB_STEP_SUMMARY"
