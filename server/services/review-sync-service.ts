@@ -2,7 +2,7 @@ import { db } from "../db.js";
 import { reviews, socialPlatformConnections } from "../../shared/schema.js";
 import { and, eq, sql } from "drizzle-orm";
 import { GoogleReviewsService } from "./google-reviews-service.js";
-import { sentimentFromRating } from "../../shared/sentiment.js";
+import { planGoogleSync } from "./google-reviews-logic.js";
 
 type PlatformName = "google" | "tripadvisor" | "booking" | "facebook";
 
@@ -36,66 +36,52 @@ export const reviewSyncService = {
       if (grouped[platform]) grouped[platform].push(row);
     }
 
-    const googleCount = await this.syncGoogle(grouped.google);
+    const { imported: googleCount } = await this.syncGoogle(grouped.google);
     await this.syncTripAdvisor(grouped.tripadvisor);
     await this.syncBooking(grouped.booking);
     const facebookCount = await this.syncFacebook(grouped.facebook);
     return { total: googleCount + facebookCount };
   },
 
-  async syncGoogle(connections: any[]): Promise<number> {
-    let totalInserted = 0;
+  /** `failed`: ligações que o Google recusou (o motivo fica em meta.lastSync). */
+  async syncGoogle(connections: any[]): Promise<{ imported: number; failed: number }> {
+    let imported = 0, failed = 0;
     for (const connection of connections) {
-      let inserted = 0;
+      if ((connection.meta as any)?.mode === "sandbox") continue; // dados inventados: nunca chamar a API real
       if (!connection.establishmentId) {
         // Without an establishment the reviews would never reach the inbox (RJ-1.1).
         console.warn(`[sync] connection ${connection.id} has no establishment_id; skipped`);
         continue;
       }
       try {
-        const googleReviews = await GoogleReviewsService.fetchReviewsForConnection(connection.id);
-        for (const review of googleReviews) {
-          const reviewExternalId = String(review.reviewId || review.name || "");
-          if (!reviewExternalId) continue;
-
-          const [existing] = await db.select().from(reviews).where(and(
-            eq(reviews.platform, "google"),
-            eq(reviews.externalId, reviewExternalId),
-            eq(reviews.establishmentId, connection.establishmentId),
-          ));
-          if (existing) continue;
-
-          // A regra única (RJ-1.4) trava repetidas se duas sincronizações correrem ao mesmo tempo.
-          const insertedRows = await db.insert(reviews).values({
-            establishmentId: connection.establishmentId,
-            platform: "google",
-            externalId: reviewExternalId,
-            authorName: review.reviewer?.displayName || "Cliente Google",
-            rating: GoogleReviewsService.starRatingToNumber(review.starRating),
-            reviewText: review.comment || "",
-            language: "pt",
-            // RJ-4.3: sentimento de base pelas estrelas, sem chamar a IA; a geração de resposta substitui-o.
-            sentiment: sentimentFromRating(GoogleReviewsService.starRatingToNumber(review.starRating)),
-            reviewDate: review.createTime ? new Date(review.createTime) : new Date(),
-          }).onConflictDoNothing().returning({ id: reviews.id });
-          if (insertedRows.length > 0) inserted++;
-        }
-
-        await this.markSynced(connection.id, {
-          provider: "google",
-          ok: true,
-          imported: inserted,
-        });
+        const inserted = await this.saveGoogleReviews(connection.establishmentId, await GoogleReviewsService.fetchReviewsForConnection(connection.id));
+        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted });
+        imported += inserted;
       } catch (error: any) {
-        await this.markSynced(connection.id, {
-          provider: "google",
-          ok: false,
-          error: error?.message || "sync_failed",
-        });
+        failed++;
+        await this.markSynced(connection.id, { provider: "google", ok: false, error: error?.message || "sync_failed" });
       }
-      totalInserted += inserted;
     }
-    return totalInserted;
+    return { imported, failed };
+  },
+
+  /** Lê tudo o que já está guardado numa só consulta e grava só o que é novo ou mudou. Devolve quantas são novas. */
+  async saveGoogleReviews(establishmentId: number, incoming: any[]): Promise<number> {
+    const { rows } = await db.execute(sql`
+      SELECT r.id, r.external_id AS "externalId", r.external_name AS "externalName", r.rating, r.review_text AS "reviewText",
+             r.external_response_text AS "externalResponseText",
+             EXISTS (SELECT 1 FROM responses x WHERE x.review_id = r.id AND x.is_published) AS "publishedHere"
+        FROM reviews r WHERE r.establishment_id = ${establishmentId} AND r.platform = 'google'`);
+    const { inserts, updates } = planGoogleSync(rows as any[], incoming);
+    let inserted = 0;
+    for (let i = 0; i < inserts.length; i += 200) {
+      // A regra única (RJ-1.4) trava repetidas se duas sincronizações correrem ao mesmo tempo.
+      const done = await db.insert(reviews).values(inserts.slice(i, i + 200).map((r) => ({ ...r, establishmentId })) as any)
+        .onConflictDoNothing().returning({ id: reviews.id });
+      inserted += done.length;
+    }
+    for (const { id, set } of updates) await db.update(reviews).set(set).where(eq(reviews.id, id));
+    return inserted;
   },
 
   async syncTripAdvisor(connections: any[]) {

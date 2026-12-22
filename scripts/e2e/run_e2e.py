@@ -92,6 +92,9 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/platforms/sync/google':
+            self.calls.append((method, path, None))
+            return {'ok': True, 'imported': 2}
         if path == '/api/social/schedule' and method == 'POST':
             post = {'id': len(self.agenda) + 1, 'platform': body['platform'], 'text': body['text'], 'imageUrl': None,
                     'scheduledFor': body['scheduledFor'], 'status': 'agendado', 'establishmentId': body.get('establishmentId')}
@@ -237,6 +240,57 @@ def fluxo_google(browser):
     expect(pg.get_by_text('Publicada no Google').first).to_be_visible()
     assert publicacoes(b) == [('POST', '/api/inbox/1/publish', {'responseId': 101})], b.calls
     assert b.reviews[1]['is_published'] and b.reviews[1]['response_text'] == texto
+    ctx.close()
+    return erros, b.unknown
+
+
+def fluxo_publicar_sem_perder(browser):
+    """Publicar duas seguidas, desfazer, trocar de app e fechar a página antes dos 30 s: nenhuma resposta se perde."""
+    nomes = {1: 'Joana Lopes', 5: 'Pedro Neves', 6: 'Rita Sousa'}
+    b = FakeBackend([review(i, 'google', nome, 'Comida ótima.') for i, nome in nomes.items()])
+    ctx, pg, erros = nova_pagina(browser, b)
+    def abre(i): pg.get_by_role('button', name=re.compile(nomes[i])).first.click()
+    def publica(i):
+        abre(i)
+        pg.get_by_role('button', name='Publicar resposta no Google').click()
+        expect(pg.get_by_text('A publicar em 30 segundos...').first).to_be_visible()
+    def publicadas(espera):
+        for _ in range(50):
+            if len(publicacoes(b)) >= len(espera): break
+            pg.wait_for_timeout(100)
+        assert [int(c[1].split('/')[3]) for c in publicacoes(b)] == espera, publicacoes(b)
+    for i, nome in nomes.items():
+        abre(i)
+        pg.get_by_role('button', name='Responder com IA').click()
+        pg.get_by_role('button', name='Aceitar', exact=True).click()
+        expect(pg.get_by_role('button', name='Publicar resposta no Google')).to_be_visible()
+    publica(1); publica(5)
+    publicadas([1])  # a primeira sai logo que se publica a segunda (antes era cancelada sem aviso)
+    expect(pg.get_by_role('button', name='Desfazer')).to_have_count(1)  # o aviso da primeira já saiu
+    pg.get_by_role('button', name='Desfazer').click()
+    pg.clock.fast_forward(40_000); pg.wait_for_timeout(300)
+    publicadas([1])  # desfeita: não sai
+    publica(5)
+    pg.evaluate("()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}")
+    publicadas([1, 5])  # trocar de app ou bloquear o telemóvel: sai logo
+    pg.evaluate("()=>{delete document.visibilityState}")
+    publica(6)
+    pg.evaluate("()=>window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+    publicadas([1, 5, 6])  # fechar a página: sai logo
+    pg.clock.fast_forward(40_000); pg.wait_for_timeout(300)
+    publicadas([1, 5, 6])  # e nenhuma sai a dobrar
+    ctx.close()
+    return erros, b.unknown
+
+
+def fluxo_ligar_google(browser):
+    """Regresso da autorização do Google: abre Plataformas, diz que ligou e importa logo as avaliações."""
+    b = FakeBackend([])
+    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=connected', caixa=False)
+    expect(pg.get_by_text('Google ligado. A importar as avaliações…')).to_be_visible()
+    expect(pg.get_by_text('Sincronização do Google concluída.')).to_be_visible()
+    assert [c for c in b.calls if c[1].endswith('/sync/google')] == [('GET', '/api/platforms/sync/google', None)], b.calls
+    assert 'platformConnect' not in pg.url, pg.url
     ctx.close()
     return erros, b.unknown
 
@@ -446,6 +500,8 @@ def fluxo_plano_gratuito(browser):
 
 
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
+          ('Google: publicar duas seguidas, desfazer e sair da página sem perder nenhuma', fluxo_publicar_sem_perder),
+          ('Google: regresso da autorização → Plataformas → importa as avaliações', fluxo_ligar_google),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
           ('Plano: pago por renovar → Essencial → Stripe → plano ativo', fluxo_plano),
           ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),

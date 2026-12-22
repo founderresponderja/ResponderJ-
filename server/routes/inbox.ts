@@ -8,9 +8,13 @@ import { establishments, responses, reviews, socialPlatformConnections } from ".
 import { requireAuth } from "../auth.js";
 import { GoogleReviewsService } from "../services/google-reviews-service.js";
 import { FacebookReviewsService } from "../services/facebook-reviews-service.js";
+import { googleOwnerReply } from "../services/google-reviews-logic.js";
 import { sentimentFromRating } from "../../shared/sentiment.js";
 
 const router = Router();
+
+/** Avaliação guardada antes de 22/12/2026, sem o nome completo: a sincronização seguinte (diária ou à mão) acrescenta-o. */
+const NEEDS_GOOGLE_SYNC = { message: "Falta atualizar esta avaliação. Em Plataformas, carregue em «Sincronizar Google» e tente outra vez." };
 
 function resolveUserId(req: any): number | null {
   const raw = req.user?.id;
@@ -309,6 +313,13 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
       return res.status(400).json({ message: "Esta avaliação foi adicionada à mão: publique a resposta na própria plataforma." });
     }
 
+    // Contas de demonstração: avaliações inventadas, por isso não há nada na plataforma onde publicar.
+    if (review.externalId.startsWith("sandbox:")) {
+      const publishedAt = new Date();
+      await db.update(responses).set({ isPublished: true, publishedAt }).where(eq(responses.id, responseId));
+      return res.json({ ok: true, publishedAt });
+    }
+
     // RJ-4.7: Facebook responde com um comentário da página na recomendação.
     if (review.platform === "facebook") {
       const fb = await getFacebookConnection(establishment.id);
@@ -357,14 +368,18 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
         message: "O Google não está ligado a este negócio.",
       });
     }
+    if (!review.externalName) return res.status(409).json(NEEDS_GOOGLE_SYNC);
 
     try {
-      await GoogleReviewsService.replyToReview(
-        userExternalId,
-        review.externalId,
-        response.responseText,
-        establishment.id,
-      );
+      // Publicar substitui a resposta que lá estiver: se o dono já respondeu no próprio Google, não a apagar.
+      const current = await GoogleReviewsService.fetchReview(userExternalId, review.externalName, establishment.id);
+      if (!current) return res.status(404).json({ message: "Esta avaliação já não existe no Google. O cliente pode tê-la apagado." });
+      const reply = googleOwnerReply(current);
+      if (reply && reply.text !== response.responseText.trim()) {
+        await db.update(reviews).set({ externalResponseText: reply.text, externalResponseAt: reply.at }).where(eq(reviews.id, reviewId));
+        return res.status(409).json({ message: "Esta avaliação já tem uma resposta no Google, que passa a aparecer aqui. Para a substituir, apague-a primeiro no Google." });
+      }
+      if (!reply) await GoogleReviewsService.replyToReview(userExternalId, review.externalName, response.responseText, establishment.id);
     } catch (error: any) {
       console.error("[inbox] plataforma falhou:", error?.message);
       return res.status(502).json({
@@ -433,6 +448,11 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
       return res.json({ ok: true, manual: true });
     }
 
+    // Demonstração: também não há nada para retirar na plataforma.
+    if (review.externalId.startsWith("sandbox:")) {
+      await db.update(responses).set({ isPublished: false, publishedAt: null }).where(eq(responses.id, responseId));
+      return res.json({ ok: true });
+    }
     if (review.platform === "facebook") {
       const fb = await getFacebookConnection(establishment.id);
       const commentId = (response.learningMeta as any)?.facebookCommentId;
@@ -469,13 +489,10 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
         message: "O Google não está ligado a este negócio.",
       });
     }
+    if (!review.externalName) return res.status(409).json(NEEDS_GOOGLE_SYNC);
 
     try {
-      await GoogleReviewsService.deleteReply(
-        userExternalId,
-        review.externalId,
-        establishment.id,
-      );
+      await GoogleReviewsService.deleteReply(userExternalId, review.externalName, establishment.id);
     } catch (error: any) {
       console.error("[inbox] plataforma falhou:", error?.message);
       return res.status(502).json({

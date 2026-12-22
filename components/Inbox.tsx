@@ -9,6 +9,7 @@ import ResponseCard from './ResponseCard';
 import { useResponseActions } from '../hooks/useResponseActions';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess, toast } from '../utils/notify';
+import { publishAfterDelay } from '../utils/publish-delay';
 import { publishModeFor, assistedUrlFor } from '../shared/publish-modes';
 import { useGenerateResponse } from '../services/geminiService';
 import ReviewToPostModal from './ReviewToPostModal';
@@ -228,11 +229,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   // Retirar uma resposta publicada no Google/Facebook (maqueta aprovada a 15/12/2026).
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [isUnpublishing, setIsUnpublishing] = useState(false);
-  const [pendingPublish, setPendingPublish] = useState<{
-    reviewId: number;
-    responseId: number;
-    timeoutId: ReturnType<typeof setTimeout>;
-  } | null>(null);
+  const [pendingPublish, setPendingPublish] = useState<{ reviewId: number; now: () => void } | null>(null);
 
   const generate = useGenerateResponse();
   const [isGenerating, setIsGenerating] = useState(false);
@@ -457,19 +454,22 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [establishmentId]);
 
-  const executePublish = useCallback(async (reviewId: number, responseId: number) => {
-    setPendingPublish(null);
+  // `ready`: cabeçalhos já preparados, quando a pessoa está a sair da página e o pedido tem de sair sem esperar.
+  const executePublish = useCallback(async (reviewId: number, responseId: number, ready: Record<string, string> | null = null) => {
+    setPendingPublish((p) => (p?.reviewId === reviewId ? null : p));
     setIsPublishing(true);
     try {
-      const headers = await buildAuthHeaders({ getToken });
-      const res = await fetch(`/api/inbox/${reviewId}/publish`, {
+      const send = (headers: Record<string, string>) => fetch(`/api/inbox/${reviewId}/publish`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ responseId }),
+        keepalive: true, // o browser acaba o pedido mesmo que a página feche
       });
+      const res = await (ready ? send(ready) : buildAuthHeaders({ getToken }).then(send));
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         notifyError(err.message || t.publishFailed);
+        if (res.status === 409) await fetchInbox(); // já havia resposta na plataforma: passa a aparecer aqui
         return;
       }
       await fetchInbox();
@@ -571,33 +571,29 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
   const handlePublish = useCallback(() => {
     if (!selectedItem || !selectedItem.response_id) return;
-
-    if (pendingPublish) {
-      clearTimeout(pendingPublish.timeoutId);
-      toast.dismiss();
-    }
-
     const reviewId = selectedItem.id;
     const responseId = selectedItem.response_id;
+    // Publicar outra a seguir não desiste da anterior: essa sai já.
+    pendingPublish?.now();
 
-    const timeoutId = setTimeout(() => {
-      executePublish(reviewId, responseId);
-    }, 30_000);
-
-    setPendingPublish({ reviewId, responseId, timeoutId });
-
-    toast(t.publishPending, {
+    let toastId: string | number | undefined;
+    const envio = publishAfterDelay({
+      delayMs: 30_000,
+      prepare: () => buildAuthHeaders({ getToken }),
+      send: (ready) => { toast.dismiss(toastId); executePublish(reviewId, responseId, ready); },
+    });
+    toastId = toast(t.publishPending, {
       duration: 30_000,
       action: {
         label: t.publishUndo,
         onClick: () => {
-          clearTimeout(timeoutId);
-          setPendingPublish(null);
-          toast.dismiss();
+          envio.cancel();
+          setPendingPublish((p) => (p?.reviewId === reviewId ? null : p));
         },
       },
     });
-  }, [selectedItem, pendingPublish, executePublish, t]);
+    setPendingPublish({ reviewId, now: envio.now });
+  }, [selectedItem, pendingPublish, executePublish, getToken, t]);
 
   const handleGenerateForReview = async () => {
     if (!selectedItem) return;

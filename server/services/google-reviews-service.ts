@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db.js";
 import { socialPlatformConnections } from "../../shared/schema.js";
 import { decryptSensitiveData, encryptSensitiveData } from "../encryption.js";
+import { isGoogleReviewName, type GoogleReview } from "./google-reviews-logic.js";
 
 // RJ-8.3: cada chamada à Google tem no máximo 15 s (a função da Vercel tem 30 s no total).
 const EXTERNAL_TIMEOUT_MS = 15000;
@@ -121,16 +122,6 @@ export class GoogleReviewsService {
   }
 
   /**
-   * Converte o starRating da API do Google (ONE..FIVE, ou STAR_RATING_UNSPECIFIED) em 1..5.
-   * RJ-4.2: antes, ONE e TWO eram tratados como 3 em /api/reviews, escondendo reviews más.
-   */
-  static starRatingToNumber(starRating: unknown): number | null {
-    const map: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
-    if (typeof starRating === "number" && starRating >= 1 && starRating <= 5) return Math.round(starRating);
-    return map[String(starRating ?? "").trim().toUpperCase()] ?? null;
-  }
-
-  /**
    * Obtém reviews de uma ligação Google concreta (pelo id da linha em social_platform_connections).
    */
   static async fetchReviewsForConnection(connectionId: number) {
@@ -147,71 +138,48 @@ export class GoogleReviewsService {
   }
 
   /**
-   * Publica uma resposta a uma review no Google
+   * Pedido à API sobre uma avaliação, com o token do negócio. `reviewName` é o nome completo
+   * (accounts/…/locations/…/reviews/…): com o código curto a API devolve sempre 404 (22/12/2026: era por isso
+   * que publicar nunca funcionava, e retirar dizia «retirada» sem retirar nada).
    */
-  static async replyToReview(userExternalId: string, reviewName: string, replyText: string, establishmentId?: number | null) {
+  private static async reviewRequest(method: "GET" | "PUT" | "DELETE", userExternalId: string, establishmentId: number | null, reviewName: string, comment?: string): Promise<Response> {
+    if (!isGoogleReviewName(reviewName)) throw new Error(`Nome de avaliação incompleto: ${String(reviewName).slice(0, 40)}`);
     const [connection] = await db.select().from(socialPlatformConnections).where(and(
       eq(socialPlatformConnections.userExternalId, userExternalId),
       eq(socialPlatformConnections.platform, "google"),
-      eq(socialPlatformConnections.establishmentId, establishmentId ?? null),
+      eq(socialPlatformConnections.establishmentId, establishmentId),
       eq(socialPlatformConnections.status, "connected"),
     ));
-    if (!connection) {
-      throw new Error("Conta Google não encontrada.");
-    }
-
+    if (!connection) throw new Error("Conta Google não encontrada.");
     const accessToken = await this.getValidAccessToken(connection.id);
-
-    const response = await fetch(`https://mybusiness.googleapis.com/v4/${reviewName}/reply`, {
+    return fetch(`https://mybusiness.googleapis.com/v4/${reviewName}${method === "GET" ? "" : "/reply"}`, {
       signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ comment: replyText }),
+      method,
+      headers: { Authorization: `Bearer ${accessToken}`, ...(comment === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: comment === undefined ? undefined : JSON.stringify({ comment }),
     });
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Google reply failed (${response.status}): ${errText}`);
-    }
+  }
 
+  /** A avaliação como está agora no Google; null se já não existe (o cliente pode apagá-la). */
+  static async fetchReview(userExternalId: string, reviewName: string, establishmentId: number | null): Promise<GoogleReview | null> {
+    const response = await this.reviewRequest("GET", userExternalId, establishmentId, reviewName);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Google review failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
+    return (await response.json()) as GoogleReview;
+  }
+
+  /** Publica a resposta. A API substitui a que lá estiver: ver primeiro com fetchReview se já há uma. */
+  static async replyToReview(userExternalId: string, reviewName: string, replyText: string, establishmentId: number | null) {
+    const response = await this.reviewRequest("PUT", userExternalId, establishmentId, reviewName, replyText);
+    if (!response.ok) throw new Error(`Google reply failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
     return response.json();
   }
 
-  /**
-   * Remove a resposta a uma review no Google (DELETE)
-   */
-  static async deleteReply(userExternalId: string, reviewName: string, establishmentId?: number | null): Promise<void> {
-    const [connection] = await db.select().from(socialPlatformConnections).where(and(
-      eq(socialPlatformConnections.userExternalId, userExternalId),
-      eq(socialPlatformConnections.platform, "google"),
-      eq(socialPlatformConnections.establishmentId, establishmentId ?? null),
-      eq(socialPlatformConnections.status, "connected"),
-    ));
-    if (!connection) {
-      throw new Error("Conta Google não encontrada.");
-    }
-
-    const accessToken = await this.getValidAccessToken(connection.id);
-
-    const response = await fetch(`https://mybusiness.googleapis.com/v4/${reviewName}/reply`, {
-      signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    if (response.status === 200 || response.status === 204) {
-      return;
-    }
-    if (response.status === 404) {
-      console.log("deleteReply: reply not found, treating as already deleted");
-      return;
-    }
-    const errText = await response.text();
-    throw new Error(`Google delete reply failed (${response.status}): ${errText}`);
+  /** Retira a resposta. 404: já não está lá (apagada no Google). */
+  static async deleteReply(userExternalId: string, reviewName: string, establishmentId: number | null): Promise<void> {
+    const response = await this.reviewRequest("DELETE", userExternalId, establishmentId, reviewName);
+    if (response.ok || response.status === 404) return;
+    throw new Error(`Google delete reply failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
   }
 
   /** GET paginado: segue nextPageToken até ao fim (ou até maxPages, por segurança). */

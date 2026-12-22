@@ -165,6 +165,8 @@ export const reviews = pgTable("reviews", {
   establishmentId: integer("establishment_id"),
   platform: text("platform").notNull(),
   externalId: text("external_id"),
+  // Nome completo no Google (accounts/…/locations/…/reviews/…): é o que a API pede para responder.
+  externalName: text("external_name"),
   authorName: text("author_name"),
   rating: integer("rating"),
   reviewText: text("review_text"),

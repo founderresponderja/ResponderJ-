@@ -129,6 +129,7 @@ export const automationService = {
       JOIN establishments e ON e.id = r.establishment_id
       WHERE r.automation_checked_at IS NULL
         AND r.kind = 'avaliacao' -- RJ-16.2: comentários das redes ficam fora das regras automáticas
+        AND r.external_response_text IS NULL -- o negócio já respondeu na própria plataforma
         AND r.created_at > now() - interval '7 days'
         AND NOT EXISTS (SELECT 1 FROM responses x WHERE x.review_id = r.id AND x.approval_status <> 'discarded')
       ORDER BY r.created_at
