@@ -12,12 +12,15 @@
     <span id="credits" class="muted" aria-live="polite"></span>
   </header>
 
+  <main>
   <section id="setup" hidden>
     <p>Para ligar a extensão, crie uma chave na app: <strong>Extensão de Chrome → Criar chave</strong>.</p>
+    <form id="key-form" novalidate>
     <label for="key">Chave</label>
     <input id="key" type="password" autocomplete="off" placeholder="rjx_…" aria-describedby="setup-error">
-    <button id="save-key" class="primary">Ligar</button>
+    <button id="save-key" type="submit" class="primary">Ligar</button>
     <p id="setup-error" class="error" role="alert"></p>
+    </form>
     <a href="https://www.responderja.pt/app" target="_blank" rel="noopener">Abrir a app<span class="sr-only"> (abre num novo separador)</span></a>
   </section>
 
@@ -47,7 +50,9 @@
       <button id="disconnect" class="link">Desligar esta chave</button>
     </footer>
   </section>
+  </main>
 
+  <script src="api.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
