@@ -16,14 +16,14 @@ O que o código faz:
   - se a app já arrancou e quanto tempo demorou;
   - a idade da instância.
 
-  Serve para um monitor externo gratuito (ex.: UptimeRobot) avisar se a base de dados falhar.
+  Num monitor externo, de 5 em 5 minutos, vigiar só a página inicial. O `/api/health` acorda a base de dados de cada vez: chamado de 5 em 5 minutos, gasta cerca de 180 horas de computação por mês, e o plano gratuito do Neon só tem 100. No máximo, de hora a hora.
 
 ## Tempo máximo por pedido
 
 | Função | Limite (vercel.json) | Notas |
 |---|---|---|
 | `api/index.ts` (toda a API) | 120 s (era 60 s até 07/12/2026; subiu porque a IA demora mais a ler um vídeo de 3 minutos no Social; antes, 30 s até 19/11/2026) | Se passar, a Vercel corta e devolve `504` sem mensagem |
-| `api/cron/sync-reviews.ts` | 300 s | Uma vez por dia. Primeiro os avisos com data marcada (prazo legal das reclamações, lembretes do Social), depois a sincronização (até aos 140 s, a começar pelas ligações há mais tempo à espera) e o resto. O que não couber fica para a noite seguinte; quantas ligações ficaram por sincronizar está no registo do agendamento (`pendingConnections`) |
+| `api/cron/sync-reviews.ts` | 300 s | Uma vez por dia; ver «Agendamento diário» |
 
 Para nunca chegar ao corte, cada chamada externa tem um limite próprio:
 
@@ -40,10 +40,28 @@ Para nunca chegar ao corte, cada chamada externa tem um limite próprio:
 
 Quando um limite é atingido, a pessoa recebe uma mensagem de erro clara e o caso fica no backoffice → Saúde técnica (RJ-8.2).
 
+## Agendamento diário
+
+Os passos correm por esta ordem. O prazo é a hora (em segundos desde o início) a partir da qual o passo não começa mais nada; o que já começou ainda acaba. Entre parênteses, o prazo nas noites de relatório semanal (segunda e terça).
+
+| Passo | Prazo | O que não couber |
+|---|---|---|
+| Avisos do prazo legal das reclamações | 45 | sai na noite seguinte |
+| Lembretes do Social | 60 | segunda passagem até aos 230 (210); depois disso perde-se, porque o lembrete é do próprio dia |
+| Limpeza e contas inativas | 75 | noite seguinte |
+| Sincronização, a começar pela ligação há mais tempo à espera | 160 (140) | noite seguinte. Uma ligação cortada a meio guarda o que leu e vai para o fim da fila |
+| Respostas automáticas e notificações | 190 (170) | noite seguinte |
+| Plano Gratuito e teste mensal das reclamações | 205 (185) | noite seguinte |
+| Emails de ciclo de vida | 220 (200) | noite seguinte |
+| Relatório semanal, só segunda e terça | (250) | à terça, para quem não recebeu à segunda ou ficou por sincronizar |
+| Teste mensal da visibilidade na IA, só nas outras noites | 285 | noite seguinte |
+
+Quantas ligações ficaram para a noite seguinte e quantas deram erro: backoffice → Sincronizações (`pendingConnections` e `failedConnections` no registo). Se a função for cortada, a execução aparece lá como interrompida.
+
 ## Outros limites a ter presentes
 
 - **Tamanho do pedido: 4,5 MB.** O reporte de erros aceita no máximo 2 imagens de 1 MB (cerca de 2,7 MB em base64). Não aumentar sem rever isto.
-- **Cron no Hobby: 1 vez por dia.** Por isso a sincronização corre às 03:00 UTC. Uma frequência maior obriga ao plano Pro.
+- **Cron no Hobby: 1 vez por dia.** Por isso a sincronização corre às 03:00 UTC. Os Vercel Schedules (em beta, em todos os planos) aceitam até uma vez de 15 em 15 minutos no Hobby: https://vercel.com/docs/schedules
 - **Memória entre pedidos não é fiável.** Cada instância tem a sua memória e pode desaparecer a qualquer momento. Os limites de pedidos por IP (ex.: `/api/client-errors`) são por instância: servem para travar abusos, não são exatos. Tudo o que tem de durar vai para a base de dados.
 - **Ligações à base de dados.** Cada instância abre no máximo 10 ligações (`DB_POOL_MAX`). Convém que o `DATABASE_URL` na Vercel seja o endereço **pooled** do Neon (tem `-pooler` no nome do servidor), para aguentar muitas instâncias ao mesmo tempo.
 - **Tempo de computação no Hobby.** Há uma quota mensal de execução das funções. Ver em Vercel → Usage. Com o volume atual está muito longe do limite.

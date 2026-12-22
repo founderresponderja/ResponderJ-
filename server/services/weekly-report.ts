@@ -32,7 +32,7 @@ export async function sendWeeklyReports(opts: { now?: Date; deadline: number }) 
   const now = opts.now ?? new Date();
   const stats = { day: isReportDay(now), candidates: 0, sent: 0, failed: 0, skipped: !isMailerConfigured() };
   if (!stats.day || stats.skipped) return stats;
-  const { from, to, key } = previousWeekRange(now);
+  const { from, to, key } = previousWeekRange(now); // to = segunda-feira, 00:00 UTC
   const baseUrl = process.env.APP_BASE_URL || "https://www.responderja.pt";
 
   const { rows: owners } = await db.execute(sql`
@@ -45,6 +45,12 @@ export async function sendWeeklyReports(opts: { now?: Date; deadline: number }) 
       AND coalesce(u.weekly_report, true) = true
       AND coalesce(r.review_date, r.created_at) >= ${from} AND coalesce(r.review_date, r.created_at) < ${to}
       AND NOT EXISTS (SELECT 1 FROM email_log l WHERE l.user_id = u.id AND l.kind = 'weekly_report' AND l.ref = ${key} AND l.ok = true)
+      -- À segunda, quem ficou por sincronizar nesta noite (ou só a meio) espera pela terça: podiam faltar as de domingo.
+      AND (${now.getUTCDay() !== 1} OR NOT EXISTS (
+        SELECT 1 FROM social_platform_connections c
+        WHERE c.user_id = u.id AND c.status = 'connected' AND c.establishment_id IS NOT NULL
+          AND (c.platform <> 'facebook' OR c.meta->>'pageId' IS NOT NULL) AND coalesce(c.meta->>'mode', '') <> 'sandbox'
+          AND (c.last_sync_at IS NULL OR c.last_sync_at < ${to} OR c.meta->'lastSync'->>'partial' = 'true')))
     LIMIT 1000`);
 
   for (const owner of owners as any[]) {
@@ -80,7 +86,8 @@ export async function sendWeeklyReports(opts: { now?: Date; deadline: number }) 
       }
       const businesses: Array<{ name: string; summary: ReturnType<typeof summarizeWeek>; suggestions: string[] }> = [];
       for (const { name, reviews } of [...byBusiness.values()].slice(0, MAX_BUSINESSES_PER_EMAIL)) {
-        businesses.push({ name, summary: summarizeWeek(reviews), suggestions: await suggestionsFor(name, reviews) });
+        // Fora do prazo, segue sem as sugestões da IA (até 26 s por negócio): antes sem elas do que nada.
+        businesses.push({ name, summary: summarizeWeek(reviews), suggestions: Date.now() > opts.deadline ? [] : await suggestionsFor(name, reviews) });
       }
       if (!businesses.length) {
         await db.execute(sql`DELETE FROM email_log WHERE id = ${claimId}`);

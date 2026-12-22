@@ -7,16 +7,24 @@ import { sentimentFromRating } from "../../shared/sentiment.js";
 type PlatformName = "google" | "tripadvisor" | "booking" | "facebook";
 
 export const reviewSyncService = {
-  /** Começa pelas ligações há mais tempo sem sincronizar; as que não couberem no prazo ficam para a noite seguinte. */
-  async syncAllConnectedPlatforms(opts: { deadline?: number } = {}): Promise<{ total: number; pending: number }> {
+  /**
+   * Começa pelas ligações há mais tempo sem sincronizar. `pending`: as que não couberam no prazo e ficam para a noite
+   * seguinte. `failed`: as que deram um erro inesperado (uma não pára as outras).
+   */
+  async syncAllConnectedPlatforms(opts: { deadline?: number } = {}): Promise<{ total: number; pending: number; failed: number }> {
     const rows = await db.select().from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
       .orderBy(sql`${socialPlatformConnections.lastSyncAt} ASC NULLS FIRST`);
-    let total = 0;
+    let total = 0, failed = 0;
     for (const [i, row] of rows.entries()) {
-      if (opts.deadline && Date.now() > opts.deadline) return { total, pending: rows.length - i };
-      total += (await this.syncConnections([row])).total;
+      if (opts.deadline && Date.now() > opts.deadline) return { total, pending: rows.length - i, failed };
+      try {
+        total += (await this.syncConnections([row], opts)).total;
+      } catch (err: any) {
+        failed++;
+        console.error(`[sync] connection ${row.id} failed:`, err?.message);
+      }
     }
-    return { total, pending: 0 };
+    return { total, pending: 0, failed };
   },
 
   // Sync only the connections owned by one user (used by the Inbox "Sincronizar" button).
@@ -28,7 +36,7 @@ export const reviewSyncService = {
     return this.syncConnections(rows);
   },
 
-  async syncConnections(rows: any[]): Promise<{ total: number }> {
+  async syncConnections(rows: any[], opts: { deadline?: number } = {}): Promise<{ total: number }> {
     const grouped: Record<PlatformName, typeof rows> = {
       google: [],
       tripadvisor: [],
