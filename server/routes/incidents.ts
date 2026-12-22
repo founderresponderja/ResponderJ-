@@ -125,7 +125,7 @@ router.post("/inbound-email", async (req: any, res) => {
       const [business] = await db.select({ name: establishments.name }).from(establishments).where(eq(establishments.complaintsToken, complaintsToken));
       await alertTooManyEmails(complaintsToken, `as reclamações de «${business?.name || "negócio apagado"}»`,
         "Podem ser reclamações com prazo legal. O Resend volta a tentar durante horas; se o teto não chegar, suba-o em server/routes/incidents.ts.");
-      return res.status(503).json({ error: "limite diário" });
+      return res.status(503).json({ ignored: false, reason: "limite diário" });
     }
     try {
       const result = await storeInboundComplaint({

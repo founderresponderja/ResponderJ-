@@ -8,7 +8,7 @@ import { arrancarApp } from "./setup/app-inteira.ts";
 const GRATIS = 1, ESSENCIAL = 2, OPERADOR = 9;
 let app: Awaited<ReturnType<typeof arrancarApp>>;
 before(async () => {
-  app = await arrancarApp({ AI_DAILY_UNITS_MAX: "300", AI_DAILY_PUBLIC_MAX: "3" });
+  app = await arrancarApp({ AI_DAILY_UNITS_MAX: "300", AI_DAILY_MEDIA_MAX: "3000", AI_DAILY_PUBLIC_MAX: "3" });
   await app.conta(GRATIS, "trial");
   await app.conta(ESSENCIAL, "starter");
   await app.conta(OPERADOR, "trial", { is_admin: true, is_super_admin: true });

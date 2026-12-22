@@ -16,9 +16,9 @@ const UNITS = { texto: 1, pesquisa: 5, imagem: 10, video: 300 } as const;
 export type AiKind = keyof typeof UNITS;
 
 const TOTALS = {
-  texto: { setting: "AI_DAILY_UNITS_MAX", name: "A IA", paused: "A IA está em pausa por hoje. Volte a tentar amanhã.", account: "Chegou ao limite diário de pedidos à IA. Volte a tentar amanhã." },
+  texto: { setting: "AI_DAILY_UNITS_MAX", max: 3000, name: "A IA", paused: "A IA está em pausa por hoje. Volte a tentar amanhã.", account: "Chegou ao limite diário de pedidos à IA. Volte a tentar amanhã." },
   media: {
-    setting: "AI_DAILY_MEDIA_MAX", name: "A IA das imagens e dos vídeos", paused: "As imagens e os vídeos com IA estão em pausa por hoje. Volte a tentar amanhã.",
+    setting: "AI_DAILY_MEDIA_MAX", max: 9000, name: "A IA das imagens e dos vídeos", paused: "As imagens e os vídeos com IA estão em pausa por hoje. Volte a tentar amanhã.",
     account: "Chegou ao limite diário de imagens e vídeos com IA. Volte a tentar amanhã.",
   },
 } as const;
@@ -47,9 +47,9 @@ export class AiLimitError extends Error { name = "AiLimitError"; }
 async function spendAi(kind: AiKind): Promise<void> {
   const account = current.getStore();
   const pot = kind === "imagem" || kind === "video" ? "media" : "texto";
-  const { setting, name, paused, account: accountMessage } = TOTALS[pot];
+  const { setting, max: standard, name, paused, account: accountMessage } = TOTALS[pot];
   const units = UNITS[kind];
-  const max = Number(process.env[setting]) || 3000;
+  const max = Number(process.env[setting]) || standard;
   const total = `ia:total:${pot}`;
   const spent = await spendDaily([
     ...(account ? [{ key: account.key, max: account.max }] : []),
