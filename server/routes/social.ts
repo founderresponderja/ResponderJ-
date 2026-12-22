@@ -20,7 +20,7 @@
 // A chave da IA fica no servidor (Agent Platform, pós-pago); o browser nunca a envia.
 
 import { Router } from "express";
-import { and, asc, count, desc, eq, gte, isNull, lt, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { db, pool } from "../db.js";
 import { establishments, reviews, socialGenerations, socialProfiles, socialScheduledPosts } from "../../shared/schema.js";
@@ -148,27 +148,61 @@ async function effectiveProfile(user: any, establishmentId: number | null): Prom
   return withBusinessDefaults(merged, await businessLayer(user, establishmentId)).effective;
 }
 
-async function usage(userId: number) {
+/** `on`: dentro de uma transação, para contar e reservar sem outro pedido pelo meio. */
+async function usage(userId: number, on: Pick<typeof db, "execute" | "select"> = db) {
   const since = monthStartUtc();
   const minuteAgo = new Date(Date.now() - 60_000);
   // Pesado: um vídeo conta 5 gerações (MONTH_USAGE_SQL).
-  const { rows: [month] } = await pool.query(MONTH_USAGE_SQL, [userId, since]);
-  const [minute] = await db.select({ n: count() }).from(socialGenerations)
+  const [q0, q1, q2] = MONTH_USAGE_SQL.split(/\$[12]/);
+  const { rows: [month] } = await on.execute(sql`${sql.raw(q0)}${userId}${sql.raw(q1)}${since.toISOString()}::timestamptz${sql.raw(q2)}`) as any;
+  const [minute] = await on.select({ n: count() }).from(socialGenerations)
     .where(and(eq(socialGenerations.userId, userId), gte(socialGenerations.createdAt, minuteAgo), ne(socialGenerations.kind, "trends")));
   return { usedThisMonth: Number(month?.used || 0), videosThisMonth: Number(month?.videos || 0), usedLastMinute: Number(minute?.n || 0), periodStart: since };
 }
 
-async function guard(req: any, res: any): Promise<{ limit: number } | null> {
+type NewGeneration = Omit<typeof socialGenerations.$inferInsert, "id" | "userId" | "createdAt">;
+
+/**
+ * Conta e reserva a vaga antes de chamar a IA. Os pedidos da mesma conta esperam uns pelos outros (só nesta conta e só
+ * durante a contagem): pedidos ao mesmo tempo não passam o limite, e a última vaga não é recusada a todos.
+ * Devolve o motivo da recusa ou o id da linha reservada.
+ */
+async function reserve<R>(userId: number, values: NewGeneration, refuse: (u: Awaited<ReturnType<typeof usage>>) => R | null): Promise<{ refused: R } | { id: number }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('social_generations'), ${userId}::int)`);
+    const refused = refuse(await usage(userId, tx as any));
+    if (refused !== null) return { refused };
+    const [row] = await tx.insert(socialGenerations).values({ ...values, userId }).returning({ id: socialGenerations.id });
+    return row;
+  });
+}
+
+/** Tira a reserva: a IA falhou e a geração não se gasta. Se não der para tirar, deixa de contar em 10 minutos. */
+const release = (userId: number, id: number) => db.delete(socialGenerations)
+  .where(and(eq(socialGenerations.id, id), eq(socialGenerations.userId, userId)))
+  .catch((e: any) => console.error("[social] retirar a reserva falhou:", e?.message || e));
+
+/** Troca a reserva pela geração feita. */
+async function saveGeneration(userId: number, id: number, values: NewGeneration) {
+  const [row] = await db.update(socialGenerations).set(values)
+    .where(and(eq(socialGenerations.id, id), eq(socialGenerations.userId, userId)))
+    .returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
+  if (!row) throw new Error("a reserva da geração desapareceu");
+  return row;
+}
+
+/** Reserva 1 geração, ou responde 429 e devolve null. */
+async function guard(req: any, res: any): Promise<number | null> {
   const limit = socialMonthlyLimit(req.user);
-  const u = await usage(req.user.id);
-  const check = checkSocialQuota({ limit, usedThisMonth: u.usedThisMonth, usedLastMinute: u.usedLastMinute });
-  if (!check.allowed) {
-    res.status(429).json(check.reason === "burst"
-      ? { message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "social_burst" }
-      : { message: "Chegou ao limite de gerações do seu plano este mês.", code: "social_monthly_limit", limit });
-    return null;
-  }
-  return { limit };
+  const slot = await reserve(req.user.id, { kind: "reserved" }, (u) => {
+    const check = checkSocialQuota({ limit, usedThisMonth: u.usedThisMonth, usedLastMinute: u.usedLastMinute });
+    return check.allowed ? null : check.reason;
+  });
+  if ("id" in slot) return slot.id;
+  res.status(429).json(slot.refused === "burst"
+    ? { message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "social_burst" }
+    : { message: "Chegou ao limite de gerações do seu plano este mês.", code: "social_monthly_limit", limit });
+  return null;
 }
 
 const aiError = (res: any, where: string, error: any, extra: Record<string, unknown> = {}) => {
@@ -261,7 +295,8 @@ router.post("/generate", async (req: any, res) => {
     console.error("[social] confirmar ficheiros falhou:", error?.message || error);
     return res.status(502).json({ message: "Não foi possível confirmar os ficheiros. Tente outra vez.", code: "media_check_failed" });
   }
-  if (!(await guard(req, res))) return;
+  const slot = await guard(req, res);
+  if (slot === null) return;
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, establishmentId);
@@ -292,20 +327,24 @@ router.post("/generate", async (req: any, res) => {
       const usage = usageFromResponse(response);
       const parsed = parseDraftsResponse(response.text, platforms, profileHashtags(profile.hashtags));
       logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
-      if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+      if (parsed.ok === false) {
+        await release(req.user.id, slot);
+        return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+      }
       const mediaDescription = withMedia ? parseMediaDescription(response.text) : "";
       const savedMedia = media.map((m) => ({ objectName: m.objectName, type: m.type, name: m.name }));
-      const [row] = await db.insert(socialGenerations).values({
-        userId: req.user.id, kind: "drafts", idea: input.value.idea, tone: input.value.tone,
+      const row = await saveGeneration(req.user.id, slot, {
+        kind: "drafts", idea: input.value.idea, tone: input.value.tone,
         language: input.value.language,
         result: { drafts: parsed.value, model, usage, attempts, ms: Date.now() - started, platforms, media: savedMedia, mediaDescription },
-      }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
+      });
       res.json({ id: row.id, createdAt: row.createdAt, drafts: parsed.value, media: savedMedia, mediaDescription });
     } catch (error: any) {
       logGeneration({ kind: withMedia ? "drafts_media" : "drafts", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
       throw error;
     }
   } catch (error: any) {
+    await release(req.user.id, slot);
     return aiError(res, "generate", error);
   }
 });
@@ -320,7 +359,8 @@ router.post("/from-review", async (req: any, res) => {
   if (!canTurnIntoPost(review.rating, review.reviewText)) {
     return res.status(400).json({ message: "Só avaliações de 4 ou 5 estrelas, com texto, podem passar a post.", code: "review_not_eligible" });
   }
-  if (!(await guard(req, res))) return;
+  const slot = await guard(req, res);
+  if (slot === null) return;
   try {
     const model = mainModel();
     const profile = await effectiveProfile(req.user, review.establishmentId);
@@ -344,15 +384,19 @@ router.post("/from-review", async (req: any, res) => {
     const usage = usageFromResponse(run.value);
     const parsed = parseReviewPostResponse(run.value.text, input.value.networks, profileHashtags(profile.hashtags));
     logGeneration({ kind: "review_post", model, userId: req.user.id, ms: Date.now() - started, attempts: run.attempts, usage, ok: parsed.ok, error: parsed.ok === false ? parsed.error : undefined });
-    if (parsed.ok === false) return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+    if (parsed.ok === false) {
+      await release(req.user.id, slot);
+      return res.status(502).json({ message: parsed.error, code: "ai_bad_output" });
+    }
     // Fica nas «Gerações anteriores» como as outras (kind drafts), com a origem guardada.
     const idea = `${customer ? `${customer}: ` : ""}«${String(review.reviewText).slice(0, 300)}»`;
-    const [row] = await db.insert(socialGenerations).values({
-      userId: req.user.id, kind: "drafts", idea, tone, language: input.value.language,
+    const row = await saveGeneration(req.user.id, slot, {
+      kind: "drafts", idea, tone, language: input.value.language,
       result: { drafts: parsed.value, model, usage, attempts: run.attempts, ms: Date.now() - started, source: { reviewId: review.id, nameMode: input.value.nameMode } },
-    }).returning({ id: socialGenerations.id, createdAt: socialGenerations.createdAt });
+    });
     res.json({ id: row.id, createdAt: row.createdAt, idea, tone, language: input.value.language, drafts: parsed.value });
   } catch (error: any) {
+    await release(req.user.id, slot);
     return aiError(res, "from-review", error);
   }
 });
@@ -394,7 +438,8 @@ router.post("/image", async (req: any, res) => {
   if (input.ok === false) return res.status(400).json({ message: input.error });
   const language = SOCIAL_LANGUAGES[String(req.body?.language)] ? String(req.body.language) : "pt-PT";
   const network = networkLabel(req.body?.network);
-  if (!(await guard(req, res))) return;
+  const slot = await guard(req, res);
+  if (slot === null) return;
   const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
   const started = Date.now();
   let attempts = 1;
@@ -410,28 +455,26 @@ router.post("/image", async (req: any, res) => {
     const parts = response?.candidates?.[0]?.content?.parts || [];
     const image = decodeImagePart(parts.find((p: any) => p?.inlineData?.data));
     logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: image.ok, error: image.ok === false ? image.error : undefined });
-    if (image.ok === false) return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra descrição.", code: "ai_no_image" });
+    if (image.ok === false) {
+      await release(req.user.id, slot);
+      return res.status(502).json({ message: "A IA não devolveu imagem. Tente outra descrição.", code: "ai_no_image" });
+    }
     const img = image as { mime: string; bytes: Buffer };
     const altText = altTextFromParts(parts, input.value.prompt);
-    const [gen] = await db.insert(socialGenerations).values({
-      userId: req.user.id, kind: "image", idea: input.value.prompt, language,
+    await saveGeneration(req.user.id, slot, {
+      kind: "image", idea: input.value.prompt, language,
       result: { aspectRatio: input.value.aspectRatio, model, usage, attempts, ms: Date.now() - started, altText, network },
-    }).returning({ id: socialGenerations.id });
-    let rows: any[];
-    try {
-      ({ rows } = await pool.query(
-        "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-        [req.user.id, gen.id, img.mime, img.bytes, altText],
-      ));
-    } catch (saveError) {
-      // Sem imagem guardada não se conta a geração: o ecrã diz «Não foi descontada nenhuma geração».
-      await db.delete(socialGenerations).where(and(eq(socialGenerations.id, gen.id), eq(socialGenerations.userId, req.user.id))).catch(() => {});
-      throw saveError;
-    }
+    });
+    // Se a imagem não ficar guardada, a geração sai (em baixo): o ecrã diz «Não foi descontada nenhuma geração».
+    const { rows } = await pool.query(
+      "INSERT INTO social_images (user_id, generation_id, mime, data, alt_text) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+      [req.user.id, slot, img.mime, img.bytes, altText],
+    );
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
     res.json({ id: rows[0].id, imageUrl: signImageLink(rows[0].id, req.user.id, expiresAt, imageSecret()), altText });
   } catch (error: any) {
     logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    await release(req.user.id, slot);
     return aiError(res, "image", error);
   }
 });
@@ -563,7 +606,8 @@ router.post("/carousel", async (req: any, res) => {
       .where(and(eq(socialGenerations.id, draftsId), eq(socialGenerations.userId, req.user.id), eq(socialGenerations.kind, "drafts"))) : [];
     if (!own) return res.status(404).json({ message: "Rascunho não encontrado." });
   }
-  if (!(await guard(req, res))) return;
+  const slot = await guard(req, res);
+  if (slot === null) return;
   const model = mainModel();
   const started = Date.now();
   let attempts = 1;
@@ -577,18 +621,22 @@ router.post("/carousel", async (req: any, res) => {
     const usage = usageFromResponse(run.value);
     const plan = parseCarouselPlan(run.value.text || "", input.value.slides);
     logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: plan.ok, error: plan.ok === false ? plan.error : undefined });
-    if (plan.ok === false) return res.status(502).json({ message: plan.error, code: "ai_bad_output" });
+    if (plan.ok === false) {
+      await release(req.user.id, slot);
+      return res.status(502).json({ message: plan.error, code: "ai_bad_output" });
+    }
     const n = input.value.slides;
-    const [row] = await db.insert(socialGenerations).values({
-      userId: req.user.id, kind: "carousel", idea: input.value.idea, language: input.value.language,
+    const row = await saveGeneration(req.user.id, slot, {
+      kind: "carousel", idea: input.value.idea, language: input.value.language,
       result: { ...plan.value, aspectRatio: CAROUSEL_LIMITS.aspectRatio, images: Array(n).fill(null), attempts: Array(n).fill(0), draftsId, model, usage, ms: Date.now() - started },
-    }).returning({ id: socialGenerations.id });
+    });
     if (draftsId) {
       await pool.query("UPDATE social_generations SET result = jsonb_set(COALESCE(result, '{}'::jsonb), '{carouselId}', to_jsonb($1::int)) WHERE id = $2 AND user_id = $3", [row.id, draftsId, req.user.id]);
     }
     res.json({ id: row.id, aspectRatio: CAROUSEL_LIMITS.aspectRatio, attemptsPerSlide: CAROUSEL_LIMITS.attemptsPerSlide, callsLeft: carouselCallCap(n), slides: publicSlides(plan.value) });
   } catch (error: any) {
     logGeneration({ kind: "carousel_plan", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
+    await release(req.user.id, slot);
     return aiError(res, "carousel", error);
   }
 });
@@ -733,29 +781,22 @@ router.post("/video", async (req: any, res) => {
     if (!own) return res.status(404).json({ message: "Rascunho não encontrado." });
   }
   const folder = videoFolder(req.user.id, randomUUID());
-  // Reserva antes de chamar a IA: dois pedidos em paralelo não passam o limite. Conta já 5 gerações.
-  const [reserved] = await db.insert(socialGenerations).values({
-    userId: req.user.id, kind: "video", idea: input.value.idea, language: input.value.language,
+  // Reserva antes de chamar a IA. Conta já 5 gerações.
+  const reserved = await reserve(req.user.id, {
+    kind: "video", idea: input.value.idea, language: input.value.language,
     result: { status: "part1", pending: true, network: input.value.network, aspectRatio: input.value.aspectRatio, hint: input.value.hint, draftsId: input.value.draftsId, folder, model: videoModel(), startedAt: new Date().toISOString() },
-  }).returning({ id: socialGenerations.id });
-  const logDb = (what: string) => (e: any) => console.error(`[social] vídeo: ${what} falhou:`, e?.message || e);
-  const release = () => pool.query("DELETE FROM social_generations WHERE id = $1 AND user_id = $2 AND kind = 'video'", [reserved.id, req.user.id]).catch(logDb("retirar a reserva"));
-  const markFailed = (reason: string) => pool.query(`UPDATE social_generations SET result = result || jsonb_build_object('status', 'failed', 'reason', $3::text) WHERE id = $1 AND user_id = $2 AND kind = 'video'`, [reserved.id, req.user.id, reason]).catch(logDb("marcar como falhado"));
-  try {
-    const u = await usage(req.user.id);
-    // Os contadores já incluem este vídeo: compara-se como se ainda não existisse.
-    const quota = videoQuota({ cap: videoMonthlyCap(req.user), videosThisMonth: u.videosThisMonth - 1, generationLimit: socialMonthlyLimit(req.user), generationsUsed: u.usedThisMonth - VIDEO_LIMITS.cost });
-    if (quota.allowed === false || u.usedLastMinute - 1 >= BURST_PER_MINUTE) {
-      await release();
-      if (quota.allowed === false && quota.reason === "plan") return videoNotInPlan(res);
-      if (quota.allowed === false && quota.reason === "videos") return res.status(429).json({ message: "Chegou ao limite de vídeos do seu plano este mês.", code: "social_video_limit" });
-      if (quota.allowed === false) return res.status(429).json({ message: `Não tem gerações suficientes este mês (um vídeo gasta ${VIDEO_LIMITS.cost}).`, code: "social_monthly_limit" });
-      return res.status(429).json({ message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "social_burst" });
-    }
-  } catch (error: any) {
-    await release();
-    throw error;
+  }, (u) => {
+    const quota = videoQuota({ cap: videoMonthlyCap(req.user), videosThisMonth: u.videosThisMonth, generationLimit: socialMonthlyLimit(req.user), generationsUsed: u.usedThisMonth });
+    return quota.allowed === false ? quota.reason : u.usedLastMinute >= BURST_PER_MINUTE ? "burst" : null;
+  });
+  if ("refused" in reserved) {
+    if (reserved.refused === "plan") return videoNotInPlan(res);
+    if (reserved.refused === "videos") return res.status(429).json({ message: "Chegou ao limite de vídeos do seu plano este mês.", code: "social_video_limit" });
+    if (reserved.refused === "generations") return res.status(429).json({ message: `Não tem gerações suficientes este mês (um vídeo gasta ${VIDEO_LIMITS.cost}).`, code: "social_monthly_limit" });
+    return res.status(429).json({ message: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "social_burst" });
   }
+  const markFailed = (reason: string) => pool.query(`UPDATE social_generations SET result = result || jsonb_build_object('status', 'failed', 'reason', $3::text) WHERE id = $1 AND user_id = $2 AND kind = 'video'`, [reserved.id, req.user.id, reason])
+    .catch((e: any) => console.error("[social] vídeo: marcar como falhado falhou:", e?.message || e));
   const started = Date.now();
   try {
     const op = await withTimeout(startClip({ prompt: buildVideoPrompt(input.value), aspectRatio: input.value.aspectRatio, folder }), 50_000);

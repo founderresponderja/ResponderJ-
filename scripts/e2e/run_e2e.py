@@ -352,7 +352,11 @@ def fluxo_social_gerar(browser):
     pg.get_by_role('button', name=re.compile('^Gerar imagem')).click()
     imagem = pg.get_by_role('img', name='Mesa de Natal com velas')
     expect(imagem).to_be_visible()
-    assert imagem.evaluate('i => i.complete && i.naturalWidth > 0'), 'a imagem não abriu'
+    expect(imagem).to_have_js_property('naturalWidth', 1)  # espera que a imagem abra
+    pedidos = {c[1]: c[2] for c in b.calls}
+    assert pedidos['/api/social/translate'] == {'text': 'Menu de Natal até dia 24 (Instagram)', 'language': 'en'}, pedidos['/api/social/translate']
+    img = pedidos['/api/social/image']
+    assert (img['prompt'], img['aspectRatio'], img['network']) == ('mesa de Natal posta', '1:1', 'Instagram'), img
     expect(pg.get_by_role('button', name='Descarregar imagem')).to_be_visible()
     expect(pg.get_by_text('5 de 60')).to_be_visible()
 

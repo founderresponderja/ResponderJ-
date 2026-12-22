@@ -18,9 +18,16 @@ after(async () => { Object.assign(console, mudo); await s.fechar(); });
 beforeEach(() => s.limpar());
 
 const geracoes = async (conta: number) => (await s.pedir(conta, "GET", "/usage")).corpo;
-/** Gerações já feitas este mês, há mais de um minuto (para não contar no limite de pedidos seguidos). */
-const jaFez = (conta: number, n: number) =>
-  s.sql("INSERT INTO social_generations (user_id, kind, result, created_at) SELECT $1, 'drafts', '{}', greatest(date_trunc('month', now()), now() - interval '5 minutes') FROM generate_series(1, $2::int)", [conta, n]);
+/**
+ * Gasta `n` gerações do mês em poucos pedidos (vídeos prontos valem 5): nunca chega aos 5 pedidos por minuto,
+ * nem no primeiro minuto do mês, quando não dá para datar mais atrás.
+ */
+const jaFez = async (conta: number, n: number) => {
+  const inserir = (kind: string, vezes: number) => s.sql(`INSERT INTO social_generations (user_id, kind, result, created_at)
+    SELECT $1, $2::text, '{"status":"done"}', greatest(date_trunc('month', now(), 'UTC'), now() - interval '5 minutes') FROM generate_series(1, $3::int)`, [conta, kind, vezes]);
+  await inserir("video", Math.floor(n / 5));
+  await inserir("drafts", n % 5);
+};
 const falha = (mensagem: string, status?: number) => () => { throw Object.assign(new Error(mensagem), { status }); };
 
 describe("quem pode pedir", () => {
@@ -105,10 +112,33 @@ describe("gerar textos", () => {
     await jaFez(ESSENCIAL, 20);
     const mes = await s.pedir(ESSENCIAL, "POST", "/generate", { idea: "Menu de Natal" });
     assert.deepEqual([mes.status, mes.corpo.code, mes.corpo.limit], [429, "social_monthly_limit", 20]);
-    assert.equal((await s.pedir(ESSENCIAL, "POST", "/image", { prompt: "mesa de Natal" })).status, 429);
+    assert.equal((await s.pedir(ESSENCIAL, "POST", "/image", { prompt: "mesa de Natal" })).corpo.code, "social_monthly_limit");
+    assert.equal((await s.pedir(ESSENCIAL, "POST", "/from-review", { reviewId: 200 })).corpo.code, "social_monthly_limit");
     await s.sql("INSERT INTO social_generations (user_id, kind, result) SELECT 1, 'drafts', '{}' FROM generate_series(1, 5)");
-    assert.equal((await s.pedir(PRO, "POST", "/generate", { idea: "Menu de Natal" })).corpo.code, "social_burst");
+    for (const [c, corpo] of [["/generate", { idea: "Menu de Natal" }], ["/from-review", { reviewId: 100 }], ["/carousel", { idea: "Menu de Natal", slides: 3 }], ["/image", { prompt: "mesa de Natal" }]] as const) {
+      assert.equal((await s.pedir(PRO, "POST", c, corpo)).corpo.code, "social_burst", c);
+    }
     assert.equal(s.ai.pedidos.length, 0);
+  });
+
+  test("pedidos ao mesmo tempo com uma só vaga: um passa, os outros 429, e a IA só é chamada uma vez", async () => {
+    for (const [c, corpo] of [["/generate", { idea: "Menu de Natal" }], ["/image", { prompt: "mesa de Natal" }], ["/from-review", { reviewId: 200 }]] as const) {
+      await s.limpar();
+      s.ai.demora = 100;
+      await jaFez(ESSENCIAL, 19);
+      const r = await Promise.all([1, 2, 3, 4].map(() => s.pedir(ESSENCIAL, "POST", c, corpo)));
+      assert.deepEqual(r.map((x) => x.status).sort(), [200, 429, 429, 429], c);
+      assert.equal(s.ai.pedidos.length, 1, c);
+      assert.equal((await geracoes(ESSENCIAL)).used, 20, c);
+    }
+  });
+
+  test("uma reserva esquecida (servidor parado a meio) deixa de contar e nunca aparece no histórico", async () => {
+    await s.sql("INSERT INTO social_generations (user_id, kind, created_at) VALUES (1, 'reserved', now()), (1, 'reserved', now() - interval '11 minutes')");
+    const [{ n }] = await s.sql("SELECT count(*)::int AS n FROM social_generations WHERE created_at >= date_trunc('month', now(), 'UTC')");
+    assert.ok(n >= 1);
+    assert.equal((await geracoes(PRO)).used, 1);
+    assert.deepEqual((await s.pedir(PRO, "GET", "/history")).corpo, []);
   });
 
   test("com fotos: confirma no Google que são da conta, que o envio acabou e o tamanho; a IA recebe o endereço", async () => {
@@ -151,6 +181,9 @@ describe("avaliação → post e tradução", () => {
     const r = await s.pedir(PRO, "POST", "/translate", { text: "Menu de Natal", language: "en" });
     assert.equal(r.status, 200);
     assert.ok(r.corpo.text);
+    const pedido = JSON.stringify(s.ai.pedidos[0]);
+    assert.match(pedido, /Menu de Natal/);
+    assert.match(pedido, /English/, "pede a língua escolhida");
     s.ai.responder = () => ({ text: "```\n```" });
     assert.equal((await s.pedir(PRO, "POST", "/translate", { text: "Menu", language: "en" })).status, 502);
     assert.equal((await geracoes(PRO)).used, 0);
@@ -224,6 +257,7 @@ describe("vídeo com IA", () => {
     assert.equal((await geracoes(PRO)).used, 5);
     const f = await pasta(v.corpo.id);
     s.ai.operacoes["operacao-1"] = pronto(`gs://${BUCKET}/${f}part1/a.mp4`);
+    s.ai.demora = 50;
     await Promise.all([s.pedir(PRO, "GET", `/video/${v.corpo.id}`), s.pedir(PRO, "GET", `/video/${v.corpo.id}`)]);
     assert.equal(s.ai.videos.length, 2, "um clipe e uma extensão");
     s.ai.operacoes["operacao-2"] = pronto(`gs://${BUCKET}/${f}part2/b.mp4`);
@@ -245,12 +279,17 @@ describe("vídeo com IA", () => {
     assert.equal((await geracoes(PRO)).used, 0);
   });
 
-  test("4 vídeos por mês no Profissional; pedidos ao mesmo tempo não passam o limite", async () => {
-    await s.sql("INSERT INTO social_generations (user_id, kind, result, created_at) SELECT 1, 'video', '{\"status\":\"done\"}', greatest(date_trunc('month', now()), now() - interval '5 minutes') FROM generate_series(1, 3)");
-    const r = await Promise.all([1, 2, 3].map(() => s.pedir(PRO, "POST", "/video", { idea: "Menu de Natal", network: "instagram" })));
-    assert.ok(r.filter((x) => x.status === 200).length <= 1, "no máximo um passa");
-    assert.ok(r.filter((x) => x.status !== 200).every((x) => x.corpo.code === "social_video_limit"));
-    assert.ok(s.ai.videos.length <= 1);
+  test("4 vídeos por mês no Profissional: o 4.º passa, o 5.º não; ao mesmo tempo, só um fica com a última vaga", async () => {
+    const jaTem = (n: number) => s.sql("INSERT INTO social_generations (user_id, kind, result) SELECT 1, 'video', '{\"status\":\"done\"}' FROM generate_series(1, $1::int)", [n]);
+    const video = () => s.pedir(PRO, "POST", "/video", { idea: "Menu de Natal", network: "instagram" });
+    await jaTem(3);
+    assert.equal((await video()).status, 200);
+    assert.equal((await video()).corpo.code, "social_video_limit");
+    await s.limpar();
+    await jaTem(3);
+    const r = await Promise.all([video(), video(), video()]);
+    assert.deepEqual(r.map((x) => x.status).sort(), [200, 429, 429]);
+    assert.equal(s.ai.videos.length, 1);
   });
 });
 
@@ -266,10 +305,17 @@ describe("perfil", () => {
     assert.equal((await s.pedir(PRO, "PUT", "/profile", { establishmentId: 40, fields: { tone: "warm" } })).status, 404);
   });
 
-  test("o perfil do negócio chega ao pedido da IA", async () => {
-    await s.pedir(PRO, "PUT", "/profile", { fields: { contact: "Reservas: 200 000 000" } });
-    await s.pedir(PRO, "POST", "/generate", { idea: "Menu de Natal" });
-    assert.match(String(s.ai.pedidos[0].contents), /200 000 000/);
+  test("a IA recebe o perfil do negócio pedido, e só o dele", async () => {
+    await s.sql("INSERT INTO reviews (id, establishment_id, platform, author_name, rating, review_text) VALUES (400, 40, 'google', 'Ivo Reis', 5, 'Muito bom.') ");
+    await s.pedir(AGENCIA, "PUT", "/profile", { establishmentId: 40, fields: { contact: "Reservas: 200 000 040" } });
+    await s.pedir(AGENCIA, "PUT", "/profile", { establishmentId: 41, fields: { contact: "Reservas: 200 000 041" } });
+    for (const [c, corpo] of [["/generate", { idea: "Menu de Natal", establishmentId: 40 }], ["/from-review", { reviewId: 400 }]] as const) {
+      s.ai.pedidos = [];
+      assert.equal((await s.pedir(AGENCIA, "POST", c, corpo)).status, 200, c);
+      const pedido = JSON.stringify(s.ai.pedidos[0]);
+      assert.match(pedido, /200 000 040/, c);
+      assert.doesNotMatch(pedido, /200 000 041/, c);
+    }
   });
 });
 
