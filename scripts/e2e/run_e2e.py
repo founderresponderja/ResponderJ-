@@ -16,9 +16,17 @@ URL = f'http://127.0.0.1:{PORT}/'
 NOW = datetime.now(timezone.utc).isoformat()
 
 
+# Cabeçalhos de segurança das páginas em produção (vercel.json): os fluxos correm com eles, para se ver se algum parte o ecrã.
+with open('vercel.json', encoding='utf-8') as f:
+    CABECALHOS = [h for regra in json.load(f)['headers'] if 'has' not in regra for h in regra['headers']]
+
+
 def serve(directory, port):
     class H(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
+        def end_headers(self):
+            for h in CABECALHOS: self.send_header(h['key'], h['value'])
+            super().end_headers()
         def send_head(self):
             if not os.path.exists(self.translate_path(self.path.split('?')[0])): self.path = '/index.html'
             return super().send_head()
