@@ -1,4 +1,4 @@
-// 22/12/2026: só se instala o que se usa, e nenhum pacote corre código durante a instalação
+// 22/12/2026: só se instala e só se publica o que se usa. Nenhum pacote corre código durante a instalação
 // (é por aí que entram os ataques à cadeia de fornecimento do npm).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,4 +39,27 @@ test("GitHub: ações numa versão exata e chaves só depois de instalar", () =>
     const token = yml.indexOf("secrets.EXPO_TOKEN");
     if (token !== -1) assert.ok(yml.indexOf("run: npm ci") !== -1 && yml.indexOf("run: npm ci") < token, `${f}: a chave da Expo entra antes de instalar`);
   }
+});
+
+test("a API só tem endereços que um ecrã, a app, a extensão ou outro serviço usa", () => {
+  const listar = (p: string) => execSync(`git ls-files --cached --others --exclude-standard ${p}`, { cwd: raiz }).toString().trim().split("\n")
+    .filter((f) => /\.(ts|tsx|js)$/.test(f)).map((f) => { try { return read(f); } catch { return ""; } }).join("\n");
+  const usam = listar("components lib hooks services utils App.tsx mobile/src extension");
+  // As duas de «subscription» saem no PR das contas (#212).
+  const deFora = ["/api/billing/webhook", "/api/billing/plans", "/api/billing/subscription", "/api/billing/subscription-status", "/api/platforms/callback", "/api/platforms/sync-now", "/api/platforms/facebook/data-deletion", "/api/incidents/inbound-email"];
+  const diretas = [...listar("server/routes server/routes.ts").matchAll(/\bapp\.(?:get|post|put|patch|delete)\(\s*["'`](\/api\/[^"'`:]+)/g)].map((m) => m[1].replace(/\/$/, ""));
+  assert.ok(diretas.length > 15, `${diretas.length} endereços encontrados`);
+  assert.deepEqual([...new Set(diretas)].filter((r) => !usam.includes(r) && !usam.includes(r.slice(4)) && !deFora.includes(r)), []);
+});
+
+test("nenhum texto nem link aponta para responderja.com (não é nosso)", () => {
+  const ficheiros = execSync("git ls-files --cached --others --exclude-standard server shared components lib utils api mobile/src extension", { cwd: raiz }).toString().trim().split("\n");
+  const maus = ficheiros.filter((f) => { try { return /https?:\/\/[\w.]*responderja\.com|domain: ["']responderja\.com/.test(read(f)); } catch { return false; } });
+  assert.deepEqual(maus, []);
+});
+
+test("cabeçalhos da API: nada de páginas, e nenhuma promessa que o código não prove", async () => {
+  const src = read("server/middleware/security.ts");
+  assert.match(src, /default-src 'none'; frame-ancestors 'none'/);
+  assert.doesNotMatch(read("server/routes.ts") + src, /X-GDPR-Compliant|X-Portuguese-Law|replit/i);
 });

@@ -1,10 +1,4 @@
-/**
- * 🌐 CONFIGURAÇÃO MULTI-DOMÍNIO RESPONDER JÁ
- * Implementado pelo melhor gestor de redes do mundo!
- * 
- * Este módulo centraliza toda a configuração de domínios para garantir
- * que a aplicação funcione perfeitamente em responderja.pt e responderja.com
- */
+/** Endereços do site, para os links dos emails. Só entram domínios nossos (responderja.com não é). */
 
 import process from "process";
 
@@ -40,12 +34,6 @@ export class DomainManager {
         isMain: true,
         protocol: 'https',
         environment: 'production'
-      },
-      {
-        domain: 'responderja.com',
-        isMain: false,
-        protocol: 'https', 
-        environment: 'production'
       }
     );
 
@@ -67,19 +55,6 @@ export class DomainManager {
       );
     }
 
-    // ☁️ DOMÍNIOS REPLIT
-    if (process.env.REPLIT_DOMAINS) {
-      process.env.REPLIT_DOMAINS.split(',').forEach(domain => {
-        domains.push({
-          domain: domain.trim(),
-          isMain: false,
-          protocol: 'https',
-          environment: 'production'
-        });
-      });
-    }
-
-    console.log('🌐 Initialized domains:', domains.map(d => `${d.protocol}://${d.domain}`));
     return domains;
   }
 
@@ -112,28 +87,6 @@ export class DomainManager {
     }
     
     return `${baseDomain}${path.startsWith('/') ? '' : '/'}${path}`;
-  }
-
-  /**
-   * ✅ Verifica se um domínio é permitido
-   */
-  public isDomainAllowed(domain: string): boolean {
-    const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    return this.config.some(d => d.domain === cleanDomain || d.domain.includes(cleanDomain));
-  }
-
-  /**
-   * 🎯 Obtém todos os domínios permitidos
-   */
-  public getAllowedDomains(): string[] {
-    return this.config.map(d => d.domain);
-  }
-
-  /**
-   * 🌐 Obtém todos os origins permitidos (com protocolo)
-   */
-  public getAllowedOrigins(): string[] {
-    return this.config.map(d => `${d.protocol}://${d.domain}`);
   }
 }
 
