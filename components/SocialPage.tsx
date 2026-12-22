@@ -739,9 +739,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
             {history.map((h) => (
               <li key={h.id}>
                 <button type="button" onClick={() => openItem(h)} aria-current={current?.id === h.id ? 'true' : undefined}
-                  className={`w-full text-left rounded-xl border px-3 py-2.5 text-xs ${current?.id === h.id ? 'border-brand-500 bg-brand-50' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-300'}`}>
+                  className={`w-full text-left rounded-xl border px-3 py-2.5 text-xs ${current?.id === h.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-300'}`}>
                   <span className="block text-slate-800 dark:text-slate-200 line-clamp-2">{h.media?.length ? '📷 ' : ''}{h.idea || h.media?.[0]?.name}</span>
-                  <span className="block text-slate-500 mt-0.5">
+                  <span className="block text-slate-500 dark:text-slate-400 mt-0.5">
                     {formatDay(h.createdAt)} · {TONE_LABEL[h.tone] || h.tone} · {h.drafts.length === 1 ? t('1 rede', '1 network', '1 red') : t(`${h.drafts.length} redes`, `${h.drafts.length} networks`, `${h.drafts.length} redes`)}
                     {h.media?.length ? ` · ${mediaSummary(h.media)}` : ''}
                   </span>

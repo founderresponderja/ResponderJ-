@@ -146,7 +146,7 @@ def teste_foco(pg, telemovel):
     pg.get_by_role('button', name='Cancelar agendamento').press('Enter'); espera_foco(pg, 'social-calendario-mes', 'depois de cancelar um agendamento')
 
 def teste_chave(pg):
-    abre_separador(pg, 'overview', '?chaves=1'); pg.get_by_role('button', name='Extensão de Chrome').first.click(); pg.wait_for_timeout(1200)
+    abre_separador(pg, 'overview'); pg.get_by_role('button', name='Extensão de Chrome').first.click(); pg.wait_for_timeout(1200)
     pg.get_by_role('button', name='Criar chave').press('Enter'); espera_foco(pg, 'chave-nova', 'depois de criar uma chave da extensão')
     pg.get_by_role('button', name='Desligar a chave que termina em a1b2').press('Enter'); espera_foco(pg, 'criar-chave', 'depois de desligar a chave')
 
@@ -241,6 +241,22 @@ def ecras_de_clique(ctx, results, sfx, w, dark, lang):
         pg.get_by_role(role, name=button).first.click(); pg.wait_for_timeout(1200)
         if dark: escuro_app(pg); pg.wait_for_timeout(300)
         check(pg, results, f'app:{name} ({sfx})'); pg.close()
+    # Calendário do Social (#191) e a publicação aberta; posts de uma ideia (separadores por rede) e a janela «Agendar».
+    pg = ctx.new_page(); pg.goto(URL, wait_until='load'); pg.wait_for_timeout(1500)
+    pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'social'}}))"); pg.wait_for_timeout(1500)
+    if dark: escuro_app(pg)
+    pg.locator('#social-seccao-calendar').click(); pg.wait_for_timeout(1000)
+    if pg.locator('table button').count() != 2: raise SystemExit('Calendário do Social: não apareceram as 2 publicações.')
+    check(pg, results, f'app:Social, calendário ({sfx})')
+    pg.locator('table button').first.click(); pg.wait_for_timeout(600)
+    if pg.get_by_role('dialog').count() == 0: raise SystemExit('Calendário do Social: a publicação não abriu.')
+    check(pg, results, f'app:Social, publicação agendada ({sfx})')
+    pg.keyboard.press('Escape'); pg.locator('#social-seccao-create').click(); pg.wait_for_timeout(500)
+    pg.locator('aside button', has_text='Menu de Natal').last.click(); pg.wait_for_timeout(800)
+    check(pg, results, f'app:Social, textos por rede ({sfx})')
+    pg.get_by_role('button', name={'pt': 'Agendar', 'en': 'Schedule', 'es': 'Programar'}[lang], exact=True).first.click(); pg.wait_for_timeout(600)
+    if pg.locator('#agendar-quando').count() == 0: raise SystemExit('A janela «Agendar publicação» não abriu.')
+    check(pg, results, f'app:Social, agendar ({sfx})'); pg.close()
     # Regresso do portal do Stripe (/?portal=return): «Planos e Faturação» com o aviso.
     pg = ctx.new_page(); pg.goto(URL + ('&' if '?' in URL else '?') + 'portal=return', wait_until='load'); pg.wait_for_timeout(2500)
     if pg.get_by_text(L[lang]['portal']).count() == 0: raise SystemExit('O aviso do regresso do portal não apareceu.')

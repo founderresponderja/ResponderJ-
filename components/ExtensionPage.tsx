@@ -100,7 +100,7 @@ const ExtensionPage: React.FC = () => {
               {keys.map((k) => (
                 <li key={k.id} className="flex items-center justify-between py-2">
                   <span>{k.label || 'Chrome'} · {t('termina em', 'ends in', 'termina en')} <code>{k.lastFour}</code> · {t('criada', 'created', 'creada')} {fmt(k.createdAt)} · {t('último uso', 'last used', 'último uso')} {fmt(k.lastUsedAt)}</span>
-                  <button onClick={() => revoke(k.id)} aria-label={t(`Desligar a chave que termina em ${k.lastFour}`, `Disconnect the key ending in ${k.lastFour}`, `Desconectar la clave que termina en ${k.lastFour}`)} className="inline-flex items-center gap-1 text-red-700 hover:underline"><Trash2 size={14} aria-hidden /> {t('Desligar', 'Disconnect', 'Desconectar')}</button>
+                  <button onClick={() => revoke(k.id)} aria-label={t(`Desligar a chave que termina em ${k.lastFour}`, `Disconnect the key ending in ${k.lastFour}`, `Desconectar la clave que termina en ${k.lastFour}`)} className="inline-flex items-center gap-1 text-red-700 dark:text-red-300 hover:underline"><Trash2 size={14} aria-hidden /> {t('Desligar', 'Disconnect', 'Desconectar')}</button>
                 </li>
               ))}
             </ul>
