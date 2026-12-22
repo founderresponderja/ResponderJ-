@@ -5,13 +5,14 @@ import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 
 import { Botao, Cabecalho, Campo, Cartao, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
-import { nomePlano } from '@/lib/plans';
+import { textoDoErro } from '@/lib/errors';
+import { nomePlano, semPlano } from '@/lib/plans';
 import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
 import { colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 
-type Conta = { planId: string; status: string; creditsRemaining: number; creditsTotal: number };
+type Conta = { role?: string; planId: string; status: string; creditsRemaining: number; creditsTotal: number };
 
 function Linha({ titulo, valor, perigo, onPress }: { titulo: string; valor?: string; perigo?: boolean; onPress?: () => void }) {
   return (
@@ -69,7 +70,7 @@ export default function Definicoes() {
         setNotificacoes(false);
       }
     } catch (e) {
-      setErroNotif(e instanceof Error ? e.message : t('Não foi possível mudar as notificações.', 'Could not change notifications.', 'No se pudieron cambiar las notificaciones.'));
+      setErroNotif(textoDoErro(e, t('Não foi possível ligar as notificações neste telemóvel.', 'Could not turn on notifications on this phone.', 'No se pudieron activar las notificaciones en este móvil.')));
     } finally { setAMudarNotif(false); }
   };
 
@@ -94,7 +95,7 @@ export default function Definicoes() {
             await desligarNotificacoes(api).catch(() => undefined);
             await signOut();
           } catch (e) {
-            setErro(e instanceof Error ? e.message : t('Não foi possível apagar a conta.', 'Could not delete the account.', 'No se pudo eliminar la cuenta.'));
+            setErro(textoDoErro(e, t('Não foi possível apagar a conta.', 'Could not delete the account.', 'No se pudo eliminar la cuenta.')));
           } finally { setAApagar(false); }
         },
       },
@@ -106,8 +107,8 @@ export default function Definicoes() {
       <Cabecalho titulo={t('Definições', 'Settings', 'Ajustes')} subtitulo={email} />
       <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ paddingHorizontal: espaco.lg, paddingBottom: espaco.xl }} keyboardShouldPersistTaps="handled">
         <Seccao titulo={t('Plano', 'Plan', 'Plan')} />
-        <Linha titulo={t('Plano atual', 'Current plan', 'Plan actual')} valor={conta ? nomePlano(conta.planId) : '—'} />
-        <Linha titulo={t('Respostas este mês', 'Replies this month', 'Respuestas este mes')} valor={respostas} />
+        <Linha titulo={t('Plano atual', 'Current plan', 'Plan actual')} valor={!conta ? '—' : semPlano(conta.role) ? t('Conta de administração', 'Administration account', 'Cuenta de administración') : nomePlano(conta.planId)} />
+        {semPlano(conta?.role) ? null : <Linha titulo={t('Respostas restantes este mês', 'Replies left this month', 'Respuestas restantes este mes')} valor={respostas} />}
         <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
           {t('Os planos escolhem-se e mudam-se no site responderja.pt, no computador. A app não faz pagamentos.', 'Plans are chosen and changed on responderja.pt, on a computer. The app does not take payments.', 'Los planes se eligen y cambian en responderja.pt, en el ordenador. La app no hace pagos.')}
         </Text>
@@ -124,7 +125,7 @@ export default function Definicoes() {
           />
         </View>
         <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
-          {t('Uma notificação por dia, depois da sincronização, quando chegam avaliações por responder.', 'One notification a day, after syncing, when reviews awaiting a reply arrive.', 'Una notificación al día, tras la sincronización, cuando llegan reseñas por responder.')}
+          {t('Uma notificação quando chegam avaliações por responder, das 8h às 22h.', 'A notification when reviews awaiting a reply arrive, from 8 am to 10 pm.', 'Una notificación cuando llegan reseñas por responder, de 8 a 22 h.')}
         </Text>
         {erroNotif ? <TextoErro vez={vezErroNotif} style={{ marginTop: espaco.sm }}>{erroNotif}</TextoErro> : null}
 

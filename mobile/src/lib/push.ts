@@ -1,5 +1,5 @@
-// RJ-11.4: notificações de novas avaliações. O servidor envia depois da sincronização diária
-// (api/cron/sync-reviews.ts → server/services/push-service.ts); aqui pede-se autorização,
+// RJ-11.4: notificações de novas avaliações. O servidor envia depois da sincronização de hora a hora
+// (server/services/hourly-sync.ts → push-service.ts); aqui pede-se autorização,
 // obtém-se o token do Expo e regista-se em /api/push/token.
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  limiteAtingido, linguaPorOmissao, linguas, MAX_CARACTERES, ordenar, proximoMes, textoUso, tons, urlAbsoluta,
+  foraDoPlano, limiteAtingido, linguaPorOmissao, linguas, MAX_CARACTERES, ordenar, proximoMes, textoUso, tons, urlAbsoluta,
   type Rascunho,
 } from "../mobile/src/lib/social.ts";
 import { definirLingua } from "../mobile/src/lib/i18n-core.ts";
@@ -37,6 +37,19 @@ test("contador de gerações e limite", () => {
   assert.equal(limiteAtingido({ ...u, limit: -1, used: 999 }), false);
   assert.match(proximoMes(u.periodStart), /1 de dezembro/);
   try { definirLingua("en"); assert.equal(textoUso(u), "14 of 20 generations this month"); } finally { definirLingua("pt"); }
+});
+
+test("plano Gratuito: diz que as redes sociais não estão no plano, em vez de «0 de 0 gerações»", () => {
+  const gratuito = { used: 0, limit: 0, remaining: 0, periodStart: "2026-12-01T00:00:00.000Z" };
+  assert.equal(foraDoPlano(gratuito), true);
+  assert.equal(textoUso(gratuito), undefined);
+  assert.equal(foraDoPlano({ ...gratuito, limit: 20 }), false);
+  assert.equal(foraDoPlano({ ...gratuito, limit: -1 }), false);
+  for (const ecra of ["../components/SocialPage.tsx", "../mobile/src/app/(app)/social.tsx"]) {
+    assert.match(readFileSync(new URL(ecra, import.meta.url), "utf8"), /As redes sociais não estão no plano Gratuito\./, ecra);
+  }
+  // O servidor recusa as tendências no Gratuito: o site não as mostra.
+  assert.match(readFileSync(new URL("../components/SocialPage.tsx", import.meta.url), "utf8"), /!notInPlan && \(\s*<SocialTrendsPanel/);
 });
 
 test("Instagram primeiro e língua dos textos segue a da app", () => {

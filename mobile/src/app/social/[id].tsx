@@ -10,6 +10,7 @@ import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 
 import { Botao, CabecalhoVoltar, CartaoAvaliacao, Text } from '@/components/ui';
 import { API_URL, useApi } from '@/lib/api';
+import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { geracaoEmCache, MAX_CARACTERES, urlAbsoluta, type ImagemGerada, type Rede } from '@/lib/social';
 import { colors, espaco, fonte, raio } from '@/theme';
@@ -86,7 +87,7 @@ export default function Post() {
         await Share.share({ message: texto });
       }
     } catch (e) {
-      anunciar(e instanceof Error && e.message ? e.message : t('Não foi possível partilhar.', 'Could not share.', 'No se pudo compartir.'));
+      anunciar(textoDoErro(e, t('Não foi possível partilhar.', 'Could not share.', 'No se pudo compartir.')));
     } finally { setOcupado(null); }
   };
 
@@ -101,7 +102,7 @@ export default function Post() {
       setImagens((m) => ({ ...m, [rede]: r }));
       anunciar(t('Imagem pronta.', 'Image ready.', 'Imagen lista.'));
     } catch (e) {
-      anunciar(e instanceof Error && e.message ? e.message : t('Não foi possível gerar a imagem.', 'Could not generate the image.', 'No se pudo generar la imagen.'));
+      anunciar(textoDoErro(e, t('Não foi possível gerar a imagem.', 'Could not generate the image.', 'No se pudo generar la imagen.')));
     } finally { setOcupado(null); }
   };
 
@@ -117,7 +118,7 @@ export default function Post() {
       await Asset.create(geracao.cartao ? await ficheiroCartao() : await ficheiroLocal(imagem!));
       anunciar(t('Imagem guardada na galeria.', 'Image saved to the gallery.', 'Imagen guardada en la galería.'));
     } catch (e) {
-      anunciar(e instanceof Error && e.message ? e.message : t('Não foi possível guardar a imagem.', 'Could not save the image.', 'No se pudo guardar la imagen.'));
+      anunciar(textoDoErro(e, t('Não foi possível guardar a imagem.', 'Could not save the image.', 'No se pudo guardar la imagen.')));
     } finally { setOcupado(null); }
   };
 
