@@ -59,8 +59,8 @@ import pushRoutes from "./routes/push.js";
 
 import { db, pool } from "./db.js";
 import { AGENCY_OVERVIEW_SQL } from "./services/agency-overview-sql.js";
-import { canChangeMember, seatsTaken } from "./services/agency-invite-logic.js";
-import { users, establishments, reviews, responses, socialPlatformConnections, agencyInvitations, agencyMembers, agencies } from "../shared/schema.js";
+import { canChangeMember, canInvite, managesOwnAgency, seatsTaken } from "./services/agency-invite-logic.js";
+import { users, establishments, reviews, responses, socialPlatformConnections, agencyMembers, agencies } from "../shared/schema.js";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import Stripe from "stripe";
@@ -279,16 +279,13 @@ export async function registerRoutes(app: any): Promise<void> {
       // RJ-2.4: limite de utilizadores do plano (shared/plans.ts), contando o dono.
       // Contam pessoas distintas (o dono incluído) e convites ainda pendentes; não se repetem convites.
       const { PLANS } = await import("../shared/plans.js");
-      const { canInvite } = await import("./services/agency-invite-logic.js");
-      const [members, memberEmails, invites] = await Promise.all([
-        storage.getAgencyMembers(agencyId),
-        storage.getAgencyMemberEmails(agencyId),
-        storage.getAgencyInvitations(agencyId),
-      ]);
-      const check = canInvite(cleanEmail, members, memberEmails, invites, PLANS.agency.users);
+      const { check, invite } = await db.transaction(async (tx) => {
+        await storage.lockAgencyTeam(tx, agencyId);
+        const check = canInvite(cleanEmail, await storage.getAgencyMembers(agencyId, tx), await storage.getAgencyMemberEmails(agencyId, tx),
+          await storage.getAgencyInvitations(agencyId, tx), PLANS.agency.users);
+        return { check, invite: check.ok ? await storage.inviteAgencyMember(agencyId, cleanEmail, safeRole, user.id, tx) : null };
+      });
       if (!check.ok) return res.status(check.status).json({ message: check.message });
-
-      const invite = await storage.inviteAgencyMember(agencyId, cleanEmail, safeRole, user.id);
 
       // RJ-5.3: o convite passa a ser mesmo enviado por email (antes só ficava na base de dados).
       const { sendMail } = await import("./services/mailer.js");
@@ -341,22 +338,26 @@ export async function registerRoutes(app: any): Promise<void> {
       }
       if (Object.keys(updates).length === 0) return res.json(member);
 
+      // Voltar a dar acesso é entrar outra vez na equipa: as mesmas regras do convite.
+      const returning = updates.status === "active" && member.status !== "active";
+      if (returning && managesOwnAgency(await storage.getUser(Number(member.userId)))) {
+        return res.status(409).json({ message: "Esta pessoa já gere a sua própria agência. Convide-a com outro email." });
+      }
       const { PLANS } = await import("../shared/plans.js");
       const limit = PLANS.agency.users;
+      let teamIsFull = false;
       const updatedMember = await db.transaction(async (tx) => {
         await storage.lockAgencyTeam(tx, agencyId);
-        // Quem está suspenso não ocupa lugar: voltar a dar acesso conta como entrar.
-        if (updates.status === "active" && member.status !== "active") {
-          const team = await tx.select().from(agencyMembers).where(eq(agencyMembers.agencyId, agencyId));
-          const invites = await tx.select().from(agencyInvitations).where(eq(agencyInvitations.agencyId, agencyId));
-          if (limit !== -1 && seatsTaken(team, invites) >= limit) return null;
-        }
+        teamIsFull = returning && limit !== -1
+          && seatsTaken(await storage.getAgencyMembers(agencyId, tx), await storage.getAgencyInvitations(agencyId, tx)) >= limit;
+        if (teamIsFull) return null;
         // Pela pessoa e não pela linha: um convite aceite duas vezes deixou linhas repetidas, e suspender só uma não tirava o acesso.
         const [row] = await tx.update(agencyMembers).set({ ...updates, updatedAt: new Date() })
           .where(and(eq(agencyMembers.agencyId, agencyId), eq(agencyMembers.userId, Number(member.userId)))).returning();
         return row;
       });
-      if (!updatedMember) return res.status(403).json({ message: `Limite de ${limit} utilizadores atingido (contando com convites pendentes).` });
+      if (teamIsFull) return res.status(403).json({ message: `Limite de ${limit} utilizadores atingido (contando com convites pendentes).` });
+      if (!updatedMember) return res.status(404).json({ message: "Membro não encontrado" }); // apagou a conta entretanto
       res.json(updatedMember);
     } catch (e: any) {
       res.status(500).json({ message: e.message || "Erro ao atualizar membro" });

@@ -1,6 +1,6 @@
 import { PLACEHOLDER_BUSINESS_NAME } from "../shared/business-name.js";
 import { PLANS } from "../shared/plans.js";
-import { canAccept, seatsTaken } from "./services/agency-invite-logic.js";
+import { canAccept, managesOwnAgency, seatsTaken } from "./services/agency-invite-logic.js";
 
 import { 
   users, leads, automationRules, responses, establishments, creditTransactions, 
@@ -25,6 +25,9 @@ export interface AcceptChargeResult {
 }
 import { db } from "./db.js";
 import { eq, ilike, or, and, desc, sql, gte, lt, isNull } from "drizzle-orm";
+
+/** A base de dados, ou uma transação aberta nela. */
+type Reader = Pick<typeof db, "select">;
 
 export interface IStorage {
   
@@ -110,11 +113,11 @@ export interface IStorage {
   // Agency
   getAgencyInvitationByToken(token: string): Promise<any>;
   acceptAgencyInvitation(token: string, userId: number | string): Promise<void>;
-  getAgencyMembers(agencyId: number | string): Promise<any[]>;
+  getAgencyMembers(agencyId: number | string, on?: Reader): Promise<any[]>;
   getAgencyMemberCount(agencyId: number | string): Promise<{ total: number }>;
-  getAgencyInvitations(agencyId: number | string): Promise<any[]>;
-  getAgencyMemberEmails(agencyId: number | string): Promise<string[]>;
-  inviteAgencyMember(agencyId: number | string, email: string, role: string, invitedBy: number | string): Promise<any>;
+  getAgencyInvitations(agencyId: number | string, on?: Reader): Promise<any[]>;
+  getAgencyMemberEmails(agencyId: number | string, on?: Reader): Promise<string[]>;
+  inviteAgencyMember(agencyId: number | string, email: string, role: string, invitedBy: number | string, on?: Pick<typeof db, "insert">): Promise<any>;
   getOrCreateOwnAgency(user: User): Promise<number>;
   lockAgencyTeam(tx: { execute: (query: any) => Promise<any> }, agencyId: number): Promise<void>;
   
@@ -640,13 +643,13 @@ export class DatabaseStorage implements IStorage {
     return invite;
   }
 
-  async getAgencyInvitations(agencyId: number | string): Promise<any[]> {
-    return await db.select().from(agencyInvitations).where(eq(agencyInvitations.agencyId, Number(agencyId)));
+  async getAgencyInvitations(agencyId: number | string, on: Reader = db): Promise<any[]> {
+    return await on.select().from(agencyInvitations).where(eq(agencyInvitations.agencyId, Number(agencyId)));
   }
 
   /** Emails das pessoas que já estão na equipa (o dono incluído). */
-  async getAgencyMemberEmails(agencyId: number | string): Promise<string[]> {
-    const rows = await db.select({ email: users.email }).from(agencyMembers)
+  async getAgencyMemberEmails(agencyId: number | string, on: Reader = db): Promise<string[]> {
+    const rows = await on.select({ email: users.email }).from(agencyMembers)
       .innerJoin(users, eq(users.id, agencyMembers.userId))
       .where(eq(agencyMembers.agencyId, Number(agencyId)));
     return rows.map((r: any) => String(r.email || "")).filter(Boolean);
@@ -656,9 +659,7 @@ export class DatabaseStorage implements IStorage {
     const invite = await this.getAgencyInvitationByToken(token);
     if (!invite) throw new Error("Convite inválido ou expirado");
 
-    // Um membro trabalha na conta da agência: quem tem o plano Agência deixava de chegar à sua, que paga.
-    const person = await this.getUser(Number(userId));
-    if ((person?.selectedPlan || person?.subscriptionPlan) === "agency") {
+    if (managesOwnAgency(await this.getUser(Number(userId)))) {
       throw Object.assign(new Error("Esta conta já gere a sua própria agência. Peça o convite para outro email."), { status: 409 });
     }
 
@@ -666,10 +667,11 @@ export class DatabaseStorage implements IStorage {
     await db.transaction(async (tx) => {
       await this.lockAgencyTeam(tx, invite.agencyId);
       const [current] = await tx.select().from(agencyInvitations).where(eq(agencyInvitations.token, token));
+      if (!current) throw new Error("Convite inválido ou expirado");
       const check = canAccept(current);
       if (!check.ok) throw Object.assign(new Error(check.message), { status: check.status });
 
-      const members = await tx.select().from(agencyMembers).where(eq(agencyMembers.agencyId, invite.agencyId));
+      const members = await this.getAgencyMembers(invite.agencyId, tx);
       const alreadyMember = members.some((m: any) => Number(m.userId) === Number(userId));
       const limit = PLANS.agency.users;
       if (!alreadyMember && limit !== -1 && seatsTaken(members, []) >= limit) {
@@ -694,8 +696,12 @@ export class DatabaseStorage implements IStorage {
   /** A agência de que esta pessoa é dona. Na primeira vez cria-a, com a conta bloqueada: dois pedidos ao mesmo tempo não criam duas. */
   async getOrCreateOwnAgency(user: User): Promise<number> {
     const userId = Number(user.id);
-    const own = async (on: Pick<typeof db, "select">) => {
-      const rows = await on.select({ id: agencies.id }).from(agencies).where(eq(agencies.ownerId, userId)).orderBy(agencies.id);
+    // Com duas (houve quem as criasse sem querer), vale a que está na conta; senão, a que tem mais gente.
+    const people = sql<number>`count(${agencyMembers.id})`;
+    const own = async (on: Reader) => {
+      const rows = await on.select({ id: agencies.id }).from(agencies)
+        .leftJoin(agencyMembers, and(eq(agencyMembers.agencyId, agencies.id), eq(agencyMembers.status, "active")))
+        .where(eq(agencies.ownerId, userId)).groupBy(agencies.id).orderBy(desc(people), agencies.id);
       return (rows.find((a) => a.id === Number(user.agencyId)) ?? rows[0])?.id;
     };
     const existing = await own(db);
@@ -717,8 +723,8 @@ export class DatabaseStorage implements IStorage {
     await tx.execute(sql`SELECT 1 FROM agencies WHERE id = ${agencyId} FOR UPDATE`);
   }
 
-  async getAgencyMembers(agencyId: number | string): Promise<any[]> {
-    return await db.select().from(agencyMembers).where(eq(agencyMembers.agencyId, Number(agencyId)));
+  async getAgencyMembers(agencyId: number | string, on: Reader = db): Promise<any[]> {
+    return await on.select().from(agencyMembers).where(eq(agencyMembers.agencyId, Number(agencyId)));
   }
 
   async getAgencyMemberCount(agencyId: number | string): Promise<{ total: number }> {
@@ -726,10 +732,10 @@ export class DatabaseStorage implements IStorage {
     return { total: members.length };
   }
 
-  async inviteAgencyMember(agencyId: number | string, email: string, role: string, invitedBy: number | string): Promise<any> {
+  async inviteAgencyMember(agencyId: number | string, email: string, role: string, invitedBy: number | string, on: Pick<typeof db, "insert"> = db): Promise<any> {
     // Token imprevisível (antes Math.random, que não serve para segredos).
     const token = (await import("node:crypto")).randomBytes(24).toString("base64url");
-    const [invite] = await db.insert(agencyInvitations).values({
+    const [invite] = await on.insert(agencyInvitations).values({
       agencyId: Number(agencyId),
       email,
       role,

@@ -205,6 +205,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Função inválida": ["Invalid role", "Función no válida"],
   "O acesso do dono da agência não se altera.": ["The agency owner's access can't be changed.", "El acceso del propietario de la agencia no se cambia."],
   "Esta conta já gere a sua própria agência. Peça o convite para outro email.": ["This account already manages its own agency. Ask for the invitation to be sent to another email.", "Esta cuenta ya gestiona su propia agencia. Pida la invitación para otro email."],
+  "Esta pessoa já gere a sua própria agência. Convide-a com outro email.": ["This person already manages their own agency. Invite them with another email.", "Esta persona ya gestiona su propia agencia. Invítela con otro email."],
   "Não pode alterar o seu próprio acesso.": ["You can't change your own access.", "No puede cambiar su propio acceso."],
   "Estado inválido": ["Invalid status", "Estado no válido"],
   "Disponível apenas no plano Agência.": ["Only available on the Agency plan.", "Disponible solo en el plan Agencia."],

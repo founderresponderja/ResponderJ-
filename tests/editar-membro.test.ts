@@ -1,6 +1,7 @@
 // Plano Agência: mudar a função ou tirar o acesso a uma pessoa da equipa, com a app inteira a correr. Dados inventados.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { arrancarApp } from "./setup/app-inteira.ts";
 
 const DONO = 1, CHEFE = 2, RUI = 3, OUTRA_AGENCIA = 9;
@@ -74,7 +75,34 @@ test("quem tem o plano Agência não entra na equipa de outra: deixava de chegar
   await app.conta(7, "trial");
   assert.equal((await app.pedir(7, "POST", "/api/invitations/convite-b/accept")).status, 200, "quem não tem agência entra");
   assert.equal((await app.pedir(7, "POST", "/api/invitations/convite-b/accept")).status, 410, "uma só vez");
+  // Suspenso, compra o plano Agência para si: voltar a dar-lhe acesso é entrar outra vez, com a mesma regra.
+  await muda(DONO, 7, { status: "suspended" });
+  await app.sql("UPDATE users SET subscription_plan = 'agency', selected_plan = 'agency' WHERE id = 7");
+  assert.equal((await muda(DONO, 7, { status: "active" })).status, 409);
   await app.sql("DELETE FROM agency_members WHERE user_id = 7"); await app.sql("DELETE FROM agency_invitations");
+});
+
+test("dois convites ao mesmo tempo para o mesmo email: só fica um", async () => {
+  const convidar = () => app.pedir(DONO, "POST", "/api/agency/invite-member", { email: "dupla@exemplo.pt" });
+  assert.deepEqual((await Promise.all([convidar(), convidar()])).map((r) => r.status).sort(), [200, 409]);
+  await app.sql("DELETE FROM agency_invitations");
+});
+
+test("quem ficou com duas agências vê a que tem equipa", async () => {
+  await app.conta(11, "agency"); await app.conta(12, "trial");
+  await app.sql("INSERT INTO agencies (id, name, owner_id) VALUES (301, 'Vazia', 11), (302, 'Com equipa', 11)");
+  await app.sql("INSERT INTO agency_members (agency_id, user_id, role, status) VALUES (301, 11, 'admin', 'active'), (302, 11, 'admin', 'active'), (302, 12, 'member', 'active')");
+  const lista = async () => (await app.pedir(11, "GET", "/api/agency/members")).corpo.map((m: any) => m.userId).sort();
+  assert.deepEqual(await lista(), [11, 12]);
+  await app.sql("UPDATE users SET agency_id = 301 WHERE id = 11");
+  assert.deepEqual(await lista(), [11], "a que está na conta manda");
+});
+
+test("convidar, aceitar e editar bloqueiam a agência antes de contar as pessoas", () => {
+  // Na base de dados de teste as transações já correm uma a uma: sem isto, tirar o bloqueio passava despercebido.
+  const codigo = ["routes.ts", "storage.ts"].map((f) => readFileSync(new URL(`../server/${f}`, import.meta.url), "utf8")).join("\n");
+  assert.equal(codigo.match(/db\.transaction\(async \(tx\) => \{\s*await (this|storage)\.lockAgencyTeam\(tx, /g)?.length, 3);
+  assert.match(codigo, /SELECT 1 FROM agencies WHERE id = \$\{agencyId\} FOR UPDATE/);
 });
 
 test("voltar a dar acesso ocupa um lugar: com a equipa cheia, não entra", async () => {

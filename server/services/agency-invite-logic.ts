@@ -37,6 +37,10 @@ export function canInvite(
   return { ok: true };
 }
 
+/** Um membro trabalha na conta da agência: quem tem o plano Agência deixava de chegar à sua, que paga. */
+export const managesOwnAgency = (person?: { selectedPlan?: string | null; subscriptionPlan?: string | null } | null): boolean =>
+  (person?.selectedPlan || person?.subscriptionPlan) === "agency";
+
 /** Pode-se mudar a função ou o acesso desta pessoa? O dono não se altera e ninguém se altera a si próprio (ficaria sem forma de voltar). */
 export function canChangeMember(input: { memberUserId: number; ownerId: number; callerId: number }): InviteCheck {
   if (input.memberUserId === input.ownerId) return { ok: false, status: 403, message: "O acesso do dono da agência não se altera." };

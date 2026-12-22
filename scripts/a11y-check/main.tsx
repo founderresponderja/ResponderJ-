@@ -54,7 +54,6 @@ const AGENCIA: typeof FIX = [
   [/\/api\/agency\/clients/, [{ id: 1, name: 'O Pátio', type: 'restaurant', brandTone: 'warm', connectedPlatforms: ['google'] }, { id: 2, name: 'Clínica Dentária do Jardim Botânico de Exemplo', type: 'clinic', connectedPlatforms: [] }]],
   [/\/api\/agency\/overview/, { clients: [{ clientId: 1, clientName: 'O Pátio', pendingReviews: 2, averageRating: 4.5, responsesThisWeek: 3, connectedPlatforms: ['google'] }, { clientId: 2, clientName: 'Clínica Dentária do Jardim Botânico de Exemplo', pendingReviews: 0, averageRating: 0, responsesThisWeek: 0, connectedPlatforms: [] }] }],
   [/\/api\/agency\/members/, [{ id: '1', userId: '2', role: 'member', status: 'active', joinedAt: now, user: { id: '2', firstName: 'Rui', lastName: 'Matos', email: 'rui@exemplo.pt' }, canEdit: true }, { id: 'invite-3', role: 'member', status: 'pending', joinedAt: now, email: 'convidada@exemplo.pt', user: null }]],
-  [/\/api\/agency\/delegations/, []],
 ];
 if (new URLSearchParams(location.search).get('plano') === 'agency') FIX.unshift(...AGENCIA);
 const estadoSemPlano = new URLSearchParams(location.search).get('estado');

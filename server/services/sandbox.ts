@@ -67,7 +67,7 @@ export const SANDBOXES: SandboxDef[] = [
   },
   {
     key: "membro", label: "Membro de agência", description: "Membro da equipa da Agência Maré Digital, sem plano próprio.",
-    plan: "agency", credits: 0, creditsUsed: 0, periodDays: 20,
+    plan: "trial", credits: 0, creditsUsed: 0, periodDays: 20,
     establishments: [],
   },
 ];

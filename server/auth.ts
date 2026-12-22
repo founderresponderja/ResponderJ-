@@ -187,7 +187,7 @@ const SANDBOX_BLOCKED: { method?: string; pattern: RegExp; what: string }[] = [
   { method: "POST", pattern: /^\/api\/platforms\/(connect|disconnect|sync)/, what: "ligações a plataformas reais" },
   { method: "GET", pattern: /^\/api\/platforms\/sync\//, what: "sincronização com plataformas reais" },
   { method: "POST", pattern: /^\/api\/inbox\/(sync|\d+\/publish|\d+\/unpublish)/, what: "sincronizar ou publicar nas plataformas" },
-  { method: "POST", pattern: /^\/api\/agency\/(invite-member|delegate-admin)/, what: "envio de convites" },
+  { method: "POST", pattern: /^\/api\/agency\/invite-member/, what: "envio de convites" },
   { method: "POST", pattern: /^\/api\/invitations\//, what: "convites" },
 ];
 const SANDBOX_AI_PATHS = [/^\/api\/generate-response/, /^\/api\/responses\/\d+\/regenerate/, /^\/api\/reviews-ai\/generate/, /^\/api\/complaints\/\d+\/draft/];
