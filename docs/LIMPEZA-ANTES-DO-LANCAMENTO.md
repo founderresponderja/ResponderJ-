@@ -1,13 +1,14 @@
 # Limpeza das contas antes do lançamento
 
-Antes de abrir o Responder Já a clientes reais, apagam-se todas as contas de teste.
+Antes de abrir o Responder Já ao público, apagam-se as contas de teste, e só essas. Depois do piloto há clientes verdadeiros na mesma tabela: apaga-se por lista, conta a conta, e nunca «todas menos estas».
 
 **Ficam sempre:**
 - o super administrador (`is_super_admin = true`);
 - os operadores (`is_admin = true`);
-- as 6 contas-sandbox (`is_sandbox = true`), usadas no "Ver como cliente".
+- as 6 contas-sandbox (`is_sandbox = true`), usadas no "Ver como cliente";
+- os clientes do piloto.
 
-**Saem:** todas as outras contas, com os respetivos dados. As ligações entre tabelas (RJ-1.4) apagam em cascata os estabelecimentos, reviews, respostas, ligações a plataformas, movimentos de créditos e agências. No registo de ações do backoffice, o autor ou o cliente passa a vazio, mas a linha fica.
+**Saem:** as contas de teste confirmadas no passo 2, com os respetivos dados. As ligações entre tabelas (RJ-1.4) apagam em cascata os estabelecimentos, reviews, respostas, ligações a plataformas, movimentos de créditos e agências. No registo de ações do backoffice, o autor ou o cliente passa a vazio, mas a linha fica.
 
 ## 1. Ramo de segurança no Neon
 
@@ -18,30 +19,33 @@ No Neon: **Branches → Create branch** a partir de `main`, com o nome `antes-da
 No **SQL Editor** do Neon, com o ramo `main` selecionado:
 
 ```sql
-SELECT id, email, clerk_user_id IS NOT NULL AS tem_login, subscription_plan,
-       stripe_subscription_id IS NOT NULL AS paga_stripe, created_at
-FROM users
-WHERE coalesce(is_admin, false) = false
-  AND coalesce(is_super_admin, false) = false
-  AND is_sandbox = false
-ORDER BY created_at;
+SELECT u.id, u.email, u.subscription_plan, u.stripe_subscription_id IS NOT NULL AS paga_stripe,
+       u.created_at::date AS criada, u.last_login_at::date AS ultimo_acesso,
+       (SELECT count(*) FROM establishments e JOIN reviews r ON r.establishment_id = e.id WHERE e.user_id = u.id) AS avaliacoes
+FROM users u
+WHERE coalesce(u.is_admin, false) = false
+  AND coalesce(u.is_super_admin, false) = false
+  AND u.is_sandbox = false
+ORDER BY u.created_at;
 ```
 
-Confirma a lista com cuidado. **Se aparecer alguém com `paga_stripe = true`, para:** essa subscrição tem de ser cancelada primeiro no Stripe.
+A lista junta contas de teste e clientes do piloto. Aponta o `id` de cada conta de teste. Na dúvida, a conta fica. **Se uma delas tiver `paga_stripe = true`, para:** essa subscrição tem de ser cancelada primeiro no Stripe.
 
 ## 3. Apagar
 
 ```sql
 BEGIN;
 
+-- Trocar o 0 pelos id apontados no passo 2, separados por vírgulas. Com 0 não apaga nada.
 DELETE FROM users
-WHERE coalesce(is_admin, false) = false
+WHERE id IN (0)
+  AND coalesce(is_admin, false) = false
   AND coalesce(is_super_admin, false) = false
   AND is_sandbox = false
 RETURNING id, email;
 
--- Verificar: só devem restar o super administrador, os operadores e as 6 sandboxes.
-SELECT email, is_super_admin, is_admin, is_sandbox FROM users ORDER BY is_super_admin DESC, is_admin DESC, email;
+-- Verificar: saíram só as contas de teste e os clientes do piloto continuam todos cá.
+SELECT id, email, is_super_admin, is_admin, is_sandbox FROM users ORDER BY is_super_admin DESC, is_admin DESC, email;
 
 COMMIT;   -- ou ROLLBACK; se algo não estiver certo
 ```
@@ -52,9 +56,5 @@ As contas de login vivem na Clerk e não são apagadas pelo SQL. No painel da Cl
 
 ## 5. Confirmar
 
-- Entrar no backoffice com o super administrador: em **Visão geral**, "Clientes" deve mostrar 0.
+- Entrar no backoffice com o super administrador: em **Visão geral**, "Clientes" deve mostrar só os do piloto.
 - Abrir uma sandbox em **Ver como cliente** e confirmar que continua a funcionar.
-
-## Avaliações de teste no código da página inicial
-
-O `index.html` declara ao Google uma nota de 4,9 com 128 avaliações e dois testemunhos de teste ("Carlos M.", "Ana R."), dentro do bloco `application/ld+json` (`aggregateRating` e `review`). Os visitantes não veem estes dados, mas o Google lê-os. Retirar os dois campos neste passo final, antes do lançamento. Avaliações inventadas violam as regras do Google e a lei de defesa do consumidor.
