@@ -46,11 +46,13 @@ export function videoConfigured(input: { mediaStore: boolean; configured: boolea
 
 /**
  * Gerações gastas no mês: textos, imagens e carrosséis contam 1; um vídeo conta VIDEO_LIMITS.cost,
- * exceto se falhou; as tendências não contam. `videos` = vídeos do mês que não falharam.
+ * exceto se falhou; as tendências não contam. Uma vaga reservada (`reserved`) conta 1 enquanto a IA trabalha e
+ * deixa de contar ao fim de 10 minutos (servidor parado a meio). `videos` = vídeos do mês que não falharam.
  * $1 = conta, $2 = início do mês. Testado com PostgreSQL real (tests/social-video-sql.test.ts).
  */
 export const MONTH_USAGE_SQL = `SELECT
     COALESCE(SUM(CASE WHEN kind = 'trends' THEN 0
+                      WHEN kind = 'reserved' AND created_at < now() - interval '10 minutes' THEN 0
                       WHEN kind = 'video' THEN (CASE WHEN result->>'status' = 'failed' THEN 0
                                                      WHEN result->>'status' <> 'done' AND created_at < now() - interval '${VIDEO_STUCK_MINUTES} minutes' THEN 0
                                                      ELSE ${VIDEO_LIMITS.cost} END)

@@ -84,7 +84,7 @@ test("servidor: tendências não contam como gerações; reserva antes da IA; Go
   // Vídeo com IA (09/12/2026): o mês passou a ser pesado em SQL (MONTH_USAGE_SQL, tendências = 0,
   // testado em tests/social-video-sql.test.ts); o minuto continua a excluir as tendências.
   assert.equal((src.match(/ne\(socialGenerations\.kind, "trends"\)/g) || []).length, 1, "fora do minuto das gerações");
-  assert.match(src, /pool\.query\(MONTH_USAGE_SQL, \[userId, since\]\)/, "fora do mês das gerações");
+  // Fora do mês das gerações: provado a correr a rota em tests/social-api.test.ts.
   const route = src.slice(src.indexOf('router.post("/trends"'), src.indexOf("// ---- Carrossel do Instagram"));
   assert.ok(route.indexOf("db.insert(socialGenerations)") < route.indexOf("requireGenAI()"), "reserva antes de chamar a IA");
   assert.doesNotMatch(route, /await guard\(req, res\)/, "não gasta gerações");

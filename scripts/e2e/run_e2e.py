@@ -4,10 +4,10 @@ Corre os fluxos completos no Chromium, no site compilado, com um servidor falso 
 (Clerk, Gemini, Google e Stripe simulados). O servidor falso guarda o estado entre pedidos, por
 isso cada passo só passa se a app enviar o pedido certo e mostrar o que o servidor devolveu.
 
-Fluxos: avaliação → resposta (Google e modo assistido) e plano pago por renovar → plano Essencial → Stripe.
+Fluxos: avaliação → resposta (Google e modo assistido), Social (gerar e agendar) e plano pago por renovar → plano Essencial → Stripe.
 Uso: bash scripts/e2e/run.sh   (ou npm run e2e)
 """
-import functools, http.server, json, os, re, sys, threading
+import base64, functools, http.server, json, os, re, sys, threading
 from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright, expect
 
@@ -37,6 +37,10 @@ FIM_DE_TESTE = {'role': 'customer', 'planId': 'starter', 'status': 'expired', 'i
                 'creditsTotal': 10, 'creditsUsedThisPeriod': 10, 'capabilities': {}}
 
 
+# Imagem PNG de 1×1 para as imagens do Social.
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+
+
 def review(id, platform, author, text, rating=5):
     # Dados inventados (o repositório é público).
     return {'id': id, 'platform': platform, 'external_id': f'{platform[0]}{id}', 'author_name': author, 'rating': rating,
@@ -57,6 +61,10 @@ class FakeBackend:
         self.unknown = set()     # pedidos sem resposta própria (devolvem [])
         self.next_response_id = 101
         self.agenda = []          # publicações agendadas (calendário do Social)
+        self.geracoes = 3         # gerações do Social já usadas este mês
+        self.historico = [{'id': 7, 'idea': 'Menu de Ano Novo', 'tone': 'warm', 'language': 'pt', 'createdAt': NOW,
+                           'drafts': [{'platform': 'instagram', 'label': 'Instagram', 'content': 'Começamos 2027 com um menu especial!'}]}]
+        self.falhas = {}          # caminho -> (código, corpo): o próximo pedido a esse caminho falha uma vez
         self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
 
     def by_response(self, response_id):
@@ -97,8 +105,22 @@ class FakeBackend:
             p['status'] = body['action']
             return p
         if path == '/api/social/history':
-            return [{'id': 7, 'idea': 'Menu de Ano Novo', 'tone': 'warm', 'language': 'pt', 'createdAt': NOW,
-                     'drafts': [{'platform': 'instagram', 'label': 'Instagram', 'content': 'Começamos 2027 com um menu especial!'}]}]
+            return self.historico
+        if path == '/api/social/usage':
+            return {'used': self.geracoes, 'limit': 60, 'remaining': 60 - self.geracoes, 'periodStart': NOW}
+        if path == '/api/social/generate' and method == 'POST':
+            self.geracoes += 1
+            nomes = {'instagram': 'Instagram', 'facebook': 'Facebook', 'linkedin': 'LinkedIn', 'twitter': 'X', 'tiktok': 'TikTok'}
+            drafts = [{'platform': p, 'label': nomes[p], 'content': f"{body['idea']} ({nomes[p]})", 'imagePrompt': 'mesa de Natal posta',
+                       'imageDescription': 'Uma mesa de Natal', 'aspectRatio': '1:1', 'truncated': False} for p in body['platforms']]
+            item = {'id': 20 + self.geracoes, 'idea': body['idea'], 'tone': body['tone'], 'language': body['language'], 'createdAt': NOW, 'drafts': drafts, 'media': []}
+            self.historico = [item] + self.historico
+            return item
+        if path == '/api/social/image' and method == 'POST':
+            self.geracoes += 1
+            return {'id': 501, 'imageUrl': '/api/social/images/501?u=1&e=1&s=teste', 'altText': 'Mesa de Natal com velas'}
+        if path == '/api/social/translate' and method == 'POST':
+            return {'text': 'Christmas menu until the 24th'}
         if path == '/api/billing/portal' and method == 'POST':
             return {'url': f'{STRIPE}/p/portal_e2e'}
         if path == '/api/billing/create-checkout-session' and method == 'POST':
@@ -113,7 +135,6 @@ class FakeBackend:
         fixed = [
             ('/api/account/preferences', {'emailNotifications': True}),
             ('/api/consents/status', {'pending': [], 'versions': {}}),
-            ('/api/social/usage', {'used': 3, 'limit': 50, 'remaining': 47, 'periodStart': NOW}),
             ('/api/social/profile', {'establishmentId': None, 'base': {}, 'own': None, 'business': {}, 'effective': {}, 'sources': {}}),
             ('/api/platforms/status', {'platforms': [{'platform': 'google', 'connected': True, 'lastSyncAt': NOW}], 'connections': []}),
             ('/api/business-profile', {'id': 1, 'name': 'O Pátio', 'businessType': 'restaurant', 'city': 'Lisboa'}),
@@ -131,11 +152,17 @@ class FakeBackend:
         req = route.request
         path = req.url.split('://', 1)[1].split('/', 1)[1].split('?')[0]
         path = '/' + path
+        if path == '/api/social/images/501':
+            return route.fulfill(status=200, content_type='image/png', body=PNG)
         try:
             body = req.post_data_json if req.post_data else None
         except Exception:
             body = None
         query = req.url.split('?', 1)[1] if '?' in req.url else ''
+        if req.method == 'POST' and path in self.falhas:
+            self.calls.append((req.method, path, body))
+            status, erro = self.falhas.pop(path)
+            return route.fulfill(status=status, content_type='application/json', body=json.dumps(erro))
         data = self.handle(req.method, path, body, query)
         route.fulfill(status=200, content_type='application/json', body=json.dumps(data))
 
@@ -283,6 +310,65 @@ def fluxo_plano_cancelado(browser):
     return erros, b.unknown
 
 
+def fluxo_social_gerar(browser):
+    """Social: ideia e redes → a IA falha → «Tentar outra vez» → textos → traduzir → imagem → contador e histórico."""
+    b = FakeBackend([])
+    ctx, pg, erros = nova_pagina(browser, b, caixa=False, timezone='Europe/Lisbon')
+    pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'social'}}))")
+    expect(pg.get_by_text('3 de 60')).to_be_visible()
+    gerar = pg.get_by_role('button', name=re.compile('^Gerar textos'))
+    expect(gerar).to_be_disabled()  # sem ideia não há pedido
+    pg.locator('#social-idea').fill('Menu de Natal até dia 24')
+    pg.get_by_role('radiogroup', name='Redes').get_by_role('radio', name='Escolher').click()
+    expect(gerar).to_be_disabled()  # nenhuma rede escolhida
+    for rede in ('Instagram', 'Facebook'):
+        pg.get_by_role('button', name=rede, exact=True).click()
+
+    b.falhas['/api/social/generate'] = (502, {'message': 'Não foi possível gerar agora. Tente outra vez.', 'code': 'ai_error', 'attempts': 2})
+    gerar.click()
+    expect(pg.get_by_text('Não foi possível gerar agora.').first).to_be_visible()
+    expect(pg.get_by_text('3 de 60')).to_be_visible()  # a falha não gasta
+    expect(pg.locator('#social-idea')).to_have_value('Menu de Natal até dia 24')  # nem apaga a ideia
+    pg.get_by_role('button', name='Tentar outra vez').click()
+    expect(pg.get_by_text('2 textos prontos. Reveja, edite e copie.')).to_be_visible()
+    pedidos = [c[2] for c in b.calls if c[1] == '/api/social/generate']
+    assert len(pedidos) == 2 and pedidos[0] == pedidos[1], pedidos
+    assert pedidos[1]['idea'] == 'Menu de Natal até dia 24' and sorted(pedidos[1]['platforms']) == ['facebook', 'instagram'], pedidos[1]
+    expect(pg.get_by_text('4 de 60')).to_be_visible()
+
+    # Cada rede tem o seu texto; editar uma não mexe na outra.
+    texto = pg.locator('#social-text')
+    pg.get_by_role('tab', name='Facebook', exact=True).click()
+    texto.fill('Texto meu para o Facebook')
+    pg.get_by_role('tab', name='Instagram', exact=True).click()
+    expect(texto).to_have_value('Menu de Natal até dia 24 (Instagram)')
+    pg.get_by_role('button', name='Traduzir', exact=True).click()
+    expect(texto).to_have_value('Christmas menu until the 24th')
+    pg.get_by_role('tab', name='Facebook', exact=True).click()
+    expect(texto).to_have_value('Texto meu para o Facebook')
+    expect(pg.get_by_text('4 de 60')).to_be_visible()  # traduzir não gasta
+
+    pg.get_by_role('tab', name='Instagram', exact=True).click()
+    pg.get_by_role('button', name=re.compile('^Gerar imagem')).click()
+    imagem = pg.get_by_role('img', name='Mesa de Natal com velas')
+    expect(imagem).to_be_visible()
+    expect(imagem).to_have_js_property('naturalWidth', 1)  # espera que a imagem abra
+    pedidos = {c[1]: c[2] for c in b.calls}
+    assert pedidos['/api/social/translate'] == {'text': 'Menu de Natal até dia 24 (Instagram)', 'language': 'en'}, pedidos['/api/social/translate']
+    img = pedidos['/api/social/image']
+    assert (img['prompt'], img['aspectRatio'], img['network']) == ('mesa de Natal posta', '1:1', 'Instagram'), img
+    expect(pg.get_by_role('button', name='Descarregar imagem')).to_be_visible()
+    expect(pg.get_by_text('5 de 60')).to_be_visible()
+
+    # Fica em «Gerações anteriores» e volta a abrir de lá.
+    pg.get_by_role('button', name='Nova ideia').click()
+    expect(pg.locator('#social-idea')).to_have_value('')
+    pg.get_by_role('complementary', name='Gerações anteriores').get_by_role('button', name=re.compile('Menu de Natal até dia 24')).click()
+    expect(pg.get_by_text('2 textos prontos. Reveja, edite e copie.')).to_be_visible()
+    ctx.close()
+    return erros, b.unknown
+
+
 def fluxo_agenda(browser):
     """Social: rascunho → «Agendar» (dia e hora) → aparece no «Calendário» → «Já publiquei»."""
     b = FakeBackend([])
@@ -364,6 +450,7 @@ FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Plano: pago por renovar → Essencial → Stripe → plano ativo', fluxo_plano),
           ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),
           ('Plano: por renovar → «Gratuito» → portal do Stripe (sem terminar a sessão)', fluxo_plano_gratuito),
+          ('Social: gerar textos (com falha da IA), traduzir, imagem, contador e histórico', fluxo_social_gerar),
           ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda),
           ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram)]
 

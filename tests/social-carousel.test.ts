@@ -93,10 +93,10 @@ test("servidor: plano conta 1 geração; imagens não contam mas têm limite por
   const src = read("server/routes/social.ts");
   const plan = src.slice(src.indexOf('router.post("/carousel"'), src.indexOf('router.get("/carousel/:id"'));
   assert.ok(plan.indexOf("carouselAllowed(req.user)") < plan.indexOf("await guard(req, res)"), "plano antes de gastar");
-  assert.equal((plan.match(/db\.insert\(socialGenerations\)/g) || []).length, 1, "uma linha = uma geração");
+  assert.equal((plan.match(/saveGeneration\(/g) || []).length, 1, "uma linha = uma geração");
   const image = src.slice(src.indexOf('router.post("/carousel/:id/slides/:index/image"'), src.indexOf("// ---- Vídeo com IA (Veo)"));
   assert.match(image, /carouselAllowed\(req\.user\)/);
-  assert.doesNotMatch(image, /guard\(req, res\)|db\.insert\(socialGenerations\)/, "as imagens do carrossel não gastam gerações");
+  assert.doesNotMatch(image, /guard\(req, res\)|saveGeneration\(|db\.insert\(socialGenerations\)/, "as imagens do carrossel não gastam gerações");
   assert.match(image, /pool\.query\(RESERVE_IMAGE_SQL, \[row\.id, req\.user\.id, index, CAROUSEL_LIMITS\.attemptsPerSlide, carouselCallCap\(slides\.length\)\]\)/, "tentativa e teto do carrossel numa só instrução");
   assert.match(image, /loadCarousel\(req\.user\.id, req\.params\.id\)/, "só carrosséis da própria conta");
   assert.match(src, /carousel: carouselAllowed\(req\.user\)/);
