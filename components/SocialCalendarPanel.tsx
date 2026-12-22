@@ -136,12 +136,12 @@ export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentI
                     return (
                       <td key={day} aria-current={eHoje ? 'date' : undefined}
                         className={`align-top h-24 px-2 py-1.5 border border-slate-200 dark:border-slate-800 ${inMonth ? 'bg-white dark:bg-slate-950' : 'bg-stone-50 dark:bg-slate-900/60'} ${eHoje ? 'outline outline-2 -outline-offset-2 outline-brand-600' : ''}`}>
-                        <span className={`${inMonth ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>
+                        <span className={`${inMonth ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>
                           {Number(day.slice(8, 10))}{eHoje ? ` · ${t('hoje', 'today', 'hoy')}` : ''}
                         </span>
                         {doDia.map((p) => (
                           <button key={p.id} type="button" onClick={() => setAberto(p)}
-                            className={`relative block w-full text-left mt-1 rounded-md px-1.5 py-1 leading-snug line-clamp-2 break-words ${CHIP[p.platform]} ${p.status === 'publicado' ? 'line-through opacity-70' : ''}`}>
+                            className={`relative block w-full text-left mt-1 rounded-md px-1.5 py-1 leading-snug line-clamp-2 break-words ${CHIP[p.platform]} ${p.status === 'publicado' ? 'line-through' : ''}`}>
                             {/* «relative» no botão: sem ele, o texto só para o leitor de ecrã alargava a página no telemóvel (revisão do #195).
                                 O nome do botão inclui o texto que se vê (WCAG 2.5.3); o dia e o estado são só para o leitor de ecrã.
                                 90 caracteres chegam para as duas linhas à vista e evitam ouvir o post inteiro. */}

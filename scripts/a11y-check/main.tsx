@@ -12,8 +12,6 @@ const now = new Date().toISOString();
 const review = (id: number, rating: number, text: string, extra: any = {}) => ({ id, platform: 'google', external_id: 'g' + id, author_name: 'Rui Matos', rating, review_text: text, language: 'pt', sentiment: rating >= 4 ? 'positive' : 'negative', keywords: [], review_date: now, external_response_text: null, external_response_at: null, created_at: now, response_id: null, response_text: null, is_published: null, published_at: null, approval_status: null, attempts_count: 0, response_tone: null, response_language: null, establishment_id: 1, establishment_name: 'O Pátio', ...extra });
 // Reclamação do livro eletrónico já respondida, à espera de ser marcada na plataforma (mostra «Falta 1 passo»).
 const complaint = { id: 7, establishmentId: 1, source: 'livro_reclamacoes', kind: 'reclamacao', status: 'respondida', legalDeadline: true, originVerified: true, fromEmail: 'nao-responder@livroreclamacoes.pt', subject: 'Nova reclamação', reference: 'ROR00000000099999901', receivedAt: now, dueAt: now, businessDaysLeft: 10, responseText: 'Lamentamos a espera.', respondedAt: now, replySentAt: now, platformMarkedAt: null, consumerName: 'Maria Teste', consumerEmail: 'maria@example.com', consumerAddress: null, complaintDate: now, extracted: true, extractedAt: now, replyChannel: 'email', replyTo: 'maria@example.com', body: 'O atendimento demorou muito.', preview: 'O atendimento demorou muito.', businessName: 'O Pátio' };
-// ?chaves=1: já há uma chave da extensão de Chrome (teste_chave).
-const comChaves = new URLSearchParams(location.search).get('chaves') === '1';
 // Domingo da semana do dia 15 deste mês: a coluna mais à direita do calendário (largura no telemóvel).
 const domingo = (() => { const d = new Date(); d.setUTCDate(15); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(15 + ((7 - d.getUTCDay()) % 7)); return d.toISOString(); })();
 const agenda = [{ id: 31, platform: 'instagram', text: 'Menu de Natal no Pátio.', imageUrl: null, scheduledFor: now, status: 'agendado' }, { id: 32, platform: 'facebook', text: 'Reservas abertas.', imageUrl: null, scheduledFor: domingo, status: 'publicado' }];
@@ -40,7 +38,7 @@ const FIX: Array<[RegExp, any]> = [
     { platform: 'instagram', label: 'Instagram', content: 'Menu de Natal no Pátio.', imagePrompt: 'mesa de Natal', aspectRatio: '1:1' },
     { platform: 'facebook', label: 'Facebook', content: 'O Pátio tem menu de Natal.', imagePrompt: 'mesa de Natal', aspectRatio: '1:1' },
     { platform: 'twitter', label: 'X', content: 'Menu de Natal.', imagePrompt: 'mesa de Natal', aspectRatio: '16:9' }] }]],
-  [/\/api\/extension\/keys/, (_u: string, init?: any) => (init?.method === 'POST' ? { id: 2, key: 'rjx_' + 'A'.repeat(32), label: 'Chrome' } : { items: comChaves ? [{ id: 1, label: 'Chrome', lastFour: 'a1b2', createdAt: now, lastUsedAt: null }] : [] })],
+  [/\/api\/extension\/keys/, (_u: string, init?: any) => (init?.method === 'POST' ? { id: 2, key: 'rjx_' + 'A'.repeat(32), label: 'Chrome' } : { items: [{ id: 1, label: 'Chrome', lastFour: 'a1b2', createdAt: now, lastUsedAt: null }] })],
   [/\/api\/responses\/9\/accept/, () => { caixa[1].approval_status = 'approved'; return { ok: true }; }],
   [/\/api\/social\/usage/, { used: 3, limit: 50 }],
   [/\/api\/ai-visibility/, { settings: null, suggestions: ['Qual é o melhor restaurante em Lisboa?'], runs: [] }],
