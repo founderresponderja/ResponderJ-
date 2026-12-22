@@ -257,3 +257,23 @@ test("ninguém publica na avaliação de outra conta", async () => {
   assert.equal((await t.pedir("POST", `/api/inbox/${id}/publish`, { responseId: id }, 2)).status, 404);
   assert.equal(t.google.de(joana.reviewId)!.resposta, undefined);
 });
+
+test("sincronização com prazo: não pede mais páginas depois dele, guarda o que leu e marca a ligação", async () => {
+  t.google.por(...Array.from({ length: 120 }, (_, i) => ({ reviewId: `AbFvOq-${i}`, autor: `Cliente ${i}`, estrelas: "FIVE", texto: "Bom." })));
+  const { reviewSyncService } = await import("../server/services/review-sync-service.ts");
+  const relogio = Date.now, responder = t.google.responder.bind(t.google);
+  let avanco = 0; // cada pedido ao Google demora 10 s: contas, locais e a primeira página passam dos 25 s
+  Date.now = () => relogio() + avanco;
+  t.google.responder = (...pedido) => { avanco += 10_000; return responder(...pedido); };
+  try {
+    const ligacao = { id: 1, establishmentId: 10, platform: "google", meta: {} };
+    assert.deepEqual(await reviewSyncService.syncConnections([ligacao], { deadline: Date.now() + 25_000 }), { total: 50 });
+  } finally {
+    Date.now = relogio;
+    t.google.responder = responder;
+  }
+  const [marcada] = await t.sql("SELECT last_sync_at, meta FROM social_platform_connections WHERE id = 1");
+  assert.ok(marcada.last_sync_at, "sem a marca, esta ligação era a primeira outra vez na noite seguinte");
+  assert.equal(marcada.meta.lastSync.partial, true);
+  assert.equal((await t.sincronizar()).corpo.imported, 70); // sem prazo, entra o resto
+});

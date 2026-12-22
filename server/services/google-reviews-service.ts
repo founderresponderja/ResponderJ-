@@ -123,15 +123,17 @@ export class GoogleReviewsService {
 
   /**
    * Obtém reviews de uma ligação Google concreta (pelo id da linha em social_platform_connections).
+   * Depois de `deadline` não pede mais páginas: devolve o que já leu (as mais recentes vêm primeiro).
    */
-  static async fetchReviewsForConnection(connectionId: number) {
+  static async fetchReviewsForConnection(connectionId: number, opts: { deadline?: number } = {}) {
     // Sem token válido não há nada a fazer; o erro sobe para a sincronização o registar (meta.lastSync).
     const accessToken = await this.getValidAccessToken(connectionId);
 
     const locations = await this.fetchLocations(accessToken);
     const allReviews: any[] = [];
     for (const location of locations) {
-      const locationReviews = await this.fetchReviewsByLocation(location.reviewsParent, accessToken);
+      if (opts.deadline && Date.now() > opts.deadline) break;
+      const locationReviews = await this.fetchReviewsByLocation(location.reviewsParent, accessToken, opts.deadline);
       allReviews.push(...locationReviews.map((review: any) => ({ ...review, locationName: location.reviewsParent, locationTitle: location.title })));
     }
     return allReviews;
@@ -189,10 +191,12 @@ export class GoogleReviewsService {
     accessToken: string,
     label: string,
     maxPages = 20,
+    deadline?: number,
   ): Promise<T[]> {
     const items: T[] = [];
     let pageToken = "";
     for (let page = 0; page < maxPages; page++) {
+      if (page > 0 && deadline && Date.now() > deadline) return items;
       const url = new URL(baseUrl);
       if (pageToken) url.searchParams.set("pageToken", pageToken);
       const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS) });
@@ -235,10 +239,10 @@ export class GoogleReviewsService {
   }
 
   /** Todas as reviews de um local (50 por página, mais recentes primeiro). */
-  private static async fetchReviewsByLocation(reviewsParent: string, accessToken: string) {
+  private static async fetchReviewsByLocation(reviewsParent: string, accessToken: string, deadline?: number) {
     return this.fetchAllPages<any>(
       `https://mybusiness.googleapis.com/v4/${reviewsParent}/reviews?pageSize=50&orderBy=updateTime%20desc`,
-      "reviews", accessToken, `reviews of ${reviewsParent}`, 20,
+      "reviews", accessToken, `reviews of ${reviewsParent}`, 20, deadline,
     );
   }
 }

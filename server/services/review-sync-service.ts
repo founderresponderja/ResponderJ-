@@ -21,7 +21,7 @@ export const reviewSyncService = {
     return this.syncConnections(rows);
   },
 
-  async syncConnections(rows: any[]): Promise<{ total: number }> {
+  async syncConnections(rows: any[], opts: { deadline?: number } = {}): Promise<{ total: number }> {
     const grouped: Record<PlatformName, typeof rows> = {
       google: [],
       tripadvisor: [],
@@ -36,7 +36,7 @@ export const reviewSyncService = {
       if (grouped[platform]) grouped[platform].push(row);
     }
 
-    const { imported: googleCount } = await this.syncGoogle(grouped.google);
+    const { imported: googleCount } = await this.syncGoogle(grouped.google, opts);
     await this.syncTripAdvisor(grouped.tripadvisor);
     await this.syncBooking(grouped.booking);
     const facebookCount = await this.syncFacebook(grouped.facebook);
@@ -44,7 +44,7 @@ export const reviewSyncService = {
   },
 
   /** `failed`: ligações que o Google recusou (o motivo fica em meta.lastSync). */
-  async syncGoogle(connections: any[]): Promise<{ imported: number; failed: number }> {
+  async syncGoogle(connections: any[], opts: { deadline?: number } = {}): Promise<{ imported: number; failed: number }> {
     let imported = 0, failed = 0;
     for (const connection of connections) {
       if (!connection.establishmentId) {
@@ -53,8 +53,12 @@ export const reviewSyncService = {
         continue;
       }
       try {
-        const inserted = await this.saveGoogleReviews(connection.establishmentId, await GoogleReviewsService.fetchReviewsForConnection(connection.id));
-        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted });
+        const found = await GoogleReviewsService.fetchReviewsForConnection(connection.id, opts);
+        // Leitura cortada pelo prazo: guarda o que leu e marca a ligação à mesma. Sem a marca, uma ligação enorme
+        // voltava a ser a primeira todas as noites e mais ninguém sincronizava (revisão do #207).
+        const partial = !!opts.deadline && Date.now() > opts.deadline;
+        const inserted = await this.saveGoogleReviews(connection.establishmentId, found);
+        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted, ...(partial ? { partial } : {}) });
         imported += inserted;
       } catch (error: any) {
         failed++;
