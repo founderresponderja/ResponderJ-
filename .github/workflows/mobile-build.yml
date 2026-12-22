@@ -1,6 +1,6 @@
 name: Apps - compilar versão de teste
 
-# Ramo temporário: só lê o resultado das últimas compilações no Expo.
+# Ramo temporário: compila a app Android no GitHub, com e sem a correção dos textos.
 on:
   workflow_dispatch:
     inputs:
@@ -11,27 +11,62 @@ permissions:
   contents: read
 
 jobs:
-  ler:
-    name: Ler o resultado no Expo
+  android:
+    name: Android (${{ matrix.textos }})
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        textos: [antes, depois]
     defaults:
       run:
         working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsucmVzcG9uZGVyamEucHQk
+      EXPO_PUBLIC_API_URL: https://www.responderja.pt/api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
-        with:
-          eas-version: 28.5.0
-          token: ${{ secrets.EXPO_TOKEN }}
-      - run: |
-          eas build:list --platform android --limit 8 --json --non-interactive > /tmp/lista.json
+      - name: Textos do iPhone só no iPhone
+        if: matrix.textos == 'depois'
+        run: |
           node -e '
-          const l = require("/tmp/lista.json");
-          for (const b of l) console.log(b.createdAt, (b.gitCommitHash || "").slice(0, 7), b.buildProfile, b.status, b.id, b.error ? `${b.error.errorCode}: ${b.error.message}` : "");
-          '
-          eas build:view 3b72faaa-c715-443b-9d3b-5105174c10ab --json > /tmp/build.json
-          node ../.github/ler-registo.mjs /tmp/build.json
+          const fs = require("fs");
+          for (const l of ["en", "es", "pt"]) {
+            const f = `locales/${l}.json`;
+            fs.writeFileSync(f, JSON.stringify({ ios: JSON.parse(fs.readFileSync(f, "utf8")) }, null, 2) + "\n");
+          }'
+          cat locales/pt.json
+      - run: npx expo prebuild --platform android --no-install
+      - name: Ferramentas
+        run: |
+          nproc; free -g | head -2; java -version 2>&1 | head -1; env | grep -E '^JAVA_HOME|^ANDROID' ; ls "$ANDROID_HOME/ndk" || true
+      - name: Verificação da Google (lintVitalRelease)
+        id: lint
+        continue-on-error: true
+        working-directory: mobile/android
+        run: |
+          s=$(date +%s)
+          ./gradlew :app:lintVitalRelease -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/lint.log 2>&1 || r=1
+          echo "lintVitalRelease: $(( $(date +%s) - s )) s, saída ${r:-0}"
+          grep -nE "FAILED|What went wrong|ExtraTranslation|BUILD|error:" -A3 /tmp/lint.log | head -40
+          exit ${r:-0}
+      - name: APK completo
+        id: apk
+        continue-on-error: true
+        working-directory: mobile/android
+        run: |
+          s=$(date +%s)
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/apk.log 2>&1 || r=1
+          echo "assembleRelease: $(( $(date +%s) - s )) s, saída ${r:-0}"
+          grep -nE "FAILED|What went wrong|BUILD|error:" -A3 /tmp/apk.log | head -40
+          ls -la app/build/outputs/apk/release/ 2>/dev/null || true
+          exit ${r:-0}
+      - run: 'echo "lint: ${{ steps.lint.outcome }} | apk: ${{ steps.apk.outcome }}"'
