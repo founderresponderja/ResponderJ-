@@ -146,7 +146,7 @@ describe("gerar textos", () => {
     // O PostgreSQL em memória só tem uma ligação e não prova o bloqueio; provado à mão com PostgreSQL 16 (#200).
     const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
     const reserva = src.slice(src.indexOf("async function reserve"), src.indexOf("const release ="));
-    assert.ok(reserva.indexOf("pg_advisory_xact_lock") > 0 && reserva.indexOf("pg_advisory_xact_lock") < reserva.indexOf("await usage("));
+    assert.ok(reserva.indexOf("pg_advisory_xact_lock") > 0 && reserva.indexOf("pg_advisory_xact_lock") < reserva.indexOf("await counts("));
   });
 
   test("uma reserva esquecida (servidor parado a meio) deixa de contar e nunca aparece no histórico", async () => {
@@ -268,6 +268,16 @@ describe("tendências", () => {
     assert.equal((await s.pedir(PRO, "POST", "/trends", { sector: "restaurante" })).corpo.code, "trends_burst");
     assert.equal((await s.sql("SELECT count(*)::int AS n FROM social_generations WHERE kind = 'trends'"))[0].n, 3);
     assert.equal((await geracoes(PRO)).used, 0);
+  });
+
+  test("falhadas contam nos travões; dois pedidos com uma só vaga: um passa, o outro 429", async () => {
+    s.ai.responder = falha("quebrou");
+    for (let i = 0; i < 2; i++) assert.equal((await s.pedir(PRO, "POST", "/trends", {})).status, 502);
+    s.ai.responder = () => ({ text: JSON.stringify({ trends: [{ kind: "week", title: "Natal", why: "procura", postIdea: "Mostre a mesa" }] }) });
+    s.ai.demora = 100;
+    const r = await Promise.all([1, 2].map(() => s.pedir(PRO, "POST", "/trends", {})));
+    assert.deepEqual(r.map((x) => x.status).sort(), [200, 429]);
+    assert.equal(s.ai.pedidos.length, 3, "a recusada não chama a IA");
   });
 });
 

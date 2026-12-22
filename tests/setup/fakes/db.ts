@@ -8,6 +8,8 @@ export const pg = new PGlite();
 export const db = drizzle(pg, { schema });
 export const pool = {
   query: async (text: string, params?: unknown[]) => {
+    // Demora de rede, como no Neon: sem ela, dois pedidos ao mesmo tempo nunca se cruzam entre gravar e contar.
+    await new Promise((r) => setTimeout(r, 5));
     const r = await pg.query<any>(text, params as any[]);
     return { rows: r.rows, rowCount: r.rows.length || r.affectedRows || 0 };
   },
