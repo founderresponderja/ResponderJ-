@@ -185,18 +185,13 @@ export const automationService = {
       }
     }
 
-    // No máximo um email por dia a cada pessoa: isto corre de hora a hora.
     for (const [userId, count] of perUser) {
       const user = await storage.getUser(userId).catch(() => undefined);
       if (!user?.email) continue;
-      const { rows: claimed } = await db.execute(sql`
-        INSERT INTO email_log (user_id, kind, ref, ok) VALUES (${userId}, 'automation_ready', to_char(now() AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD'), true)
-        ON CONFLICT (user_id, kind, ref) DO NOTHING RETURNING id`);
-      if (!claimed.length) continue;
       await sendMail({
         to: user.email,
         subject: `${count} ${count === 1 ? "resposta automática" : "respostas automáticas"} à espera de aprovação`,
-        text: `Olá${user.firstName ? ` ${user.firstName}` : ""},\n\nAs suas regras de automação prepararam ${count} ${count === 1 ? "resposta" : "respostas"} a reviews novas. Estão na Caixa de entrada, à espera de aprovação: só são publicadas e só gastam crédito quando as aceitar.\n\nSe hoje houver mais, ficam no mesmo sítio, sem outro email.\n\nEquipa Responder Já`,
+        text: `Olá${user.firstName ? ` ${user.firstName}` : ""},\n\nAs suas regras de automação prepararam ${count} ${count === 1 ? "resposta" : "respostas"} a reviews novas. Estão na Caixa de entrada, à espera de aprovação: só são publicadas e só gastam crédito quando as aceitar.\n\nEquipa Responder Já`,
       }).catch(() => undefined);
     }
     console.log("[automation] batch", stats);

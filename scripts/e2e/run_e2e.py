@@ -453,8 +453,12 @@ def fluxo_escolher_local(browser):
 
 def fluxo_assistido(browser):
     """Avaliação do TripAdvisor (modo assistido) → Responder com IA → Aceitar → «Já publiquei»."""
-    b = FakeBackend([review(2, 'tripadvisor', 'Pedro Neves', 'Vista bonita, voltarei.')])
+    b = FakeBackend([review(2, 'tripadvisor', 'Pedro Neves', 'Vista bonita, voltarei.'), review(4, 'uber_eats', 'Marta Reis', 'Chegou quente.')])
     ctx, pg, erros = nova_pagina(browser, b)
+    # O nome de cada plataforma, nunca o código interno («uber_eats»): na lista, no filtro e no formulário.
+    expect(pg.get_by_role('button', name=re.compile('Marta Reis')).first).to_contain_text('Uber Eats')
+    nomes = ['Google', 'TripAdvisor', 'Booking.com', 'TheFork', 'Airbnb', 'Facebook', 'Instagram', 'Yelp', 'Uber Eats', 'Expedia']
+    expect(pg.get_by_role('combobox', name='Plataforma').locator('option')).to_have_text([re.compile('Todas'), *nomes])
     pg.get_by_role('button', name=re.compile('Pedro Neves')).first.click()
     pg.get_by_role('button', name='Responder com IA').click()
     expect(pg.get_by_text('Obrigado pela visita, Pedro!')).to_be_visible()

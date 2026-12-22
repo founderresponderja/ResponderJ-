@@ -59,7 +59,7 @@ export const reviewSyncService = {
     const { imported: googleCount } = await this.syncGoogle(grouped.google, opts);
     await this.syncTripAdvisor(grouped.tripadvisor);
     await this.syncBooking(grouped.booking);
-    const facebookCount = await this.syncFacebook(grouped.facebook);
+    const facebookCount = await this.syncFacebook(grouped.facebook, opts);
     return { total: googleCount + facebookCount };
   },
 
@@ -134,7 +134,8 @@ export const reviewSyncService = {
   },
 
   // RJ-4.7: recomendações da página de Facebook (GET /{page-id}/ratings).
-  async syncFacebook(connections: any[]): Promise<number> {
+  // `recent` (hora a hora): só as 100 mais recentes. Os comentários pedem uma leitura por publicação: ficam para a noite.
+  async syncFacebook(connections: any[], { recent }: SyncOptions = {}): Promise<number> {
     let total = 0;
     for (const connection of connections) {
       const meta = (connection.meta || {}) as any;
@@ -147,7 +148,7 @@ export const reviewSyncService = {
         const { decryptSensitiveData } = await import("../encryption.js");
         const { FacebookReviewsService } = await import("./facebook-reviews-service.js");
         const pageToken = await decryptSensitiveData(connection.accessToken);
-        const items = await FacebookReviewsService.fetchReviews(meta.pageId, pageToken);
+        const items = await FacebookReviewsService.fetchReviews(meta.pageId, pageToken, recent ? 1 : undefined);
         for (const item of items) {
           const rows = await db.insert(reviews).values({
             establishmentId: connection.establishmentId,
@@ -166,7 +167,7 @@ export const reviewSyncService = {
         // parte (ex.: ligação antiga sem as permissões do Instagram) sem estragar as recomendações.
         const comments: import("./facebook-logic.js").CommentReview[] = [];
         let commentErrors: string[] = [];
-        for (const [name, fetcher] of [
+        for (const [name, fetcher] of recent ? [] : [
           ["facebook", () => FacebookReviewsService.fetchPageComments(meta.pageId, pageToken)],
           ["instagram", () => FacebookReviewsService.fetchInstagramComments(meta.pageId, pageToken)],
         ] as const) {

@@ -1,46 +1,50 @@
-// Sincronização de hora a hora, das 8h às 22h (22/12/2026). Rotas, serviços e PostgreSQL verdadeiros; Google, Expo e Resend simulados.
+// Sincronização de hora a hora, das 8h às 22h (22/12/2026). Rotas, serviços e PostgreSQL verdadeiros; Google, Facebook e Expo simulados.
 import { test, after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { arrancar } from "./setup/google-api.ts";
 
 const t = await arrancar();
-const { criarTabela } = await import("./setup/fakes/db.ts");
+const { criarTabela, db } = await import("./setup/fakes/db.ts");
 const { adminAuditLog, agencies, agencyMembers } = await import("../shared/schema.ts");
 const { POST } = await import("../api/schedules/hourly-reviews.ts");
-const { HOURLY_DEADLINES } = await import("../server/services/hourly-sync.ts");
+const { HOURLY_DEADLINE } = await import("../server/services/hourly-sync.ts");
 const { reviewSyncService } = await import("../server/services/review-sync-service.ts");
-const { automationService } = await import("../server/services/automation-service.ts");
+const { hourlySyncAlive } = await import("../server/utils/scheduled-run.ts");
 
-const avisos: any[] = [], emails: any[] = [];
-let expoAvariada = false;
+const avisos: any[] = [], facebook: string[] = [];
+let expo = (_lote: number) => 200, lotes = 0;
 const rede = globalThis.fetch;
 before(async () => {
   for (const tabela of [adminAuditLog, agencies, agencyMembers]) await criarTabela(tabela);
   for (const linha of [
     "ALTER TABLE admin_audit_log ALTER COLUMN created_at SET DEFAULT now()",
     "CREATE TABLE push_tokens (user_id int, token text, lang text, member_id int)",
-    "CREATE TABLE email_log (id serial PRIMARY KEY, user_id int, kind text, ref text, ok boolean, UNIQUE (user_id, kind, ref))",
   ]) await t.sql(linha);
-  Object.assign(process.env, { RESEND_API_KEY: "teste", EMAIL_FROM: "teste@exemplo.pt" });
   globalThis.fetch = (async (alvo: any, init: any = {}) => {
     const url = String(typeof alvo === "string" ? alvo : alvo.url ?? alvo);
     if (url.startsWith("https://exp.host/")) {
-      if (expoAvariada) return Response.json({ errors: ["em baixo"] }, { status: 503 });
+      if (expo(++lotes) !== 200) return Response.json({ errors: ["em baixo"] }, { status: 503 });
       const lote = JSON.parse(init.body); avisos.push(...lote);
       return Response.json({ data: lote.map(() => ({ status: "ok" })) });
     }
-    if (url.startsWith("https://api.resend.com/")) { emails.push(JSON.parse(init.body)); return Response.json({ id: "1" }); }
+    if (url.startsWith("https://graph.facebook.com/")) {
+      const caminho = new URL(url).pathname.replace(/^\/v[\d.]+/, "");
+      facebook.push(caminho);
+      // Uma página antiga: cada resposta diz que há mais.
+      return Response.json(caminho.endsWith("/ratings") ? { paging: { next: url },
+        data: [{ created_time: agora, recommendation_type: "positive", review_text: "Recomendo.", open_graph_story: { id: "h1" } }] } : { data: [] });
+    }
     return rede(alvo, init);
   }) as typeof fetch;
 });
 after(() => t.fechar());
 beforeEach(async () => {
   await t.limpar();
-  await t.sql("DELETE FROM admin_audit_log"); await t.sql("DELETE FROM push_tokens"); await t.sql("DELETE FROM email_log");
+  await t.sql("DELETE FROM admin_audit_log"); await t.sql("DELETE FROM push_tokens");
   await t.sql("INSERT INTO push_tokens (user_id, token, lang) VALUES (1, 'ExponentPushToken[ana]', 'pt')");
   await t.sql("DELETE FROM social_platform_connections WHERE platform = 'facebook'");
-  avisos.length = 0; emails.length = 0; expoAvariada = false;
+  avisos.length = 0; facebook.length = 0; expo = () => 200; lotes = 0;
 });
 
 const pedido = (tipo = "com.vercel.schedule.v1beta") => new Request("https://interno.invalid/api/schedules/hourly-reviews", { method: "POST", headers: { "ce-type": tipo } });
@@ -55,8 +59,8 @@ test("vercel.json: de hora a hora, das 8h às 22h de Lisboa, numa função que s
   assert.deepEqual(v.schedules["hourly-reviews"], { schedule: "0 8-22 * * *", timezone: "Europe/Lisbon", function: "api/schedules/hourly-reviews" });
   const f = v.functions["api/schedules/hourly-reviews.ts"];
   assert.deepEqual(f.experimentalTriggers, [{ type: "schedule/v1beta" }], "sem isto a função ficava com endereço público");
-  // A última resposta automática começa em cima do prazo (IA: 26 s, mais o email); depois ainda sai o aviso (10 s por lote).
-  assert.ok(HOURLY_DEADLINES.sync + 30 <= HOURLY_DEADLINES.automation && HOURLY_DEADLINES.automation + 26 + 10 + 10 <= f.maxDuration);
+  // A última ligação começa em cima do prazo (renovar o acesso e ler: 15 s cada); depois ainda saem os avisos (10 s por lote).
+  assert.ok(HOURLY_DEADLINE + 30 + 20 <= f.maxDuration);
   assert.equal(v.crons.length, 1, "a passagem da noite continua");
 });
 
@@ -89,10 +93,10 @@ test("a primeira importação traz anos de avaliações e não dá aviso", async
 
 test("se a Expo falhar, o aviso sai na passagem seguinte", async () => {
   t.google.por(joana);
-  expoAvariada = true;
+  expo = () => 503;
   assert.equal((await passagem()).ok, true, "a sincronização correu bem");
   assert.match((await t.sql("SELECT details FROM admin_audit_log"))[0].details.push.error, /Expo push 503/);
-  expoAvariada = false;
+  expo = () => 200;
   await umaHoraDepois();
   await passagem();
   assert.equal(avisos.length, 1);
@@ -121,19 +125,52 @@ test("quem não é o agendador não corre nada", async () => {
   assert.equal((await t.sql("SELECT count(*)::int AS n FROM admin_audit_log"))[0].n, 0);
 });
 
-test("respostas automáticas à espera: no máximo um email por dia, por mais passagens que haja", async () => {
-  const executar = automationService.executeAutomation;
-  automationService.executeAutomation = async () => [{ action: "auto_respond", generated: true, response: "Obrigado!", ruleName: "5 estrelas" }] as any;
-  await t.sql("UPDATE users SET credits = 10 WHERE id = 1");
-  try {
-    t.google.por(joana);
-    await passagem();
-    t.google.por({ ...joana, reviewId: "nova-2" });
-    await umaHoraDepois();
-    await passagem();
-  } finally { automationService.executeAutomation = executar; }
-  assert.equal((await t.sql("SELECT count(*)::int AS n FROM responses"))[0].n, 2);
-  assert.deepEqual(emails.map((e) => e.subject), ["1 resposta automática à espera de aprovação"]);
+test("com mais de 100 telemóveis, um lote que falhe não faz avisar os outros duas vezes", async () => {
+  await t.sql("DELETE FROM push_tokens");
+  await t.sql("INSERT INTO push_tokens (user_id, token, lang) SELECT 1, 'ExponentPushToken[' || n || ']', 'pt' FROM generate_series(1, 150) n");
+  t.google.por(joana);
+  expo = (lote) => (lote === 2 ? 503 : 200);
+  await passagem(); await umaHoraDepois(); await passagem();
+  assert.equal(avisos.length, 100);
+});
+
+test("a noite só deixa os avisos para o dia se as passagens de dia chegarem ao fim", async () => {
+  const cortada = { ok: false, error: "A execução foi interrompida antes do fim." };
+  await t.sql("INSERT INTO admin_audit_log (action, details) VALUES ('hourly_sync', $1), ('hourly_sync', $2)", [cortada, { ok: true, push: { error: "Expo push 503" } }]);
+  assert.equal(await hourlySyncAlive(), false);
+  await umaHoraDepois();
+  await passagem();
+  assert.equal(await hourlySyncAlive(), true, "sem nada para avisar também conta");
+  await t.sql("UPDATE admin_audit_log SET created_at = now() - interval '25 hours'");
+  assert.equal(await hourlySyncAlive(), false);
+});
+
+test("base de dados a acordar: a passagem tenta outra vez", async () => {
+  t.google.por(joana);
+  const transacao = db.transaction;
+  db.transaction = (async () => { db.transaction = transacao; throw new Error("timeout exceeded when trying to connect"); }) as any;
+  try { assert.equal((await passagem()).imported, 1); } finally { db.transaction = transacao; }
+});
+
+test("Facebook: de hora a hora lê só a primeira página; os comentários ficam para a noite", async () => {
+  await t.limpar();
+  await t.sql("DELETE FROM social_platform_connections WHERE platform = 'google'");
+  assert.equal((await passagem()).imported, 1);
+  assert.deepEqual(facebook, ["/p1/ratings"]);
+  await reviewSyncService.syncAllConnectedPlatforms();
+  assert.equal(facebook.filter((p) => p.endsWith("/ratings")).length, 21);
+  assert.ok(facebook.includes("/p1/posts"));
+});
+
+test("migração: as avaliações que já existem não voltam a avisar; as novas ficam por avisar, e repetir não estraga", async () => {
+  const migrar = async () => { for (const l of readFileSync(new URL("../migrations/20261222_04_aviso_por_avaliacao.sql", import.meta.url), "utf8").replace(/^--.*$/gm, "").split(";")) if (l.trim()) await t.sql(l); };
+  const nova = (id: number) => t.sql("INSERT INTO reviews (id, establishment_id, platform, external_id, author_name, rating, review_date, created_at) VALUES ($1, 10, 'google', $2, 'Rui Dias', 2, now(), now())", [id, `r-${id}`]);
+  await t.sql("ALTER TABLE reviews DROP COLUMN notified_at");
+  await nova(901);
+  await migrar();
+  await nova(902);
+  await migrar();
+  assert.deepEqual((await t.sql("SELECT id, notified_at IS NULL AS por_avisar FROM reviews ORDER BY id")).map((r) => [r.id, r.por_avisar]), [[901, false], [902, true]]);
 });
 
 test("backoffice: mostra a última execução de cada agendamento e não enche a auditoria com as de hora a hora", async () => {

@@ -52,7 +52,7 @@ export default function Plataformas() {
         : t(`${imported} avaliações novas na Caixa de entrada.`, `${imported} new reviews in the Inbox.`, `${imported} reseñas nuevas en la Bandeja.`));
     } catch (e) {
       setAviso(null);
-      setErroLigar(textoDoErro(e, t('O Google ficou ligado, mas as avaliações ainda não chegaram. Chegam sozinhas na próxima hora.', 'Google is connected, but the reviews have not arrived yet. They will arrive on their own within the hour.', 'Google quedó conectado, pero las reseñas aún no han llegado. Llegarán solas en la próxima hora.')));
+      setErroLigar(textoDoErro(e, t('O Google ficou ligado, mas as avaliações ainda não chegaram. Chegam sozinhas, de hora a hora, das 8h às 22h.', 'Google is connected, but the reviews have not arrived yet. They arrive on their own, every hour, from 8 am to 10 pm.', 'Google quedó conectado, pero las reseñas aún no han llegado. Llegan solas, cada hora, de 8 a 22 h.')));
     }
   }, [api]);
   const naoLigou = () => t('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.');

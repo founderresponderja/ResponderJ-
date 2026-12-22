@@ -122,7 +122,7 @@ test("o registo abre-se no início (uma execução cortada fica à vista) e um p
 
 test("avisos no telemóvel: saem de dia; de noite só se a sincronização de hora a hora estiver parada", async () => {
   marcarHora("2026-12-23T03:00:00Z");
-  await pg.exec("DELETE FROM admin_audit_log; INSERT INTO admin_audit_log (id, action, created_at) VALUES (900, 'hourly_sync', now() - interval '5 hours')");
+  await pg.exec("DELETE FROM admin_audit_log; INSERT INTO admin_audit_log (id, action, details, created_at) VALUES (900, 'hourly_sync', '{\"push\":{\"sent\":0}}', now() - interval '5 hours')");
   assert.ok(!(await correr()).ordem.includes("notifyNewReviews"));
   assert.deepEqual((await registos()).find((d) => d?.push).push, { waiting: "8h" });
   await pg.exec("UPDATE admin_audit_log SET created_at = now() - interval '2 days' WHERE id = 900");

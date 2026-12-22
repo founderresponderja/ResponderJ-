@@ -1,15 +1,15 @@
-// Sincronização de hora a hora, das 8h às 22h (decisão de 22/12/2026): avaliações novas, regras automáticas e aviso no
-// telemóvel. A passagem da noite (api/cron/sync-reviews.ts) continua a ler tudo e a tratar do resto.
+// Sincronização de hora a hora, das 8h às 22h (decisão de 22/12/2026): avaliações novas e aviso no telemóvel. A passagem
+// da noite (api/cron/sync-reviews.ts) continua a ler tudo e a tratar do resto, incluindo as respostas automáticas.
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { closeRun, INTERRUPTED, step } from "../utils/scheduled-run.js";
-import { automationService } from "./automation-service.js";
+import { retryOnce } from "../utils/timeout.js";
 import { notifyNewReviews } from "./push-service.js";
 import { reviewSyncService } from "./review-sync-service.js";
 
 /**
  * Reserva a passagem. A Vercel pode entregar a mesma duas vezes, ou várias atrasadas de seguida: se houve uma há menos
- * de 20 minutos, esta não faz nada (null). Sem isto, duas ao mesmo tempo pagavam a mesma resposta à IA a dobrar.
+ * de 20 minutos, esta não faz nada (null).
  */
 async function reserveRun(): Promise<number | null> {
   return db.transaction(async (tx) => {
@@ -23,17 +23,16 @@ async function reserveRun(): Promise<number | null> {
   });
 }
 
-/** Prazos em segundos, a contar do início; cabem no `maxDuration` da função (vercel.json, tests/hora-a-hora.test.ts). */
-export const HOURLY_DEADLINES = { sync: 80, automation: 120 };
+/** Segundos, a contar do início, para começar a ler ligações; cabe no `maxDuration` da função (vercel.json, tests/hora-a-hora.test.ts). */
+export const HOURLY_DEADLINE = 120;
 
 export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; error?: string | null; imported?: number }> {
   const started = Date.now();
-  const at = (seconds: number) => started + seconds * 1000;
-  const runId = await reserveRun();
+  // A base de dados pode estar a acordar: tenta duas vezes. A Vercel não repete uma passagem que falhe.
+  const runId = await retryOnce(reserveRun);
   if (runId === null) return { ok: true, skipped: true };
 
-  const sync = await step("hourly sync", () => reviewSyncService.syncAllConnectedPlatforms({ deadline: at(HOURLY_DEADLINES.sync), recent: true }));
-  const automation = await step("hourly automation", () => automationService.processNewReviewsBatch({ deadline: at(HOURLY_DEADLINES.automation) }));
+  const sync = await step("hourly sync", () => reviewSyncService.syncAllConnectedPlatforms({ deadline: started + HOURLY_DEADLINE * 1000, recent: true }));
   const push = await step("hourly push", () => notifyNewReviews());
 
   const error: string | null = sync.error ?? null;
@@ -41,7 +40,7 @@ export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; er
     ok: !error, error, imported: sync.total ?? 0,
     // null = não se sabe (a sincronização falhou).
     pendingConnections: sync.pending ?? null, failedConnections: sync.failed ?? null,
-    automation, push, durationMs: Date.now() - started,
+    push, durationMs: Date.now() - started,
   });
   return { ok: !error, error, imported: sync.total ?? 0 };
 }

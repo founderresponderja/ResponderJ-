@@ -416,17 +416,6 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     [getToken, clerkUserId, establishmentId],
   );
 
-  const platformLabel = (p: string): string => {
-    const labels: Record<string, string> = {
-      google: 'Google',
-      booking: 'Booking.com',
-      tripadvisor: 'TripAdvisor',
-      facebook: 'Facebook',
-      instagram: 'Instagram',
-    };
-    return labels[p] ?? p;
-  };
-
   const selectedItem = items.find((it) => it.id === selectedReviewId) ?? null;
 
   // No telemóvel e no tablet (até 1023 px) a avaliação aberta toma o lugar da lista, e o botão com o foco desaparece: o foco passa para o

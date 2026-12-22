@@ -31,8 +31,10 @@ export async function closeRun(id: number | null, action: ScheduledAction, detai
     : await db.update(adminAuditLog).set({ details }).where(eq(adminAuditLog.id, id)));
 }
 
-/** A sincronização de hora a hora correu nas últimas 24 horas? */
+/** Nas últimas 24 horas, alguma sincronização de hora a hora chegou ao fim e enviou os avisos? As cortadas a meio não contam. */
 export async function hourlySyncAlive(): Promise<boolean> {
-  const { rows } = await db.execute(sql`SELECT 1 FROM admin_audit_log WHERE action = 'hourly_sync' AND created_at > now() - interval '24 hours' LIMIT 1`);
+  const { rows } = await db.execute(sql`
+    SELECT 1 FROM admin_audit_log
+     WHERE action = 'hourly_sync' AND created_at > now() - interval '24 hours' AND details->'push'->>'sent' IS NOT NULL LIMIT 1`);
   return rows.length > 0;
 }

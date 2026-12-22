@@ -10,6 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+/** A frase que o servidor escreveu para a pessoa, venha em «message» ou em «error». Um código («google_api_failed») não é uma frase. */
+export const fraseDoServidor = (corpo: unknown): string => {
+  const { message, error } = (corpo ?? {}) as { message?: unknown; error?: unknown };
+  return [message, error].find((m): m is string => typeof m === 'string' && m.includes(' ')) ?? '';
+};
+
 /**
  * O que mostrar no ecrã quando algo falha. Os erros que não vêm do servidor (telemóvel, rede, bibliotecas) trazem texto
  * técnico em inglês (22/12/2026: «Unable to get Firebase Messaging instance…» em Definições): mostra-se a alternativa.

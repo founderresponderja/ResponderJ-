@@ -1,7 +1,7 @@
 import { useAuth } from '@clerk/expo';
 import { useCallback } from 'react';
-import { ApiError } from './errors';
-import { linguaAtual, t } from './i18n-core';
+import { ApiError, fraseDoServidor } from './errors';
+import { linguaAtual } from './i18n-core';
 
 // O servidor é o mesmo do site. Pode ser trocado em .env (EXPO_PUBLIC_API_URL) para testes.
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://www.responderja.pt/api').replace(/\/$/, '');
@@ -30,10 +30,7 @@ export function useApi() {
       });
       const text = await res.text();
       const data = text ? safeJson(text) : null;
-      if (!res.ok) {
-        const message = (data as { message?: string } | null)?.message || (data as { error?: string } | null)?.error || `${t('Erro', 'Error', 'Error')} ${res.status}`;
-        throw new ApiError(res.status, message);
-      }
+      if (!res.ok) throw new ApiError(res.status, fraseDoServidor(data));
       return data as T;
     },
     [getToken],
