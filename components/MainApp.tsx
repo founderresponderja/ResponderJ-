@@ -146,7 +146,7 @@ const MainApp: React.FC<MainAppProps> = ({
     clientName: string;
     logoUrl?: string | null;
     pendingReviews: number;
-    averageRating: number;
+    averageRating: number | null;
     responsesThisWeek: number;
     connectedPlatforms: string[];
   }>>([]);
@@ -252,6 +252,8 @@ const MainApp: React.FC<MainAppProps> = ({
   }, [isAgencyPlan]);
 
   useEffect(() => { loadAgencyData(); }, [loadAgencyData]);
+  // O quadro e o PDF saem com os números de agora, não com os de quando a app abriu.
+  useEffect(() => { if (activeTab === 'agency') loadAgencyData(); }, [activeTab, loadAgencyData]);
 
   // Memoized stats to prevent re-calculations on re-renders
   const { creditLimit, creditsLeft, usagePercentage } = useMemo(() => {
@@ -472,12 +474,14 @@ const MainApp: React.FC<MainAppProps> = ({
           )}
           {isAgencyPlan && (
             <div className="mb-4 flex items-center justify-end">
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-slate-500 dark:text-slate-400">{tr('Negócio:', 'Business:', 'Negocio:')}</span>
+              {/* min-w-0: um nome comprido encolhe a caixa em vez de empurrar o rótulo para fora do ecrã no telemóvel */}
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <label htmlFor="negocio-escolhido" className="text-slate-500 dark:text-slate-400">{tr('Negócio:', 'Business:', 'Negocio:')}</label>
                 <select
+                  id="negocio-escolhido"
                   value={selectedClientId || ''}
                   onChange={(e) => setSelectedClientId(e.target.value ? Number(e.target.value) : null)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="min-w-0 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
                 >
                   {agencyClients.map((client) => (
                     <option key={client.id} value={client.id}>{client.name}</option>
@@ -485,7 +489,7 @@ const MainApp: React.FC<MainAppProps> = ({
                 </select>
                 <button
                   onClick={() => setActiveTab('agency')}
-                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="shrink-0 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   {canManageTeam ? tr('Gerir negócios', 'Manage businesses', 'Gestionar negocios') : tr('Ver negócios', 'View businesses', 'Ver negocios')}
                 </button>

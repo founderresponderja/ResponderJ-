@@ -107,6 +107,23 @@ export async function getSandboxUser(key: SandboxKey) {
   return user ?? null;
 }
 
+/** Plano, respostas e datas com que cada demonstração começa. */
+function accountState(def: SandboxDef, now = Date.now()) {
+  return {
+    subscriptionPlan: def.plan,
+    selectedPlan: def.plan,
+    credits: def.credits,
+    creditsUsedThisPeriod: def.creditsUsed,
+    currentPeriodStart: new Date(now - 10 * 86400000),
+    currentPeriodEnd: new Date(now + def.periodDays * 86400000),
+    isActive: true,
+    isAgencyOwner: def.key === "agencia",
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    updatedAt: new Date(now),
+  };
+}
+
 /** Apaga e volta a criar os dados de uma sandbox. */
 export async function resetSandbox(key: SandboxKey) {
   const def = SANDBOXES.find((s) => s.key === key);
@@ -128,19 +145,7 @@ export async function resetSandbox(key: SandboxKey) {
     }
 
     // 2. Estado da conta.
-    await tx.update(users).set({
-      subscriptionPlan: def.plan,
-      selectedPlan: def.plan,
-      credits: def.credits,
-      creditsUsedThisPeriod: def.creditsUsed,
-      currentPeriodStart: new Date(now - 10 * day),
-      currentPeriodEnd: new Date(now + def.periodDays * day),
-      isActive: true,
-      isAgencyOwner: key === "agencia",
-      stripeCustomerId: null,
-      stripeSubscriptionId: null,
-      updatedAt: new Date(),
-    }).where(eq(users.id, user.id));
+    await tx.update(users).set(accountState(def)).where(eq(users.id, user.id));
 
     // 3. Estabelecimentos, ligações, reviews e respostas.
     let offset = 0;
@@ -236,11 +241,16 @@ export async function resetSandbox(key: SandboxKey) {
   });
 }
 
-/** Na primeira entrada, a sandbox ainda não tem dados: cria-os. */
+/** Na primeira entrada, a sandbox ainda não tem dados: cria-os. Se o plano dela acabou, repõe-o sem apagar nada. */
 export async function ensureSandboxSeeded(key: SandboxKey) {
+  if (key === "membro") await ensureSandboxSeeded("agencia"); // o membro trabalha na conta da agência: é o plano dela que conta
   const user = await getSandboxUser(key);
   if (!user) throw new Error(`Conta-sandbox em falta: ${key}`);
   const def = SANDBOXES.find((s) => s.key === key)!;
+  const paid = def.plan !== "trial";
+  if (paid && (user.subscriptionPlan !== def.plan || !user.currentPeriodEnd || user.currentPeriodEnd.getTime() < Date.now())) {
+    await db.update(users).set(accountState(def)).where(eq(users.id, user.id));
+  }
   if (def.establishments.length === 0) {
     // O membro não tem estabelecimentos próprios; depende da agência estar criada.
     if (!user.agencyId) await resetSandbox("agencia");

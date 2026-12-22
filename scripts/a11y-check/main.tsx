@@ -47,6 +47,16 @@ const FIX: Array<[RegExp, any]> = [
   [/\/api\/subscription|\/api\/billing/, { active: true, status: 'active', planId: 'pro' }],
   [/\/api\/user|\/api\/auth|\/api\/me/, { id: 1, email: 'ana@exemplo.pt', firstName: 'Ana', subscriptionPlan: 'pro', credits: 100, role: 'customer' }],
 ];
+// ?plano=agency: plano Agência, com um nome de negócio comprido (largura no telemóvel) e a equipa.
+const AGENCIA: typeof FIX = [
+  [/\/api\/billing\/me/, { role: 'customer', planId: 'agency', status: 'active', isTrialing: false, trialEndsAt: null, creditsRemaining: 415, creditsTotal: 500, creditsUsedThisPeriod: 85, currentPeriodStart: now, currentPeriodEnd: now, platformsConnected: 1, platformsLimit: -1, stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', capabilities: { hasClientManagement: true } }],
+  [/\/api\/user|\/api\/auth|\/api\/me/, { id: 1, email: 'ana@exemplo.pt', firstName: 'Ana', subscriptionPlan: 'agency', credits: 415, role: 'agency_owner', isAgencyOwner: true }],
+  [/\/api\/agency\/clients/, [{ id: 1, name: 'O Pátio', type: 'restaurant', brandTone: 'warm', connectedPlatforms: ['google'] }, { id: 2, name: 'Clínica Dentária do Jardim Botânico de Exemplo', type: 'clinic', connectedPlatforms: [] }]],
+  [/\/api\/agency\/overview/, { clients: [{ clientId: 1, clientName: 'O Pátio', pendingReviews: 2, averageRating: 4.5, responsesThisWeek: 3, connectedPlatforms: ['google'] }, { clientId: 2, clientName: 'Clínica Dentária do Jardim Botânico de Exemplo', pendingReviews: 0, averageRating: 0, responsesThisWeek: 0, connectedPlatforms: [] }] }],
+  [/\/api\/agency\/members/, [{ id: '1', userId: '2', role: 'member', status: 'active', joinedAt: now, user: { id: '2', firstName: 'Rui', lastName: 'Matos', email: 'rui@exemplo.pt' } }, { id: 'invite-3', role: 'member', status: 'pending', joinedAt: now, email: 'convidada@exemplo.pt', user: null }]],
+  [/\/api\/agency\/delegations/, []],
+];
+if (new URLSearchParams(location.search).get('plano') === 'agency') FIX.unshift(...AGENCIA);
 const estadoSemPlano = new URLSearchParams(location.search).get('estado');
 const realFetch = window.fetch.bind(window);
 (window as any).__unmocked = [];

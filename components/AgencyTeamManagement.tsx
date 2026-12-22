@@ -260,24 +260,24 @@ const AgencyTeamManagement: React.FC = () => {
               <p className="text-center text-slate-500 py-4">{t('Ainda não tem membros na sua equipa.', 'Your team has no members yet.', 'Aún no tiene miembros en su equipo.')}</p>
             ) : (
               members.map(member => (
-                <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                  <div className="flex items-center gap-4">
+                <div key={member.id} className="flex flex-wrap items-center justify-between gap-3 p-4 border rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                  <div className="flex min-w-0 items-center gap-4">
                     <Avatar>
                       <AvatarImage src={member.user?.profileImageUrl} />
                       <AvatarFallback>
                         {member.user ? member.user.firstName.substring(0, 2).toUpperCase() : 'C'}
                       </AvatarFallback>
                     </Avatar>
-                    <div>
+                    <div className="min-w-0">
                       {member.user ? (
                         <>
                           <p className="font-medium text-slate-900 dark:text-white">{member.user.firstName} {member.user.lastName}</p>
-                          <p className="text-sm text-slate-500 dark:text-slate-400">{member.user.email}</p>
+                          <p className="break-all text-sm text-slate-500 dark:text-slate-400">{member.user.email}</p>
                         </>
                       ) : (
                         <>
                           <p className="font-medium text-slate-900 dark:text-white">{t('Convidado', 'Invited', 'Invitado')}</p>
-                          <p className="text-sm text-slate-500 dark:text-slate-400">{member.email || t('Email pendente', 'Email pending', 'Email pendiente')}</p>
+                          <p className="break-all text-sm text-slate-500 dark:text-slate-400">{member.email || t('Email pendente', 'Email pending', 'Email pendiente')}</p>
                         </>
                       )}
                     </div>
