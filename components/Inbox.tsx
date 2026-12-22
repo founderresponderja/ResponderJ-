@@ -431,7 +431,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
   const selectedItem = items.find((it) => it.id === selectedReviewId) ?? null;
 
-  // No telemóvel a avaliação aberta toma o lugar da lista, e o botão com o foco desaparece: o foco passa para o
+  // No telemóvel e no tablet (até 1023 px) a avaliação aberta toma o lugar da lista, e o botão com o foco desaparece: o foco passa para o
   // nome do cliente. No computador a lista fica à vista e o foco não sai dela.
   const abrirAvaliacao = (id: number) => {
     setSelectedReviewId(id);
@@ -688,7 +688,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
       {/* Body: 2-col layout */}
       <div className="flex gap-6 flex-1 min-h-0">
 
-        {/* Left column: filters + list. No telemóvel mostra a lista OU a avaliação escolhida. */}
+        {/* Left column: filters + list. No telemóvel e no tablet (até 1023 px) mostra a lista OU a avaliação escolhida. */}
         <div className={`w-full lg:w-80 flex-shrink-0 flex-col gap-3 ${selectedItem ? 'hidden lg:flex' : 'flex'}`}>
 
           {focusReviewId && (
