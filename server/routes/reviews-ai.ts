@@ -1,6 +1,6 @@
 
 import { Router } from "express";
-import { eq, and, desc, isNotNull, ne } from "drizzle-orm";
+import { eq, and, desc, isNotNull, isNull, ne } from "drizzle-orm";
 import { db } from "../db.js";
 import { reviews, responses, socialPlatformConnections } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
@@ -69,6 +69,7 @@ router.get("/pending", requireAuth, async (req: any, res) => {
         eq(responses.isPublished, false),
         isNotNull(reviews.externalId),
         ne(reviews.externalId, ""),
+        isNull(reviews.externalResponseText), // já respondida na própria plataforma
         // Agência com um cliente escolhido: só as avaliações desse cliente.
         ...(establishmentFilter ? [eq(reviews.establishmentId, establishmentFilter)] : []),
       ))

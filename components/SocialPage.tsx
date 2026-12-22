@@ -84,7 +84,9 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   const LANGUAGES = languages(t);
   const formatDay = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
   // ?social=calendario (link do email do lembrete) abre logo o calendário.
-  const [section, setSection] = useState<'create' | 'calendar' | 'images' | 'profile'>(() => { const v = abrirCalendarioPedido(); esquecerPedido(); return v ? 'calendar' : 'create'; });
+  const [section, setSection] = useState<'create' | 'calendar' | 'images' | 'profile'>(() => (abrirCalendarioPedido() ? 'calendar' : 'create'));
+  // Só depois de o ecrã aparecer: enquanto esta página carregava, o React voltava a montar a app, que já não encontrava o pedido e abria «Visão geral».
+  useEffect(() => { esquecerPedido(); }, []);
   // Agendar publicação (maqueta aprovada a 21/12/2026).
   const [agendar, setAgendar] = useState<{ platform: SchedulePlatform; when: string } | null>(null);
   const [aAgendar, setAAgendar] = useState(false);

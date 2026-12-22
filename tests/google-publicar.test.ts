@@ -134,14 +134,119 @@ test("um restaurante com 600 avaliações sincroniza com poucas consultas à bas
   assert.ok(primeira < 25 && seguinte < 25, `primeira: ${primeira}, seguinte: ${seguinte}`);
 });
 
-test("contas de demonstração: publicar e retirar funcionam sem falar com o Google", async () => {
-  await t.limpar({ mode: "sandbox" });
-  await t.sql("INSERT INTO reviews (id, establishment_id, platform, external_id, author_name, rating, review_text) VALUES (300, 10, 'google', 'sandbox:pro:10:0', 'Ana Martins', 5, 'Muito bom.')");
-  await t.aceitar(300, "Obrigado, Ana!");
-  assert.equal((await t.publicar(300)).status, 200);
-  assert.equal((await t.retirar(300)).status, 200);
-  assert.equal((await t.sincronizar()).status, 200);
-  assert.deepEqual(t.google.pedidos, []);
+const publicada = async (id: number) => (await t.sql("SELECT is_published FROM responses WHERE id = $1", [id]))[0].is_published;
+/** Avaliação da Joana com a resposta «Obrigado, Joana!» publicada por esta app há `horas`. */
+async function joanaRespondida(horas: number) {
+  t.google.por(joana);
+  await t.sincronizar();
+  const { id } = await t.avaliacao(joana.reviewId);
+  await t.aceitar(id, "Obrigado, Joana!");
+  assert.equal((await t.publicar(id)).status, 200);
+  await t.sql("UPDATE responses SET published_at = now() - $1::int * interval '1 hour'", [horas]);
+  return id;
+}
+
+test("depois de publicar pela app, a sincronização vê o que o dono faz à resposta no Google", async () => {
+  const id = await joanaRespondida(2);
+  await t.sincronizar();
+  assert.equal(await publicada(id), true); // igual nos dois lados: nada muda
+  t.google.de(joana.reviewId)!.resposta = "Obrigado, Joana! Até\nbreve."; // o dono mudou-a
+  await t.sincronizar();
+  assert.equal(await publicada(id), false);
+  assert.equal((await t.avaliacao(joana.reviewId)).external_response_text, "Obrigado, Joana! Até\nbreve.");
+  assert.equal((await t.pedir("GET", "/api/inbox?status=pending")).corpo.total, 0);
+  delete t.google.de(joana.reviewId)!.resposta; // e depois apagou-a
+  await t.sincronizar();
+  assert.equal((await t.pedir("GET", "/api/inbox?status=pending")).corpo.total, 1); // volta a «por responder», com a nossa resposta pronta a publicar
+  assert.equal((await t.publicar(id)).status, 200);
+});
+
+test("acabada de publicar e ainda fora da lista do Google: não a dá como apagada", async () => {
+  const id = await joanaRespondida(0);
+  delete t.google.de(joana.reviewId)!.resposta;
+  await t.sincronizar();
+  assert.equal(await publicada(id), true);
+  await t.sql("UPDATE responses SET published_at = now() - interval '2 hours'");
+  await t.sincronizar();
+  assert.equal(await publicada(id), false);
+});
+
+test("retirar não apaga a versão que o dono escreveu no Google; se ele já a apagou, fica só retirada", async () => {
+  const id = await joanaRespondida(0);
+  t.google.de(joana.reviewId)!.resposta = "Versão do dono";
+  const r = await t.retirar(id);
+  assert.equal(r.status, 409);
+  assert.match(r.corpo.message, /foi alterada no Google/);
+  assert.equal(t.google.de(joana.reviewId)!.resposta, "Versão do dono");
+  assert.equal((await t.avaliacao(joana.reviewId)).external_response_text, "Versão do dono");
+  await t.limpar();
+  const outra = await joanaRespondida(0);
+  delete t.google.de(joana.reviewId)!.resposta;
+  assert.equal((await t.retirar(outra)).status, 200);
+  assert.equal(await publicada(outra), false);
+});
+
+test("a ligação caiu depois de o Google aceitar: a sincronização reconhece a nossa resposta e deixa retirá-la", async () => {
+  t.google.por(joana);
+  await t.sincronizar();
+  const { id } = await t.avaliacao(joana.reviewId);
+  await t.aceitar(id, "Obrigado, Joana!");
+  t.google.de(joana.reviewId)!.resposta = "Obrigado,  Joana!\n"; // chegou lá, mas a app não ficou a saber
+  await t.sincronizar();
+  assert.equal(await publicada(id), true);
+  assert.equal((await t.avaliacao(joana.reviewId)).external_response_text, null);
+  assert.equal((await t.retirar(id)).status, 200);
+  assert.equal(t.google.de(joana.reviewId)!.resposta, undefined);
+});
+
+test("resposta nossa recusada pela moderação do Google: deixa de constar como publicada e a app diz porquê", async () => {
+  const id = await joanaRespondida(2);
+  t.google.de(joana.reviewId)!.estadoResposta = "REJECTED";
+  await t.sincronizar();
+  assert.equal(await publicada(id), false);
+  const r = await t.publicar(id);
+  assert.equal(r.status, 409);
+  assert.match(r.corpo.message, /O Google recusou esta resposta/);
+});
+
+for (const plataforma of ["facebook", "instagram"]) test(`dois pedidos ao mesmo tempo publicam um só comentário no ${plataforma}; se falhar, pode tentar-se outra vez`, async () => {
+  await t.sql("INSERT INTO reviews (id, establishment_id, platform, external_id, author_name, review_text) VALUES (400, 10, $1, 'p1_77', 'Rui Dias', 'Gostei.')", [plataforma]);
+  await t.aceitar(400, "Obrigado, Rui!");
+  t.facebook.avariado = true;
+  assert.equal((await t.publicar(400)).status, 502);
+  t.facebook.avariado = false;
+  const estados = (await Promise.all([t.publicar(400), t.publicar(400)])).map((r) => r.status);
+  assert.deepEqual(estados.sort(), [200, 409]);
+  assert.deepEqual(t.facebook.comentarios, ["Obrigado, Rui!"]);
+  assert.equal((await t.retirar(400)).status, 200);
+  assert.equal(t.facebook.apagado, "comentario-1"); // o comentário certo ficou guardado
+});
+
+test("avaliação já respondida no Google: sai das pendentes, conta na taxa de resposta e as regras automáticas não lhe tocam", async () => {
+  t.google.por({ ...joana, resposta: "Escrita pelo dono" }, pedro);
+  await t.sincronizar();
+  for (const { reviewId } of [joana, pedro]) {
+    const { id } = await t.avaliacao(reviewId);
+    await t.sql("INSERT INTO responses (id, review_id, user_id, response_text, approval_status, is_published, created_at) VALUES ($1, $1, 1, 'Rascunho', 'pending', false, now())", [id]);
+  }
+  const pendentes = (await t.pedir("GET", "/api/reviews-ai/pending")).corpo.items.map((i: any) => i.reviewText);
+  assert.deepEqual(pendentes, [pedro.texto]);
+  await t.sql("DELETE FROM responses");
+  assert.equal((await t.pedir("GET", "/api/analytics/dashboard")).corpo.responseRate, 50);
+  const { automationService } = await import("../server/services/automation-service.ts");
+  await t.sql("UPDATE users SET subscription_plan = 'trial' WHERE id = 1"); // plano sem respostas automáticas: só marca as que viu
+  const vistas = await automationService.processNewReviewsBatch();
+  await t.sql("UPDATE users SET subscription_plan = 'pro' WHERE id = 1");
+  assert.equal(vistas.skippedPlan, 1, JSON.stringify(vistas));
+  assert.ok((await t.avaliacao(pedro.reviewId)).automation_checked_at);
+  assert.equal((await t.avaliacao(joana.reviewId)).automation_checked_at, null);
+});
+
+test("ligar o Google ao segundo negócio da conta: o regresso diz a qual pertence", async () => {
+  const r = await t.pedir("GET", "/api/platforms/callback/google?state=pedido-do-negocio-11&code=x");
+  assert.equal(r.status, 302);
+  assert.match(r.destino!, /platformConnect=google&status=connected&establishmentId=11$/);
+  assert.equal((await t.sql("SELECT status FROM social_platform_connections WHERE establishment_id = 11"))[0].status, "connected");
 });
 
 test("ninguém publica na avaliação de outra conta", async () => {

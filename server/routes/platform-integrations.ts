@@ -393,7 +393,8 @@ router.get("/callback/:platform", async (req, res) => {
     meta,
   });
 
-  return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=connected`);
+  // O negócio vai no endereço: numa agência, a página volta a abrir antes de saber qual estava escolhido.
+  return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=connected&establishmentId=${stateEntry.establishmentId}`);
 });
 
 // RJ-4.7: escolher a página do Facebook quando a pessoa gere mais do que uma.

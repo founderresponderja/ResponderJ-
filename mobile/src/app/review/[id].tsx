@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Botao, Cartao, CartaoAvaliacao, FaixaSemRede, Pilula, Text } from '@/components/ui';
 import { PARAM_SEM_REDE, eSemRede } from '@/lib/sem-rede';
-import { useApi } from '@/lib/api';
+import { ApiError, useApi } from '@/lib/api';
 import {
   atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, plataformaParaRetirar, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
   type InboxItem,
@@ -98,6 +98,7 @@ export default function Avaliacao() {
   const falhou = (e: unknown, msg: string) => {
     if (eSemRede(e)) { setSemRede(true); return; }
     anunciar(e instanceof Error && e.message ? e.message : msg);
+    if (e instanceof ApiError && e.status === 409) void tentarDeNovo(); // mudou na plataforma: mostra o que lá está
   };
   const tentarDeNovo = async () => {
     if (!item) return;
@@ -297,7 +298,7 @@ export default function Avaliacao() {
 
       <Text style={{ fontSize: 13, color: colors.textoSecundario }} accessibilityRole="header">{t('Resposta', 'Reply', 'Respuesta')} · {rotuloEstado(estado)}</Text>
 
-      {item.external_response_text && !item.response_id ? (
+      {item.external_response_text && !item.is_published ? (
         <Cartao><Text>{item.external_response_text}</Text></Cartao>
       ) : estado === 'por-responder' ? (
         <Botao titulo={t('Gerar resposta com IA', 'Generate AI reply', 'Generar respuesta con IA')} onPress={gerar} aCarregar={ocupado === 'gerar'} desativado={semRede} />

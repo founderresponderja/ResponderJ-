@@ -1,5 +1,5 @@
 import { db } from "../db.js";
-import { reviews, socialPlatformConnections } from "../../shared/schema.js";
+import { responses, reviews, socialPlatformConnections } from "../../shared/schema.js";
 import { and, eq, sql } from "drizzle-orm";
 import { GoogleReviewsService } from "./google-reviews-service.js";
 import { planGoogleSync } from "./google-reviews-logic.js";
@@ -47,7 +47,6 @@ export const reviewSyncService = {
   async syncGoogle(connections: any[]): Promise<{ imported: number; failed: number }> {
     let imported = 0, failed = 0;
     for (const connection of connections) {
-      if ((connection.meta as any)?.mode === "sandbox") continue; // dados inventados: nunca chamar a API real
       if (!connection.establishmentId) {
         // Without an establishment the reviews would never reach the inbox (RJ-1.1).
         console.warn(`[sync] connection ${connection.id} has no establishment_id; skipped`);
@@ -69,10 +68,14 @@ export const reviewSyncService = {
   async saveGoogleReviews(establishmentId: number, incoming: any[]): Promise<number> {
     const { rows } = await db.execute(sql`
       SELECT r.id, r.external_id AS "externalId", r.external_name AS "externalName", r.rating, r.review_text AS "reviewText",
-             r.external_response_text AS "externalResponseText",
-             EXISTS (SELECT 1 FROM responses x WHERE x.review_id = r.id AND x.is_published) AS "publishedHere"
-        FROM reviews r WHERE r.establishment_id = ${establishmentId} AND r.platform = 'google'`);
-    const { inserts, updates } = planGoogleSync(rows as any[], incoming);
+             r.external_response_text AS "externalResponseText", x.ours
+        FROM reviews r
+        LEFT JOIN LATERAL (
+          SELECT json_build_object('id', id, 'text', response_text, 'accepted', approved_at IS NOT NULL, 'published', coalesce(is_published, false),
+                                   'recent', coalesce(published_at > now() - interval '1 hour', false)) AS ours
+            FROM responses WHERE review_id = r.id ORDER BY created_at DESC, id DESC LIMIT 1) x ON true
+       WHERE r.establishment_id = ${establishmentId} AND r.platform = 'google'`);
+    const { inserts, updates, replies } = planGoogleSync(rows as any[], incoming);
     let inserted = 0;
     for (let i = 0; i < inserts.length; i += 200) {
       // A regra única (RJ-1.4) trava repetidas se duas sincronizações correrem ao mesmo tempo.
@@ -81,6 +84,7 @@ export const reviewSyncService = {
       inserted += done.length;
     }
     for (const { id, set } of updates) await db.update(reviews).set(set).where(eq(reviews.id, id));
+    for (const { id, publishedAt } of replies) await db.update(responses).set({ isPublished: !!publishedAt, publishedAt }).where(eq(responses.id, id));
     return inserted;
   },
 

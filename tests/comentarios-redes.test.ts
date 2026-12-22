@@ -57,7 +57,7 @@ test("o servidor responde ao comentário do Instagram em /replies e guarda o id 
   const svc = readFileSync(new URL("../server/services/facebook-reviews-service.ts", import.meta.url), "utf8");
   assert.match(svc, /graph<\{ id: string \}>\(`\/\$\{commentId\}\/replies`/);
   const inbox = readFileSync(new URL("../server/routes/inbox.ts", import.meta.url), "utf8");
-  assert.match(inbox, /instagramReplyId: replyId/);
+  assert.match(inbox, /instagramReplyId: await FacebookReviewsService\.replyInstagram/); // a correr de verdade em google-publicar.test.ts
   assert.match(inbox, /AND r\.kind = \$\{kindFilter\}/);
 });
 

@@ -39,7 +39,8 @@ test("web: botão na resposta publicada e janela de confirmação acessível", (
 test("web: depois de retirar, a avaliação fica no ecrã e o foco vai para «Publicar» (revisão do #166)", () => {
   const inbox = read("components/Inbox.tsx");
   const i = inbox.indexOf("const executeUnpublish");
-  const fn = inbox.slice(i, inbox.indexOf("}, [selectedItem, getToken, lang]);", i));
+  // Depois de retirar com sucesso (num 409, a resposta mudou na plataforma e a lista volta a ser pedida).
+  const fn = inbox.slice(inbox.indexOf("// Atualiza só esta avaliação", i), inbox.indexOf("}, [selectedItem, getToken, fetchInbox, lang]);", i));
   assert.match(fn, /setItems\(\(prev\) => prev\.map\(\(it\) => \(it\.id === id \? \{ \.\.\.it, is_published: false, published_at: null \} : it\)\)\)/);
   assert.doesNotMatch(fn, /fetchInbox\(\)/, "voltar a pedir a lista com o filtro «Respondidas» tirava a avaliação do ecrã");
   assert.match(fn, /document\.getElementById\('rj-publish-btn'\)\?\.focus\(\)/);

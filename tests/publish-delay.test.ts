@@ -2,12 +2,11 @@
 // não pode perder a resposta. Antes, o temporizador morria com a página e a segunda publicação cancelava a primeira.
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { publishAfterDelay } from "../utils/publish-delay.ts";
+import { publishAfterDelay, waitingPublishes } from "../utils/publish-delay.ts";
 
-function pagina() {
+function pagina(aparelho: "telemóvel" | "computador" = "telemóvel") {
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
-  const win = new EventTarget();
+  const win = Object.assign(new EventTarget(), { matchMedia: (q: string) => ({ matches: q === "(pointer: coarse)" && aparelho === "telemóvel" }) });
   const enviados: (string | null)[] = [];
   let pedidos = 0;
   const publicar = () => publishAfterDelay<string>({ delayMs: 30_000, prepare: async () => `sessao-${++pedidos}`, send: (h) => enviados.push(h), doc: doc as any, win: win as any });
@@ -25,12 +24,23 @@ test("sem sair da página: envia uma vez aos 30 s, com a sessão pedida na altur
   assert.deepEqual(p.enviados, [null]);
 });
 
-test("esconder ou fechar a página envia logo, uma só vez, com a sessão já preparada", async (t) => {
+test("no telemóvel, esconder ou fechar a página envia logo, uma só vez, com a sessão já preparada", async (t) => {
   mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); t.after(() => mock.timers.reset());
   const p = pagina(); p.publicar(); await agora();
   mock.timers.tick(20_000); await agora(); // duas renovações: a sessão dura 1 minuto
   p.esconder(); p.win.dispatchEvent(new Event("pagehide")); mock.timers.tick(60_000);
   assert.deepEqual(p.enviados, ["sessao-3"]);
+});
+
+test("no computador, ir a outro separador não publica nem tira o «Desfazer»; fechar a página publica", async (t) => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); t.after(() => mock.timers.reset());
+  const p = pagina("computador"); const envio = p.publicar(); await agora();
+  p.esconder(); mock.timers.tick(20_000);
+  assert.deepEqual(p.enviados, []);
+  envio.cancel(); mock.timers.tick(60_000);
+  assert.deepEqual(p.enviados, []);
+  p.publicar(); await agora(); p.win.dispatchEvent(new Event("pagehide"));
+  assert.equal(p.enviados.length, 1);
 });
 
 test("desfazer: não envia, nem ao fechar a página", async (t) => {
@@ -40,8 +50,13 @@ test("desfazer: não envia, nem ao fechar a página", async (t) => {
   assert.deepEqual(p.enviados, []);
 });
 
-test("Caixa de entrada: publicar outra a seguir envia a anterior, não a cancela", () => {
-  const src = readFileSync(new URL("../components/Inbox.tsx", import.meta.url), "utf8");
-  assert.match(src, /pendingPublish\?\.now\(\)/);
-  assert.match(src, /keepalive: true/); // sem isto o browser corta o pedido ao fechar a página
+test("sair da Caixa de entrada e voltar: a publicação à espera continua registada", () => {
+  const p = pagina(); const envio = p.publicar();
+  let avisos = 0; const parar = waitingPublishes.subscribe(() => { avisos++; });
+  const antes = waitingPublishes.get();
+  waitingPublishes.add(7, envio);
+  assert.notEqual(waitingPublishes.get(), antes); // lista nova: o React só redesenha se mudar
+  assert.equal(waitingPublishes.get().has(7), true);
+  waitingPublishes.remove(7); parar(); envio.cancel();
+  assert.deepEqual([waitingPublishes.get().size, avisos], [0, 2]);
 });

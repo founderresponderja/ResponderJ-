@@ -63,7 +63,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     if (platform !== 'facebook' && platform !== 'google') return;
     const status = query.get('status');
     if (platform === 'google') {
-      if (status === 'connected') { notifySuccess(tr('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…')); syncGoogle(); }
+      if (status === 'connected') { notifySuccess(tr('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…')); syncGoogle(Number(query.get('establishmentId')) || establishmentId); }
       else if (status) notifyError(tr('Não foi possível ligar o Google. Tente novamente.', 'Could not connect Google. Please try again.', 'No se pudo conectar Google. Inténtelo de nuevo.'));
     }
     else if (status === 'connected') notifySuccess(tr('Página de Facebook ligada.', 'Facebook page connected.', 'Página de Facebook conectada.'));
@@ -72,6 +72,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     else if (status) notifyError(tr('Não foi possível ligar o Facebook. Tente novamente.', 'Could not connect Facebook. Please try again.', 'No se pudo conectar Facebook. Inténtelo de nuevo.'));
     query.delete('platformConnect');
     query.delete('status');
+    query.delete('establishmentId');
     const rest = query.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
   }, []);
@@ -119,6 +120,9 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
   React.useEffect(() => {
     loadPending();
   }, [loadPending, connections]);
+  // A importação demora: quando acaba, atualiza a lista do negócio que estiver escolhido nessa altura.
+  const loadPendingNow = React.useRef(loadPending);
+  loadPendingNow.current = loadPending;
 
   const handleConnect = async (platformKey: string) => {
     if (!clerkUserId) return;
@@ -183,20 +187,20 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       notifyError(tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.'));
       return;
     }
-    await syncGoogle();
+    await syncGoogle(establishmentId);
   };
 
-  const syncGoogle = async () => {
+  const syncGoogle = async (id: number | null | undefined) => {
     setSyncingGoogle(true);
     try {
       const headers = await buildAuthHeaders({ getToken });
-      const response = await fetch(`/api/platforms/sync/google?establishmentId=${establishmentId ?? ''}`, { headers });
+      const response = await fetch(`/api/platforms/sync/google?establishmentId=${id ?? ''}`, { headers });
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({}));
         notifyError(errorPayload?.error || tr('Falha ao sincronizar o Google.', 'Google sync failed.', 'Error al sincronizar Google.'));
         return;
       }
-      await loadPending();
+      await loadPendingNow.current();
       notifySuccess(tr('Sincronização do Google concluída.', 'Google sync complete.', 'Sincronización de Google completada.'));
     } catch {
       notifyError(tr('Falha ao sincronizar o Google.', 'Google sync failed.', 'Error al sincronizar Google.'));

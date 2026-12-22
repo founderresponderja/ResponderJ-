@@ -40,7 +40,11 @@ export function googleOwnerReply(review?: GoogleReview | null): { text: string; 
   return { text, at: reply?.updateTime ? new Date(reply.updateTime) : null };
 }
 
-/** Avaliação do Google já guardada. `publishedHere`: a resposta que está no Google foi publicada por esta app. */
+/** O mesmo texto? O Google pode mexer em espaços e mudanças de linha. */
+export const sameReply = (a?: string | null, b?: string | null) => tidy(a) === tidy(b);
+const tidy = (s?: string | null) => String(s || "").replace(/\s+/g, " ").trim();
+
+/** Avaliação do Google já guardada. `ours`: a resposta desta app que a Caixa de entrada mostra (a mais recente). */
 export interface StoredGoogleReview {
   id: number;
   externalId: string;
@@ -48,18 +52,21 @@ export interface StoredGoogleReview {
   rating: number | null;
   reviewText: string | null;
   externalResponseText: string | null;
-  publishedHere: boolean;
+  /** `recent`: publicada há menos de 1 hora. */
+  ours: { id: number; text: string; accepted: boolean; published: boolean; recent: boolean } | null;
 }
 
 /**
- * O que gravar depois de ler o Google: avaliações novas e só o que mudou nas que já existem
- * (o cliente editou-a, o negócio respondeu ou apagou a resposta no próprio Google).
+ * O que gravar depois de ler o Google: avaliações novas e só o que mudou nas que já existem (o cliente editou-a,
+ * o negócio respondeu, mudou ou apagou a resposta no próprio Google). `replies`: respostas desta app que passam a
+ * publicadas (`publishedAt`) ou deixam de o estar (null).
  */
 export function planGoogleSync(stored: StoredGoogleReview[], incoming: Array<GoogleReview & { locationName: string }>) {
   const known = new Map(stored.map((r) => [r.externalId, r]));
   const seen = new Set<string>();
   const inserts: Array<Record<string, any>> = [];
   const updates: Array<{ id: number; set: Record<string, any> }> = [];
+  const replies: Array<{ id: number; publishedAt: Date | null }> = [];
   for (const review of incoming) {
     const externalId = String(review.reviewId || review.name || "");
     if (!externalId || seen.has(externalId)) continue;
@@ -86,12 +93,18 @@ export function planGoogleSync(stored: StoredGoogleReview[], incoming: Array<Goo
     if (externalName && externalName !== old.externalName) set.externalName = externalName;
     if (reviewText !== (old.reviewText ?? "")) set.reviewText = reviewText;
     if (rating !== null && rating !== old.rating) { set.rating = rating; set.sentiment = sentimentFromRating(rating); }
-    // A resposta publicada por esta app está em `responses`: copiá-la para aqui deixava-a presa como «resposta do Google» ao retirá-la.
-    if (!old.publishedHere && (reply?.text ?? null) !== old.externalResponseText) {
-      set.externalResponseText = reply?.text ?? null;
-      set.externalResponseAt = reply?.at ?? null;
+    // O Google manda: a resposta que lá está ou é a nossa (mesmo que a ligação tenha caído antes de ficar registada) ou é do dono.
+    const { ours } = old;
+    const isOurs = !!reply && !!ours?.accepted && sameReply(reply.text, ours.text);
+    // Acabada de publicar, pode ainda não aparecer na lista do Google: não a dar como apagada.
+    const notListedYet = !reply && !!ours?.published && ours.recent;
+    if (ours && !notListedYet && ours.published !== isOurs) replies.push({ id: ours.id, publishedAt: isOurs ? reply!.at ?? new Date() : null });
+    const external = isOurs ? null : reply;
+    if ((external?.text ?? null) !== old.externalResponseText) {
+      set.externalResponseText = external?.text ?? null;
+      set.externalResponseAt = external?.at ?? null;
     }
     if (Object.keys(set).length > 0) updates.push({ id: old.id, set });
   }
-  return { inserts, updates };
+  return { inserts, updates, replies };
 }
