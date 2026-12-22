@@ -49,7 +49,7 @@ Os passos correm por esta ordem. O prazo é a hora (em segundos desde o início)
 | Avisos do prazo legal das reclamações | 45 | sai na noite seguinte |
 | Lembretes do Social | 60 | segunda passagem até aos 230 (210); depois disso perde-se, porque o lembrete é do próprio dia |
 | Limpeza e contas inativas | 75 | noite seguinte |
-| Sincronização, a começar pela ligação há mais tempo à espera | 160 (140) | noite seguinte. Uma ligação cortada a meio guarda o que leu e vai para o fim da fila |
+| Sincronização, a começar pela ligação há mais tempo à espera | 160 (140) | noite seguinte. Uma ligação cortada a meio guarda o que leu, vai para o fim da fila e continua onde parou |
 | Respostas automáticas e notificações | 190 (170) | noite seguinte |
 | Plano Gratuito e teste mensal das reclamações | 205 (185) | noite seguinte |
 | Emails de ciclo de vida | 220 (200) | noite seguinte |
@@ -61,7 +61,7 @@ Quantas ligações ficaram para a noite seguinte e quantas deram erro: backoffic
 ## Outros limites a ter presentes
 
 - **Tamanho do pedido: 4,5 MB.** O reporte de erros aceita no máximo 2 imagens de 1 MB (cerca de 2,7 MB em base64). Não aumentar sem rever isto.
-- **Cron no Hobby: 1 vez por dia.** Por isso a sincronização corre às 03:00 UTC. Os Vercel Schedules (em beta, em todos os planos) aceitam até uma vez de 15 em 15 minutos no Hobby: https://vercel.com/docs/schedules
+- **Cron no Hobby: 1 vez por dia.** Por isso a sincronização corre às 03:00 UTC. Os Vercel Schedules (em beta, em todos os planos) podem correr, no Hobby, no máximo de 15 em 15 minutos: https://vercel.com/docs/schedules
 - **Memória entre pedidos não é fiável.** Cada instância tem a sua memória e pode desaparecer a qualquer momento. Os limites de pedidos por IP (ex.: `/api/client-errors`) são por instância: servem para travar abusos, não são exatos. Tudo o que tem de durar vai para a base de dados.
 - **Ligações à base de dados.** Cada instância abre no máximo 10 ligações (`DB_POOL_MAX`). Convém que o `DATABASE_URL` na Vercel seja o endereço **pooled** do Neon (tem `-pooler` no nome do servidor), para aguentar muitas instâncias ao mesmo tempo.
 - **Tempo de computação no Hobby.** Há uma quota mensal de execução das funções. Ver em Vercel → Usage. Com o volume atual está muito longe do limite.

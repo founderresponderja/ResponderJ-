@@ -42,6 +42,7 @@ interface SyncRow {
   id: number; platform: string; status: string; lastSyncAt: string | null; tokenExpiresAt: string | null;
   userId: number | null; email: string | null; establishmentId: number | null;
   lastOk: boolean | null; lastError: string | null; lastImported: number | null;
+  lastPartial: boolean; // cortada pelo prazo: continua na noite seguinte
 }
 
 const ROLE_LABEL: Record<Role, string> = { super_admin: 'Super administrador', operator: 'Operador', customer: 'Cliente' };
@@ -711,7 +712,7 @@ const SyncTab = ({ api }: { api: Api }) => {
                 <td className="px-3 py-2">{r.platform}{r.establishmentId === null && <span className="ml-1 text-xs text-amber-700">(sem estabelecimento)</span>}</td>
                 <td className="px-3 py-2">{fmtDate(r.lastSyncAt, true)}</td>
                 <td className="px-3 py-2">
-                  {r.lastOk === null ? '—' : r.lastOk ? <span className="text-emerald-700">OK{r.lastImported !== null ? ` · ${r.lastImported} novas` : ''}</span> : <span className="text-red-600">Erro: {r.lastError}</span>}
+                  {r.lastOk === null ? '—' : r.lastOk ? <span className="text-emerald-700">OK{r.lastImported !== null ? ` · ${r.lastImported} novas` : ''}{r.lastPartial ? ' · continua na noite seguinte' : ''}</span> : <span className="text-red-600">Erro: {r.lastError}</span>}
                 </td>
                 <td className="px-3 py-2">{fmtDate(r.tokenExpiresAt, true)}</td>
               </tr>
