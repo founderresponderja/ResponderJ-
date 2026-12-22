@@ -33,6 +33,7 @@ test("gestão da equipa: dono ou administrador da equipa", () => {
 test("as regras comparam só o caminho, em minúsculas", () => {
   assert.equal(rulePath("/api/Account/Export?format=html"), "/api/account/export");
   assert.equal(rulePath("https://www.responderja.pt/api/account/export"), "/api/account/export");
+  assert.equal(rulePath("/api\\account\\export#x"), "/api/account/export");
   assert.ok(memberKeepsOwnIdentity("/api/Account/export"));
   assert.ok(memberBlockedReason("POST", "/api/Billing/portal"));
   const res: any = { status(c: number) { this.codigo = c; return this; }, json(b: unknown) { this.corpo = b; } };

@@ -21,6 +21,8 @@ export default function Plataformas() {
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aLigar, setALigar] = useState<string | null>(null);
   const [erro, setErro, vezErro] = useErro();
+  // À parte do erro de carregar: ao voltar à app o ecrã recarrega, e apagava esta mensagem antes de se ler.
+  const [erroLigar, setErroLigar, vezErroLigar] = useErro();
 
   const carregar = useCallback(async () => {
     setAAtualizar(true); setErro(null);
@@ -45,23 +47,30 @@ export default function Plataformas() {
     usados.current.add(bilhete);
     try {
       const { status } = await api<{ status: string }>('/platforms/finish', { method: 'POST', body: JSON.stringify({ ticket: bilhete }) });
-      if (status === 'no_pages') setErro(t('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
-      else if (status !== 'connected' && status !== 'choose_page') setErro(naoLigou());
-    } catch (e) { setErro(e instanceof Error ? e.message : naoLigou()); }
+      if (status === 'no_pages') setErroLigar(t('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
+      else setErroLigar(status === 'connected' || status === 'choose_page' ? null : naoLigou());
+    } catch (e) { setErroLigar(e instanceof Error ? e.message : naoLigou()); }
     await carregar();
   }, [api, carregar]);
-  const { ticket } = useLocalSearchParams<{ ticket?: string }>();
-  useEffect(() => { if (ticket) concluir(ticket); }, [ticket, concluir]);
+  const { ticket, status } = useLocalSearchParams<{ ticket?: string; status?: string }>();
+  useEffect(() => {
+    if (ticket) concluir(ticket);
+    else if (status) setErroLigar(naoLigou()); // recusou a autorização, ou passou o prazo
+  }, [ticket, status, concluir]);
 
   const ligar = async (plataforma: 'google' | 'facebook') => {
-    setALigar(plataforma); setErro(null);
+    setALigar(plataforma); setErroLigar(null);
     try {
       const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: JSON.stringify({ client: 'app' }) });
       const volta = await WebBrowser.openAuthSessionAsync(oauthUrl, 'responderja://platforms');
       const bilhete = volta.type === 'success' ? /[?&]ticket=([0-9a-f]+)/.exec(volta.url)?.[1] : undefined;
-      if (bilhete) await concluir(bilhete); else await carregar();
+      if (bilhete) await concluir(bilhete);
+      else {
+        if (volta.type === 'success') setErroLigar(naoLigou());
+        await carregar();
+      }
     } catch (e) {
-      setErro(e instanceof Error ? e.message : t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.'));
+      setErroLigar(e instanceof Error ? e.message : t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.'));
     } finally { setALigar(null); }
   };
 
@@ -73,6 +82,7 @@ export default function Plataformas() {
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md }}
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={carregar} tintColor={colors.marca} />}>
         {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
+        {erroLigar ? <TextoErro vez={vezErroLigar}>{erroLigar}</TextoErro> : null}
         <Plataforma
           nome="Google"
           ligacao={estado?.google}

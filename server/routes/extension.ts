@@ -24,12 +24,17 @@ const router = Router();
 
 // ---- Chaves (na app) -------------------------------------------------------
 
+/** O dono vê e desliga todas as chaves da conta; um membro da equipa, só as dele. */
+const ownKeys = (req: any) => and(
+  eq(extensionKeys.userId, Number(req.user.id)), isNull(extensionKeys.revokedAt),
+  req.member ? eq(extensionKeys.memberId, Number(req.member.id)) : undefined,
+);
+
 router.get("/keys", requireAuth, async (req: any, res) => {
   const rows = await db.select({
     id: extensionKeys.id, label: extensionKeys.label, lastFour: extensionKeys.lastFour,
     createdAt: extensionKeys.createdAt, lastUsedAt: extensionKeys.lastUsedAt,
-  }).from(extensionKeys)
-    .where(and(eq(extensionKeys.userId, Number(req.user.id)), isNull(extensionKeys.revokedAt)));
+  }).from(extensionKeys).where(ownKeys(req));
   res.json({ items: rows });
 });
 
@@ -50,7 +55,7 @@ router.post("/keys", requireAuth, async (req: any, res) => {
 router.delete("/keys/:id", requireAuth, async (req: any, res) => {
   const [row] = await db.update(extensionKeys)
     .set({ revokedAt: new Date() })
-    .where(and(eq(extensionKeys.id, Number(req.params.id)), eq(extensionKeys.userId, Number(req.user.id)), isNull(extensionKeys.revokedAt)))
+    .where(and(eq(extensionKeys.id, Number(req.params.id)), ownKeys(req)))
     .returning({ id: extensionKeys.id });
   if (!row) return res.status(404).json({ message: "Chave não encontrada." });
   res.json({ ok: true });

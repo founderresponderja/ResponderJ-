@@ -189,6 +189,8 @@ export class BillingService {
     }
 
     const subAny = subscription as any;
+    const givenCredits = user.subscriptionPlan !== planId && user.currentPeriodStart
+      ? await storage.getCreditsGivenSince(user.id, new Date(user.currentPeriodStart)) : 0;
     const result = computeSubscriptionSync(
       user,
       {
@@ -198,7 +200,7 @@ export class BillingService {
         currentPeriodEnd: subscriptionPeriodEnd(subscription),
       },
       planId,
-      options,
+      { ...options, givenCredits },
     );
     if (result.skip) {
       // Mesmo plano e período, mas o estado pode ter mudado (ex.: cancelamento agendado, pagamento em atraso).

@@ -42,14 +42,20 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     [connections]
   );
 
+  const statusRequests = React.useRef(createLatestGuard());
   const loadStatus = React.useCallback(async () => {
     if (!clerkUserId) return;
+    const requestId = statusRequests.current.start();
     const headers = await buildAuthHeaders({ getToken });
     const response = await fetch(`/api/platforms/status?establishmentId=${establishmentId ?? ''}`, { headers });
     if (!response.ok) return;
     const data = await response.json();
-    setConnections(data);
+    // Trocou-se de negócio entretanto: esta resposta já não é a do que está escolhido.
+    if (statusRequests.current.isLatest(requestId)) setConnections(data);
   }, [clerkUserId, establishmentId, getToken]);
+  // Ligar demora: no fim, pergunta pelo negócio que estiver escolhido nessa altura (no arranque ainda não há nenhum).
+  const loadStatusNow = React.useRef(loadStatus);
+  loadStatusNow.current = loadStatus;
 
   React.useEffect(() => {
     loadStatus();
@@ -83,7 +89,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       const data = await response.json().catch(() => ({}));
       if (!response.ok) { notifyError(data?.error || tr('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.')); return; }
       announceConnection(platform, data.status, data.establishmentId);
-      await loadStatus();
+      await loadStatusNow.current();
     } catch {
       announceConnection(platform, 'error', null);
     } finally {

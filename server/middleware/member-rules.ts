@@ -1,9 +1,9 @@
 // RJ-5.5: regras para membros da equipa de uma agência (sem dependências, testadas em
 // tests/member-rules.test.ts).
 
-/** Caminho de um pedido, como todas as regras o comparam: só o caminho, em minúsculas. */
+/** Caminho de um pedido, como todas as regras o comparam: só o caminho, em minúsculas, lido como o servidor o lê («\\» é «/», «#…» não conta). */
 export function rulePath(url: unknown): string {
-  return String(url || "").replace(/^https?:\/\/[^/]*/i, "").split("?")[0].toLowerCase();
+  return String(url || "").replace(/^https?:\/\/[^/]*/i, "").split(/[?#]/)[0].replace(/\\/g, "/").toLowerCase();
 }
 
 /** Caminhos onde o membro continua a ser ele próprio (não passa a correr como o dono). */
