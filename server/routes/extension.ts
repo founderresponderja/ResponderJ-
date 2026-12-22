@@ -41,7 +41,9 @@ router.get("/keys", requireAuth, async (req: any, res) => {
 router.post("/keys", requireAuth, async (req: any, res) => {
   const userId = Number(req.user.id);
   if (req.viewAsSandbox) return res.status(403).json({ message: "Indisponível em modo de teste." });
-  const [{ n }] = await db.select({ n: count() }).from(extensionKeys).where(ownKeys(req)); // só as que pode ver e desligar
+  // O limite é por pessoa: as chaves da equipa não deixam o dono sem a dele, nem ao contrário.
+  const [{ n }] = await db.select({ n: count() }).from(extensionKeys)
+    .where(and(ownKeys(req), req.member ? undefined : isNull(extensionKeys.memberId)));
   if (Number(n) >= MAX_ACTIVE_KEYS) return res.status(400).json({ message: `Pode ter no máximo ${MAX_ACTIVE_KEYS} chaves ativas. Desligue uma antes.` });
   const key = newExtensionKey((len) => randomBytes(len));
   const label = String(req.body?.label || "Chrome").trim().slice(0, 60) || "Chrome";

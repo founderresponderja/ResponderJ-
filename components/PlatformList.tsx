@@ -48,8 +48,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     const requestId = statusRequests.current.start();
     const headers = await buildAuthHeaders({ getToken });
     const response = await fetch(`/api/platforms/status?establishmentId=${establishmentId ?? ''}`, { headers });
-    if (!response.ok) return;
-    const data = await response.json();
+    const data = response.ok ? await response.json() : {}; // sem resposta, não ficam no ecrã as ligações de outro negócio
     // Trocou-se de negócio entretanto: esta resposta já não é a do que está escolhido.
     if (statusRequests.current.isLatest(requestId)) setConnections(data);
   }, [clerkUserId, establishmentId, getToken]);
