@@ -1,6 +1,6 @@
 name: Apps - compilar versão de teste
 
-# Ramo temporário: compila a app Android no GitHub, com e sem a correção dos textos.
+# Ramo temporário: instala num Android simulado a app feita na Expo e fotografa o ecrã.
 on:
   workflow_dispatch:
     inputs:
@@ -11,62 +11,75 @@ permissions:
   contents: read
 
 jobs:
-  android:
-    name: Android (${{ matrix.textos }})
+  abrir:
+    name: Abrir a app num Android simulado
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        textos: [antes, depois]
-    defaults:
-      run:
-        working-directory: mobile
-    env:
-      EXPO_NO_TELEMETRY: "1"
-      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsucmVzcG9uZGVyamEucHQk
-      EXPO_PUBLIC_API_URL: https://www.responderja.pt/api
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Textos do iPhone só no iPhone
-        if: matrix.textos == 'depois'
+        working-directory: mobile
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Última app feita na Expo
+        working-directory: mobile
         run: |
+          eas build:list --platform android --status finished --limit 1 --json --non-interactive > /tmp/lista.json
           node -e '
-          const fs = require("fs");
-          for (const l of ["en", "es", "pt"]) {
-            const f = `locales/${l}.json`;
-            fs.writeFileSync(f, JSON.stringify({ ios: JSON.parse(fs.readFileSync(f, "utf8")) }, null, 2) + "\n");
-          }'
-          cat locales/pt.json
-      - run: npx expo prebuild --platform android --no-install
-      - name: Ferramentas
+          const [b] = require("/tmp/lista.json");
+          console.log(b.id, b.status, (b.gitCommitHash || "").slice(0, 7), b.createdAt, "versão", b.appVersion, "número", b.appBuildVersion);
+          require("fs").writeFileSync("/tmp/url", b.artifacts.applicationArchiveUrl);'
+          curl -sSL --fail -o /tmp/app.apk "$(cat /tmp/url)"
+          ls -la /tmp/app.apk
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt2 dump badging /tmp/app.apk | grep -E "^package|sdkVersion|targetSdk|application-label|uses-permission|native-code|^locales"
+      - name: Android simulado
         run: |
-          nproc; free -g | head -2; java -version 2>&1 | head -1; env | grep -E '^JAVA_HOME|^ANDROID' ; ls "$ANDROID_HOME/ndk" || true
-      - name: Verificação da Google (lintVitalRelease)
-        id: lint
-        continue-on-error: true
-        working-directory: mobile/android
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $SDK/sdkmanager --licenses >/dev/null 2>&1 || true
+          $SDK/sdkmanager "emulator" "platform-tools" "system-images;android-36;google_apis;x86_64" 2>&1 | tail -2
+          echo no | $SDK/avdmanager create avd -n tel -k "system-images;android-36;google_apis;x86_64" -d pixel_7 --force 2>&1 | tail -1
+          export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+          nohup emulator -avd tel -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > /tmp/emu.log 2>&1 &
+          timeout 400 adb wait-for-device
+          for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 3; done
+          adb shell getprop ro.build.version.release
+          adb root; sleep 4; adb wait-for-device
+          adb shell "setprop persist.sys.locale pt-PT; setprop ctl.restart zygote"; sleep 25
+          for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 2; done
+          sleep 15
+      - name: Instalar, abrir e fotografar
         run: |
-          s=$(date +%s)
-          ./gradlew :app:lintVitalRelease -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/lint.log 2>&1 || r=1
-          echo "lintVitalRelease: $(( $(date +%s) - s )) s, saída ${r:-0}"
-          grep -nE "FAILED|What went wrong|ExtraTranslation|BUILD|error:" -A3 /tmp/lint.log | head -40
-          exit ${r:-0}
-      - name: APK completo
-        id: apk
-        continue-on-error: true
-        working-directory: mobile/android
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          mkdir -p /tmp/fotos && cd /tmp/fotos
+          foto() { adb exec-out screencap -p > "$1.png"; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$1.xml"; echo "== $1"; grep -oE '(text|content-desc)="[^"]+"' "$1.xml" | sort -u | head -40; }
+          toca() { # toca no centro do elemento com este texto ou descrição
+            b=$(grep -oE '<node[^>]*(text|content-desc)="'"$1"'"[^>]*' "$2.xml" | head -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' '); set -- $b
+            [ -n "$4" ] && adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )) || echo "não encontrei o botão"; }
+          adb install -r /tmp/app.apk
+          adb logcat -c
+          adb shell am start -W -n pt.responderja.app/.MainActivity
+          sleep 25; foto 1-abrir
+          toca "Entrar com palavra-passe" 1-abrir; sleep 4; foto 2-palavra-passe
+          toca "Entrar" 2-palavra-passe; sleep 4; foto 3-entrar-sem-dados
+          echo "== a correr?"; adb shell pidof pt.responderja.app || echo "a app fechou"
+          echo "== erros"; adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|SoLoader.*(error|fail)" | head -40 || true
+          echo "== permissões"; adb shell dumpsys package pt.responderja.app | sed -n '/requested permissions/,/install permissions/p' | head -30
+      - name: Fotografias
+        if: always()
         run: |
-          s=$(date +%s)
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/apk.log 2>&1 || r=1
-          echo "assembleRelease: $(( $(date +%s) - s )) s, saída ${r:-0}"
-          grep -nE "FAILED|What went wrong|BUILD|error:" -A3 /tmp/apk.log | head -40
-          ls -la app/build/outputs/apk/release/ 2>/dev/null || true
-          exit ${r:-0}
-      - run: 'echo "lint: ${{ steps.lint.outcome }} | apk: ${{ steps.apk.outcome }}"'
+          python3 -m pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("/tmp/fotos/*.png")):
+              im = Image.open(f).convert("RGB"); im.thumbnail((540, 1200))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=80)
+              print("FOTO", f.split("/")[-1], base64.b64encode(b.getvalue()).decode())
+          PY
