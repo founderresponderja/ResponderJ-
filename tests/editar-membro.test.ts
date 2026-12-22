@@ -17,6 +17,13 @@ before(async () => {
 });
 after(() => app.fechar());
 
+test("a agência cria-se uma só vez, mesmo com dois pedidos ao mesmo tempo (o ecrã fazia dois ao abrir)", async () => {
+  await app.conta(8, "agency");
+  const abrir = () => app.pedir(8, "GET", "/api/agency/members");
+  assert.deepEqual((await Promise.all([abrir(), abrir()])).map((r) => r.status), [200, 200]);
+  assert.equal((await app.sql("SELECT id FROM agencies WHERE owner_id = 8")).length, 1);
+});
+
 test("a lista traz o nome e o email de cada pessoa, e diz quem se pode editar", async () => {
   const lista = async (quem: number) => (await app.pedir(quem, "GET", "/api/agency/members")).corpo
     .map((m: any) => [m.userId, m.user?.email, m.canEdit]).sort((a: any, b: any) => a[0] - b[0]);
@@ -44,6 +51,32 @@ test("ninguém mexe no dono nem no próprio acesso; um membro sem administraçã
     [{ user_id: DONO, role: "admin", status: "active" }, { user_id: CHEFE, role: "admin", status: "active" }, { user_id: RUI, role: "member", status: "active" }]);
 });
 
+test("a equipa é sempre a da agência por onde se entrou, mesmo que o dono tenha outra gravada na conta", async () => {
+  // O dono da 100 ficou ligado à 200 (convite aceite): o administrador da 100 continua a ver e a mexer só na 100.
+  await app.sql("UPDATE users SET agency_id = 200 WHERE id = $1", [DONO]);
+  await app.sql("INSERT INTO agency_members (agency_id, user_id, role, status) VALUES (200, $1, 'member', 'active')", [DONO]);
+  const lista = (await app.pedir(CHEFE, "GET", "/api/agency/members")).corpo;
+  assert.deepEqual([...new Set(lista.map((m: any) => m.agencyId))], [100]);
+  const [{ id: dela }] = await app.sql("SELECT id FROM agency_members WHERE agency_id = 200 AND user_id = $1", [OUTRA_AGENCIA]);
+  assert.equal((await app.pedir(CHEFE, "PATCH", `/api/agency/members/${dela}`, { status: "suspended" })).status, 404);
+  assert.equal((await app.pedir(CHEFE, "POST", "/api/agency/invite-member", { email: "nova@exemplo.pt" })).status, 200);
+  assert.deepEqual(await app.sql("SELECT agency_id FROM agency_invitations WHERE email = 'nova@exemplo.pt'"), [{ agency_id: 100 }]);
+  await app.sql("DELETE FROM agency_invitations"); await app.sql("DELETE FROM agency_members WHERE agency_id = 200 AND user_id = $1", [DONO]);
+  assert.deepEqual([...new Set((await app.pedir(DONO, "GET", "/api/agency/members")).corpo.map((m: any) => m.agencyId))], [100], "o dono vê a sua");
+  await app.sql("UPDATE users SET agency_id = 100 WHERE id = $1", [DONO]);
+});
+
+test("quem tem o plano Agência não entra na equipa de outra: deixava de chegar à sua conta", async () => {
+  await app.sql("INSERT INTO agency_invitations (agency_id, email, role, token, invited_by, expires_at) VALUES (200, 'conta1@exemplo.pt', 'member', 'convite-a', $1, now() + interval '1 day'), (100, 'conta7@exemplo.pt', 'member', 'convite-b', $2, now() + interval '1 day')", [OUTRA_AGENCIA, DONO]);
+  const recusado = await app.pedir(DONO, "POST", "/api/invitations/convite-a/accept");
+  assert.deepEqual([recusado.status, recusado.corpo.message], [409, "Esta conta já gere a sua própria agência. Peça o convite para outro email."]);
+  assert.equal((await app.sql("SELECT agency_id FROM users WHERE id = $1", [DONO]))[0].agency_id, 100);
+  await app.conta(7, "trial");
+  assert.equal((await app.pedir(7, "POST", "/api/invitations/convite-b/accept")).status, 200, "quem não tem agência entra");
+  assert.equal((await app.pedir(7, "POST", "/api/invitations/convite-b/accept")).status, 410, "uma só vez");
+  await app.sql("DELETE FROM agency_members WHERE user_id = 7"); await app.sql("DELETE FROM agency_invitations");
+});
+
 test("voltar a dar acesso ocupa um lugar: com a equipa cheia, não entra", async () => {
   await muda(DONO, RUI, { status: "suspended" });
   for (const c of [4, 5, 6]) { await app.conta(c, "trial"); await app.sql("INSERT INTO agency_members (agency_id, user_id, role, status) VALUES (100, $1, 'member', 'active')", [c]); }
@@ -51,4 +84,8 @@ test("voltar a dar acesso ocupa um lugar: com a equipa cheia, não entra", async
   assert.equal(r.status, 403);
   assert.match(r.corpo.message, /Limite de 5 utilizadores/);
   assert.equal((await muda(DONO, 4, { status: "active", role: "admin" })).status, 200, "quem já lá está não conta duas vezes");
+  // Um lugar livre e dois pedidos ao mesmo tempo: só entra um.
+  await muda(DONO, 5, { status: "suspended" });
+  const dois = await Promise.all([muda(DONO, RUI, { status: "active" }), muda(DONO, 5, { status: "active" })]);
+  assert.deepEqual(dois.map((x) => x.status).sort(), [200, 403]);
 });

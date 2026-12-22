@@ -345,15 +345,17 @@ def fluxo_agencia_troca(browser):
 
 
 def fluxo_agencia_equipa(browser):
-    """Agência: suspender um membro da equipa. O dono não tem o botão de editar."""
+    """Agência: suspender um membro da equipa cheia liberta um lugar. O dono não tem o botão de editar."""
     pessoa = lambda id, nome, email, **mais: {'id': id, 'userId': id, 'role': 'member', 'status': 'active', 'joinedAt': NOW, 'canEdit': True,
                                               'user': {'id': id, 'firstName': nome, 'lastName': 'Matos', 'email': email}, **mais}
     b = FakeBackend([], billing=dict(PLANO_ATIVO, planId='agency', capabilities={'hasAnalytics': True, 'hasClientManagement': True}))
     b.clientes = [{'id': 10, 'name': 'Cliente Um'}]
-    b.equipa = [pessoa(1, 'Ana', 'ana@exemplo.pt', role='admin', canEdit=False), pessoa(2, 'Rui', 'rui@exemplo.pt')]
+    b.equipa = [pessoa(1, 'Ana', 'ana@exemplo.pt', role='admin', canEdit=False), pessoa(2, 'Rui', 'rui@exemplo.pt')] + [
+        pessoa(n, nome, f'{nome.lower()}@exemplo.pt') for n, nome in ((3, 'Eva'), (4, 'Tiago'), (5, 'Marta'))]
     ctx, pg, erros = nova_pagina(browser, b, caixa=False)
     pg.get_by_role('button', name='Equipa', exact=True).first.click()
-    expect(pg.get_by_role('button', name=re.compile('^Editar membro'))).to_have_count(1)
+    expect(pg.get_by_role('button', name=re.compile('^Editar membro'))).to_have_count(4)
+    expect(pg.get_by_role('button', name='Convidar membro')).to_be_disabled()
     pg.get_by_role('button', name='Editar membro: Rui Matos').click()
     janela = pg.get_by_role('dialog', name='Editar membro')
     expect(janela.get_by_label('Acesso')).to_have_value('active')
@@ -361,7 +363,9 @@ def fluxo_agencia_equipa(browser):
     janela.get_by_role('button', name='Guardar').click()
     expect(janela).to_have_count(0)
     expect(pg.get_by_text('Suspenso', exact=True)).to_be_visible()
-    assert [c for c in b.calls if 'members' in c[1]] == [('PATCH', '/api/agency/members/2', {'role': 'member', 'status': 'suspended'})], b.calls
+    expect(pg.get_by_role('button', name='Convidar membro')).to_be_enabled()
+    # Só vai o que se mudou: a função podia ter sido alterada entretanto por outra pessoa.
+    assert [c for c in b.calls if 'members' in c[1]] == [('PATCH', '/api/agency/members/2', {'status': 'suspended'})], b.calls
     ctx.close()
     return erros, b.unknown
 
