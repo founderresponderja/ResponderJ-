@@ -72,10 +72,10 @@ class FakeBackend:
         self.geracoes = 3         # gerações do Social já usadas este mês
         self.historico = [{'id': 7, 'idea': 'Menu de Ano Novo', 'tone': 'warm', 'language': 'pt', 'createdAt': NOW,
                            'drafts': [{'platform': 'instagram', 'label': 'Instagram', 'content': 'Começamos 2027 com um menu especial!'}]}]
+        self.equipa = []          # membros da equipa do plano Agência
         self.falhas = {}          # caminho -> (código, corpo): o próximo pedido a esse caminho falha uma vez
         self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
         self.clientes = []        # negócios do plano Agência
-        self.equipa = []          # membros da equipa do plano Agência
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
