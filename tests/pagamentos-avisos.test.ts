@@ -90,7 +90,7 @@ test("avisos de outros produtos da mesma conta Stripe não tocam nas contas do R
   ];
   assert.deepEqual(respostas.map((r) => r.status), [200, 200, 200, 200]); // com erros repetidos, o Stripe desliga o endereço
   assert.deepEqual(await t.conta(1), antes);
-  assert.equal((await t.eventos()).filter((e: any) => e.status === "ignored" && /outro produto/.test(e.error)).length, 3); // percebe-se porque não fez nada
+  assert.equal((await t.eventos()).filter((e: any) => e.status === "ignored" && e.error === "other_product").length, 3); // percebe-se porque não fez nada
 });
 
 test("outro produto a usar o mesmo cliente do Stripe não troca nem tira o plano, nem manda emails nossos", async () => {

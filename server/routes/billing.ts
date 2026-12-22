@@ -360,7 +360,7 @@ export function registerBillingRoutes(app: any) {
         .set(outcome.error
           ? { status: "failed", error: outcome.error.slice(0, 1000) }
           : outcome.ignored
-            ? { status: "ignored", error: "De outro produto da mesma conta Stripe.", processedAt: new Date() }
+            ? { status: "ignored", error: "other_product", processedAt: new Date() }
             : { status: "processed", processedAt: new Date() })
         .where(eq(stripeEvents.id, event.id));
       if (outcome.error) return res.status(500).json({ received: true, processed: false });
