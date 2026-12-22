@@ -1,13 +1,15 @@
 import * as React from "react"
 import { cn } from "../../lib/utils"
+import { setasNoGrupo } from "../../utils/teclado"
 
-const TabsContext = React.createContext<{ value: string; onValueChange: (v: string) => void } | null>(null)
+const TabsContext = React.createContext<{ value: string; onValueChange: (v: string) => void; id: string } | null>(null)
 
 const Tabs = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { defaultValue?: string; value?: string; onValueChange?: (value: string) => void }
 >(({ className, defaultValue, value, onValueChange, children, ...props }, ref) => {
   const [localValue, setLocalValue] = React.useState(defaultValue || "")
+  const id = React.useId()
   const currentValue = value !== undefined ? value : localValue
   const handleValueChange = (v: string) => {
       if (onValueChange) onValueChange(v)
@@ -15,7 +17,7 @@ const Tabs = React.forwardRef<
   }
 
   return (
-    <TabsContext.Provider value={{ value: currentValue, onValueChange: handleValueChange }}>
+    <TabsContext.Provider value={{ value: currentValue, onValueChange: handleValueChange, id }}>
       <div ref={ref} className={cn("", className)} {...props}>
         {children}
       </div>
@@ -30,6 +32,7 @@ const TabsList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
+    role="tablist"
     className={cn(
       "inline-flex h-10 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800 p-1 text-slate-500 dark:text-slate-400",
       className
@@ -49,6 +52,12 @@ const TabsTrigger = React.forwardRef<
     <button
       ref={ref}
       type="button"
+      role="tab"
+      id={`${context?.id}-${value}`}
+      aria-selected={isActive}
+      aria-controls={isActive ? `${context?.id}-${value}-painel` : undefined}
+      tabIndex={isActive ? 0 : -1}
+      onKeyDown={setasNoGrupo}
       data-state={isActive ? "active" : "inactive"}
       onClick={() => context?.onValueChange(value)}
       className={cn(
@@ -70,6 +79,9 @@ const TabsContent = React.forwardRef<
   return (
     <div
       ref={ref}
+      role="tabpanel"
+      id={`${context?.id}-${value}-painel`}
+      aria-labelledby={`${context?.id}-${value}`}
       className={cn(
         "mt-2 ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 focus-visible:ring-offset-2 dark:ring-offset-slate-950 dark:focus-visible:ring-slate-300",
         className

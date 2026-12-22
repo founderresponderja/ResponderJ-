@@ -17,6 +17,7 @@ import SocialProfilePanel from './SocialProfilePanel';
 import SocialImagesPanel from './SocialImagesPanel';
 import SocialCalendarPanel from './SocialCalendarPanel';
 import DialogPanel from './ui/DialogPanel';
+import { recuperarFoco, setasNoGrupo } from '../utils/teclado';
 import { PLATFORM_LABEL, SCHEDULE_PLATFORMS, imageIdFromUrl, lisbonLocalToDate, reminderLate, toLisbonLocal, type SchedulePlatform } from '../shared/social-schedule';
 import { abrirCalendarioPedido, esquecerPedido } from '../shared/social-schedule-link';
 import { downloadBlob, fetchBytes, makeZip, type ZipEntry } from '../utils/zip';
@@ -289,6 +290,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       const data = await api('/api/social/generate', { method: 'POST', body: JSON.stringify(body) });
       const item: HistoryItem = { id: data.id, idea, tone, language, createdAt: data.createdAt, drafts: data.drafts, media: data.media, mediaDescription: data.mediaDescription };
       openItem(item);
+      recuperarFoco('social-textos-prontos');
       setHistory((h) => [item, ...h].slice(0, 10));
       await loadMeta();
     } catch (e: any) {
@@ -437,19 +439,20 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
 
       <div role="tablist" aria-label={t('Secções', 'Sections', 'Secciones')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
         {([['create', t('Criar posts', 'Create posts', 'Crear posts')], ['calendar', t('Calendário', 'Calendar', 'Calendario')], ['images', t('Imagens', 'Images', 'Imágenes')], ['profile', t('Perfil e contas', 'Profile and accounts', 'Perfil y cuentas')]] as const).map(([key, label]) => (
-          <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)}
+          <button key={key} id={`social-seccao-${key}`} role="tab" type="button" aria-selected={section === key} aria-controls="social-painel" tabIndex={section === key ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setSection(key)}
             className={`px-3.5 py-2 text-sm -mb-px border-b-2 ${section === key ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
             {label}
           </button>
         ))}
       </div>
 
+      <div role="tabpanel" id="social-painel" aria-labelledby={`social-seccao-${section}`} className="space-y-5">
       {section === 'profile' && isAgency && (
         <div role="radiogroup" aria-label={t('Que perfil editar', 'Which profile to edit', 'Qué perfil editar')} className="inline-flex rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-1 gap-1">
           {([['base', t('Perfil base da Agência', 'Agency base profile', 'Perfil base de la Agencia')], ['business', t('Este negócio', 'This business', 'Este negocio')]] as const).map(([key, label]) => {
             const disabled = key === 'business' && establishmentId === null;
             return (
-              <button key={key} type="button" role="radio" aria-checked={profileScope === key} disabled={disabled}
+              <button key={key} type="button" role="radio" aria-checked={profileScope === key} tabIndex={profileScope === key ? 0 : -1} onKeyDown={setasNoGrupo} disabled={disabled}
                 onClick={() => setProfileScope(key)}
                 title={disabled ? t('Escolha um negócio no seletor «Negócio»', 'Choose a business in the «Business» selector', 'Elija un negocio en el selector «Negocio»') : undefined}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${profileScope === key ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'} disabled:opacity-40 disabled:cursor-not-allowed`}>
@@ -514,7 +517,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <div role="radiogroup" aria-label={t('Redes', 'Networks', 'Redes')} className="inline-flex rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1 gap-1">
                     {([['all', t('Todas as redes', 'All networks', 'Todas las redes')], ['choose', t('Escolher', 'Choose', 'Elegir')]] as const).map(([k, label]) => (
-                      <button key={k} type="button" role="radio" aria-checked={platformMode === k} onClick={() => setPlatformMode(k)}
+                      <button key={k} type="button" role="radio" aria-checked={platformMode === k} tabIndex={platformMode === k ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setPlatformMode(k)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${platformMode === k ? 'bg-brand-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{label}</button>
                     ))}
                   </div>
@@ -598,31 +601,33 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
           {current && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
               <div className="flex justify-between items-center gap-3">
-                <p className="text-sm font-semibold">
+                <p id="social-textos-prontos" tabIndex={-1} className="text-sm font-semibold outline-none">
                   {current.drafts.length === 1
                     ? t('1 texto pronto. Reveja, edite e copie.', '1 text ready. Review, edit and copy.', '1 texto listo. Revise, edite y copie.')
                     : t(`${current.drafts.length} textos prontos. Reveja, edite e copie.`, `${current.drafts.length} texts ready. Review, edit and copy.`, `${current.drafts.length} textos listos. Revise, edite y copie.`)}
                 </p>
-                <button type="button" onClick={() => { setCurrent(null); setError(null); setImageErrors({}); setMedia([]); setIdea(''); setViews({}); setTrims({}); }}
+                <button type="button" onClick={() => { setCurrent(null); setError(null); setImageErrors({}); setMedia([]); setIdea(''); setViews({}); setTrims({}); recuperarFoco('social-idea'); }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><Plus size={14} aria-hidden /> {t('Nova ideia', 'New idea', 'Nueva idea')}</button>
               </div>
               <div role="tablist" aria-label={t('Redes sociais', 'Social networks', 'Redes sociales')} className="flex gap-1 border-b border-slate-200 dark:border-slate-800 mt-4 overflow-x-auto scrollbar-hide">
                 {current.drafts.map((d) => (
-                  <button key={d.platform} role="tab" type="button" aria-selected={tab === d.platform} onClick={() => setTab(d.platform)}
+                  <button key={d.platform} id={`social-rede-${d.platform}`} role="tab" type="button" aria-selected={tab === d.platform} aria-controls="social-rede-painel" tabIndex={tab === d.platform ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setTab(d.platform)}
                     className={`px-3.5 py-2 text-sm -mb-px border-b-2 whitespace-nowrap ${tab === d.platform ? 'border-brand-600 text-brand-700 dark:text-brand-300 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
                     {d.label}
                   </button>
                 ))}
               </div>
               {draft && (
-                <div role="tabpanel" className={`grid gap-5 pt-4 ${mode !== 'image' ? 'md:grid-cols-[1fr_300px]' : 'md:grid-cols-[1fr_240px]'}`}>
+                <div role="tabpanel" id="social-rede-painel" aria-labelledby={`social-rede-${tab}`} className={`grid gap-5 pt-4 ${mode !== 'image' ? 'md:grid-cols-[1fr_300px]' : 'md:grid-cols-[1fr_240px]'}`}>
                   <div>
                     <label htmlFor="social-text" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t(`Texto do ${draft.label} (pode editar)`, `${draft.label} text (you can edit it)`, `Texto de ${draft.label} (puede editarlo)`)}</label>
                     <textarea id="social-text" rows={10} value={text} onChange={(e) => setTexts((prev) => ({ ...prev, [tab]: e.target.value }))}
                       className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                    <p className={`text-xs text-right mt-1 ${over ? 'text-amber-700 font-semibold' : 'text-slate-500'}`} aria-live="polite">
+                    <p className={`text-xs text-right mt-1 ${over ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
                       {over ? `${draft.label} · ${count} / ${MAX_CHARS[tab]}: ${t('encurte antes de publicar', 'shorten before publishing', 'acorte antes de publicar')}` : `${count} / ${MAX_CHARS[tab]}`}
                     </p>
+                    {/* O leitor de ecrã só ouve o aviso quando o texto passa do limite (antes lia o contador a cada tecla). */}
+                    <p role="status" className="sr-only">{over ? t(`Passa o limite de ${MAX_CHARS[tab]} caracteres do ${draft.label}.`, `Over the ${MAX_CHARS[tab]}-character limit of ${draft.label}.`, `Supera el límite de ${MAX_CHARS[tab]} caracteres de ${draft.label}.`) : ''}</p>
                     <div className="flex flex-wrap gap-2 mt-3 items-center">
                       <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"><Copy size={14} aria-hidden /> {t('Copiar texto', 'Copy text', 'Copiar texto')}</button>
                       {(SCHEDULE_PLATFORMS as readonly string[]).includes(tab) && (
@@ -645,7 +650,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                           {busy === 'translate' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Languages size={14} aria-hidden />} {t('Traduzir', 'Translate', 'Traducir')}
                         </button>
                       </span>
-                      <button type="button" onClick={() => { setIdea(current.idea); setTone(current.tone); setLanguage(current.language); setCurrent(null); }}
+                      <button type="button" onClick={() => { setIdea(current.idea); setTone(current.tone); setLanguage(current.language); setCurrent(null); recuperarFoco('social-idea'); }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"><RefreshCw size={14} aria-hidden /> {t('Gerar de novo', 'Generate again', 'Generar de nuevo')}</button>
                     </div>
                     {draft.truncated && <p className="text-xs text-amber-700 mt-2"><AlertTriangle size={12} className="inline mr-1" aria-hidden />{t(`O texto passava o limite do ${draft.label} e foi cortado.`, `The text went over the ${draft.label} limit and was cut.`, `El texto superaba el límite de ${draft.label} y se ha cortado.`)}</p>}
@@ -666,7 +671,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                       <div role="radiogroup" aria-label={t(`Imagem ou vídeo do ${draft.label}`, `${draft.label} image or video`, `Imagen o vídeo de ${draft.label}`)}
                         className="flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden mb-2.5 text-xs font-semibold">
                         {mediaModes.map((m) => (
-                          <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setIgMode(m)}
+                          <button key={m} type="button" role="radio" aria-checked={mode === m} tabIndex={mode === m ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setIgMode(m)}
                             className={`flex-1 py-1.5 ${mode === m ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}`}>
                             {m === 'image' ? t('Imagem', 'Image', 'Imagen') : m === 'carousel' ? t('Carrossel', 'Carousel', 'Carrusel') : t('Vídeo', 'Video', 'Vídeo')}
                           </button>
@@ -733,7 +738,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
           <ul className="space-y-2">
             {history.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => openItem(h)}
+                <button type="button" onClick={() => openItem(h)} aria-current={current?.id === h.id ? 'true' : undefined}
                   className={`w-full text-left rounded-xl border px-3 py-2.5 text-xs ${current?.id === h.id ? 'border-brand-500 bg-brand-50' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-300'}`}>
                   <span className="block text-slate-800 dark:text-slate-200 line-clamp-2">{h.media?.length ? '📷 ' : ''}{h.idea || h.media?.[0]?.name}</span>
                   <span className="block text-slate-500 mt-0.5">
@@ -747,6 +752,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
         </aside>
       </div>
       )}
+      </div>
       {cropItem && current && (
         <SocialCropDialog item={cropItem} platforms={current.drafts.map((d) => d.platform) as Platform[]} initialPlatform={tab}
           views={views} trim={trims[cropItem.id] ?? null}
@@ -777,6 +783,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
               aria-describedby={tarde ? 'agendar-tarde' : undefined}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
             {/* O lembrete sai às 3h–4h da manhã (agendamento diário): para hoje já não sai; antes das 4h chega tarde. */}
+            <div role="status">
             {tarde && (
               <p id="agendar-tarde" className="text-xs text-amber-800 dark:text-amber-300 mt-1.5">
                 {tarde === 'today'
@@ -784,6 +791,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
                   : t('O lembrete sai por volta das 3h da manhã: para esta hora chega depois.', 'The reminder goes out at about 3 a.m.: for this time it will arrive late.', 'El recordatorio sale sobre las 3 de la madrugada: para esta hora llegará tarde.')}
               </p>
             )}
+            </div>
             <div className="flex justify-end gap-2 mt-5">
               <button type="button" onClick={() => setAgendar(null)} disabled={aAgendar} className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm">{t('Cancelar', 'Cancel', 'Cancelar')}</button>
               <button type="button" onClick={confirmarAgendar} disabled={aAgendar} aria-busy={aAgendar}

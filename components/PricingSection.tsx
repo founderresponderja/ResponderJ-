@@ -110,6 +110,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
               <button
                 onClick={() => onSelectPlan && onSelectPlan(plan.id)}
                 disabled={currentPlanId === plan.id || isProcessing}
+                aria-label={`${currentPlanId === plan.id ? t.cta.current : t.cta.choose}: ${(t[plan.nameKey as keyof typeof t] as string) || plan.id}`}
                 className={`w-full py-2.5 rounded-lg font-semibold text-sm transition-all flex items-center justify-center gap-2 ${
                   currentPlanId === plan.id
                     ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-default'

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '../utils/i18n';
 import { Loader2, Upload } from 'lucide-react';
 import { notifyError, notifySuccess } from '../utils/notify';
+import { setasNoGrupo } from '../utils/teclado';
 
 type Field = 'avatar' | 'displayName' | 'tone' | 'language' | 'contact' | 'hashtags';
 type Fields = Partial<Record<Field, string>>;
@@ -186,10 +187,13 @@ const SocialProfilePanel: React.FC<{
 
           {fieldHeader(t('Tom por omissão', 'Default tone', 'Tono por defecto'), 'tone')}
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Tom por omissão', 'Default tone', 'Tono por defecto')}>
-            {PROFILE_TONES.map((x) => {
-              const active = (form.tone || (editingBusiness ? data.base.tone : '') || data.business?.tone || '') === x.value;
+            {PROFILE_TONES.map((x, i) => {
+              const escolhido = form.tone || (editingBusiness ? data.base.tone : '') || data.business?.tone || '';
+              const active = escolhido === x.value;
+              // Sem nenhum tom escolhido, o Tab entra pelo primeiro.
+              const noTab = active || (i === 0 && !PROFILE_TONES.some((y) => y.value === escolhido));
               return (
-                <button key={x.value} type="button" role="radio" aria-checked={active} onClick={() => setForm((f) => ({ ...f, tone: x.value }))}
+                <button key={x.value} type="button" role="radio" aria-checked={active} tabIndex={noTab ? 0 : -1} onKeyDown={setasNoGrupo} onClick={() => setForm((f) => ({ ...f, tone: x.value }))}
                   className={`px-3 py-1.5 rounded-full text-xs border ${active ? (form.tone ? 'bg-brand-600 border-brand-600 text-white' : 'bg-brand-50 border-brand-300 text-brand-700') : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'}`}>
                   {x.label}
                 </button>

@@ -17,6 +17,7 @@ import { pick } from '../utils/i18n-core';
 import { createLatestGuard } from '../shared/latest-request';
 import { plataformaParaRetirar, NOME_PLATAFORMA } from '../shared/retirar-resposta';
 import DialogPanel from './ui/DialogPanel';
+import { recuperarFoco } from '../utils/teclado';
 
 interface InboxProps {
   lang: Language;
@@ -75,6 +76,17 @@ interface InboxResponse {
 function stars(n: number | null): string {
   const k = Math.max(0, Math.min(5, n ?? 0));
   return '★'.repeat(k) + '☆'.repeat(5 - k);
+}
+
+// O leitor de ecrã lia «estrela preta, estrela preta…»: as estrelas são só para ver, e lê-se «4 de 5 estrelas».
+function Estrelas({ n, lang }: { n: number | null; lang: Language }) {
+  const k = Math.max(0, Math.min(5, n ?? 0));
+  return (
+    <>
+      <span aria-hidden="true">{stars(n)}</span>
+      <span className="sr-only">{pick(lang, `${k} de 5 estrelas`, `${k} out of 5 stars`, `${k} de 5 estrellas`)}</span>
+    </>
+  );
 }
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -417,8 +429,16 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
   const selectedItem = items.find((it) => it.id === selectedReviewId) ?? null;
 
+  // No telemóvel a avaliação aberta toma o lugar da lista, e o botão com o foco desaparece: o foco passa para o
+  // nome do cliente. No computador a lista fica à vista e o foco não sai dela.
+  const abrirAvaliacao = (id: number) => {
+    setSelectedReviewId(id);
+    recuperarFoco('rj-avaliacao-titulo');
+  };
+
   // «Todas as avaliações»: fecha a avaliação aberta e, se veio de Plataformas, volta à lista completa.
   const showAllReviews = () => {
+    if (selectedReviewId) recuperarFoco(`rj-avaliacao-${selectedReviewId}`);
     setSelectedReviewId(null);
     if (focusReviewId) {
       setFocusReviewId(null);
@@ -584,6 +604,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
       const reviewData = inboxItemToReviewData(selectedItem, t.anonymous);
       await generate(reviewData, undefined, selectedItem.id);
       await fetchInbox();
+      recuperarFoco('rj-resposta');
     } catch (e) {
       console.error('handleGenerateForReview failed:', e);
       const msg = e instanceof Error ? e.message : t.generateFailed;
@@ -624,6 +645,8 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 type="button"
                 onClick={() => handleReconnect(p)}
                 disabled={reconnectingPlatform === p}
+                aria-label={t.reconnectCta.replace('{platform}', platformLabel(p))}
+                aria-busy={reconnectingPlatform === p}
                 className="flex-shrink-0 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
               >
                 {reconnectingPlatform === p
@@ -742,6 +765,11 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             </select>
           </div>
 
+          {/* Resultado dos filtros, dito pelo leitor de ecrã (WCAG 4.1.3). */}
+          <p role="status" className="sr-only">
+            {loading || error ? '' : total === 1 ? pick(lang, '1 resultado', '1 result', '1 resultado') : pick(lang, `${total} resultados`, `${total} results`, `${total} resultados`)}
+          </p>
+
           {/* Lista de reviews */}
           <div className="space-y-3 flex-1 overflow-y-auto">
             {loading && items.length === 0 && (
@@ -762,7 +790,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             )}
 
             {error && (
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 text-center">
+              <div role="alert" className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 text-center">
                 <AlertCircle size={32} className="mx-auto mb-2 text-red-500" />
                 <p className="text-sm text-red-700 dark:text-red-400 mb-3">{t.errorLoading}</p>
                 <button
@@ -784,7 +812,9 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
             {!error && items.length > 0 && items.map((item) => (
               <button
                 key={item.id}
-                onClick={() => setSelectedReviewId(item.id)}
+                id={`rj-avaliacao-${item.id}`}
+                aria-current={selectedReviewId === item.id ? 'true' : undefined}
+                onClick={() => abrirAvaliacao(item.id)}
                 className={`w-full text-left bg-white dark:bg-slate-900 border rounded-xl p-4 transition-colors ${
                   selectedReviewId === item.id
                     ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
@@ -794,7 +824,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 <div className="flex items-center justify-between mb-1.5 text-xs text-slate-500">
                   {item.kind === 'comentario'
                     ? <span className={`rounded-full px-2 py-0.5 text-[11px] ${COMENTARIO_COR[item.platform] || 'bg-slate-100 text-slate-700'}`}>{pick(lang, 'Comentário', 'Comment', 'Comentario')} · {platformLabel(item.platform)}</span>
-                    : <span className="text-amber-500">{stars(item.rating)}</span>}
+                    : <span className="text-amber-500"><Estrelas n={item.rating} lang={lang} /></span>}
                   {item.kind !== 'comentario' && <span className="font-medium">{platformLabel(item.platform)}</span>}
                 </div>
                 <div className="font-medium text-sm text-slate-700 dark:text-slate-300 truncate mb-1">
@@ -837,10 +867,10 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                 <div className="flex items-center justify-between text-sm text-slate-500 mb-2">
                   {selectedItem.kind === 'comentario'
                     ? <span className={`rounded-full px-2.5 py-0.5 text-xs ${COMENTARIO_COR[selectedItem.platform] || 'bg-slate-100 text-slate-700'}`}>{pick(lang, 'Comentário', 'Comment', 'Comentario')} · {platformLabel(selectedItem.platform)}</span>
-                    : <span className="text-amber-500 text-base">{stars(selectedItem.rating)}</span>}
+                    : <span className="text-amber-500 text-base"><Estrelas n={selectedItem.rating} lang={lang} /></span>}
                   {selectedItem.kind !== 'comentario' && <span className="font-medium">{platformLabel(selectedItem.platform)}</span>}
                 </div>
-                <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1">
+                <h2 id="rj-avaliacao-titulo" tabIndex={-1} className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1 outline-none">
                   {selectedItem.author_name ?? t.anonymous}
                 </h2>
                 <p className="text-xs text-slate-500 mb-3">
@@ -952,21 +982,24 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
                 {/* Branch C — Resposta gerada, ainda não publicada */}
                 {!selectedItem.is_published && !selectedItem.external_response_text && selectedItem.response_id !== null && (
-                  <div className="space-y-3">
+                  <div id="rj-resposta" role="group" tabIndex={-1} aria-label={pick(lang, 'Resposta', 'Reply', 'Respuesta')} className="space-y-3 outline-none">
                     <ResponseCard
                       review={inboxItemToReviewData(selectedItem, t.anonymous)}
                       lang={lang}
                       onAccept={async (text) => {
                         if (selectedItem.response_id == null) return;
                         await accept(selectedItem.response_id, text);
+                        recuperarFoco('rj-resposta');
                       }}
                       onDiscard={async () => {
                         if (selectedItem.response_id == null) return;
                         await discard(selectedItem.response_id);
+                        recuperarFoco('rj-resposta');
                       }}
                       onRegenerate={async () => {
                         if (selectedItem.response_id == null) return;
                         await regenerate(selectedItem.response_id);
+                        recuperarFoco('rj-resposta');
                       }}
                       isWorking={isActionWorking}
                     />
@@ -1019,6 +1052,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                     <button
                       onClick={handleGenerateForReview}
                       disabled={isGenerating}
+                      aria-busy={isGenerating}
                       className="flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
                     >
                       <Sparkles size={16} />
@@ -1209,7 +1243,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
               {/* Erro inline */}
               {manualError && (
-                <div className="rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+                <div role="alert" className="rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
                   {manualError}
                 </div>
               )}

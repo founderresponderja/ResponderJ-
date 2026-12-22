@@ -6,6 +6,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess } from '../utils/notify';
+import { recuperarFoco } from '../utils/teclado';
 
 interface KeyItem { id: number; label: string | null; lastFour: string; createdAt: string; lastUsedAt: string | null }
 
@@ -37,11 +38,15 @@ const ExtensionPage: React.FC = () => {
 
   useEffect(() => { load(); }, [load]);
 
+  // aria-disabled em vez de disabled no botão: um botão desativado perde o foco do teclado.
   const create = async () => {
+    if (creating) return;
     setCreating(true);
     try {
       const data = await api('/api/extension/keys', { method: 'POST', body: JSON.stringify({ label: 'Chrome' }) });
       setNewKey(data.key);
+      // A chave só aparece uma vez: o foco vai para ela, para o leitor de ecrã a ler e o Copiar ficar a seguir.
+      requestAnimationFrame(() => document.getElementById('chave-nova')?.focus());
       await load();
     } catch (e: any) {
       notifyError(e?.message || t('Não foi possível criar a chave.', 'Could not create the key.', 'No se pudo crear la clave.'));
@@ -54,6 +59,7 @@ const ExtensionPage: React.FC = () => {
     try {
       await api(`/api/extension/keys/${id}`, { method: 'DELETE' });
       setKeys((prev) => prev.filter((k) => k.id !== id));
+      recuperarFoco('criar-chave');
       notifySuccess(t('Chave desligada.', 'Key disconnected.', 'Clave desconectada.'));
     } catch (e: any) {
       notifyError(e?.message || t('Não foi possível desligar.', 'Could not disconnect.', 'No se pudo desconectar.'));
@@ -75,8 +81,8 @@ const ExtensionPage: React.FC = () => {
         <CardHeader><CardTitle className="text-base flex items-center gap-2"><KeyRound size={18} aria-hidden /> {t('Chaves', 'Keys', 'Claves')}</CardTitle></CardHeader>
         <CardContent className="space-y-4 text-sm">
           {newKey && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2">
-              <p className="font-semibold text-amber-900">{t('Copie a chave agora: não volta a ser mostrada.', 'Copy the key now: it will not be shown again.', 'Copie la clave ahora: no se volverá a mostrar.')}</p>
+            <div id="chave-nova" role="group" tabIndex={-1} aria-labelledby="chave-nova-aviso" className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2 outline-none">
+              <p id="chave-nova-aviso" className="font-semibold text-amber-900">{t('Copie a chave agora: não volta a ser mostrada.', 'Copy the key now: it will not be shown again.', 'Copie la clave ahora: no se volverá a mostrar.')}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <code className="px-2 py-1 rounded bg-white break-all">{newKey}</code>
                 <button
@@ -84,22 +90,22 @@ const ExtensionPage: React.FC = () => {
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50"
                 ><Copy size={14} aria-hidden /> {t('Copiar', 'Copy', 'Copiar')}</button>
               </div>
-              <p className="text-amber-900">{t('Na extensão, cole a chave e carregue em Ligar. Não a partilhe: dá acesso aos seus créditos.', 'In the extension, paste the key and press Connect. Do not share it: it gives access to your credits.', 'En la extensión, pegue la clave y pulse Conectar. No la comparta: da acceso a sus créditos.')}</p>
+              <p className="text-amber-900">{t('Na extensão, cole a chave e carregue em Ligar. Não a partilhe: dá acesso aos seus créditos.', 'In the extension, paste the key and press “Ligar” (connect). Do not share it: it gives access to your credits.', 'En la extensión, pegue la clave y pulse «Ligar» (conectar). No la comparta: da acceso a sus créditos.')}</p>
             </div>
           )}
-          {loading ? <Loader2 className="animate-spin text-slate-500" size={18} /> : keys.length === 0 ? (
+          {loading ? <p role="status"><Loader2 className="animate-spin text-slate-500" size={18} aria-hidden /><span className="sr-only">{t('A carregar…', 'Loading…', 'Cargando…')}</span></p> : keys.length === 0 ? (
             <p className="text-slate-500">{t('Ainda não tem nenhuma chave.', 'You have no keys yet.', 'Aún no tiene ninguna clave.')}</p>
           ) : (
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
               {keys.map((k) => (
                 <li key={k.id} className="flex items-center justify-between py-2">
                   <span>{k.label || 'Chrome'} · {t('termina em', 'ends in', 'termina en')} <code>{k.lastFour}</code> · {t('criada', 'created', 'creada')} {fmt(k.createdAt)} · {t('último uso', 'last used', 'último uso')} {fmt(k.lastUsedAt)}</span>
-                  <button onClick={() => revoke(k.id)} className="inline-flex items-center gap-1 text-red-700 hover:underline"><Trash2 size={14} aria-hidden /> {t('Desligar', 'Disconnect', 'Desconectar')}</button>
+                  <button onClick={() => revoke(k.id)} aria-label={t(`Desligar a chave que termina em ${k.lastFour}`, `Disconnect the key ending in ${k.lastFour}`, `Desconectar la clave que termina en ${k.lastFour}`)} className="inline-flex items-center gap-1 text-red-700 hover:underline"><Trash2 size={14} aria-hidden /> {t('Desligar', 'Disconnect', 'Desconectar')}</button>
                 </li>
               ))}
             </ul>
           )}
-          <button onClick={create} disabled={creating} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
+          <button id="criar-chave" onClick={create} aria-disabled={creating} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 aria-disabled:opacity-60">
             {creating && <Loader2 size={16} className="animate-spin" />} {t('Criar chave', 'Create key', 'Crear clave')}
           </button>
         </CardContent>
