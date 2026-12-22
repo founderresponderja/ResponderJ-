@@ -328,7 +328,7 @@ router.get("/sync", async (_req, res) => {
   res.json(rows.map((r) => {
     const m: any = r.meta || {};
     const last = m.lastSync ?? (typeof m.ok === "boolean" ? m : null);
-    return { ...r, meta: undefined, lastOk: last ? !!last.ok : null, lastError: last?.error ?? null, lastImported: last?.imported ?? null };
+    return { ...r, meta: undefined, lastOk: last ? !!last.ok : null, lastError: last?.error ?? null, lastImported: last?.imported ?? null, lastPartial: !!last?.partial };
   }));
 });
 

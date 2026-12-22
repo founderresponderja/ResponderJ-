@@ -42,6 +42,7 @@ interface SyncRow {
   id: number; platform: string; status: string; lastSyncAt: string | null; tokenExpiresAt: string | null;
   userId: number | null; email: string | null; establishmentId: number | null;
   lastOk: boolean | null; lastError: string | null; lastImported: number | null;
+  lastPartial: boolean; // cortada pelo prazo: continua na noite seguinte
 }
 
 const ROLE_LABEL: Record<Role, string> = { super_admin: 'Super administrador', operator: 'Operador', customer: 'Cliente' };
@@ -668,6 +669,12 @@ const AiTab = ({ api }: { api: Api }) => {
   );
 };
 
+/** O que ficou por fazer na sincronização da noite: ligações que não couberam no tempo e ligações com erro. */
+const syncLeftovers = (d: any) => {
+  const n = (x: any, um: string, varios: string) => (x > 0 ? ` · ${x} ${x === 1 ? um : varios}` : '');
+  return n(d?.pendingConnections, 'ligação ficou para a noite seguinte', 'ligações ficaram para a noite seguinte') + n(d?.failedConnections, 'ligação com erro', 'ligações com erro');
+};
+
 const SyncTab = ({ api }: { api: Api }) => {
   const { data, error } = useLoad(() => api<SyncRow[]>('/sync'), []);
   const runs = useLoad(() => api<{ createdAt: string; details: any }[]>('/cron-runs'), []);
@@ -688,7 +695,7 @@ const SyncTab = ({ api }: { api: Api }) => {
           <div className="text-amber-700">Ainda não há registo de nenhuma execução.</div>
         ) : (
           <div className={lastRun.details?.ok ? 'text-emerald-700' : 'text-red-600'}>
-            Última execução: {fmtDate(lastRun.createdAt, true)} · {lastRun.details?.ok ? `OK, ${lastRun.details?.imported ?? 0} reviews novas` : `Erro: ${lastRun.details?.error}`}
+            Última execução: {fmtDate(lastRun.createdAt, true)} · {lastRun.details?.ok ? `OK, ${lastRun.details?.imported ?? 0} reviews novas${syncLeftovers(lastRun.details)}` : `Erro: ${lastRun.details?.error}`}
             {lastRun.createdAt && Date.now() - new Date(lastRun.createdAt).getTime() > 30 * 3600 * 1000 && <span className="ml-2 text-amber-700">(há mais de 30 horas: o agendamento pode não estar a correr)</span>}
           </div>
         )}
@@ -705,7 +712,7 @@ const SyncTab = ({ api }: { api: Api }) => {
                 <td className="px-3 py-2">{r.platform}{r.establishmentId === null && <span className="ml-1 text-xs text-amber-700">(sem estabelecimento)</span>}</td>
                 <td className="px-3 py-2">{fmtDate(r.lastSyncAt, true)}</td>
                 <td className="px-3 py-2">
-                  {r.lastOk === null ? '—' : r.lastOk ? <span className="text-emerald-700">OK{r.lastImported !== null ? ` · ${r.lastImported} novas` : ''}</span> : <span className="text-red-600">Erro: {r.lastError}</span>}
+                  {r.lastOk === null ? '—' : r.lastOk ? <span className="text-emerald-700">OK{r.lastImported !== null ? ` · ${r.lastImported} novas` : ''}{r.lastPartial ? ' · continua na noite seguinte' : ''}</span> : <span className="text-red-600">Erro: {r.lastError}</span>}
                 </td>
                 <td className="px-3 py-2">{fmtDate(r.tokenExpiresAt, true)}</td>
               </tr>

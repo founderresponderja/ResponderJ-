@@ -35,7 +35,8 @@ export async function deleteUserAccount(user: DeletableUser, reason: "self" | "i
   // 1) Pagamentos: cancelar já a subscrição (para não voltar a cobrar) e apagar o cliente no
   //    Stripe. As faturas emitidas ficam no Stripe, que as guarda por obrigação legal.
   if (process.env.STRIPE_SECRET_KEY && (user.stripeSubscriptionId || user.stripeCustomerId)) {
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-07-30.basil" as any });
+    // Prazo curto: por omissão, o Stripe sem resposta prendia o agendamento diário (e o botão «Apagar a minha conta») vários minutos.
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-07-30.basil" as any, timeout: 10000, maxNetworkRetries: 1 });
     try {
       if (user.stripeSubscriptionId) await stripe.subscriptions.cancel(user.stripeSubscriptionId);
     } catch (error: any) {

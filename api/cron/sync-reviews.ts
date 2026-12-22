@@ -1,12 +1,17 @@
 import type { Request, Response } from "express";
 import { timingSafeEqual } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db } from "../../server/db.js";
+import { adminAuditLog } from "../../shared/schema.js";
 import { reviewSyncService } from "../../server/services/review-sync-service.js";
+import { isReportDay } from "../../server/services/weekly-report-logic.js";
 
 /**
- * Agendamento diário (vercel.json → crons, 03:00 UTC): sincroniza as reviews de todas as ligações
- * e corre as regras de respostas automáticas (RJ-3.4).
- * RJ-7.3: antes de tudo, apaga os dados que já passaram do prazo de conservação e trata as contas
- * gratuitas inativas (aviso por email 30 dias antes; apagamento aos 12 meses).
+ * Agendamento diário (vercel.json → crons, 03:00 UTC): avisos com data marcada, sincronização das reviews de todas as
+ * ligações, regras de respostas automáticas (RJ-3.4) e emails.
+ * Prazos (22/12/2026): contam do início, pela ordem dos passos, e cabem nos 300 s da função (vercel.json). O prazo é a hora
+ * a partir da qual o passo não começa mais nada; o que já começou ainda acaba. O que não couber fica para a noite seguinte.
+ * tests/agendamento-diario.test.ts confirma que cada passo tem tempo mesmo quando os outros gastam o deles todo.
  * RJ-3.5: comparação do segredo em tempo constante e registo de cada execução em admin_audit_log
  * (ação "cron_sync"), visível no backoffice → Sincronizações.
  */
@@ -14,6 +19,30 @@ function secretMatches(provided: string, expected: string): boolean {
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Corre um passo. Se falhar, o erro fica registado e os seguintes continuam. */
+async function step(name: string, run: () => Promise<any>): Promise<any> {
+  try {
+    return await run();
+  } catch (err: any) {
+    console.error(`[cron] ${name} failed:`, err?.message);
+    return { error: err?.message || `${name} failed` };
+  }
+}
+
+/** Abre o registo da execução. É o que fica no backoffice se a Vercel cortar a função a meio. */
+async function openRun(): Promise<number | null> {
+  const row = await step("open run record", async () => (await db.insert(adminAuditLog)
+    .values({ actorUserId: null, action: "cron_sync", details: { ok: false, error: "A execução foi interrompida antes do fim." } })
+    .returning({ id: adminAuditLog.id }))[0]);
+  return row.id ?? null;
+}
+
+async function closeRun(id: number | null, details: Record<string, any>) {
+  await step("record run", async () => id === null
+    ? await db.insert(adminAuditLog).values({ actorUserId: null, action: "cron_sync", details })
+    : await db.update(adminAuditLog).set({ details }).where(eq(adminAuditLog.id, id)));
 }
 
 export default async function handler(req: Request, res: Response) {
@@ -31,141 +60,65 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const started = Date.now();
+  const now = new Date(started);
+  const at = (seconds: number) => started + seconds * 1000;
+  // Relatório semanal: segunda, com repescagem à terça. Nas outras noites esse tempo vai para a sincronização.
+  const reportNight = isReportDay(now);
+  const extra = reportNight ? 0 : 20;
+  const runId = await openRun();
 
-  // RJ-7.3: apagar primeiro o que já passou do prazo de conservação (rápido; não apaga contas).
-  let retention: any = null;
-  try {
-    const { runRetention } = await import("../../server/services/retention.js");
-    retention = await runRetention(new Date(started));
-  } catch (err: any) {
-    retention = { error: err?.message || "retention failed" };
-    console.error("[cron] retention failed:", retention.error);
-  }
+  // 1) Avisos com data marcada, antes de tudo o que pode demorar.
+  // RJ-13.2: prazo das reclamações (15 dias úteis). Um dia falhado é um prazo legal em risco.
+  const complaintDeadlines = await step("complaint alerts", async () =>
+    (await import("../../server/services/complaint-service.js")).sendComplaintDeadlineAlerts({ deadline: at(45) }));
+  // Calendário do Social: lembrete na manhã do dia das publicações agendadas.
+  const socialSchedule = await step("social schedule reminders", async () =>
+    (await import("../../server/services/social-schedule-service.js")).sendScheduleReminders({ deadline: at(60) }));
 
-  // RJ-7.3: contas gratuitas inativas: aviso 30 dias antes dos 12 meses; depois, apagamento.
-  let inactiveAccounts: any = null;
-  try {
-    const { processInactiveFreeAccounts } = await import("../../server/services/inactive-accounts.js");
-    inactiveAccounts = await processInactiveFreeAccounts({ now: new Date(started), deadline: started + 15000 });
-  } catch (err: any) {
-    inactiveAccounts = { error: err?.message || "inactive accounts failed" };
-    console.error("[cron] inactive accounts failed:", inactiveAccounts.error);
-  }
+  // 2) RJ-7.3: apagar o que passou do prazo de conservação (rápido; não apaga contas) e tratar as contas gratuitas
+  // inativas: aviso por email 30 dias antes dos 12 meses; depois, apagamento.
+  const retention = await step("retention", async () => (await import("../../server/services/retention.js")).runRetention(now));
+  const inactiveAccounts = await step("inactive accounts", async () =>
+    (await import("../../server/services/inactive-accounts.js")).processInactiveFreeAccounts({ now, deadline: at(75) }));
 
-  let result: { total: number } | null = null;
-  let error: string | null = null;
-  try {
-    result = await reviewSyncService.syncAllConnectedPlatforms();
-    console.log(`[cron] sync-reviews completed: ${result.total} new reviews in ${Date.now() - started}ms`);
-  } catch (err: any) {
-    error = err?.message || "Sync failed";
-    console.error("[cron] sync-reviews failed:", error);
-  }
-
-  // RJ-3.4: respostas automáticas (plano Pro e Agência) logo a seguir à sincronização,
-  // até 10 s antes do limite de 60 s da função.
-  let automation: any = null;
-  try {
-    const { automationService } = await import("../../server/services/automation-service.js");
-    automation = await automationService.processNewReviewsBatch({ deadline: started + 50000 });
-  } catch (err: any) {
-    automation = { error: err?.message || "automation failed" };
-    console.error("[cron] automation failed:", automation.error);
-  }
-
+  // 3) Sincronização e, logo a seguir, o que depende dela.
+  const sync = await step("sync-reviews", () => reviewSyncService.syncAllConnectedPlatforms({ deadline: at(140 + extra) }));
+  const error: string | null = sync.error ?? null;
+  if (!error) console.log(`[cron] sync-reviews: ${sync.total} new reviews, ${sync.pending} connections left for tomorrow, ${sync.failed} failed, ${Date.now() - started}ms`);
+  // RJ-3.4: respostas automáticas (plano Pro e Agência).
+  const automation = await step("automation", async () =>
+    (await import("../../server/services/automation-service.js")).automationService.processNewReviewsBatch({ deadline: at(170 + extra) }));
   // RJ-11.4: notificação no telemóvel das avaliações novas desta execução que ficaram por responder
   // (as respondidas pelas regras automáticas não contam).
-  let push: any = null;
-  try {
-    const { notifyNewReviews } = await import("../../server/services/push-service.js");
-    push = await notifyNewReviews(new Date(started));
-  } catch (err: any) {
-    push = { error: err?.message || "push failed" };
-    console.error("[cron] push failed:", push.error);
-  }
+  const push = await step("push", async () => (await import("../../server/services/push-service.js")).notifyNewReviews(now));
 
-  // RJ-3.3: emails de ciclo de vida (teste a acabar/acabado, poucos créditos).
-  // RJ-13.2: avisos de prazo das reclamações (15 dias úteis).
-  let complaintDeadlines: any = null;
-  try {
-    const { sendComplaintDeadlineAlerts } = await import("../../server/services/complaint-service.js");
-    complaintDeadlines = await sendComplaintDeadlineAlerts({ deadline: started + 50000 });
-  } catch (err: any) {
-    complaintDeadlines = { error: err?.message || "complaint alerts failed" };
-    console.error("[cron] complaint alerts failed:", complaintDeadlines.error);
-  }
-
+  // 4) Planos e emails.
   // RJ-13.7: plano Gratuito — renova as 15 respostas do mês e passa ao Gratuito quem ficou sem plano.
-  let freePlans: any = null;
-  try {
-    const { renewFreePlans } = await import("../../server/services/free-plan-renewal.js");
-    freePlans = await renewFreePlans();
-  } catch (err: any) {
-    freePlans = { error: err?.message || "free plan renewal failed" };
-    console.error("[cron] free plan renewal failed:", freePlans.error);
-  }
-
-  // Calendário do Social (21/12/2026): lembrete na manhã do dia das publicações agendadas.
-  let socialSchedule: any = null;
-  try {
-    const { sendScheduleReminders } = await import("../../server/services/social-schedule-service.js");
-    socialSchedule = await sendScheduleReminders({ deadline: started + 150000 }); // folga: sem ele, o lembrete do dia perdia-se (revisão do #191)
-  } catch (err: any) {
-    socialSchedule = { error: err?.message || "social schedule reminders failed" };
-    console.error("[cron] social schedule reminders failed:", socialSchedule.error);
-  }
-
+  const freePlans = await step("free plan renewal", async () => (await import("../../server/services/free-plan-renewal.js")).renewFreePlans());
   // Reclamações (08/12/2026): teste mensal da regra de reencaminhamento no email de cada negócio.
-  let complaintTests: any = null;
-  try {
-    const { sendMonthlyConnectionTests } = await import("../../server/services/complaint-service.js");
-    complaintTests = await sendMonthlyConnectionTests({ deadline: started + 50000 });
-  } catch (err: any) {
-    complaintTests = { error: err?.message || "complaint tests failed" };
-    console.error("[cron] complaint tests failed:", complaintTests.error);
-  }
+  const complaintTests = await step("complaint tests", async () =>
+    (await import("../../server/services/complaint-service.js")).sendMonthlyConnectionTests({ deadline: at(185 + extra) }));
+  // RJ-3.3: emails de ciclo de vida (poucos créditos, plano a terminar).
+  const lifecycle = await step("lifecycle emails", async () =>
+    (await import("../../server/services/lifecycle-emails.js")).sendLifecycleEmails({ deadline: at(200 + extra) }));
+  // Lembretes do Social que não couberam na primeira passagem: amanhã já não serviam. Os que saíram não se repetem.
+  const socialScheduleLate = await step("late social reminders", async () =>
+    (await import("../../server/services/social-schedule-service.js")).sendScheduleReminders({ deadline: at(210 + extra) }));
+  // RJ-13.5: relatório semanal. Só tem duas noites.
+  const weeklyReports = reportNight ? await step("weekly reports", async () =>
+    (await import("../../server/services/weekly-report.js")).sendWeeklyReports({ deadline: at(250) })) : null;
+  // RJ-16.4: teste mensal da Visibilidade na IA (só os negócios ainda sem teste neste mês). Qualquer noite do mês serve.
+  const aiVisibility = reportNight ? null : await step("ai visibility", async () =>
+    (await import("../../server/services/ai-visibility-service.js")).runDueVisibilityTests({ deadline: at(285), now }));
 
-  let lifecycle: any = null;
-  try {
-    const { sendLifecycleEmails } = await import("../../server/services/lifecycle-emails.js");
-    lifecycle = await sendLifecycleEmails({ deadline: started + 55000 });
-  } catch (err: any) {
-    lifecycle = { error: err?.message || "lifecycle failed" };
-    console.error("[cron] lifecycle emails failed:", lifecycle.error);
-  }
-
-  // RJ-16.4: teste mensal da Visibilidade na IA (só os negócios ainda sem teste neste mês; o resto fica para a noite seguinte).
-  let aiVisibility: any = null;
-  try {
-    const { runDueVisibilityTests } = await import("../../server/services/ai-visibility-service.js");
-    aiVisibility = await runDueVisibilityTests({ deadline: started + 170000, now: new Date(started) });
-  } catch (err: any) {
-    aiVisibility = { error: err?.message || "ai visibility failed" };
-    console.error("[cron] ai visibility failed:", aiVisibility.error);
-  }
-
-  // RJ-13.5: relatório semanal (segunda, com repescagem à terça). Fica no fim: é o que pode demorar mais (IA).
-  let weeklyReports: any = null;
-  try {
-    const { sendWeeklyReports } = await import("../../server/services/weekly-report.js");
-    weeklyReports = await sendWeeklyReports({ deadline: started + 240000 });
-  } catch (err: any) {
-    weeklyReports = { error: err?.message || "weekly reports failed" };
-    console.error("[cron] weekly reports failed:", weeklyReports.error);
-  }
-
-  try {
-    const { db } = await import("../../server/db.js");
-    const { adminAuditLog } = await import("../../shared/schema.js");
-    await db.insert(adminAuditLog).values({
-      actorUserId: null,
-      action: "cron_sync",
-      details: { ok: !error, imported: result?.total ?? 0, error, automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests, socialSchedule, freePlans, aiVisibility, weeklyReports, durationMs: Date.now() - started },
-    });
-  } catch (logErr: any) {
-    console.error("[cron] could not record run:", logErr?.message);
-  }
+  await closeRun(runId, {
+    ok: !error, error, imported: sync.total ?? 0,
+    // null = não se sabe (a sincronização falhou).
+    pendingConnections: sync.pending ?? null, failedConnections: sync.failed ?? null,
+    automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests,
+    socialSchedule, socialScheduleLate, freePlans, aiVisibility, weeklyReports, durationMs: Date.now() - started,
+  });
 
   if (error) return res.status(500).json({ ok: false, error });
-  return res.json({ ok: true, imported: result!.total, automation, lifecycle });
+  return res.json({ ok: true, imported: sync.total, automation, lifecycle });
 }
