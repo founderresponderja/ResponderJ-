@@ -59,6 +59,7 @@ import pushRoutes from "./routes/push.js";
 
 import { db, pool } from "./db.js";
 import { AGENCY_OVERVIEW_SQL } from "./services/agency-overview-sql.js";
+import { canChangeMember, seatsTaken } from "./services/agency-invite-logic.js";
 import { users, establishments, reviews, responses, socialPlatformConnections, agencyMembers, agencies } from "../shared/schema.js";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
@@ -220,6 +221,11 @@ export async function registerRoutes(app: any): Promise<void> {
     }
   };
 
+  const agencyOwnerId = async (agencyId: number): Promise<number> => {
+    const [agency] = await db.select({ ownerId: agencies.ownerId }).from(agencies).where(eq(agencies.id, Number(agencyId)));
+    return Number(agency?.ownerId);
+  };
+
   // Agency Management
   app.get('/api/agency/members', requireAuth, requireFeature("hasClientManagement"), requireAgencyManager, async (req: any, res: any) => {
     try {
@@ -249,7 +255,21 @@ export async function registerRoutes(app: any): Promise<void> {
         user: null
       }));
       
-      res.json([...members, ...invitations]);
+      // Nome e email de cada pessoa: sem eles, o ecrã mostrava toda a gente como «Convidado».
+      const ids = members.map((m: any) => Number(m.userId)).filter(Boolean);
+      const people = ids.length
+        ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email }).from(users).where(inArray(users.id, ids))
+        : [];
+      const ownerId = await agencyOwnerId(user.agencyId);
+      const callerId = Number(req.member?.id || user.id);
+      res.json([
+        ...members.map((m: any) => ({
+          ...m,
+          user: people.find((p) => p.id === Number(m.userId)) || null,
+          canEdit: canChangeMember({ memberUserId: Number(m.userId), ownerId, callerId }).ok,
+        })),
+        ...invitations,
+      ]);
     } catch (e: any) {
       res.status(500).json({ message: e.message || "Erro ao obter membros" });
     }
@@ -308,6 +328,10 @@ export async function registerRoutes(app: any): Promise<void> {
         eq(agencyMembers.agencyId, Number(user.agencyId)),
       )).limit(1);
       if (!member) return res.status(404).json({ message: "Membro não encontrado" });
+      const allowed = canChangeMember({
+        memberUserId: Number(member.userId), ownerId: await agencyOwnerId(user.agencyId), callerId: Number(req.member?.id || user.id),
+      });
+      if (!allowed.ok) return res.status(allowed.status!).json({ message: allowed.message });
 
       // Only these fields may be changed; agencyId/userId are never taken from the request.
       const body = req.body || {};
@@ -329,7 +353,19 @@ export async function registerRoutes(app: any): Promise<void> {
       }
       if (Object.keys(updates).length === 0) return res.json(member);
 
-      const updatedMember = await storage.updateAgencyMember(member.id, updates);
+      // Quem está suspenso não ocupa lugar: voltar a dar acesso conta como entrar.
+      if (updates.status === "active" && member.status !== "active") {
+        const { PLANS } = await import("../shared/plans.js");
+        const limit = PLANS.agency.users;
+        const team = await storage.getAgencyMembers(user.agencyId);
+        if (limit !== -1 && seatsTaken(team, await storage.getAgencyInvitations(user.agencyId)) >= limit) {
+          return res.status(403).json({ message: `Limite de ${limit} utilizadores atingido (contando com convites pendentes).` });
+        }
+      }
+
+      // Pela pessoa e não pela linha: um convite aceite duas vezes deixou linhas repetidas, e suspender só uma não tirava o acesso.
+      const [updatedMember] = await db.update(agencyMembers).set({ ...updates, updatedAt: new Date() })
+        .where(and(eq(agencyMembers.agencyId, Number(user.agencyId)), eq(agencyMembers.userId, Number(member.userId)))).returning();
       res.json(updatedMember);
     } catch (e: any) {
       res.status(500).json({ message: e.message || "Erro ao atualizar membro" });

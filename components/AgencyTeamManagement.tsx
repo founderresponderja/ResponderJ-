@@ -34,6 +34,7 @@ interface AgencyMember {
     profileImageUrl?: string;
   };
   email?: string; // For pending invites
+  canEdit?: boolean; // O servidor diz: o dono e a própria pessoa não se alteram
 }
 
 interface AdminDelegation {
@@ -68,6 +69,9 @@ const AgencyTeamManagement: React.FC = () => {
   const [delegateMemberId, setDelegateMemberId] = useState('');
   const [delegateType, setDelegateType] = useState<'temporary' | 'permanent'>('temporary');
   const [delegateDays, setDelegateDays] = useState('7');
+  const [editing, setEditing] = useState<AgencyMember | null>(null);
+  const [editRole, setEditRole] = useState<'admin' | 'member'>('member');
+  const [editStatus, setEditStatus] = useState<'active' | 'suspended'>('active');
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchAgencyData = async () => {
@@ -158,6 +162,37 @@ const AgencyTeamManagement: React.FC = () => {
 
       await fetchAgencyData();
       setIsDelegateModalOpen(false);
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const openEdit = (member: AgencyMember) => {
+    setEditRole(member.role === 'admin' ? 'admin' : 'member');
+    setEditStatus(member.status === 'suspended' ? 'suspended' : 'active');
+    setEditing(member);
+  };
+
+  const handleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/agency/members/${editing.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: editRole, status: editStatus })
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || t('Erro ao guardar as alterações.', 'Error saving the changes.', 'Error al guardar los cambios.'));
+      }
+
+      setEditing(null);
+      await fetchAgencyData();
     } catch (e: any) {
       alert(e.message);
     } finally {
@@ -295,9 +330,8 @@ const AgencyTeamManagement: React.FC = () => {
                         {member.role === 'admin' ? t('Administrador', 'Administrator', 'Administrador') : t('Membro', 'Member', 'Miembro')}
                       </span>
                     </div>
-                    {/* Only show edit for real members, not pending invites if no user data yet */}
-                    {member.user && (
-                      <button aria-label={t('Editar membro', 'Edit member', 'Editar miembro')} className="p-2 text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    {member.user && member.canEdit && (
+                      <button onClick={() => openEdit(member)} aria-label={t(`Editar membro: ${member.user.firstName} ${member.user.lastName}`, `Edit member: ${member.user.firstName} ${member.user.lastName}`, `Editar miembro: ${member.user.firstName} ${member.user.lastName}`)} className="p-2 text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <Edit size={16} />
                       </button>
                     )}
@@ -384,6 +418,66 @@ const AgencyTeamManagement: React.FC = () => {
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail size={16} />} 
                   {t('Enviar convite', 'Send invite', 'Enviar invitación')}
+                </button>
+              </div>
+            </form>
+          </DialogPanel>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editing?.user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
+          <DialogPanel onClose={() => setEditing(null)} labelledBy="dlg-edit-member" className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+              <h3 id="dlg-edit-member" className="font-bold text-lg text-slate-900 dark:text-white">{t('Editar membro', 'Edit member', 'Editar miembro')}</h3>
+              <button aria-label={t('Fechar', 'Close', 'Cerrar')} onClick={() => setEditing(null)} className="text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleEdit} className="p-6 space-y-4">
+              <p className="break-words text-sm text-slate-600 dark:text-slate-300">{editing.user.firstName} {editing.user.lastName} · {editing.user.email}</p>
+              <div>
+                <label htmlFor="agencyteam-role" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Função', 'Role', 'Función')}</label>
+                <select id="agencyteam-role"
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as 'admin' | 'member')}
+                  aria-describedby="agencyteam-role-help"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                >
+                  <option value="member">{t('Membro', 'Member', 'Miembro')}</option>
+                  <option value="admin">{t('Administrador', 'Administrator', 'Administrador')}</option>
+                </select>
+                <p id="agencyteam-role-help" className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('O administrador também gere a equipa.', 'Administrators also manage the team.', 'El administrador también gestiona el equipo.')}</p>
+              </div>
+              <div>
+                <label htmlFor="agencyteam-status" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Acesso', 'Access', 'Acceso')}</label>
+                <select id="agencyteam-status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as 'active' | 'suspended')}
+                  aria-describedby="agencyteam-status-help"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                >
+                  <option value="active">{t('Ativo', 'Active', 'Activo')}</option>
+                  <option value="suspended">{t('Suspenso', 'Suspended', 'Suspendido')}</option>
+                </select>
+                <p id="agencyteam-status-help" className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Suspenso deixa logo de entrar na conta da agência.', 'A suspended member loses access to the agency account right away.', 'Un miembro suspendido deja de entrar en la cuenta de la agencia al instante.')}</p>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="flex-1 px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                >
+                  {t('Cancelar', 'Cancel', 'Cancelar')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  className="flex-1 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                >
+                  {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {t('Guardar', 'Save', 'Guardar')}
                 </button>
               </div>
             </form>

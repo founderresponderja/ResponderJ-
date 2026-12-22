@@ -75,6 +75,7 @@ class FakeBackend:
         self.falhas = {}          # caminho -> (código, corpo): o próximo pedido a esse caminho falha uma vez
         self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
         self.clientes = []        # negócios do plano Agência
+        self.equipa = []          # membros da equipa do plano Agência
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
@@ -106,6 +107,12 @@ class FakeBackend:
             return {'ok': True, 'imported': 2}
         if path == '/api/agency/clients' and self.clientes:
             return self.clientes
+        if path == '/api/agency/members' and self.equipa:
+            return self.equipa
+        m = re.fullmatch(r'/api/agency/members/(\d+)', path)
+        if m and method == 'PATCH':
+            p = next(x for x in self.equipa if x['id'] == int(m.group(1))); p.update(body)
+            return p
         if path == '/api/social/schedule' and method == 'POST':
             post = {'id': len(self.agenda) + 1, 'platform': body['platform'], 'text': body['text'], 'imageUrl': None,
                     'scheduledFor': body['scheduledFor'], 'status': 'agendado', 'establishmentId': body.get('establishmentId')}
@@ -337,6 +344,28 @@ def fluxo_agencia_troca(browser):
     return erros, b.unknown
 
 
+def fluxo_agencia_equipa(browser):
+    """Agência: suspender um membro da equipa. O dono não tem o botão de editar."""
+    pessoa = lambda id, nome, email, **mais: {'id': id, 'userId': id, 'role': 'member', 'status': 'active', 'joinedAt': NOW, 'canEdit': True,
+                                              'user': {'id': id, 'firstName': nome, 'lastName': 'Matos', 'email': email}, **mais}
+    b = FakeBackend([], billing=dict(PLANO_ATIVO, planId='agency', capabilities={'hasAnalytics': True, 'hasClientManagement': True}))
+    b.clientes = [{'id': 10, 'name': 'Cliente Um'}]
+    b.equipa = [pessoa(1, 'Ana', 'ana@exemplo.pt', role='admin', canEdit=False), pessoa(2, 'Rui', 'rui@exemplo.pt')]
+    ctx, pg, erros = nova_pagina(browser, b, caixa=False)
+    pg.get_by_role('button', name='Equipa', exact=True).first.click()
+    expect(pg.get_by_role('button', name=re.compile('^Editar membro'))).to_have_count(1)
+    pg.get_by_role('button', name='Editar membro: Rui Matos').click()
+    janela = pg.get_by_role('dialog', name='Editar membro')
+    expect(janela.get_by_label('Acesso')).to_have_value('active')
+    janela.get_by_label('Acesso').select_option('suspended')
+    janela.get_by_role('button', name='Guardar').click()
+    expect(janela).to_have_count(0)
+    expect(pg.get_by_text('Suspenso', exact=True)).to_be_visible()
+    assert [c for c in b.calls if 'members' in c[1]] == [('PATCH', '/api/agency/members/2', {'role': 'member', 'status': 'suspended'})], b.calls
+    ctx.close()
+    return erros, b.unknown
+
+
 def fluxo_ligar_google(browser):
     """Regresso da autorização do Google: abre Plataformas, diz que ligou e importa logo as avaliações do negócio que se ligou.
     O link do lembrete do Social abre o calendário."""
@@ -561,6 +590,7 @@ FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Google: publicar duas seguidas, desfazer e sair da página sem perder nenhuma', fluxo_publicar_sem_perder),
           ('Google: regresso da autorização → Plataformas → importa as avaliações', fluxo_ligar_google),
           ('Agência: publicar e trocar de cliente antes dos 30 s', fluxo_agencia_troca),
+          ('Agência: suspender um membro da equipa', fluxo_agencia_equipa),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
           ('Plano: pago por renovar → Essencial → Stripe → plano ativo', fluxo_plano),
           ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),

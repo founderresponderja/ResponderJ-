@@ -330,7 +330,7 @@ def ecras_agencia(ctx, results, sfx, w, dark):
     pg = abre()
     if pg.get_by_label('Negócio:').count() != 1: raise SystemExit('Plano Agência: a escolha do negócio não tem nome.')
     check(pg, results, f'agência: visão geral ({sfx})'); pg.close()
-    for menu, janela in [('Agência', 'Adicionar negócio'), ('Agência', 'Editar O Pátio'), ('Agência', 'Remover O Pátio'), ('Equipa', 'Convidar membro')]:
+    for menu, janela in [('Agência', 'Adicionar negócio'), ('Agência', 'Editar O Pátio'), ('Agência', 'Remover O Pátio'), ('Equipa', 'Convidar membro'), ('Equipa', 'Editar membro')]:
         pg = abre(menu)
         if f'agência: {menu} ({sfx})' not in results: check(pg, results, f'agência: {menu} ({sfx})')
         pg.get_by_role('button', name=janela).first.click(); pg.wait_for_timeout(700)

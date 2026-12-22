@@ -204,6 +204,8 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Email inválido.": ["Invalid email.", "Email no válido."],
   "Membro não encontrado": ["Team member not found", "Miembro no encontrado"],
   "Função inválida": ["Invalid role", "Función no válida"],
+  "O acesso do dono da agência não se altera.": ["The agency owner's access can't be changed.", "El acceso del propietario de la agencia no se cambia."],
+  "Não pode alterar o seu próprio acesso.": ["You can't change your own access.", "No puede cambiar su propio acceso."],
   "Estado inválido": ["Invalid status", "Estado no válido"],
   "Disponível apenas no plano Agência.": ["Only available on the Agency plan.", "Disponible solo en el plan Agencia."],
   "Erro ao carregar clientes de agência": ["Could not load the agency's clients", "No se pudieron cargar los clientes de la agencia"],
@@ -376,6 +378,7 @@ export const PATTERNS: Array<[RegExp, string, string]> = [
   [/^O vídeo tem ([\d,]+ [MG]B), mais do que os (.+) permitidos\. No telemóvel, grave em 1080p em vez de 4K, ou corte o vídeo antes de o enviar\.$/, "The video is $1, more than the $2 allowed. On your phone, record in 1080p instead of 4K, or trim the video before uploading.", "El vídeo ocupa $1, más de los $2 permitidos. En el móvil, grabe en 1080p en lugar de 4K, o recorte el vídeo antes de enviarlo."],
   [/^O vídeo tem (.+), mais do que os (.+) permitidos\. Corte-o antes de o enviar\.$/, "The video is $1 long, more than the $2 allowed. Trim it before uploading.", "El vídeo dura $1, más de los $2 permitidos. Recórtelo antes de enviarlo."],  // 2.ª parte (08/12/2026)
   [/^Indisponível em modo de teste: (.+)\.$/, "Not available in test mode: $1.", "No disponible en modo de prueba: $1."],
+  [/^Limite de (\d+) utilizadores atingido \(contando com convites pendentes\)\.$/, "Limit of $1 users reached (counting pending invites).", "Límite de $1 usuarios alcanzado (contando las invitaciones pendientes)."],
   [/^Indisponível para membros da equipa: (.+)\.$/, "Not available to team members: $1.", "No disponible para miembros del equipo: $1."],
   [/^Limite diário de (\d+) gerações de IA nas sandboxes atingido\.$/, "Daily limit of $1 AI generations in sandboxes reached.", "Límite diario de $1 generaciones de IA en las sandboxes alcanzado."],
   [/^Pode ter no máximo (\d+) chaves ativas\. Desligue uma antes\.$/, "You can have at most $1 active keys. Disconnect one first.", "Puede tener como máximo $1 claves activas. Desconecte una antes."],
