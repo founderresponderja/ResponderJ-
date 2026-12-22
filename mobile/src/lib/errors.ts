@@ -10,6 +10,8 @@ const mensagens = (): Record<string, string> => ({
   form_password_length_too_short: t('A palavra-passe é demasiado curta.', 'The password is too short.', 'La contraseña es demasiado corta.'),
   form_identifier_exists: t('Já existe uma conta com este email.', 'An account with this email already exists.', 'Ya existe una cuenta con este email.'),
   form_param_format_invalid: t('O email não parece válido.', 'The email does not look valid.', 'El email no parece válido.'),
+  form_password_or_identifier_incorrect: t('O email ou a palavra-passe não estão certos.', 'The email or the password is not right.', 'El email o la contraseña no son correctos.'),
+  user_locked: t('A conta ficou bloqueada por demasiadas tentativas. Tente mais tarde.', 'The account is locked after too many attempts. Try again later.', 'La cuenta quedó bloqueada por demasiados intentos. Inténtelo más tarde.'),
   too_many_requests: t('Demasiadas tentativas. Espere um pouco e tente outra vez.', 'Too many attempts. Wait a little and try again.', 'Demasiados intentos. Espere un poco e inténtelo de nuevo.'),
 });
 

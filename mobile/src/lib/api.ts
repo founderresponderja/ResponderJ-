@@ -4,6 +4,7 @@ import { linguaAtual, t } from './i18n-core';
 
 // O servidor é o mesmo do site. Pode ser trocado em .env (EXPO_PUBLIC_API_URL) para testes.
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://www.responderja.pt/api').replace(/\/$/, '');
+export const SITE_URL = API_URL.replace(/\/api$/, '');
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
