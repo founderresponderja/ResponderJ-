@@ -37,6 +37,20 @@ function semFoco(ativo: Element | null): boolean {
   return focoPerdido(ativo, document.body, !!ativo && document.contains(ativo)) || !ativo!.getClientRects().length || ativo!.matches(':disabled');
 }
 
+/** Há uma janela aberta e este elemento está por trás dela. */
+function atrasDeJanela(el: Element): boolean {
+  const janelas = Array.from(document.querySelectorAll('[aria-modal="true"]'));
+  return janelas.length > 0 && !janelas.some((j) => j.contains(el));
+}
+
+/** Leva o foco para algo novo que a pessoa tem de ver já (ex.: chave que só aparece uma vez), exceto por trás de uma janela. */
+export function focarNovo(id: string) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    if (el && !atrasDeJanela(el)) el.focus();
+  });
+}
+
 /**
  * Depois de uma ação que faz desaparecer (ou desativar) o botão com o foco: põe o foco no primeiro destino que
  * existir, mas só se ele se perdeu mesmo. Espera até 600 ms pelo novo ecrã e para logo que a pessoa vá para
@@ -48,11 +62,10 @@ export function recuperarFoco(...ids: string[]) {
   const tentar = () => {
     const ativo = document.activeElement;
     if (semFoco(ativo)) {
-      const janelas = Array.from(document.querySelectorAll('[aria-modal="true"]'));
       for (const id of ids) {
         const el = document.getElementById(id);
         if (!el || !el.getClientRects().length || el.matches(':disabled')) continue;
-        if (janelas.length && !janelas.some((j) => j.contains(el))) return;
+        if (atrasDeJanela(el)) return;
         el.focus();
         return;
       }
