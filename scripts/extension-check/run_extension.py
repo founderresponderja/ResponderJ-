@@ -12,11 +12,12 @@ AXE = open(os.path.join(ROOT, 'node_modules/axe-core/axe.min.js')).read()
 PORTA = 4191
 BASE = f'http://127.0.0.1:{PORTA}'
 CHAVE = 'rjx_' + 'A' * 32
+CHAVE_B = 'rjx_' + 'B' * 32
 AVALIACAO = 'Das Essen war sehr gut, aber wir mussten lange warten.'
 estado = {'geracoes': 0, 'creditos': 5, 'demora': 0.6, 'falha_me': None, 'falha_gerar': None}
 
 PAGINA = f'''<!doctype html><html lang="pt"><title>Avaliações</title><body>
-<input id="pesquisa" type="text" aria-label="Pesquisar"><p id="avaliacao">{AVALIACAO}</p>
+<textarea id="pesquisa" name="q" role="combobox" aria-label="Pesquisar"></textarea><p id="avaliacao">{AVALIACAO}</p>
 <iframe id="moldura" src="/moldura" title="Resposta" width="400" height="200"></iframe></body></html>'''
 MOLDURA = '<!doctype html><html lang="pt"><title>Resposta</title><body><textarea id="resposta" aria-label="Resposta"></textarea></body></html>'
 
@@ -29,7 +30,8 @@ class Servidor(http.server.BaseHTTPRequestHandler):
         self.wfile.write(dados)
     def do_GET(self):
         if self.path == '/api/extension/me':
-            if self.headers.get('Authorization') != f'Bearer {CHAVE}': return self.responde(401, {'message': 'Esta chave já não é válida. Crie uma nova na app.'})
+            if self.headers.get('Authorization') == f'Bearer {CHAVE_B}': return self.responde(200, {'email': 'rui@exemplo.pt', 'credits': 9, 'establishments': [{'id': 7, 'name': 'Conta B'}]})
+            if self.headers.get('Authorization') != f'Bearer {CHAVE}' or estado['falha_me'] == 401: return self.responde(401, {'message': 'Esta chave já não é válida. Crie uma nova na app.'})
             if estado['falha_me']: return self.responde(estado['falha_me'], {})
             return self.responde(200, {'email': 'ana@exemplo.pt', 'credits': estado['creditos'], 'establishments': [{'id': 1, 'name': 'O Pátio'}, {'id': 2, 'name': 'O Lagar'}]})
         return self.responde(200, MOLDURA if self.path == '/moldura' else PAGINA, 'text/html')
@@ -69,7 +71,7 @@ def main():
         site = ctx.new_page(); site.goto(BASE + '/')
         tab = sw.evaluate("async(u)=>(await chrome.tabs.query({url:u+'/*'}))[0].id", BASE)
 
-        def abre():
+        def abre(tab=tab):
             # A janela abre-se como página; «separador ativo» passa a ser o site, como quando se carrega no ícone.
             pg = ctx.new_page()
             pg.add_init_script(f"chrome.tabs.query = async () => [await chrome.tabs.get({tab})]; window.close = () => {{ window.__fechou = true; }};")
@@ -147,7 +149,47 @@ def main():
         exige(pg.is_visible('#setup') and sw.evaluate("async()=>!(await chrome.storage.session.get('job')).job&&!(await chrome.storage.local.get('extensionKey')).extensionKey"), 'desligar a chave deixou dados guardados')
         pg.close()
         exige(estado['geracoes'] == 1, 'gerações a mais')
+
+        # 7. Chave recusada a meio da geração; com outra chave (outra conta) entra-se, sem nada da conta anterior.
+        def liga(pg, chave): pg.fill('#key', chave); pg.keyboard.press('Enter'); pg.wait_for_timeout(700)
+        site.evaluate("()=>getSelection().removeAllRanges()")
+        pg = abre(); liga(pg, CHAVE)
+        pg.fill('#review', 'Avaliação da conta A.'); pg.click('#generate'); pg.wait_for_selector('.result')
+        estado['falha_gerar'] = 401; pg.click('#generate'); pg.wait_for_timeout(700)
+        exige(pg.is_visible('#setup'), 'chave recusada ao gerar devia pedir outra')
+        estado['falha_gerar'] = None; pg.focus('#key'); liga(pg, CHAVE_B)
+        exige(pg.is_visible('#main') and 'Conta B' in pg.inner_text('#business'), 'a chave nova não deixou entrar')
+        exige(pg.locator('.result').count() == 0 and pg.input_value('#review') == '', 'a conta B vê a avaliação ou as respostas da conta A')
+        pg.click('#disconnect'); pg.wait_for_timeout(300); liga(pg, CHAVE)
+        # A geração feita com sucesso também não passa para outra conta.
+        pg.fill('#review', 'Outra da conta A.'); pg.click('#generate'); pg.wait_for_selector('.result'); pg.close()
+        estado['falha_me'] = 401; pg = abre(); exige(pg.is_visible('#setup'), 'chave desligada na app devia pedir outra')
+        estado['falha_me'] = None; liga(pg, CHAVE_B)
+        exige(pg.locator('.result').count() == 0 and 'conta A' not in pg.input_value('#review'), 'a conta B vê as respostas da conta A')
+        pg.click('#disconnect'); pg.wait_for_timeout(300); liga(pg, CHAVE); pg.close()
+
+        # 8. Duas avaliações em dois separadores: as respostas de uma não aparecem por baixo da outra.
+        site2 = ctx.new_page(); site2.goto(BASE + '/?dois')
+        tab2 = sw.evaluate("async(u)=>(await chrome.tabs.query({url:u}))[0].id", BASE + '/?dois')
+        estado['demora'] = 1.5
+        pg = abre(); pg.fill('#review', 'Avaliação um.'); pg.click('#generate'); pg.wait_for_timeout(300); pg.close()
+        pg = abre(tab2); pg.fill('#review', 'Avaliação dois.')
+        pg.click('#generate'); pg.wait_for_timeout(300)
+        exige('noutro separador' in pg.inner_text('#error'), 'uma segunda geração por cima da primeira devia ser recusada')
+        pg.wait_for_timeout(1800)
+        exige(pg.locator('.result').count() == 0 and 'estão prontas' in pg.inner_text('#error'), 'respostas de uma avaliação por baixo de outra')
+        pg.close(); pg = abre(); pg.wait_for_selector('.result'); pg.close()
+
+        # 9. O Chrome para o background.js a meio: avisa em segundos, em vez de ficar 2 minutos em «A gerar…».
+        estado['demora'] = 20
+        pg = abre(); pg.fill('#review', 'Avaliação interrompida.'); pg.click('#generate'); pg.wait_for_timeout(500)
+        cdp = ctx.browser.new_browser_cdp_session() if ctx.browser else ctx.new_cdp_session(pg)
+        alvo = [t for t in cdp.send('Target.getTargets')['targetInfos'] if t['type'] == 'service_worker' and t['url'] == sw.url]
+        cdp.send('Target.closeTarget', {'targetId': alvo[0]['targetId']})
+        pg.wait_for_timeout(7000)
+        exige('interrompida' in pg.inner_text('#error') and pg.inner_text('#generate').startswith('Gerar 3'), f'background.js parado: a janela ficou presa («{pg.inner_text("#generate")}», «{pg.inner_text("#error")}»)')
+        pg.close()
         ctx.close()
-    print('Extensão: 6 percursos e 3 verificações de acessibilidade, sem problemas.')
+    print('Extensão: 9 percursos e 3 verificações de acessibilidade, sem problemas.')
 
 if __name__ == '__main__': main()

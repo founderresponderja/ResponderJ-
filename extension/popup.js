@@ -8,6 +8,10 @@ const JOB_TIMEOUT_MS = 120000; // o servidor desiste aos 120 s (vercel.json)
 const GENERATE_LABEL = "Gerar 3 respostas (1 crédito)";
 let accountLoaded = false;
 let shownJob = null;
+// Separador e avaliação desta janela: só mostra as respostas que são dela.
+const here = { tabId: null, text: "" };
+const sameText = (a, b) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+const isHere = (job) => job.tabId === here.tabId && (!here.text || sameText(here.text, job.input.reviewText));
 
 /** Limpa e volta a escrever: o mesmo aviso duas vezes seguidas também é lido pelo leitor de ecrã. */
 function say(id, message) {
@@ -45,11 +49,13 @@ async function selectedText(tabId) {
 /**
  * Corre dentro da página (tem de ser autónoma). Sem texto: diz que campo há nesta moldura (2 = o cursor está num
  * campo de resposta; 1 = há um vazio à vista; 0 = nenhum). Com texto: escreve-o nesse campo.
- * Só conta textarea e campos editáveis: uma caixa de pesquisa (input) nunca é o sítio da resposta.
+ * Só conta textarea e campos editáveis, e nunca uma caixa de pesquisa.
  */
 function replyField(text) {
   const visible = (el) => !!el.getClientRects().length;
-  const isEditable = (el) => !!el && ((el.tagName === "TEXTAREA" && !el.disabled && !el.readOnly) || el.isContentEditable);
+  // A pesquisa do Google é uma textarea: reconhece-se pelo papel (combobox, searchbox) ou por estar num formulário de pesquisa.
+  const isSearch = (el) => !!el.closest("[role='search'], [role='combobox'], [role='searchbox']") || el.getAttribute("name") === "q";
+  const isEditable = (el) => !!el && !isSearch(el) && ((el.tagName === "TEXTAREA" && !el.disabled && !el.readOnly) || el.isContentEditable);
   let el = document.activeElement;
   const focused = isEditable(el);
   if (!focused) {
@@ -110,7 +116,9 @@ async function showMain() {
   await chrome.action.setBadgeText({ text: "" });
   const text = pending?.text || (tab?.id ? await selectedText(tab.id) : "");
   // A última geração volta a aparecer no mesmo separador, a não ser que haja outra avaliação selecionada.
-  const reuse = job && job.tabId === (tab?.id ?? null) && (!text || text === job.input.reviewText);
+  here.tabId = tab?.id ?? null;
+  here.text = text;
+  const reuse = !!job && isHere(job);
   $("platform").value = reuse ? job.input.platform : platformFromUrl(pending?.url || tab?.url);
   $("review").value = reuse ? job.input.reviewText : text;
   if (reuse) showJob(job);
@@ -123,6 +131,17 @@ function setBusy(busy) {
   for (const attr of ["aria-disabled", "aria-busy"]) {
     if (busy) btn.setAttribute(attr, "true"); else btn.removeAttribute(attr);
   }
+}
+
+/** Outra chave (talvez de outra conta) ou chave desligada: nada da anterior pode ficar à vista nem guardado. */
+async function forgetReview() {
+  await chrome.storage.session.remove("job");
+  clearTimeout(showJob.timer);
+  shownJob = null;
+  accountLoaded = false;
+  setBusy(false);
+  for (const id of ["results", "credits", "error"]) say(id, "");
+  $("review").value = "";
 }
 
 /** Mostra o estado de uma geração; é chamada ao abrir a janela e cada vez que o background.js o muda. */
@@ -211,6 +230,7 @@ $("key-form").onsubmit = async (event) => {
   } catch (e) {
     return e.status === 401 ? refuse(e.message) : showSetup(e.message);
   }
+  await forgetReview();
   await chrome.storage.local.set({ extensionKey: key });
   input.value = "";
   input.removeAttribute("aria-invalid");
@@ -237,6 +257,8 @@ $("generate").onclick = async () => {
     const establishmentId = $("business").value || null;
     await chrome.storage.local.set({ establishmentId });
     const tab = await activeTab();
+    here.tabId = tab?.id ?? null;
+    here.text = reviewText;
     $("results").innerHTML = "";
     const sent = await chrome.runtime.sendMessage({ type: "generate", tabId: tab?.id ?? null, input: { reviewText, establishmentId, platform: $("platform").value } });
     if (sent?.busy) throw new Error("Já há uma geração a decorrer noutro separador. Espere que termine.");
@@ -248,25 +270,22 @@ $("generate").onclick = async () => {
 };
 
 chrome.storage.session.onChanged.addListener(({ job }) => {
-  if (job?.newValue && !$("main").hidden) showJob(job.newValue);
+  if (!job?.newValue || $("main").hidden) return;
+  if (isHere(job.newValue)) return showJob(job.newValue);
+  if (job.newValue.state === "done") say("error", "As respostas da outra avaliação estão prontas. Para as ver, abra a extensão na página dela, sem texto selecionado.");
 });
 
 $("disconnect").onclick = async () => {
   await chrome.storage.local.remove(["extensionKey", "establishmentId"]);
-  await chrome.storage.session.remove("job"); // a próxima conta não vê as respostas desta
-  clearTimeout(showJob.timer);
-  shownJob = null;
-  accountLoaded = false;
-  setBusy(false);
-  $("results").innerHTML = "";
-  $("review").value = "";
-  $("credits").textContent = "";
+  await forgetReview();
   showSetup("Chave desligada neste navegador. Para a apagar de vez, use a app.");
 };
 
 (async () => {
   if (!(await getKey())) return showSetup();
   await showMain();
+  // Enquanto se gera, acorda o background.js se o Chrome o tiver parado: ele avisa logo que a geração se perdeu.
+  setInterval(() => { if (shownJob?.state === "running") chrome.runtime.sendMessage({ type: "ping" }).catch(() => {}); }, 5000);
   try {
     const job = shownJob;
     await loadAccount();

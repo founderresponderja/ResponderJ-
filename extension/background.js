@@ -49,9 +49,21 @@ async function generate(job) {
   if (current?.id === job.id) await chrome.storage.session.set({ job: { ...job, ...end } });
 }
 
+/**
+ * O Chrome pode parar este ficheiro a meio (falha, atualização). Ao arrancar outra vez não há nada a correr: uma
+ * geração «running» ficou perdida, e a pessoa tem de saber que o crédito pode já ter sido gasto.
+ */
+const ready = (async () => {
+  const { job } = await chrome.storage.session.get("job");
+  if (job?.state !== "running") return;
+  await chrome.storage.session.set({ job: { ...job, state: "error", message: "A geração foi interrompida e pode ter gasto 1 crédito. Veja os créditos antes de repetir." } });
+})();
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  // As outras mensagens ("ping") só servem para acordar este ficheiro.
   if (msg?.type !== "generate" || sender.id !== chrome.runtime.id) return;
   (async () => {
+    await ready;
     // Uma geração de cada vez: outra por cima fazia perder a primeira, já paga (120 s: tempo máximo do servidor).
     const { job: other } = await chrome.storage.session.get("job");
     if (other?.state === "running" && Date.now() - other.startedAt < 120000) return reply({ busy: true });
