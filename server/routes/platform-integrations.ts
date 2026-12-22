@@ -17,6 +17,8 @@ const APP_BASE_URL = process.env.APP_BASE_URL || "http://localhost:3000";
 const GOOGLE_CALLBACK_URL = "https://responderja.pt/api/platforms/callback/google";
 const FACEBOOK_CALLBACK_URL = `${APP_BASE_URL}/api/platforms/callback/facebook`;
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+/** Endereço que abre a app (mobile/app.json, «scheme»). */
+const APP_SCHEME = "responderja://";
 
 // RJ-2.1: limites de plataformas vêm de shared/plans.ts.
 const PLAN_PLATFORM_LIMITS: Record<string, number> = Object.fromEntries(
@@ -288,7 +290,8 @@ router.post("/connect/:platform", requireAuth, async (req, res) => {
       userId,
       platform,
       establishmentId,
-      meta: {},
+      // Começada na app: o regresso volta à app, que conclui a ligação com a sessão dela.
+      meta: req.body?.client === "app" ? { client: "app" } : {},
       expiresAt,
     });
 
@@ -299,17 +302,29 @@ router.post("/connect/:platform", requireAuth, async (req, res) => {
   return res.status(400).json({ error: "Plataforma não suportada." });
 });
 
+/**
+ * Regresso do Google ou do Facebook. Aqui não se liga nada: este pedido não traz sessão. O código fica guardado,
+ * cifrado, até a pessoa que começou o pedir com a sessão dela (POST /finish) e o bilhete, que só segue para o
+ * navegador que voltou da autorização.
+ */
+const FINISH_MINUTES = 10;
+const ticketKey = (ticket: string) => `bilhete:${crypto.createHash("sha256").update(ticket).digest("hex")}`;
+
 router.get("/callback/:platform", async (req, res) => {
   const platform = String(req.params.platform || "").toLowerCase();
   const state = String(req.query.state || "");
   const code = String(req.query.code || "");
   const error = String(req.query.error || "");
 
-  if (error) {
-    return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=error`);
-  }
+  // Os estados são sempre 32 algarismos hexadecimais: um bilhete nunca serve de estado.
+  const stateEntry = /^[0-9a-f]{32}$/.test(state) ? await storage.getOAuthState(state) : undefined;
+  const fromApp = (stateEntry?.meta as any)?.client === "app";
+  const back = (params: string) => res.redirect(fromApp
+    ? `${APP_SCHEME}platforms?platformConnect=${platform}&${params}`
+    : `${APP_BASE_URL}/?platformConnect=${platform}&${params}`);
 
-  const stateEntry = await storage.getOAuthState(state);
+  if (error) return back("status=error");
+  if (stateEntry) await storage.deleteOAuthState(state).catch(() => {});
   if (
     !stateEntry ||
     stateEntry.platform !== platform ||
@@ -317,85 +332,82 @@ router.get("/callback/:platform", async (req, res) => {
     !code ||
     !stateEntry.userId ||
     !stateEntry.establishmentId
-  ) {
-    if (stateEntry) {
-      await storage.deleteOAuthState(state).catch(() => {});
-    }
-    return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=invalid_state`);
-  }
+  ) return back("status=invalid_state");
 
-  await storage.deleteOAuthState(state);
-
-  let accessToken = "";
-  let refreshToken = "";
-  let tokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
-  let meta: Record<string, any> = { oauthConnectedAt: new Date().toISOString(), mode: "oauth_api" };
-
-  if (platform === "google") {
-    try {
-      const tokenData = await exchangeGoogleCodeForTokens(code);
-      if (!tokenData.access_token) {
-        return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=token_exchange_failed`);
-      }
-      accessToken = tokenData.access_token;
-      refreshToken = tokenData.refresh_token || "";
-      tokenExpiresAt = new Date(Date.now() + (tokenData.expires_in || 3600) * 1000);
-      meta = {
-        oauthConnectedAt: new Date().toISOString(),
-        mode: "oauth_api",
-        scope: tokenData.scope || "",
-        tokenType: tokenData.token_type || "Bearer",
-      };
-    } catch (error) {
-      console.error("Google OAuth token exchange failed:", error);
-      return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=token_exchange_failed`);
-    }
-  } else if (platform === "facebook") {
-    // RJ-4.7: código -> token de utilizador longo -> páginas que a pessoa gere.
-    try {
-      const { userToken, expiresAt } = await FacebookReviewsService.exchangeCode(code, FACEBOOK_CALLBACK_URL);
-      const me = await FacebookReviewsService.me(userToken);
-      const pages = await FacebookReviewsService.listPages(userToken);
-      if (pages.length === 0) {
-        return res.redirect(`${APP_BASE_URL}/?platformConnect=facebook&status=no_pages`);
-      }
-      const base = { oauthConnectedAt: new Date().toISOString(), mode: "oauth_api", facebookUserId: me.id, graphVersion: FacebookReviewsService.graphVersion };
-      if (pages.length === 1) {
-        await upsertConnection({
-          userId: stateEntry.userId, clerkUserId: stateEntry.userExternalId, establishmentId: stateEntry.establishmentId,
-          platform, accessToken: pages[0].access_token, tokenExpiresAt: null, status: "connected",
-          meta: { ...base, pageId: pages[0].id, pageName: pages[0].name },
-        });
-        return res.redirect(`${APP_BASE_URL}/?platformConnect=facebook&status=connected`);
-      }
-      // Várias páginas: guarda o token de utilizador (cifrado) e pede à pessoa que escolha.
-      await upsertConnection({
-        userId: stateEntry.userId, clerkUserId: stateEntry.userExternalId, establishmentId: stateEntry.establishmentId,
-        platform, accessToken: userToken, tokenExpiresAt: expiresAt, status: "pending_page",
-        meta: { ...base, pages: pages.map((p) => ({ id: p.id, name: p.name })) },
-      });
-      return res.redirect(`${APP_BASE_URL}/?platformConnect=facebook&status=choose_page`);
-    } catch (error: any) {
-      console.error("[facebook] OAuth failed:", error?.message);
-      return res.redirect(`${APP_BASE_URL}/?platformConnect=facebook&status=token_exchange_failed`);
-    }
-  }
-
-  await upsertConnection({
+  const ticket = crypto.randomBytes(32).toString("hex");
+  await storage.createOAuthState({
+    state: ticketKey(ticket),
+    userExternalId: stateEntry.userExternalId,
     userId: stateEntry.userId,
-    clerkUserId: stateEntry.userExternalId,
-    establishmentId: stateEntry.establishmentId,
     platform,
-    accessToken,
-    refreshToken,
-    tokenExpiresAt,
-    status: "connected",
-    meta,
+    establishmentId: stateEntry.establishmentId,
+    meta: { code: await encryptSensitiveData(code) },
+    expiresAt: new Date(Date.now() + FINISH_MINUTES * 60 * 1000),
   });
-
-  // O negócio vai no endereço: numa agência, a página volta a abrir antes de saber qual estava escolhido.
-  return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=connected&establishmentId=${stateEntry.establishmentId}`);
+  return back(`status=finish&ticket=${ticket}`);
 });
+
+/** Conclui a ligação: a sessão tem de ser a da conta que a começou. Devolve o mesmo estado que antes vinha no endereço. */
+router.post("/finish", requireAuth, async (req, res) => {
+  const userId = resolveUserId(req);
+  if (!userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
+  const ticket = String(req.body?.ticket || "");
+  const entry = /^[0-9a-f]{64}$/.test(ticket) ? await storage.getOAuthState(ticketKey(ticket)) : undefined;
+  if (entry) await storage.deleteOAuthState(entry.state); // serve uma só vez
+  if (!entry || entry.expiresAt < new Date() || !entry.establishmentId) {
+    return res.status(400).json({ error: "A autorização expirou. Volte a ligar a plataforma.", code: "invalid_state" });
+  }
+  if (Number(entry.userId) !== userId) {
+    console.warn(`[oauth] ligação começada na conta ${entry.userId} e terminada na ${userId}: recusada.`);
+    return res.status(403).json({ error: "Esta ligação foi começada noutra conta do Responder Já. Não se ligou nada.", code: "other_account" });
+  }
+  const code = await decryptSensitiveData(String((entry.meta as any)?.code || ""));
+  const status = await finishConnection({
+    platform: entry.platform, code, userId, clerkUserId: entry.userExternalId, establishmentId: entry.establishmentId,
+  });
+  return res.json({ platform: entry.platform, status, establishmentId: entry.establishmentId });
+});
+
+type ConnectionResult = "connected" | "choose_page" | "no_pages" | "token_exchange_failed";
+
+async function finishConnection(input: { platform: string; code: string; userId: number; clerkUserId: string; establishmentId: number }): Promise<ConnectionResult> {
+  const { platform, code, ...owner } = input;
+  const oauthConnectedAt = new Date().toISOString();
+  try {
+    if (platform === "google") {
+      const tokenData = await exchangeGoogleCodeForTokens(code);
+      if (!tokenData.access_token) return "token_exchange_failed";
+      await upsertConnection({
+        ...owner, platform, accessToken: tokenData.access_token, refreshToken: tokenData.refresh_token || "", status: "connected",
+        tokenExpiresAt: new Date(Date.now() + (tokenData.expires_in || 3600) * 1000),
+        meta: { oauthConnectedAt, mode: "oauth_api", scope: tokenData.scope || "", tokenType: tokenData.token_type || "Bearer" },
+      });
+      return "connected";
+    }
+    // RJ-4.7 (Facebook): código -> token de utilizador longo -> páginas que a pessoa gere.
+    const { userToken, expiresAt } = await FacebookReviewsService.exchangeCode(code, FACEBOOK_CALLBACK_URL);
+    const me = await FacebookReviewsService.me(userToken);
+    const pages = await FacebookReviewsService.listPages(userToken);
+    if (pages.length === 0) return "no_pages";
+    const base = { oauthConnectedAt, mode: "oauth_api", facebookUserId: me.id, graphVersion: FacebookReviewsService.graphVersion };
+    if (pages.length === 1) {
+      await upsertConnection({
+        ...owner, platform, accessToken: pages[0].access_token, tokenExpiresAt: null, status: "connected",
+        meta: { ...base, pageId: pages[0].id, pageName: pages[0].name },
+      });
+      return "connected";
+    }
+    // Várias páginas: guarda o token de utilizador (cifrado) e pede à pessoa que escolha.
+    await upsertConnection({
+      ...owner, platform, accessToken: userToken, tokenExpiresAt: expiresAt, status: "pending_page",
+      meta: { ...base, pages: pages.map((p) => ({ id: p.id, name: p.name })) },
+    });
+    return "choose_page";
+  } catch (error: any) {
+    console.error(`[oauth] ${platform}: a troca do código falhou:`, error?.message);
+    return "token_exchange_failed";
+  }
+}
 
 // RJ-4.7: escolher a página do Facebook quando a pessoa gere mais do que uma.
 router.post("/facebook/select-page", requireAuth, async (req, res) => {
@@ -492,8 +504,12 @@ router.post("/disconnect/:platform", requireAuth, async (req, res) => {
   if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
 
   // Disconnect every active row for this platform (there may be legacy duplicates).
+  // Desligar apaga as chaves de acesso: sem elas, o Responder Já deixa mesmo de conseguir entrar.
   await db.update(socialPlatformConnections).set({
     status: "disconnected",
+    accessToken: null,
+    refreshToken: null,
+    tokenExpiresAt: null,
     updatedAt: new Date(),
   }).where(and(
     eq(socialPlatformConnections.userId, userId),

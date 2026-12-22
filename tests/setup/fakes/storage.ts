@@ -3,10 +3,16 @@ import { eq } from "drizzle-orm";
 import { db } from "./db.ts";
 import { establishments, users } from "../../../shared/schema.ts";
 
+/** Autorização do Google a meio: a conta 1 pediu para ligar o negócio 11 (o segundo dela). */
+export const PEDIDO_DO_NEGOCIO_11 = "11".repeat(16);
+const estados = new Map<string, any>([[PEDIDO_DO_NEGOCIO_11, {
+  state: PEDIDO_DO_NEGOCIO_11, platform: "google", userId: 1, userExternalId: "user_teste", establishmentId: 11, meta: {}, expiresAt: new Date(Date.now() + 60_000),
+}]]);
+
 export const storage = {
   getUser: async (id: number) => (await db.select().from(users).where(eq(users.id, id)))[0],
-  // Autorização do Google a meio: a conta 1 pediu para ligar o negócio 11 (o segundo dela).
-  getOAuthState: async (state: string) => (state === "pedido-do-negocio-11" ? { state, platform: "google", userId: 1, userExternalId: "user_teste", establishmentId: 11, expiresAt: new Date(Date.now() + 60_000) } : undefined),
-  deleteOAuthState: async () => {},
+  getOAuthState: async (state: string) => estados.get(state),
+  createOAuthState: async (linha: any) => { estados.set(linha.state, linha); return linha; },
+  deleteOAuthState: async (state: string) => { estados.delete(state); },
   ensureEstablishmentForUser: async (userId: number) => (await db.select().from(establishments).where(eq(establishments.userId, userId)).limit(1))[0],
 };

@@ -13,7 +13,7 @@ router.post("/token", async (req: any, res) => {
   const token = req.body?.token;
   if (!isExpoPushToken(token)) return res.status(400).json({ message: "Token inválido." });
   const platform = ["ios", "android"].includes(req.body?.platform) ? req.body.platform : null;
-  await saveToken(Number(req.user.id), token, platform, pushLang(req.body?.lang));
+  await saveToken(Number(req.user.id), token, platform, pushLang(req.body?.lang), req.member ? Number(req.member.id) : null);
   res.json({ ok: true });
 });
 

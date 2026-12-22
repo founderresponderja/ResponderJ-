@@ -101,6 +101,8 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/platforms/finish' and method == 'POST':
+            return {'platform': 'google', 'status': 'connected', 'establishmentId': 11}
         if path == '/api/platforms/sync/google':
             self.calls.append((method, path, query))
             return {'ok': True, 'imported': 2}
@@ -338,12 +340,13 @@ def fluxo_agencia_troca(browser):
 
 
 def fluxo_ligar_google(browser):
-    """Regresso da autorização do Google: abre Plataformas, diz que ligou e importa logo as avaliações do negócio que se ligou.
-    O link do lembrete do Social abre o calendário."""
+    """Regresso da autorização do Google: abre Plataformas, conclui a ligação com a sessão, diz que ligou e importa logo as
+    avaliações do negócio que se ligou. O link do lembrete do Social abre o calendário."""
     b = FakeBackend([])
-    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=connected&establishmentId=11', caixa=False)
+    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=finish&ticket={"a1" * 32}', caixa=False)
     expect(pg.get_by_text('Google ligado. A importar as avaliações…')).to_be_visible()
     expect(pg.get_by_text('Sincronização do Google concluída.')).to_be_visible()
+    assert [c for c in b.calls if c[1].endswith('/finish')] == [('POST', '/api/platforms/finish', {'ticket': 'a1' * 32})], b.calls
     assert [c for c in b.calls if c[1].endswith('/sync/google')] == [('GET', '/api/platforms/sync/google', 'establishmentId=11')], b.calls
     assert pg.url.endswith('/?app=completa'), pg.url
     ctx.close()

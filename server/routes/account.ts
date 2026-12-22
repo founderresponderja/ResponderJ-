@@ -10,6 +10,7 @@ import { Router } from "express";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { requireAuth } from "../auth.js";
+import { refuseMember } from "../middleware/member-rules.js";
 import {
   users, establishments, reviews, responses, responseLearningPatterns, responseTemplates,
   automationRules, creditTransactions, subscriptions, socialPlatformConnections,
@@ -21,7 +22,7 @@ import { deleteUserAccount } from "../services/account-deletion.js";
 
 const router = Router();
 
-router.get("/export", requireAuth, async (req: any, res) => {
+router.get("/export", requireAuth, refuseMember, async (req: any, res) => {
   try {
     const userId = Number(req.user.id);
     const [user] = await db.select().from(users).where(eq(users.id, userId));
@@ -120,18 +121,18 @@ router.get("/export", requireAuth, async (req: any, res) => {
 });
 
 // RJ-13.5: preferências de email da conta.
-router.get("/preferences", requireAuth, async (req: any, res) => {
+router.get("/preferences", requireAuth, refuseMember, async (req: any, res) => {
   const [row] = await db.select({ weeklyReport: users.weeklyReport }).from(users).where(eq(users.id, Number(req.user.id)));
   res.json({ weeklyReport: row?.weeklyReport ?? true });
 });
 
-router.patch("/preferences", requireAuth, async (req: any, res) => {
+router.patch("/preferences", requireAuth, refuseMember, async (req: any, res) => {
   if (typeof req.body?.weeklyReport !== "boolean") return res.status(400).json({ message: "Valor inválido." });
   await db.update(users).set({ weeklyReport: req.body.weeklyReport, updatedAt: new Date() }).where(eq(users.id, Number(req.user.id)));
   res.json({ weeklyReport: req.body.weeklyReport });
 });
 
-router.post("/delete", requireAuth, async (req: any, res) => {
+router.post("/delete", requireAuth, refuseMember, async (req: any, res) => {
   const userId = Number(req.user.id);
   try {
     const [user] = await db.select().from(users).where(eq(users.id, userId));

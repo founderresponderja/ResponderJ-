@@ -6,6 +6,7 @@ import { storage } from "./storage.js";
 import { User } from "../shared/schema.js";
 import { PLAN_CAPABILITIES, normalizePlan } from "../shared/planCapabilities.js";
 import { urlBuilder } from "./utils.js";
+import { memberBlockedReason, memberKeepsOwnIdentity, rulePath } from "./middleware/member-rules.js";
 
 // Estende a tipagem do Express para incluir o User na Request
 declare global {
@@ -195,7 +196,7 @@ const SANDBOX_AI_PATHS = [/^\/api\/generate-response/, /^\/api\/responses\/\d+\/
 async function applyViewAs(req: any): Promise<{ status: number; message: string; code: string } | null> {
   const raw = req.headers?.["x-view-as"];
   if (!raw) return null;
-  const path = String(req.originalUrl || req.url || "").split("?")[0];
+  const path = rulePath(req.originalUrl || req.url);
   if (path.startsWith("/api/backoffice")) return null; // o backoffice corre sempre como o próprio operador
   const operator = req.user;
   if (!(operator?.isAdmin || operator?.isSuperAdmin)) {
@@ -233,8 +234,7 @@ async function applyViewAs(req: any): Promise<{ status: number; message: string;
 async function applyAgencyMembership(req: any): Promise<{ status: number; message: string; code: string } | null> {
   const user = req.user;
   if (!user?.agencyId || user.isAdmin || user.isSuperAdmin) return null;
-  const path = String(req.originalUrl || req.url || "").split("?")[0];
-  const { memberKeepsOwnIdentity, memberBlockedReason } = await import("./middleware/member-rules.js");
+  const path = rulePath(req.originalUrl || req.url);
   if (memberKeepsOwnIdentity(path)) return null;
   try {
     const { db } = await import("./db.js");
@@ -255,7 +255,8 @@ async function applyAgencyMembership(req: any): Promise<{ status: number; messag
     req.member = user;
     req.memberRole = membership.role || "member";
     req.agency = agency;
-    req.user = owner;
+    // Trabalha na conta do dono, mas nunca com os poderes de operador que ele tenha.
+    req.user = { ...owner, isAdmin: false, isSuperAdmin: false };
 
     const reason = memberBlockedReason(req.method, path);
     if (reason) {

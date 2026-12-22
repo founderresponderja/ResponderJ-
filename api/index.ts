@@ -52,6 +52,8 @@ async function initApp() {
   const started = Date.now();
   initializing = (async () => {
     const app = express();
+    // Os endereços da API escrevem-se em minúsculas, como as regras de acesso os comparam.
+    app.set("case sensitive routing", true);
     // A base de dados Neon pode estar a "acordar" no primeiro pedido: tenta duas vezes.
     await retryOnce(() => ensureDatabaseConnection(), 800);
 

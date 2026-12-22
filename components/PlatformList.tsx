@@ -62,20 +62,45 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     const platform = query.get('platformConnect');
     if (platform !== 'facebook' && platform !== 'google') return;
     const status = query.get('status');
+    const ticket = query.get('ticket');
+    // A autorização voltou: a ligação só fica feita com a sessão da conta que a começou (POST /finish).
+    if (status === 'finish' && ticket) finishConnection(platform, ticket);
+    else announceConnection(platform, status, establishmentId);
+    for (const key of ['platformConnect', 'status', 'establishmentId', 'ticket']) query.delete(key);
+    const rest = query.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
+  }, []);
+
+  const finishConnection = async (platform: string, ticket: string) => {
+    setLoadingPlatform(platform);
+    try {
+      const headers = await buildAuthHeaders({ getToken });
+      const response = await fetch('/api/platforms/finish', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { notifyError(data?.error || tr('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.')); return; }
+      announceConnection(platform, data.status, data.establishmentId);
+      await loadStatus();
+    } catch {
+      announceConnection(platform, 'error', null);
+    } finally {
+      setLoadingPlatform(null);
+    }
+  };
+
+  const announceConnection = (platform: string, status: string | null, id: number | null | undefined) => {
     if (platform === 'google') {
-      if (status === 'connected') { notifySuccess(tr('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…')); syncGoogle(Number(query.get('establishmentId')) || establishmentId); }
+      if (status === 'connected') { notifySuccess(tr('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…')); syncGoogle(id); }
       else if (status) notifyError(tr('Não foi possível ligar o Google. Tente novamente.', 'Could not connect Google. Please try again.', 'No se pudo conectar Google. Inténtelo de nuevo.'));
     }
     else if (status === 'connected') notifySuccess(tr('Página de Facebook ligada.', 'Facebook page connected.', 'Página de Facebook conectada.'));
     else if (status === 'choose_page') notifySuccess(tr('Escolha qual das suas páginas de Facebook quer ligar.', 'Choose which of your Facebook pages to connect.', 'Elija cuál de sus páginas de Facebook quiere conectar.'));
     else if (status === 'no_pages') notifyError(tr('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
     else if (status) notifyError(tr('Não foi possível ligar o Facebook. Tente novamente.', 'Could not connect Facebook. Please try again.', 'No se pudo conectar Facebook. Inténtelo de nuevo.'));
-    query.delete('platformConnect');
-    query.delete('status');
-    query.delete('establishmentId');
-    const rest = query.toString();
-    window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
-  }, []);
+  };
 
   const handleSelectFacebookPage = async (pageId: string) => {
     setLoadingPlatform('facebook');

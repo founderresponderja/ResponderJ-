@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Botao, Cabecalho, Cartao, Text, TextoErro } from '@/components/ui';
@@ -36,12 +36,30 @@ export default function Plataformas() {
     return () => sub.remove();
   }, [carregar]);
 
+  // A autorização volta à app com um bilhete; a ligação só fica feita com a sessão da conta que a começou.
+  // No Android o endereço chega de duas maneiras (pela janela e pela navegação): cada bilhete usa-se uma vez.
+  const usados = useRef(new Set<string>());
+  const naoLigou = () => t('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.');
+  const concluir = useCallback(async (bilhete: string) => {
+    if (usados.current.has(bilhete)) return;
+    usados.current.add(bilhete);
+    try {
+      const { status } = await api<{ status: string }>('/platforms/finish', { method: 'POST', body: JSON.stringify({ ticket: bilhete }) });
+      if (status === 'no_pages') setErro(t('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
+      else if (status !== 'connected' && status !== 'choose_page') setErro(naoLigou());
+    } catch (e) { setErro(e instanceof Error ? e.message : naoLigou()); }
+    await carregar();
+  }, [api, carregar]);
+  const { ticket } = useLocalSearchParams<{ ticket?: string }>();
+  useEffect(() => { if (ticket) concluir(ticket); }, [ticket, concluir]);
+
   const ligar = async (plataforma: 'google' | 'facebook') => {
     setALigar(plataforma); setErro(null);
     try {
-      const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: '{}' });
-      await WebBrowser.openBrowserAsync(oauthUrl);
-      await carregar();
+      const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: JSON.stringify({ client: 'app' }) });
+      const volta = await WebBrowser.openAuthSessionAsync(oauthUrl, 'responderja://platforms');
+      const bilhete = volta.type === 'success' ? /[?&]ticket=([0-9a-f]+)/.exec(volta.url)?.[1] : undefined;
+      if (bilhete) await concluir(bilhete); else await carregar();
     } catch (e) {
       setErro(e instanceof Error ? e.message : t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.'));
     } finally { setALigar(null); }

@@ -14,6 +14,7 @@ import { db } from "../db.js";
 import { establishments, extensionKeys } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
 import { storage } from "../storage.js";
+import { isActiveMember } from "../services/agency-membership.js";
 import { generateRateLimit } from "../middleware/security.js";
 import {
   MAX_ACTIVE_KEYS, extensionKeyFromHeader, hashExtensionKey, newExtensionKey,
@@ -41,7 +42,7 @@ router.post("/keys", requireAuth, async (req: any, res) => {
   const key = newExtensionKey((len) => randomBytes(len));
   const label = String(req.body?.label || "Chrome").trim().slice(0, 60) || "Chrome";
   const [row] = await db.insert(extensionKeys)
-    .values({ userId, keyHash: hashExtensionKey(key), label, lastFour: key.slice(-4) })
+    .values({ userId, memberId: req.member ? Number(req.member.id) : null, keyHash: hashExtensionKey(key), label, lastFour: key.slice(-4) })
     .returning({ id: extensionKeys.id });
   res.json({ id: row.id, key, label });
 });
@@ -65,6 +66,9 @@ async function requireExtensionKey(req: any, res: any, next: any) {
   if (!row) return res.status(401).json({ message: "Esta chave já não é válida. Crie uma nova na app." });
   const user = await storage.getUserById(row.userId);
   if (!user || (user as any).isActive === false) return res.status(401).json({ message: "Conta indisponível." });
+  if (row.memberId && !(await isActiveMember(row.userId, row.memberId))) {
+    return res.status(401).json({ message: "Esta chave já não é válida. Crie uma nova na app." });
+  }
   req.user = user;
   req.extensionKeyId = row.id;
   db.update(extensionKeys).set({ lastUsedAt: new Date() }).where(eq(extensionKeys.id, row.id)).catch(() => {});

@@ -1,14 +1,24 @@
 // RJ-11.4: envio das notificações de novas avaliações, depois da sincronização diária.
 import { pool } from "../db.js";
+import { ACTIVE_MEMBER_SQL } from "./agency-membership.js";
 import { withTimeout } from "../utils/timeout.js";
 import { EXPO_PUSH_URL, NEW_REVIEWS_SQL, buildNewReviewMessages, chunk, deadTokens, pushLang, type DeviceToken, type NewReviewsGroup, type PushLang, type PushMessage } from "./push-logic.js";
 
-export async function saveToken(userId: number, token: string, platform: string | null, lang: PushLang) {
+/** `memberId`: o membro da equipa que usa este telemóvel (null = o dono da conta). */
+export async function saveToken(userId: number, token: string, platform: string | null, lang: PushLang, memberId: number | null = null) {
   await pool.query(
-    `INSERT INTO push_tokens (user_id, token, platform, lang) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, lang = EXCLUDED.lang, last_seen_at = now()`,
-    [userId, token, platform, lang],
+    `INSERT INTO push_tokens (user_id, token, platform, lang, member_id) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, lang = EXCLUDED.lang, member_id = EXCLUDED.member_id, last_seen_at = now()`,
+    [userId, token, platform, lang, memberId],
   );
+}
+
+/** Telemóveis de várias contas. Os de membros que saíram ou estão suspensos ficam de fora. */
+export async function tokensFor(userIds: number[]): Promise<{ user_id: number; token: string; lang: string }[]> {
+  const { rows } = await pool.query(
+    `SELECT t.user_id, t.token, t.lang FROM push_tokens t
+      WHERE t.user_id = ANY($1::int[]) AND (t.member_id IS NULL OR ${ACTIVE_MEMBER_SQL("t.user_id", "t.member_id")})`, [userIds]);
+  return rows as any[];
 }
 
 export async function removeToken(userId: number, token: string) {
@@ -23,9 +33,8 @@ async function newReviewGroups(since: Date): Promise<NewReviewsGroup[]> {
 export async function notifyNewReviews(since: Date): Promise<{ users: number; sent: number; removed: number }> {
   const groups = await newReviewGroups(since);
   if (!groups.length) return { users: 0, sent: 0, removed: 0 };
-  const { rows } = await pool.query("SELECT user_id, token, lang FROM push_tokens WHERE user_id = ANY($1::int[])", [groups.map((g) => g.userId)]);
   const tokensByUser = new Map<number, DeviceToken[]>();
-  for (const r of rows as any[]) tokensByUser.set(r.user_id, [...(tokensByUser.get(r.user_id) || []), { token: r.token, lang: pushLang(r.lang) }]);
+  for (const r of await tokensFor(groups.map((g) => g.userId))) tokensByUser.set(r.user_id, [...(tokensByUser.get(r.user_id) || []), { token: r.token, lang: pushLang(r.lang) }]);
   const messages = buildNewReviewMessages(groups, tokensByUser);
   const { sent, removed } = await sendPushMessages(messages);
   return { users: groups.length, sent, removed };
