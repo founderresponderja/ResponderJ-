@@ -109,9 +109,10 @@ export const createRateLimit = (
       return next();
     }
     
-    // Por conta (ou pelo endereço, sem sessão). O nome do navegador não conta: é quem pede que o escreve.
+    // Por pessoa (numa equipa, cada membro tem o seu) ou, sem sessão, pelo endereço. O nome do navegador não conta: é quem pede que o escreve.
     const clientId = (req.get('X-Forwarded-For')?.split(',')[0]?.trim() || req.ip) || 'unknown';
-    const key = `${req.user?.id ? `conta ${req.user.id}` : clientId}:${req.baseUrl || ''}${req.path}`;
+    const person = req.member?.id || req.user?.id;
+    const key = `${person ? `conta ${person}` : clientId}:${req.baseUrl || ''}${req.path}`;
     const now = Date.now();
     
     if (!rateLimitStore.has(key)) {

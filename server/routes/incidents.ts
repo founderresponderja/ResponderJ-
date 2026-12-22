@@ -6,14 +6,14 @@
 import { Router } from "express";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { incidents } from "../../shared/schema.js";
+import { establishments, incidents } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
 import { createIncident, findUserIdByEmail } from "../services/incident-service.js";
 import { storeInboundComplaint } from "../services/complaint-service.js";
 import { complaintsTokenFromRecipients } from "../services/complaint-logic.js";
 import { buildForward, contactRecipient, forwardTarget } from "../services/contact-forward-logic.js";
 import { emailAddress } from "../services/complaint-logic.js";
-import { limitKeyFor, spendDaily } from "../services/daily-limits.js";
+import { hasRoom, limitKeyFor, spendDaily, type DailyLimit } from "../services/daily-limits.js";
 import { alertOperators } from "../services/operator-alert.js";
 import {
   ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, validateAttachments, verifySvixSignature,
@@ -70,13 +70,18 @@ router.get("/mine", requireAuth, async (req: any, res) => {
 // Email: o Resend recebe o email e avisa este endereço (webhook assinado).
 // O corpo e os anexos não vêm no aviso: vão-se buscar à API do Resend.
 // ---------------------------------------------------------------------------
-/**
- * Emails recebidos: tetos por destino e, em cada destino, por remetente (o do Livro de Reclamações escreve a todos os
- * negócios). Passado o teto, o email fica só no Resend, e os operadores são avisados: pode ser uma reclamação com prazo.
- */
-async function emailRoom(target: string, max: number, from: string): Promise<boolean> {
-  const { ok } = await spendDaily([{ key: `emails-de:${target}:${limitKeyFor(emailAddress(from))}`, max: 30 }, { key: `emails-para:${target}`, max }]);
-  if (!ok) await alertOperators("emails-a-mais", "Emails recebidos a mais", "Um dos endereços do Responder Já passou hoje o teto de emails recebidos. Os que passam do teto não entram na app: veja-os em https://resend.com/emails/receiving.");
+/** Emails recebidos: tetos por destino e, em cada destino, por remetente (o do Livro de Reclamações escreve a todos os negócios). */
+const emailLimits = (target: string, max: number, from: string): DailyLimit[] =>
+  [{ key: `emails-de:${target}:${limitKeyFor(emailAddress(from))}`, max: 30 }, { key: `emails-para:${target}`, max }];
+
+/** Um aviso por dia e por destino, para que o de um endereço não esconda o de outro. */
+const alertTooManyEmails = (target: string, name: string, what: string) => alertOperators(`emails:${target}`, `Emails a mais: ${name}`,
+  `Hoje chegaram emails a mais para ${name}. ${what}\n\nTodos os emails recebidos estão em https://resend.com/emails/receiving.`);
+
+/** Contacto e reportes de erro: passado o teto, o email fica só no Resend. */
+async function emailRoom(target: string, name: string, max: number, from: string): Promise<boolean> {
+  const { ok } = await spendDaily(emailLimits(target, max, from));
+  if (!ok) await alertTooManyEmails(target, name, "Os que passam do teto não entram na app.");
   return ok;
 }
 
@@ -113,7 +118,15 @@ router.post("/inbound-email", async (req: any, res) => {
   // RJ-13.1: emails para reclamacoes-<código>@ vão para a caixa de reclamações do negócio, não para os erros.
   const complaintsToken = complaintsTokenFromRecipients(event.data?.to);
   if (complaintsToken) {
-    if (!(await emailRoom(`negocio:${complaintsToken}`, 100, from))) return res.json({ ignored: true, reason: "limite diário" });
+    // Pode ser uma reclamação com prazo legal: nunca se deita fora. Com 503, o Resend volta a tentar durante horas, e
+    // só contam as que ficam guardadas (as repetições do mesmo aviso não gastam o teto).
+    const limits = emailLimits(`negocio:${complaintsToken}`, 100, from);
+    if (!(await hasRoom(limits))) {
+      const [business] = await db.select({ name: establishments.name }).from(establishments).where(eq(establishments.complaintsToken, complaintsToken));
+      await alertTooManyEmails(complaintsToken, `as reclamações de «${business?.name || "negócio apagado"}»`,
+        "Podem ser reclamações com prazo legal. O Resend volta a tentar durante horas; se o teto não chegar, suba-o em server/routes/incidents.ts.");
+      return res.status(503).json({ error: "limite diário" });
+    }
     try {
       const result = await storeInboundComplaint({
         token: complaintsToken,
@@ -127,6 +140,7 @@ router.post("/inbound-email", async (req: any, res) => {
           return file.ok ? new Uint8Array(await file.arrayBuffer()) : null;
         },
       });
+      if (result.stored) await spendDaily(limits);
       return res.json({ complaint: true, ...result });
     } catch (error: any) {
       console.error("[complaints] inbound failed:", error?.message);
@@ -138,7 +152,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // Email de contacto geral (geral@responderja.pt e outros do domínio principal): reencaminhar.
   const contactTo = contactRecipient(event.data?.to);
   if (contactTo) {
-    if (!(await emailRoom("contacto", 100, from))) return res.json({ ignored: true, reason: "limite diário" });
+    if (!(await emailRoom("contacto", "o contacto geral", 100, from))) return res.json({ ignored: true, reason: "limite diário" });
     try {
       const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
       const list = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}/attachments`).catch(() => ({ data: [] }));
@@ -172,7 +186,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // Idempotência: o Resend pode repetir o aviso.
   const [existing] = await db.select({ id: incidents.id }).from(incidents).where(eq(incidents.inboundEmailId, emailId));
   if (existing) return res.json({ duplicate: true, id: existing.id });
-  if (!(await emailRoom("reportes", 200, from))) return res.json({ ignored: true, reason: "limite diário" });
+  if (!(await emailRoom("reportes", "os reportes de erro", 200, from))) return res.json({ ignored: true, reason: "limite diário" });
 
   try {
     const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);

@@ -8,7 +8,7 @@ import { arrancarApp } from "./setup/app-inteira.ts";
 const GRATIS = 1, ESSENCIAL = 2, OPERADOR = 9;
 let app: Awaited<ReturnType<typeof arrancarApp>>;
 before(async () => {
-  app = await arrancarApp({ AI_DAILY_UNITS_MAX: "100", AI_DAILY_PUBLIC_MAX: "3" });
+  app = await arrancarApp({ AI_DAILY_UNITS_MAX: "300", AI_DAILY_PUBLIC_MAX: "3" });
   await app.conta(GRATIS, "trial");
   await app.conta(ESSENCIAL, "starter");
   await app.conta(OPERADOR, "trial", { is_admin: true, is_super_admin: true });
@@ -34,20 +34,59 @@ test("IA: cada conta tem um teto por dia, com uma mensagem clara, e não gasta o
 });
 
 test("IA: o teto de tudo junto pára, avisa os operadores uma só vez e deixa o resto do site a funcionar", async () => {
-  await gastar("dia:ia:total", 78);
+  await gastar("dia:ia:total:texto", 238);
   assert.equal((await gerar(ESSENCIAL)).status, 200);
   assert.equal((await gerar(ESSENCIAL)).status, 200, "aos 80 % avisa, mas continua");
   assert.deepEqual(app.emails.map((e) => [e.to[0], e.subject]), [[`conta${OPERADOR}@exemplo.pt`, "[Responder Já] A IA já gastou 80 % do teto de hoje"]]);
-  await app.sql("UPDATE daily_usage SET used = 100 WHERE key = 'dia:ia:total'");
+  await app.sql("UPDATE daily_usage SET used = 300 WHERE key = 'dia:ia:total:texto'");
   for (let i = 0; i < 2; i++) assert.equal((await gerar(ESSENCIAL)).status, 429);
   assert.equal(app.emails.length, 2, "mais um aviso, e só um: parou");
   assert.equal((await app.pedir(ESSENCIAL, "GET", "/api/inbox")).status, 200);
 });
 
-test("IA: dois pedidos ao mesmo tempo nunca passam os dois no último lugar", async () => {
+test("IA: um dia de muitas imagens e vídeos de uma conta não cala as respostas, nem as imagens e os vídeos dos outros", async () => {
+  const { AiLimitError, aiAccountFor, runWithAiAccount, withAiBudget } = await import("../server/services/ai-budget.ts");
+  const feitos: string[] = [];
+  const ia = withAiBudget({ models: { generateContent: async (p: any) => feitos.push(p.model), generateVideos: async (p: any) => feitos.push(p.video ? "parte 2" : "parte 1") } });
+  const agencia = (id: number) => aiAccountFor({ id, subscriptionPlan: "agency" });
+  const video = (id: number) => runWithAiAccount(agencia(id), () => ia.models.generateVideos({ model: "veo" } as any));
+  for (let i = 0; i < 3; i++) await video(50);
+  await assert.rejects(video(50), (e: any) => e instanceof AiLimitError && /imagens e vídeos/.test(e.message), "o quarto vídeo do dia da mesma conta");
+  await video(51);
+  await runWithAiAccount(agencia(50), () => ia.models.generateContent({ model: "gemini" } as any));
+  assert.equal((await gerar(ESSENCIAL)).status, 200, "as respostas às avaliações continuam");
+  await app.sql("UPDATE daily_usage SET used = 3000 WHERE key = 'dia:ia:total:media'");
+  await assert.rejects(video(52), /em pausa por hoje/);
+  await runWithAiAccount(agencia(51), () => ia.models.generateVideos({ model: "veo", video: {} } as any));
+  assert.deepEqual(feitos, ["parte 1", "parte 1", "parte 1", "parte 1", "gemini", "parte 2"], "a segunda parte de um vídeo já pago nunca é recusada");
+});
+
+test("IA: o agendamento da noite gasta no máximo metade do dia", async () => {
+  const { withAiBudget } = await import("../server/services/ai-budget.ts");
+  const ia = withAiBudget({ models: { generateContent: async () => ({}) } });
+  await gastar("dia:ia:sem-conta:texto", 149);
+  await ia.models.generateContent();
+  await assert.rejects(ia.models.generateContent());
+  assert.equal((await gerar(ESSENCIAL)).status, 200);
+});
+
+test("IA parada: um erro que não é dela continua a aparecer como erro", async () => {
+  await app.sql("INSERT INTO daily_usage (day, key, used) VALUES ((now() AT TIME ZONE 'Europe/Lisbon')::date, 'dia:ia:total:texto', 300)");
+  await app.sql("ALTER TABLE incidents ADD CONSTRAINT avaria CHECK (id < 0) NOT VALID");
+  const r = await app.pedir(ESSENCIAL, "POST", "/api/incidents", { subject: "Botão", description: "O botão de publicar não responde." });
+  await app.sql("ALTER TABLE incidents DROP CONSTRAINT avaria");
+  assert.equal(r.status, 500, JSON.stringify(r.corpo));
+  const sofia = await app.pedir(ESSENCIAL, "POST", "/api/sofia/chat", { message: "Olá" });
+  assert.deepEqual([sofia.status, sofia.corpo.code], [429, "AI_DAILY_LIMIT"]);
+});
+
+test("tetos: o último lugar serve um só pedido, e um pedido recusado não gasta nada", async () => {
+  // Com pedidos mesmo ao mesmo tempo foi provado num PostgreSQL 16 (1000 pedidos, teto de 300: passaram 300); aqui a base só tem uma ligação.
   const { spendDaily } = await import("../server/services/daily-limits.ts");
   const r = await Promise.all(Array.from({ length: 12 }, () => spendDaily([{ key: "corrida", max: 5 }])));
   assert.equal(r.filter((x) => x.ok).length, 5);
+  assert.equal((await spendDaily([{ key: "livre", max: 5 }, { key: "corrida", max: 5 }])).ok, false);
+  assert.equal((await app.sql("SELECT used FROM daily_usage WHERE key = 'dia:livre'"))[0].used, 0);
   assert.equal((await spendDaily([{ key: "grande", max: 5, amount: 6 }])).ok, false);
   assert.equal((await spendDaily([{ key: "mensal", max: 1, period: "mes" }])).ok, true);
   assert.equal((await spendDaily([{ key: "mensal", max: 1 }])).ok, true, "dia e mês contam à parte");
@@ -70,6 +109,13 @@ test("gerar uma resposta: texto com tamanho máximo, e o limite por minuto não 
   assert.deepEqual([estados.slice(0, 28).every((s) => s === 200), estados.at(-1)], [true, 429], estados.join(" "));
 });
 
+test("o limite por minuto é de cada pessoa: numa equipa, uma não gasta o das outras", async () => {
+  for (const c of [30, 31, 32]) await app.conta(c, c === 30 ? "agency" : "trial");
+  await app.agencia(300, 30, [31, 32]);
+  const quantas = async (c: number) => { let n = 0; for (let i = 0; i < 25; i++) n += Number((await gerar(c)).status === 200); return n; };
+  assert.deepEqual([await quantas(31), await quantas(32)], [25, 25]);
+});
+
 test("emails de resposta a reclamações: 3 por reclamação e 5 por dia", async () => {
   await app.sql("INSERT INTO complaints (id, establishment_id, user_id, source, body) SELECT g, 20, $1, 'livro_papel', 'Texto' FROM generate_series(9001, 9003) g", [ESSENCIAL]);
   const enviar = (id: number, n: number) => app.pedir(ESSENCIAL, "POST", `/api/complaints/${id}/send`, { to: `pessoa${n}@exemplo.pt`, text: "Lamentamos o sucedido e já corrigimos o problema.", again: true });
@@ -77,8 +123,21 @@ test("emails de resposta a reclamações: 3 por reclamação e 5 por dia", async
   assert.deepEqual([(await enviar(9002, 5)).status, (await enviar(9002, 6)).status], [200, 200]);
   const r = await enviar(9003, 7);
   assert.equal(r.status, 429);
-  assert.match(r.corpo.message, /copiar o texto/);
+  assert.match(r.corpo.message, /por hoje.*copiar o texto/);
   assert.equal(app.emails.length, 5);
+  await app.sql("DELETE FROM daily_usage");
+  await gastar(`dia:x`, 1);
+  await app.sql("INSERT INTO daily_usage (day, key, used) VALUES (date_trunc('month', now() AT TIME ZONE 'Europe/Lisbon')::date, $1, 50)", [`mes:respostas-reclamacoes:${ESSENCIAL}`]);
+  assert.match((await enviar(9003, 8)).corpo.message, /deste mês/);
+});
+
+test("emails de resposta: um envio que falha não conta", async () => {
+  await app.sql("INSERT INTO complaints (id, establishment_id, user_id, source, body) VALUES (9010, 20, $1, 'livro_papel', 'Texto')", [ESSENCIAL]);
+  const enviar = () => app.pedir(ESSENCIAL, "POST", "/api/complaints/9010/send", { to: "pessoa@exemplo.pt", text: "Lamentamos o sucedido e já corrigimos o problema.", again: true });
+  app.tratadores.unshift((url) => url === "https://api.resend.com/emails" ? new Response("{}", { status: 422 }) : null);
+  for (let i = 0; i < 4; i++) assert.equal((await enviar()).status, 502);
+  app.tratadores.shift();
+  assert.equal((await enviar()).status, 200);
 });
 
 test("fotos e vídeos: só nos planos com redes sociais e com um teto de espaço por dia", async () => {
@@ -100,6 +159,8 @@ test("fotos e vídeos: só nos planos com redes sociais e com um teto de espaço
   assert.deepEqual(new Set(fotos), new Set([200]), "um post com 10 fotos passa inteiro");
 });
 
+/** O último aviso, para o repetir como faz o Resend. */
+let ultimoAviso: { corpo: string; cabecalhos: Record<string, string> };
 /** Email recebido, com a assinatura do aviso do Resend. `dominio`: a assinatura do domínio de quem escreve bate certo? */
 let n = 0;
 async function chegaEmail(de: string, para: string, dominio: "pass" | "fail") {
@@ -109,7 +170,8 @@ async function chegaEmail(de: string, para: string, dominio: "pass" | "fail") {
   const assinatura = createHmac("sha256", Buffer.from("segredo-de-teste")).update(`${id}.${instante}.${corpo}`).digest("base64");
   app.tratadores.push((url) => url.endsWith(`/emails/receiving/${id}/attachments`) ? Response.json({ data: [] })
     : url.endsWith(`/emails/receiving/${id}`) ? Response.json({ from: de, text: "O ecrã fica em branco.", authentication: { dkim: dominio, dmarc: dominio } }) : null);
-  return app.pedir(null, "POST", "/api/incidents/inbound-email", corpo, { "svix-id": id, "svix-timestamp": instante, "svix-signature": `v1,${assinatura}` });
+  ultimoAviso = { corpo, cabecalhos: { "X-Forwarded-For": `192.0.2.${n % 250}`, "svix-id": id, "svix-timestamp": instante, "svix-signature": `v1,${assinatura}` } };
+  return app.pedir(null, "POST", "/api/incidents/inbound-email", corpo, ultimoAviso.cabecalhos);
 }
 const ultimo = async () => (await app.sql("SELECT user_id, reporter_email, ai_classified FROM incidents ORDER BY id DESC LIMIT 1"))[0];
 
@@ -131,7 +193,7 @@ test("emails recebidos: passado o teto do remetente, deixam de criar reportes", 
   const antes = await quantos();
   const r = await chegaEmail("insistente@exemplo.com", "erros@suporte.responderja.pt", "pass");
   assert.deepEqual([r.status, r.corpo.ignored, await quantos()], [200, true, antes]);
-  assert.deepEqual(app.emails.map((e) => [e.to[0], e.subject]), [[`conta${OPERADOR}@exemplo.pt`, "[Responder Já] Emails recebidos a mais"]], "os operadores ficam a saber");
+  assert.deepEqual(app.emails.map((e) => [e.to[0], e.subject]), [[`conta${OPERADOR}@exemplo.pt`, "[Responder Já] Emails a mais: os reportes de erro"]], "os operadores ficam a saber");
 });
 
 test("reclamações por email: o mesmo remetente pode escrever a muitos negócios (o Livro de Reclamações escreve a todos)", async () => {
@@ -142,6 +204,18 @@ test("reclamações por email: o mesmo remetente pode escrever a muitos negócio
     assert.equal(r.corpo.ignored, undefined, `negócio ${g}: ${JSON.stringify(r.corpo)}`);
   }
   assert.equal((await app.sql("SELECT count(*)::int AS n FROM complaints"))[0].n - antes, 35);
+});
+
+test("reclamações por email: passado o teto, o Resend volta a tentar e os operadores sabem de que negócio se trata", async () => {
+  const quantas = async () => (await app.sql("SELECT count(*)::int AS n FROM complaints"))[0].n;
+  await gastar("dia:emails-para:negocio:codigonegocio100", 99);
+  const antes = await quantas();
+  const [ultima, aMais] = [await chegaEmail("ana@exemplo.com", "reclamacoes-codigonegocio100@suporte.responderja.pt", "pass"), await chegaEmail("rui@exemplo.com", "reclamacoes-codigonegocio100@suporte.responderja.pt", "pass")];
+  assert.deepEqual([ultima.status, aMais.status, await quantas() - antes], [200, 503, 1]);
+  assert.deepEqual(app.emails.map((e) => e.subject), ["[Responder Já] Emails a mais: as reclamações de «Negócio 100»"]);
+  await app.sql("DELETE FROM daily_usage");
+  const repetida = await app.pedir(null, "POST", "/api/incidents/inbound-email", ultimoAviso.corpo, ultimoAviso.cabecalhos);
+  assert.deepEqual([repetida.status, await quantas() - antes], [200, 2], "a repetição entra quando há espaço");
 });
 
 test("a verificação de saúde é pública: não diz o projeto nem o modelo da IA", async () => {

@@ -7,6 +7,7 @@ import { incidents, incidentAttachments, incidentEvents, users } from "../../sha
 import { sendMail } from "./mailer.js";
 import { withTimeout } from "../utils/timeout.js";
 import { getGenAI, mainModel, thinkingConfigFor } from "./genai-client.js";
+import { forgetAiBlock } from "./ai-budget.js";
 import {
   CATEGORIES, SEVERITIES, CATEGORY_LABEL, SLA_BUSINESS_DAYS, normalizeClassification, dueDateFor,
   ackEmail, resolvedEmail, type Severity,
@@ -69,6 +70,7 @@ ${description.slice(0, 4000)}`;
     return { ...normalizeClassification(JSON.parse(res.text || "{}")), classified: true };
   } catch (error: any) {
     console.warn("[incidents] AI classification failed:", error?.message);
+    forgetAiBlock();
     return { ...normalizeClassification({}), reason: "Classificação automática indisponível; gravidade média por omissão.", classified: false };
   }
 }
