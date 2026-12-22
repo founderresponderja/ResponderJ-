@@ -58,7 +58,7 @@ const AIVisibilityPanel: React.FC<{ establishmentId?: number | null; onGoToPlans
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.message);
       apply(body);
-      if (body.firstRunError) notifyError(body.firstRunError);
+      if (body.firstRunError) notifyError(t('As perguntas ficaram guardadas, mas o teste falhou agora. Será feito na próxima noite.', 'Your questions were saved, but the test failed just now. It will run tonight.', 'Las preguntas se han guardado, pero la prueba ha fallado ahora. Se hará la próxima noche.'));
       else notifySuccess(t('Perguntas guardadas.', 'Questions saved.', 'Preguntas guardadas.'));
     } catch (err: any) {
       notifyError(err?.message || t('Não foi possível guardar.', 'Could not save.', 'No se pudo guardar.'));
@@ -66,10 +66,15 @@ const AIVisibilityPanel: React.FC<{ establishmentId?: number | null; onGoToPlans
   };
 
   const suggest = async () => {
-    const q = new URLSearchParams({ lang, city, ...(establishmentId ? { establishmentId: String(establishmentId) } : {}) });
-    const res = await fetch(`/api/ai-visibility?${q}`, { headers: await buildAuthHeaders({ getToken }) });
-    const body = await res.json().catch(() => null);
-    if (body?.suggestions?.length) setQuestions([0, 1, 2].map((i) => body.suggestions[i] || ''));
+    try {
+      const q = new URLSearchParams({ lang, city, ...(establishmentId ? { establishmentId: String(establishmentId) } : {}) });
+      const res = await fetch(`/api/ai-visibility?${q}`, { headers: await buildAuthHeaders({ getToken }) });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.suggestions?.length) throw new Error();
+      setQuestions([0, 1, 2].map((i) => body.suggestions[i] || ''));
+    } catch {
+      notifyError(t('Não foi possível sugerir perguntas. Tente outra vez.', 'Could not suggest questions. Please try again.', 'No se pudieron sugerir preguntas. Inténtelo de nuevo.'));
+    }
   };
 
   if (!data) return <div className="py-10 flex justify-center"><Loader2 className="animate-spin text-brand-600" aria-label={t('A carregar', 'Loading', 'Cargando')} /></div>;

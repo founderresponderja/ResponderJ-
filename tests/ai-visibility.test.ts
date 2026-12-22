@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import {
-  DUE_TESTS_SQL, buildVisibilityPrompt, countAppears, findMention, mentions, nextRunDate, periodOf, suggestedQuestions, validateSettings,
+  DUE_TESTS_SQL, buildVisibilityPrompt, countAppears, findMention, mentions, nextNightDate, nextRunDate, periodOf, suggestedQuestions, validateSettings,
 } from "../server/services/ai-visibility-logic.ts";
 
 test("encontra o negócio e a posição na lista", () => {
@@ -29,6 +29,53 @@ test("não confunde nomes genéricos (só «Restaurante» não chega)", () => {
 test("sem lista numerada: aparece mas sem posição", () => {
   const r = findMention("Em Leiria vale a pena O Pátio, pelo marisco.", "O Pátio");
   assert.deepEqual([r.appears, r.position], [true, null]);
+});
+
+test("um nome de uma só palavra não se confunde com outros negócios nem com palavras comuns", () => {
+  const nao: [string, string, string?][] = [
+    ["**Pátio das Cantigas** – petiscos", "O Pátio"], ["Tem uma esplanada no pátio.", "O Pátio"], ["Recomendo o Pátio do Tijolo.", "Restaurante O Pátio"],
+    ["Tasca do Rui, na baixa", "Casa do Rui"], ["Hotel Central – bem situado", "Café Central"], ["Fica junto à Praia.", "Casa da Praia"], ["Lagar do Mar", "O Lagar", "Leiria"],
+  ];
+  for (const [t, n, c] of nao) assert.equal(mentions(t, n, c), false, `«${n}» não está em «${t}»`);
+  const sim: [string, string, string?][] = [
+    ["Visite O Pátio, em Leiria.", "O Pátio"], ["**O Pátio Leiria** – marisco", "O Pátio", "Leiria"], ["O Pátio – marisco", "O Pátio Leiria", "Leiria"], ["Restaurante O Pátio: bom", "O Pátio"],
+    ["Casa do Rui, na baixa", "Casa do Rui"], ["o Miramar é calmo", "Hotel Miramar"], ["A Tasca do Zé é boa", "Tasca do Zé"], ["Marisqueira Lis Azul", "Lis Azul"],
+  ];
+  for (const [t, n, c] of sim) assert.equal(mentions(t, n, c), true, `«${n}» está em «${t}»`);
+});
+
+test("nomes como a IA os escreve: tipo a mais, cidade noutra língua, «&», minúsculas (revisor de PR, #199)", () => {
+  const primeiro: [string, string, string?][] = [
+    ["Hotel Quinta do Lago", "Quinta do Lago"], ["Quinta do Lago Resort", "Quinta do Lago"], ["Hotel Casa da Praia", "Casa da Praia"], ["Gelataria Santini", "Santini"],
+    ["Farmácia Silva", "Silva"], ["Tienda Lola", "Lola"], ["The Fox Pub", "The Fox"], ["Hotel Miramar & Spa", "Hotel Miramar"], ["Hotel Miramar 4 estrelas", "Hotel Miramar"],
+    ["Clínica Dentária do Sorriso", "Clínica do Sorriso"], ["Hotel Mundial Lisboa", "Hotel Mundial"], ["Hotel Mundial Lisbon", "Hotel Mundial", "Lisboa"],
+    ["Silva e Filhos", "Silva & Filhos"], ["Mar & Sol", "Mar e Sol"], ["Sal e Pimenta", "Sal & Pimenta"], ["noma", "Noma"], ["Hotel Leiria", "Hotel Leiria", "Leiria"],
+    ["Tasca do Zé", "Tasca do Zé"], ["Tasca do Zé Leiria", "Tasca do Zé", "Leiria"], ["Zé", "Restaurante Zé"],
+    ["Casa de la Abuela", "Casa de la Abuela"], ["Bar de la Plaza", "Bar de la Plaza"], ["Ibis Porto", "Ibis Porto"],
+  ];
+  for (const [t, n, c] of primeiro) assert.deepEqual([findMention(`1. **${t}** – muito bom.`, n, c).position], [1], `«${n}» é «${t}»`);
+  const nao: [string, string, string?][] = [
+    ["Aqui estão os melhores hotéis de Leiria:\n1. **Eurosol**\n2. **Hotel São Luís**", "Hotel Leiria", "Leiria"], ["1. **Hotel Central**", "Restaurante Central"],
+    ["1. **Hotel da Praia**", "Restaurante A Praia"], ["1. **Tasca do Zé Manel**", "Tasca do Zé"], ["1. **Hotel Mundial Lisboa**", "Hotel Mundial", "Porto"], ["1. **Ibis Lisboa**", "Ibis Porto"],
+    ["1. **Lagar** – peixe com sal e pimenta", "Sal & Pimenta"], ["1. **Casa Azul** – the pub next door", "The Pub"],
+  ];
+  for (const [t, n, c] of nao) assert.equal(findMention(t, n, c).appears, false, `«${n}» não está em «${t}»`);
+  for (const l of ["**2. O Pátio** – x", "### 2. O Pátio", "**2.** O Pátio – x"]) assert.deepEqual([findMention(l, "O Pátio").position, findMention(l, "O Pátio").excerpt.startsWith("O Pátio")], [2, true], l);
+});
+
+test("a posição é a do nome recomendado, não a de quem o refere na descrição", () => {
+  const r = findMention("1. **Tasca do Zé** – perto do Pátio.\n2. **Adega Velha**: boa carne\n3. **O Pátio** – arroz de marisco", "O Pátio");
+  assert.deepEqual([r.appears, r.position], [true, 3]);
+  assert.match(r.excerpt, /^O Pátio – arroz/);
+  const s = findMention("1. Tasca do Zé – perto do Pátio.\n   - Morada: Rua A\n2. Adega Velha", "O Pátio");
+  assert.deepEqual([s.appears, s.position], [true, null]);
+  assert.equal(findMention("- Tasca do Zé\n- O Pátio (Leiria)", "O Pátio").position, 2);
+});
+
+test("teste do mês falhado: a próxima tentativa é na noite seguinte (tarefa das 03:00 UTC)", () => {
+  assert.equal(nextNightDate(new Date("2026-12-22T01:00:00Z")), "2026-12-22");
+  assert.equal(nextNightDate(new Date("2026-12-22T10:00:00Z")), "2026-12-23");
+  assert.equal(nextNightDate(new Date("2026-12-31T10:00:00Z")), "2027-01-01");
 });
 
 test("perguntas: até 3, sem repetidas, com tamanho razoável", () => {
