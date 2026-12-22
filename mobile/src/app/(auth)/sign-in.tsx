@@ -1,67 +1,108 @@
-import { useSignIn, useSignUp, useSSO } from '@clerk/expo';
+import { useClerk, useSignIn, useSignUp, useSSO } from '@clerk/expo';
 import * as AuthSession from 'expo-auth-session';
-import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Botao, Campo, Text, TextoErro } from '@/components/ui';
+import { SITE_URL } from '@/lib/api';
+import { eCodigoDeReserva, limparCodigo, mensagemDePalavraPasse, oQueFalta } from '@/lib/entrada';
 import { errorCode, mensagemDeErro } from '@/lib/errors';
 import { alturaControlo, colors, espaco } from '@/theme';
 import { t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 
-// Um só ecrã para entrar ou criar conta (como no site):
-// Google, ou email com código. Se o email ainda não tem conta, pede uma palavra-passe
-// (obrigatória nesta instância do Clerk) e confirma o email com um código.
-type Passo = 'email' | 'codigo' | 'criar' | 'codigoRegisto';
+// Um só ecrã para entrar ou criar conta (como no site): email com código, ou com palavra-passe.
+// Se o email ainda não tem conta, pede uma palavra-passe (obrigatória nesta instância do Clerk) e
+// confirma o email com um código. No Android também com Google; no iPhone não, porque a Apple só
+// aceita o Google ao lado de «Iniciar sessão com a Apple» (decisão de 22/12/2026).
+type Passo = 'email' | 'codigo' | 'palavraPasse' | 'segundoPasso' | 'criar' | 'codigoRegisto';
+const COM_GOOGLE = Platform.OS !== 'ios';
 
 export default function SignIn() {
   const insets = useSafeAreaInsets();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const { startSSOFlow } = useSSO();
+  const { signOut } = useClerk();
 
   const [passo, setPasso] = useState<Passo>('email');
   const [email, setEmail] = useState('');
   const [codigo, setCodigo] = useState('');
   const [palavraPasse, setPalavraPasse] = useState('');
+  // Segundo passo: código enviado por email (telemóvel novo) ou da aplicação de autenticação.
+  const [porEmail, setPorEmail] = useState(false);
   const [erro, setErro, vezErro] = useErro();
   const [aCarregar, setACarregar] = useState(false);
 
-  async function correr(acao: () => Promise<void>) {
+  async function correr(acao: () => Promise<void>, mensagem = mensagemDeErro) {
     setErro(null);
     setACarregar(true);
     try {
       await acao();
     } catch (e) {
-      setErro(mensagemDeErro(e));
+      setErro(mensagem(e));
     } finally {
       setACarregar(false);
     }
   }
 
+  /** Abre a sessão. O Clerk pode ainda pedir algo à conta que a app não sabe mostrar (ex.: mudar uma palavra-passe que apareceu numa fuga de dados): a sessão ficava presa neste ecrã, sem aviso. */
+  const abrirSessao = async (abrir: (opcoes: NonNullable<Parameters<typeof signIn.finalize>[0]>) => Promise<{ error: unknown } | void>) => {
+    let porCompletar = false;
+    const resultado = await abrir({ navigate: ({ session }) => { porCompletar = !!session?.currentTask; } });
+    if (resultado?.error) throw resultado.error;
+    if (!porCompletar) return;
+    await signOut();
+    irPara('email');
+    setErro(t('Falta um passo na sua conta. Entre em responderja.pt, conclua o que lá é pedido e volte à app.', 'Your account is missing a step. Sign in at responderja.pt, complete what it asks and come back to the app.', 'Falta un paso en su cuenta. Entre en responderja.pt, complete lo que se le pide y vuelva a la app.'));
+  };
+
   const entrarComGoogle = () =>
     correr(async () => {
-      const { createdSessionId, setActive } = await startSSOFlow({
+      const { createdSessionId, setActive, signIn: entrada } = await startSSOFlow({
         strategy: 'oauth_google',
         // Endereço de regresso autorizado no Clerk (Native applications → redirect URLs).
         redirectUrl: AuthSession.makeRedirectUri({ scheme: 'responderja', path: 'sso-callback' }),
       });
       if (createdSessionId && setActive) {
-        await setActive({ session: createdSessionId });
+        await abrirSessao((opcoes) => setActive({ session: createdSessionId, ...opcoes }));
+      } else if (entrada?.status === 'needs_second_factor') {
+        setErro(t('A sua conta pede um segundo passo. Entre com o email.', 'Your account needs a second step. Sign in with your email.', 'Su cuenta pide un segundo paso. Entre con el email.'));
       } else {
         // Janela fechada ou login não concluído: dizer em vez de ficar calado.
         setErro(t('O login com Google não foi concluído. Tente outra vez ou use o email.', 'Google sign-in was not completed. Try again or use your email.', 'El inicio de sesión con Google no se completó. Inténtelo de nuevo o use el email.'));
       }
     });
 
+  /** Depois de cada passo certo: ou já entrou, ou o Clerk pede mais um código. */
+  const concluirEntrada = async () => {
+    const falta = oQueFalta(signIn.status, signIn.supportedSecondFactors);
+    if (falta === 'nada') return abrirSessao((opcoes) => signIn.finalize(opcoes));
+    if (falta === 'site') {
+      setErro(t('A sua conta pede um passo extra. Entre pelo site para o concluir.', 'Your account needs an extra step. Sign in on the website to complete it.', 'Su cuenta pide un paso extra. Entre por la web para completarlo.'));
+      return;
+    }
+    if (falta === 'codigoEmail') {
+      const { error } = await signIn.mfa.sendEmailCode();
+      if (error) throw error;
+    }
+    setPorEmail(falta === 'codigoEmail');
+    setCodigo('');
+    setPasso('segundoPasso');
+  };
+
+  const emailEscrito = () => {
+    if (email.trim().includes('@')) return email.trim();
+    setErro(t('Escreva o seu email.', 'Type your email.', 'Escriba su email.'));
+    return null;
+  };
+
   const enviarCodigo = () =>
     correr(async () => {
-      const emailLimpo = email.trim();
-      if (!emailLimpo.includes('@')) {
-        setErro(t('Escreva o seu email.', 'Type your email.', 'Escriba su email.'));
-        return;
-      }
+      const emailLimpo = emailEscrito();
+      if (!emailLimpo) return;
       const { error } = await signIn.emailCode.sendCode({ emailAddress: emailLimpo });
       if (error) {
         if (errorCode(error) === 'form_identifier_not_found') {
@@ -76,14 +117,34 @@ export default function SignIn() {
 
   const confirmarCodigo = () =>
     correr(async () => {
-      const { error } = await signIn.emailCode.verifyCode({ code: codigo.trim() });
+      const { error } = await signIn.emailCode.verifyCode({ code: limparCodigo(codigo) });
       if (error) throw error;
-      if (signIn.status === 'complete') {
-        const { error: erroFinal } = await signIn.finalize();
-        if (erroFinal) throw erroFinal;
-      } else {
-        setErro(t('A sua conta pede um passo extra. Entre pelo site para o concluir.', 'Your account needs an extra step. Sign in on the website to complete it.', 'Su cuenta pide un paso extra. Entre por la web para completarlo.'));
+      await concluirEntrada();
+    });
+
+  const entrarComPalavraPasse = () =>
+    correr(async () => {
+      const emailLimpo = emailEscrito();
+      if (!emailLimpo) return;
+      if (!palavraPasse) {
+        setErro(t('Escreva a sua palavra-passe.', 'Type your password.', 'Escriba su contraseña.'));
+        return;
       }
+      const { error } = await signIn.password({ emailAddress: emailLimpo, password: palavraPasse });
+      if (error) throw error;
+      await concluirEntrada();
+    }, mensagemDePalavraPasse);
+
+  const confirmarSegundoPasso = () =>
+    correr(async () => {
+      const code = limparCodigo(codigo);
+      const { error } = porEmail
+        ? await signIn.mfa.verifyEmailCode({ code })
+        : eCodigoDeReserva(code)
+          ? await signIn.mfa.verifyBackupCode({ code })
+          : await signIn.mfa.verifyTOTP({ code });
+      if (error) throw error;
+      await concluirEntrada();
     });
 
   const criarConta = () =>
@@ -102,20 +163,56 @@ export default function SignIn() {
 
   const confirmarRegisto = () =>
     correr(async () => {
-      const { error } = await signUp.verifications.verifyEmailCode({ code: codigo.trim() });
+      const { error } = await signUp.verifications.verifyEmailCode({ code: limparCodigo(codigo) });
       if (error) throw error;
       if (signUp.status === 'complete') {
-        const { error: erroFinal } = await signUp.finalize();
-        if (erroFinal) throw erroFinal;
+        await abrirSessao((opcoes) => signUp.finalize(opcoes));
       } else {
         setErro(t('Falta um passo para criar a conta. Tente pelo site.', 'One step is missing to create the account. Try on the website.', 'Falta un paso para crear la cuenta. Inténtelo por la web.'));
       }
     });
 
-  const voltar = () => {
+  const irPara = (novo: Passo) => {
     setErro(null);
-    setPasso('email');
+    setPalavraPasse('');
+    setPasso(novo);
   };
+
+  // O que se pede em cada passo. Ao mudar de passo, o leitor de ecrã lê-o.
+  const para = email.trim();
+  const explicacao = {
+    email: null,
+    palavraPasse: null,
+    codigo: t(`Enviámos um código para ${para}.`, `We sent a code to ${para}.`, `Hemos enviado un código a ${para}.`),
+    segundoPasso: porEmail
+      ? t(`Para confirmar que é você, enviámos um código para ${para}.`, `To confirm it is you, we sent a code to ${para}.`, `Para confirmar que es usted, hemos enviado un código a ${para}.`)
+      : t('Escreva o código da sua aplicação de autenticação, ou um código de reserva.', 'Type the code from your authenticator app, or a backup code.', 'Escriba el código de su aplicación de autenticación, o un código de reserva.'),
+    // No iPhone não há botão do Google: quem o usa no site podia criar aqui uma segunda conta, vazia.
+    criar: COM_GOOGLE
+      ? t(`Ainda não há conta com ${para}. Escolha uma palavra-passe para a criar.`, `There is no account with ${para} yet. Choose a password to create it.`, `Aún no hay cuenta con ${para}. Elija una contraseña para crearla.`)
+      : t(`Ainda não há conta com ${para}. Se entra no site com o Google, use o email dessa conta. Para criar uma conta nova, escolha uma palavra-passe.`, `There is no account with ${para} yet. If you sign in to the website with Google, use that account's email. To create a new account, choose a password.`, `Aún no hay cuenta con ${para}. Si entra en la web con Google, use el email de esa cuenta. Para crear una cuenta nueva, elija una contraseña.`),
+    codigoRegisto: t(`Enviámos um código para ${para} para confirmar o email.`, `We sent a code to ${para} to confirm the email.`, `Hemos enviado un código a ${para} para confirmar el email.`),
+  }[passo];
+  useEffect(() => {
+    if (explicacao) AccessibilityInfo.announceForAccessibility(explicacao);
+  }, [explicacao]);
+
+  const abrirNoSite = (pagina: string) => WebBrowser.openBrowserAsync(`${SITE_URL}/${pagina}`);
+
+  const campoEmail = (
+    <Campo
+      rotulo="Email"
+      rotuloClaro
+      value={email}
+      onChangeText={setEmail}
+      placeholder={t('nome@empresa.pt', 'name@company.com', 'nombre@empresa.es')}
+      autoCapitalize="none"
+      autoComplete="email"
+      keyboardType="email-address"
+      textContentType="emailAddress"
+    />
+  );
+  const ligacao = { color: '#9FB9BB', fontSize: 12, textDecorationLine: 'underline' } as const;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.marcaEscura }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -133,27 +230,52 @@ export default function SignIn() {
         </Text>
 
         <View style={{ marginTop: espaco.xxl, gap: espaco.md }}>
+          {explicacao ? <Text style={{ color: '#FFFFFF' }}>{explicacao}</Text> : null}
           {passo === 'email' && (
             <>
-              <Botao titulo={t('Continuar com Google', 'Continue with Google', 'Continuar con Google')} variante="contorno" escuro onPress={entrarComGoogle} aCarregar={aCarregar} />
-              <Campo
-                rotulo="Email"
-                rotuloClaro
-                value={email}
-                onChangeText={setEmail}
-                placeholder={t('nome@empresa.pt', 'name@company.com', 'nombre@empresa.es')}
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                textContentType="emailAddress"
-              />
+              {COM_GOOGLE && <Botao titulo={t('Continuar com Google', 'Continue with Google', 'Continuar con Google')} variante="contorno" escuro onPress={entrarComGoogle} aCarregar={aCarregar} />}
+              {campoEmail}
               <Botao titulo={t('Continuar', 'Continue', 'Continuar')} variante="destaque" onPress={enviarCodigo} aCarregar={aCarregar} />
+            </>
+          )}
+
+          {passo === 'palavraPasse' && (
+            <>
+              {campoEmail}
+              <Campo
+                rotulo={t('Palavra-passe', 'Password', 'Contraseña')}
+                rotuloClaro
+                value={palavraPasse}
+                onChangeText={setPalavraPasse}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="current-password"
+                textContentType="password"
+              />
+              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" onPress={entrarComPalavraPasse} aCarregar={aCarregar} />
+            </>
+          )}
+
+          {passo === 'segundoPasso' && (
+            <>
+              <Campo
+                rotulo={t('Código', 'Code', 'Código')}
+                rotuloClaro
+                value={codigo}
+                onChangeText={setCodigo}
+                placeholder="123456"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType={porEmail ? 'number-pad' : 'default'}
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+              />
+              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" onPress={confirmarSegundoPasso} aCarregar={aCarregar} />
             </>
           )}
 
           {passo === 'codigo' && (
             <>
-              <Text style={{ color: '#FFFFFF' }}>{t(`Enviámos um código para ${email.trim()}.`, `We sent a code to ${email.trim()}.`, `Hemos enviado un código a ${email.trim()}.`)}</Text>
               <Campo
                 rotulo={t('Código', 'Code', 'Código')}
                 rotuloClaro
@@ -170,7 +292,6 @@ export default function SignIn() {
 
           {passo === 'criar' && (
             <>
-              <Text style={{ color: '#FFFFFF' }}>{t(`Ainda não há conta com ${email.trim()}. Escolha uma palavra-passe para a criar.`, `There is no account with ${email.trim()} yet. Choose a password to create it.`, `Aún no hay cuenta con ${email.trim()}. Elija una contraseña para crearla.`)}</Text>
               <Campo
                 rotulo={t('Palavra-passe', 'Password', 'Contraseña')}
                 rotuloClaro
@@ -188,7 +309,6 @@ export default function SignIn() {
 
           {passo === 'codigoRegisto' && (
             <>
-              <Text style={{ color: '#FFFFFF' }}>{t(`Enviámos um código para ${email.trim()} para confirmar o email.`, `We sent a code to ${email.trim()} to confirm the email.`, `Hemos enviado un código a ${email.trim()} para confirmar el email.`)}</Text>
               <Campo
                 rotulo={t('Código', 'Code', 'Código')}
                 rotuloClaro
@@ -207,16 +327,26 @@ export default function SignIn() {
             <TextoErro vez={vezErro} style={{ color: '#F7B7A8', fontSize: 14 }}>{erro}</TextoErro>
           ) : null}
 
-          {passo !== 'email' && (
-            // Área de toque com a altura dos outros controlos (48): com só texto + 8 pt ficava em ~34 pt.
-            <Pressable accessibilityRole="button" onPress={voltar} style={{ minHeight: alturaControlo, justifyContent: 'center' }}>
-              <Text style={{ color: '#C9D6D7', textAlign: 'center', fontSize: 14 }}>{t('Usar outro email', 'Use another email', 'Usar otro email')}</Text>
+          {/* Área de toque com a altura dos outros controlos (48): com só texto + 8 pt ficava em ~34 pt. */}
+          {passo === 'email' ? (
+            <Pressable accessibilityRole="button" disabled={aCarregar} onPress={() => irPara('palavraPasse')} style={{ minHeight: alturaControlo, justifyContent: 'center' }}>
+              <Text style={{ color: '#C9D6D7', textAlign: 'center', fontSize: 14, textDecorationLine: 'underline' }}>{t('Entrar com palavra-passe', 'Sign in with a password', 'Entrar con contraseña')}</Text>
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" disabled={aCarregar} onPress={() => irPara('email')} style={{ minHeight: alturaControlo, justifyContent: 'center' }}>
+              <Text style={{ color: '#C9D6D7', textAlign: 'center', fontSize: 14, textDecorationLine: passo === 'palavraPasse' ? 'underline' : 'none' }}>
+                {passo === 'palavraPasse' ? t('Entrar com um código por email', 'Sign in with a code by email', 'Entrar con un código por email') : t('Usar outro email', 'Use another email', 'Usar otro email')}
+              </Text>
             </Pressable>
           )}
         </View>
 
         <Text style={{ color: '#9FB9BB', fontSize: 12, textAlign: 'center', marginTop: 'auto', paddingTop: espaco.xl, lineHeight: 18 }}>
-          {t('Ao continuar, aceita os Termos e a Política de privacidade do Responder Já.', 'By continuing, you accept the Responder Já Terms and Privacy Policy.', 'Al continuar, acepta los Términos y la Política de privacidad de Responder Já.')}
+          {t('Ao continuar, aceita os ', 'By continuing, you accept the Responder Já ', 'Al continuar, acepta los ')}
+          <Text accessibilityRole="link" onPress={() => abrirNoSite('terms')} style={ligacao}>{t('Termos', 'Terms', 'Términos')}</Text>
+          {t(' e a ', ' and ', ' y la ')}
+          <Text accessibilityRole="link" onPress={() => abrirNoSite('privacy')} style={ligacao}>{t('Política de privacidade', 'Privacy Policy', 'Política de privacidad')}</Text>
+          {t(' do Responder Já.', '.', ' de Responder Já.')}
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>

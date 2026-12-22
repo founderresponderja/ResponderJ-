@@ -18,7 +18,7 @@ Atualizado a 25/11/2026. Tarefas no Notion: RJ-10.x (contas das lojas), RJ-11.x 
 ## Arquitetura
 - Pasta `mobile/` neste repositório, com projeto e dependências próprios. Excluída da compilação do site (`tsconfig.json`) e da Vercel (`.vercelignore`).
 - **Servidor:** o mesmo da web (`https://www.responderja.pt/api`). O `requireAuth` (`server/auth.ts`) já aceita o token do Clerk em `Authorization: Bearer …`, por isso a app não precisa de rotas novas para começar.
-- **Login:** Clerk com o SDK para Expo (`@clerk/expo` 4.x), mesma instância de produção do site. Ecrã próprio (como na maqueta): Google, ou email com código; se o email não tem conta, pede palavra-passe (obrigatória nesta instância) e confirma o email com código.
+- **Login:** Clerk com o SDK para Expo (`@clerk/expo` 4.x), mesma instância de produção do site. Ecrã próprio (como na maqueta): email com código, ou «Entrar com palavra-passe»; no Android também com Google. Se o email não tem conta, pede palavra-passe (obrigatória nesta instância) e confirma o email com código. Quando o Clerk pede mais um passo, a app pede-o: código por email (primeira vez num telemóvel, com palavra-passe) ou código da aplicação de autenticação, ou de reserva (contas com dois passos). Regras em `mobile/src/lib/entrada.ts`.
 - **Estilos:** `mobile/src/theme.ts` com as mesmas cores de `tailwind.config.cjs` (Petróleo, Pedra e Ouro) e estilos do próprio React Native. O NativeWind ficou de fora na RJ-11.2: é mais uma peça a manter e a compatibilidade com o Expo 58 não estava garantida. Se o site mudar uma cor, muda-se também em `theme.ts`.
 - **Apagar conta dentro da app** (obrigatório na Apple): usa a rota existente `POST /api/account/delete`.
 - **Notificações push** (RJ-11.4): Expo Notifications; precisa de uma rota nova para guardar o token do telemóvel.
@@ -41,6 +41,15 @@ Barra de baixo com 3 separadores: Caixa de entrada, Plataformas e Definições. 
 
 ## Login com Google na app
 - Endereço de regresso autorizado no Clerk (produção): `responderja://sso-callback`.
+- **Só no Android** (decisão de 22/12/2026, opção A). A Apple só aceita o Google ao lado de «Iniciar sessão com a Apple»; sem os dois, não há nada a configurar na Apple. Quem criou a conta com o Google entra no iPhone com o mesmo email e um código.
+- «Termos» e «Política de privacidade» abrem a página do site numa janela dentro da app: são as únicas páginas do site que a app abre.
+
+## Conta para quem revê a app nas lojas
+Quem revê a app não recebe emails nossos. Antes de enviar para a App Store ou para o Google Play:
+1. Criar uma conta de demonstração com palavra-passe e dados inventados.
+2. No Clerk, nessa conta e só nessa, dispensar a confirmação de aparelho novo (`bypass_client_trust` a `true`). Sem isso, um telemóvel novo pede sempre um código por email.
+3. Escrever o email e a palavra-passe nas notas para a revisão de cada loja (nunca neste repositório, que é público).
+4. Depois da aprovação, mudar a palavra-passe e voltar a pôr `bypass_client_trust` a `false`.
 
 ## Recursos
 - Tipo de letra Max em OTF: `mobile/assets/fonts/Max-Regular.otf` (recebido a 25/11/2026). Não tem o símbolo €.
@@ -49,7 +58,7 @@ Barra de baixo com 3 separadores: Caixa de entrada, Plataformas e Definições. 
 
 ## Antes de testar num telemóvel (Luís, nas consolas)
 - **Clerk → Native applications:** ligar a *Native API* da instância de produção. Hoje está desligada e, sem ela, o login na app não funciona.
-- **Sign in with Apple (regra 4.8 da Apple):** se a app no iPhone tiver "Continuar com Google", a Apple exige também "Iniciar sessão com a Apple". Precisa da conta Apple Developer (RJ-10.2); fica para a RJ-11.5.
+- **Sign in with Apple (regra 4.8 da Apple):** não é preciso, porque a app no iPhone não tem "Continuar com Google" (ver «Login com Google na app»).
 
 ## Ordem de trabalho
 1. RJ-10.2 e RJ-10.3: o Luís cria as contas Apple Developer (99 USD por ano) e Google Play Console (25 USD, pagamento único). A verificação de identidade pode demorar dias.
@@ -69,7 +78,7 @@ Barra de baixo com 3 separadores: Caixa de entrada, Plataformas e Definições. 
 - Nova dependência: `expo-clipboard` (copiar a resposta no modo assistido). Precisa de nova compilação de teste (EAS).
 - **Notificações (RJ-11.4):** interruptor em Definições → Notificações. O servidor envia uma notificação por conta depois da sincronização diária (03:00 UTC) quando chegam avaliações por responder (as respondidas pelas regras automáticas não contam). Tocar abre a Caixa de entrada. Tabela `push_tokens`; envio pelo serviço Expo Push (`server/services/push-service.ts`).
   - Para funcionar no telemóvel: Android precisa das credenciais FCM (Firebase) carregadas no EAS; iPhone precisa da chave APNs, que o EAS cria com a conta Apple Developer (RJ-10.2).
-- **Falta:** guardar avaliações no telemóvel para abrir sem rede; «Iniciar sessão com a Apple» (precisa da conta Apple Developer).
+- **Falta:** guardar avaliações no telemóvel para abrir sem rede.
 
 ## iPhone: compilar e enviar para o TestFlight (sem Mac)
 
