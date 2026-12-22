@@ -72,16 +72,16 @@ function lreReferences(text: string): string[] {
 /** Número da reclamação, se o texto o tiver (ex.: "Reclamação n.º 12345/2026" ou "NÚMERO DA RECLAMAÇÃO ROR…"). */
 export function extractComplaintReference(text: string): string | null {
   const src = String(text || "");
-  const lre = src.match(/n[úu]mero da reclama[çc][ãa]o\s*:?\s*(ROR\d{12,20})\b/i);
+  const lre = src.match(/n[úu]mero da reclama[çc][ãa]o\s{0,20}:?\s{0,20}(ROR\d{12,20})\b/i);
   if (lre) return lre[1].toUpperCase();
-  const m = src.match(/reclama[çc][ãa]o\s*(?:n\.?\s*[ºo°]|n[ºo°]|n\.º|número|numero|nr\.?|#)\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.]{3,30})/i);
+  const m = src.match(/reclama[çc][ãa]o\s{0,20}(?:n\.?\s{0,20}[ºo°]|n[ºo°]|n\.º|número|numero|nr\.?|#)\s{0,20}[:.]?\s{0,20}([A-Z0-9][A-Z0-9\/\-.]{3,30})/i);
   if (m) return m[1].replace(/[.\-\/]+$/, "");
   return lreReferences(src)[0] ?? null;
 }
 
 /** Código de confirmação que o Gmail envia ao ativar o reencaminhamento. */
 export function extractForwardingCode(text: string): string | null {
-  const m = String(text || "").match(/(?:confirmation code|código de confirmação)\s*[:：]?\s*(\d{6,12})/i);
+  const m = String(text || "").match(/(?:confirmation code|código de confirmação)\s{0,20}[:：]?\s{0,20}(\d{6,12})/i);
   return m ? m[1] : null;
 }
 
@@ -93,10 +93,12 @@ export function isLegalDeadline(source: ComplaintSource): boolean {
 /** Fontes que não são reclamações (não aparecem como pendentes nem têm prazo). */
 export const isTechnicalSource = (source: ComplaintSource) => source === "confirmacao_reencaminhamento" || source === "teste_ligacao";
 
-/** Endereço de email simples, a partir de "Nome <email@x>". */
+/**
+ * Endereço de email simples, a partir de "Nome <email@x>": o último «<…>» (o nome é escrito por quem envia).
+ */
 export function emailAddress(value: string): string {
-  const v = String(value || "").trim().toLowerCase();
-  const m = v.match(/<([^>]+)>/);
+  const v = String(value || "").slice(-1000).trim().toLowerCase();
+  const m = v.match(/<([^<>]{1,320})>$/);
   return (m ? m[1] : v).trim();
 }
 
@@ -155,7 +157,7 @@ export const isValidEmail = (v: unknown) => EMAIL_RE.test(String(v || "").trim()
 /** Email do consumidor no texto (para quando a IA não está disponível). Ignora os da plataforma e o do negócio. */
 export function findConsumerEmail(text: string, exclude: string[] = []): string | null {
   const skip = new Set(exclude.map((e) => e.toLowerCase()));
-  for (const m of String(text || "").matchAll(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)) {
+  for (const m of String(text || "").matchAll(/(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}/gi)) {
     const e = m[0].toLowerCase();
     if (skip.has(e) || TRUSTED_SENDER_DOMAINS.some((d) => e.endsWith(`@${d}`) || e.endsWith(`.${d}`)) || e.endsWith("@responderja.pt") || e.endsWith("@suporte.responderja.pt")) continue;
     return e;
@@ -302,7 +304,7 @@ export function parseLreSheet(text: string): LreFields | null {
   const email = value(/^EMAIL$/i);
   const street = [value(/^ARRUAMENTO$/i), value(/^PORTA$/i), value(/^ANDAR$/i)].filter(Boolean).join(", ");
   const town = [value(/^C[ÓO]DIGO POSTAL$/i), value(/^LOCALIDADE$/i)].filter(Boolean).join(" ");
-  const assoc = src.match(/RECLAMA[ÇC][ÃA]O ASSOCIADA\s*:?\s*(ROR\d{12,20})/i);
+  const assoc = src.match(/RECLAMA[ÇC][ÃA]O ASSOCIADA\s{0,20}:?\s{0,20}(ROR\d{12,20})/i);
   const when = src.match(/DATA\/HORA\s*(\d{4}-\d{2}-\d{2})/i);
   return {
     reference: extractComplaintReference(src),

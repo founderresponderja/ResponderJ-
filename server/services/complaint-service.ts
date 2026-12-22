@@ -12,8 +12,11 @@ import {
   isLreReference, maskIdentityDocument, parseLreSheet,
 } from "./complaint-logic.js";
 import { attachmentsText, type InboundAttachment } from "./complaint-attachments.js";
+import { htmlToPlainText } from "../utils/plain-text.js";
 
 const MAX_BODY = 20000;
+/** Quanto do email se lê à procura do número e dos dados da ficha (o que se guarda é MAX_BODY). */
+const MAX_READ = 200_000;
 
 /** Endereço de reclamações do negócio; cria o código na primeira vez. */
 export async function getOrCreateComplaintsAddress(establishmentId: number): Promise<string> {
@@ -67,9 +70,7 @@ export async function storeInboundComplaint(input: {
   if (dup) return { stored: false, id: dup.id, reason: "repetido" };
 
   const email = await input.fetchEmail(input.emailId);
-  const html = String(email?.html || "");
-  const emailText = maskIdentityDocument(String(email?.text || "").trim()
-    || html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim());
+  const emailText = maskIdentityDocument((String(email?.text || "").trim() || htmlToPlainText(email?.html)).slice(0, MAX_READ));
   const attached = input.fetchAttachments && input.download
     ? await attachmentsText(() => input.fetchAttachments!(input.emailId), input.download)
     : "";

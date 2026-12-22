@@ -262,7 +262,7 @@ export async function registerRoutes(app: any): Promise<void> {
       if (!user.agencyId) return res.status(400).json({ message: "Utilizador não pertence a uma agência" });
 
       const cleanEmail = String(email || "").trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ message: "Email inválido" });
+      if (cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ message: "Email inválido" });
       // Os convites são sempre para "membro"; tornar alguém administrador faz-se depois, na lista da equipa.
       void role;
       const safeRole = "member";

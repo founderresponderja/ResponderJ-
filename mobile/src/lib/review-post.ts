@@ -38,7 +38,7 @@ export function customerDisplayName(author: string | null | undefined, mode: Nam
  * couber, corta na última palavra e põe reticências.
  */
 export function reviewQuote(text: string | null | undefined, max = 140): string {
-  const clean = String(text || "").replace(/\s+/g, " ").trim().replace(/^["“”«»']+|["“”«»']+$/g, "").trim();
+  const clean = String(text || "").slice(0, 5000).replace(/\s+/g, " ").trim().replace(/^["“”«»']+|["“”«»']+$/g, "").trim();
   if (clean.length <= max) return clean;
   const sentences = clean.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [clean];
   let out = "";

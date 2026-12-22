@@ -9,8 +9,8 @@ export const DEFAULT_CONTACT_FORWARD_TO = "founder.responderja@gmail.com";
 export const MAX_FORWARD_ATTACHMENTS = 10;
 
 const addressOf = (v: unknown) => {
-  const s = String(v ?? "").trim().toLowerCase();
-  const m = s.match(/<([^>]+)>/);
+  const s = String(v ?? "").slice(-1000).trim().toLowerCase();
+  const m = s.match(/<([^<>]{1,320})>$/);
   return (m ? m[1] : s).trim();
 };
 

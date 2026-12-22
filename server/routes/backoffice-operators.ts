@@ -95,7 +95,7 @@ router.get("/", requireSuperAdmin, async (_req, res) => {
 // ---------------------------------------------------------------------------
 router.post("/", requireSuperAdmin, async (req: any, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: "Email inválido." });
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: "Email inválido." });
 
   const [existing] = await db.select().from(users).where(eq(users.email, email));
   if (existing?.isSandbox) return res.status(400).json({ message: "Esse email é de uma conta-sandbox." });

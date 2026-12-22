@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 
 /** Tira de uma mensagem/caminho o que muda de ocorrência para ocorrência (ids, números, emails, tokens). */
 export function normalizeForGrouping(text: string): string {
-  return String(text || "")
+  return String(text || "").slice(0, 1000)
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":uuid")
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ":email")
     .replace(/\b[A-Za-z0-9_-]{24,}\b/g, ":token")

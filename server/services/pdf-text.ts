@@ -6,6 +6,8 @@ import { withTimeout } from "../utils/timeout.js";
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 export const MAX_PDF_PAGES = 20;
 export const MAX_PDF_ATTACHMENTS = 3;
+/** Texto lido por PDF (uma ficha do livro tem menos de 5 000 caracteres). */
+const MAX_PDF_CHARS = 200_000;
 
 /** É um PDF? Pelo tipo declarado ou pelo nome, e confirmado pelos primeiros bytes («%PDF-»). */
 export function looksLikePdf(contentType: string, filename: string, bytes?: Uint8Array): boolean {
@@ -22,7 +24,7 @@ export async function pdfToText(bytes: Uint8Array): Promise<string | null> {
     pdf = await withTimeout(getDocumentProxy(new Uint8Array(bytes)), 8_000, "abrir PDF");
     if (pdf.numPages > MAX_PDF_PAGES) return null;
     const { text } = await withTimeout(extractText(pdf, { mergePages: true }), 8_000, "ler PDF");
-    const clean = String(text || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    const clean = String(text || "").slice(0, MAX_PDF_CHARS).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
     return clean || null;
   } catch (error: any) {
     console.error("[complaints] PDF ilegível:", error?.message);

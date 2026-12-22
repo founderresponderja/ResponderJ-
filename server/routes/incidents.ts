@@ -11,6 +11,7 @@ import { requireAuth } from "../auth.js";
 import { createIncident, findUserIdByEmail } from "../services/incident-service.js";
 import { storeInboundComplaint } from "../services/complaint-service.js";
 import { complaintsTokenFromRecipients } from "../services/complaint-logic.js";
+import { htmlToPlainText } from "../utils/plain-text.js";
 import { buildForward, contactRecipient, forwardTarget } from "../services/contact-forward-logic.js";
 import {
   ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, validateAttachments, verifySvixSignature,
@@ -74,8 +75,6 @@ async function resendGet(path: string) {
   return data;
 }
 
-const stripHtml = (html: string) => html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-
 router.post("/inbound-email", async (req: any, res) => {
   const secret = process.env.RESEND_INBOUND_WEBHOOK_SECRET || "";
   const rawBody = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
@@ -127,7 +126,7 @@ router.post("/inbound-email", async (req: any, res) => {
       const body = buildForward({
         emailId, recipient: contactTo, from: String(email?.from || event.data?.from || ""),
         subject: String(event.data?.subject || email?.subject || ""),
-        text: String(email?.text || "").trim() || stripHtml(String(email?.html || "")),
+        text: String(email?.text || "").trim() || htmlToPlainText(email?.html),
         html: String(email?.html || ""),
         attachments: (list?.data || []) as any[],
       }, process.env.EMAIL_FROM || "Responder Já <nao-responder@responderja.pt>", forwardTarget(process.env));
@@ -157,7 +156,7 @@ router.post("/inbound-email", async (req: any, res) => {
 
   try {
     const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
-    const text = String(email?.text || "").trim() || stripHtml(String(email?.html || ""));
+    const text = String(email?.text || "").trim() || htmlToPlainText(email?.html);
     const description = (text || "(email sem texto)").slice(0, 5000);
 
     // Até 2 imagens aceites (tipo e tamanho); as restantes ficam de fora e isso é anotado.
