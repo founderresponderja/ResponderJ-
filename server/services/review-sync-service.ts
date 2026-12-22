@@ -7,9 +7,16 @@ import { sentimentFromRating } from "../../shared/sentiment.js";
 type PlatformName = "google" | "tripadvisor" | "booking" | "facebook";
 
 export const reviewSyncService = {
-  async syncAllConnectedPlatforms(): Promise<{ total: number }> {
-    const rows = await db.select().from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"));
-    return this.syncConnections(rows);
+  /** Começa pelas ligações há mais tempo sem sincronizar; as que não couberem no prazo ficam para a noite seguinte. */
+  async syncAllConnectedPlatforms(opts: { deadline?: number } = {}): Promise<{ total: number; pending: number }> {
+    const rows = await db.select().from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
+      .orderBy(sql`${socialPlatformConnections.lastSyncAt} ASC NULLS FIRST`);
+    let total = 0;
+    for (const [i, row] of rows.entries()) {
+      if (opts.deadline && Date.now() > opts.deadline) return { total, pending: rows.length - i };
+      total += (await this.syncConnections([row])).total;
+    }
+    return { total, pending: 0 };
   },
 
   // Sync only the connections owned by one user (used by the Inbox "Sincronizar" button).

@@ -23,7 +23,7 @@ O que o código faz:
 | Função | Limite (vercel.json) | Notas |
 |---|---|---|
 | `api/index.ts` (toda a API) | 120 s (era 60 s até 07/12/2026; subiu porque a IA demora mais a ler um vídeo de 3 minutos no Social; antes, 30 s até 19/11/2026) | Se passar, a Vercel corta e devolve `504` sem mensagem |
-| `api/cron/sync-reviews.ts` | 60 s | Sincroniza, cria respostas automáticas e envia emails, com prazo interno de 55 s |
+| `api/cron/sync-reviews.ts` | 300 s | Uma vez por dia. Primeiro os avisos com data marcada (prazo legal das reclamações, lembretes do Social), depois a sincronização (até aos 140 s, a começar pelas ligações há mais tempo à espera) e o resto. O que não couber fica para a noite seguinte; quantas ligações ficaram por sincronizar está no registo do agendamento (`pendingConnections`) |
 
 Para nunca chegar ao corte, cada chamada externa tem um limite próprio:
 

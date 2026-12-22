@@ -136,7 +136,7 @@ test("rota: o plano é confirmado antes de guardar e de gastar o teste; tarefa d
   const put = rota.slice(rota.indexOf('router.put("/"'));
   assert.ok(put.indexOf("planAllowsVisibility") < put.indexOf("INSERT INTO ai_visibility_settings"));
   const cron = readFileSync(new URL("../api/cron/sync-reviews.ts", import.meta.url), "utf8");
-  assert.match(cron, /runDueVisibilityTests\(\{ deadline: started \+ 170000/);
+  assert.match(cron, /runDueVisibilityTests\(\{ deadline: started \+ 285000/);
   const svc = readFileSync(new URL("../server/services/ai-visibility-service.ts", import.meta.url), "utf8");
   assert.match(svc, /tools: \[\{ googleSearch: \{\} \}\]/);
   assert.doesNotMatch(svc, /openai|chatgpt/i);
