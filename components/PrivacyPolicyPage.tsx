@@ -9,7 +9,7 @@ interface PrivacyPolicyPageProps {
 const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 10 de dezembro de 2026 (versão 2026-12-10)" />
+      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 22 de dezembro de 2026 (versão 2026-12-22)" />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
         <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
@@ -39,7 +39,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             </p>
 
             <h2>2. Âmbito e legislação aplicável</h2>
-            <p>Esta Política aplica-se ao tratamento de dados pessoais no site responderja.pt, na plataforma Responder Já e nas apps para telemóvel.</p>
+            <p>Esta Política aplica-se ao tratamento de dados pessoais no site responderja.pt, na plataforma Responder Já, nas apps para telemóvel e na extensão Responder Já para o Google Chrome.</p>
             <ul>
               <li>Regulamento (UE) 2016/679 (RGPD).</li>
               <li>Lei n.º 58/2019 (execução do RGPD em Portugal).</li>
@@ -56,6 +56,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Faturação:</strong> identificadores de cliente e dados das transações, tratados pelo prestador de pagamentos.</li>
               <li><strong>Telemóvel:</strong> identificador para notificações, se o cliente as ligar na app.</li>
               <li><strong>Fotos e vídeos:</strong> os ficheiros que o cliente envia no módulo Redes sociais e os vídeos criados por IA a pedido dele. Podem mostrar pessoas, sítios ou outros dados que o cliente escolha incluir.</li>
+              <li><strong>Extensão para o Chrome:</strong> o texto que o cliente seleciona ou cola para pedir uma resposta (pode incluir o nome de quem escreveu a avaliação, se estiver no texto), a plataforma da avaliação, o negócio escolhido e a chave de ligação à conta.</li>
             </ul>
 
             <h2>4. Finalidades e bases legais</h2>
@@ -73,6 +74,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li>A Google trata estes dados como nosso subcontratante e não os usa para treinar os seus modelos. Nós também não os usamos para treinar modelos de IA.</li>
               <li>As respostas preparadas por IA só são publicadas depois de aprovadas por uma pessoa do negócio cliente.</li>
               <li>A Sofia identifica-se como assistente de IA na primeira mensagem.</li>
+              <li>O texto enviado pela extensão é tratado da mesma forma: segue para os modelos Gemini da Google, na União Europeia, só para preparar as respostas pedidas.</li>
             </ul>
 
             <h2>6. Prazos de conservação</h2>
@@ -85,6 +87,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Erros técnicos:</strong> 90 dias. <strong>Registo de emails enviados:</strong> 12 meses. <strong>Registo de ações de administração:</strong> 24 meses.</li>
               <li><strong>Faturação:</strong> 10 anos, por obrigação fiscal.</li>
               <li><strong>Marketing:</strong> até à retirada do consentimento.</li>
+              <li><strong>Extensão para o Chrome:</strong> o texto da avaliação e as respostas preparadas a partir da extensão não são guardados na nossa base de dados. No navegador do cliente ficam, só em memória, o texto da última avaliação e as respostas, até ser feito outro pedido, até desligar a chave na própria extensão ou até fechar o Chrome. Com o menu do botão direito, o texto selecionado e o endereço da página ficam também em memória até a extensão os usar ou até fechar o Chrome. A chave e o negócio escolhido ficam no navegador até desligar a chave na própria extensão. No servidor guardamos uma impressão digital da chave (que não permite recuperá-la), os seus 4 últimos caracteres, o nome dado à chave e as datas de criação, de último uso e de desativação, enquanto a conta existir.</li>
             </ul>
 
             <h2>7. Subcontratantes</h2>
@@ -138,9 +141,20 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               Pode apresentar reclamação à Comissão Nacional de Proteção de Dados: <a href="https://www.cnpd.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">www.cnpd.pt</a>.
             </p>
 
-            <h2>14. Alterações a esta Política</h2>
+            <h2>14. Extensão para o Google Chrome</h2>
+            <p>A extensão serve para uma única coisa: preparar respostas a avaliações na página onde o cliente as está a ler.</p>
+            <ul>
+              <li><strong>Quando lê a página:</strong> só quando o cliente abre a extensão (no ícone, no menu do botão direito ou com o atalho de teclado). Nesse momento lê o texto selecionado e o endereço do separador. O endereço serve para reconhecer a plataforma da avaliação e não sai do navegador. Se o cliente carregar em «Inserir na página», a extensão procura nesse momento a caixa de resposta, vendo que caixas de texto existem e se estão vazias; essa informação não é guardada nem enviada.</li>
+              <li><strong>O que envia:</strong> quando o cliente pede uma resposta, o texto da avaliação, a plataforma, o negócio escolhido e a chave. Ao ligar a extensão e sempre que a abre, só a chave, para mostrar os créditos e os negócios da conta. Tudo por ligação cifrada e só para o Responder Já.</li>
+              <li><strong>O que não faz:</strong> não regista as páginas visitadas, não lê páginas em segundo plano e não publica respostas. O cliente copia a resposta, ou manda inseri-la na caixa de texto da página, e é ele que a publica.</li>
+              <li><strong>Para que não usamos os dados:</strong> não os vendemos, não os usamos para publicidade nem para avaliar crédito, e não os passamos a terceiros além dos subcontratantes necessários para preparar a resposta (secção 7).</li>
+              <li><strong>Como desligar:</strong> «Desligar esta chave», na extensão, apaga deste navegador a chave, o negócio escolhido e a última geração, mas a chave continua válida na conta. Desligar a chave na área de cliente torna-a inválida, mas não apaga o que está no navegador. Para as duas coisas, é preciso fazer ambas. Remover a extensão do Chrome também apaga o que ela guardou no navegador.</li>
+            </ul>
+            <p>A utilização dos dados recebidos através da extensão cumpre a Política de Dados do Utilizador da Chrome Web Store, incluindo os requisitos de Utilização Limitada (Limited Use).</p>
+
+            <h2>15. Alterações a esta Política</h2>
             <p>
-              Esta Política pode ser atualizada por motivos legais ou operacionais. A versão em vigor está sempre nesta página, com a data da última atualização. Alterações relevantes são comunicadas e pedimos nova aceitação ao entrar.
+              Esta Política pode ser atualizada por motivos legais ou operacionais. A versão em vigor está sempre nesta página, com a data da última atualização. Alterações relevantes são comunicadas e pedimos nova aceitação ao entrar na plataforma pelo site.
             </p>
           </div>
 
