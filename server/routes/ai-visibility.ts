@@ -7,7 +7,7 @@ import { db, pool } from "../db.js";
 import { establishments } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
 import { generateRateLimit } from "../middleware/security.js";
-import { countAppears, nextRunDate, periodOf, suggestedQuestions, validateSettings } from "../services/ai-visibility-logic.js";
+import { countAppears, nextNightDate, nextRunDate, periodOf, suggestedQuestions, validateSettings } from "../services/ai-visibility-logic.js";
 import { planAllowsVisibility, runVisibilityTest } from "../services/ai-visibility-service.js";
 
 const router = Router();
@@ -39,7 +39,7 @@ async function state(est: { id: number; name: string; type: string | null }, lan
     suggestions: suggestedQuestions(est.type, cityForSuggestions || city, lang),
     latest: runs[0] ? { ...runs[0], ...summary(runs[0]) } : null,
     previous: summary(runs[1]),
-    nextRun: nextRunDate(new Date()),
+    nextRun: s[0]?.questions?.length && allowed && runs[0]?.period !== periodOf(new Date()) ? nextNightDate(new Date()) : nextRunDate(new Date()),
   };
 }
 
@@ -67,7 +67,7 @@ router.put("/", generateRateLimit, async (req: any, res) => {
   let firstRunError: string | null = null;
   const { rows } = await pool.query("SELECT 1 FROM ai_visibility_runs WHERE establishment_id = $1 AND period = $2", [est.id, periodOf(new Date())]);
   if (!rows.length) {
-    try { await runVisibilityTest({ id: est.id, name: est.name }, input.value.questions); }
+    try { await runVisibilityTest({ id: est.id, name: est.name, city: input.value.city }, input.value.questions); }
     catch (err: any) {
       console.error("[ai-visibility] primeiro teste falhou:", err?.message || err);
       firstRunError = "As perguntas ficaram guardadas, mas o teste falhou agora. Será feito na próxima noite.";
