@@ -108,3 +108,7 @@ jobs:
 
       - name: Fluxos da área de cliente (E2E)
         run: npm run e2e
+
+      - name: Extensão de Chrome (percursos, teclado e axe)
+        # RJ-13.3 e RJ-A11Y.2: a extensão carregada num Chromium real, com um servidor local.
+        run: npm run e2e:extensao

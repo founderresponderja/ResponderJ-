@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit -p .",
     "lint:a11y": "eslint -c eslint.a11y.config.mjs --no-config-lookup \"components/**/*.tsx\" App.tsx",
     "a11y:axe": "bash scripts/a11y-check/run.sh",
-    "e2e": "bash scripts/e2e/run.sh"
+    "e2e": "bash scripts/e2e/run.sh",
+    "e2e:extensao": "bash scripts/extension-check/run.sh"
   },
   "dependencies": {
     "@clerk/backend": "^2.7.3",
