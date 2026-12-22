@@ -2,7 +2,10 @@
 // ao projeto Android só nas traduções, a verificação da Google recusava a app, e o GitHub ficava verde na mesma.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { lerRegisto, resumo } from "../mobile/scripts/registo-expo.mjs";
 
 const ler = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -42,23 +45,52 @@ const registo = [
   linha({ phase: "RUN_GRADLEW", marker: "START_PHASE", msg: "Start phase: RUN_GRADLEW" }),
   linha({ phase: "RUN_GRADLEW", msg: "\u001b[31m> Task :app:lintVitalRelease FAILED\u001b[0m" }),
   "linha que não é JSON",
+  linha({ phase: "RUN_GRADLEW", msg: "", err: { message: "motivo só em err" } }),
   linha({ phase: "RUN_GRADLEW", marker: "END_PHASE", result: "failed", msg: "End phase: RUN_GRADLEW" }),
   linha({ phase: "FAIL_BUILD", marker: "END_PHASE", result: "failed", msg: "End phase: FAIL_BUILD" }),
 ].join("\n");
+const compilacao = (mais: object) => ({
+  id: "b1", platform: "ANDROID", status: "ERRORED", error: { message: "Gradle build failed" },
+  logFileUrls: ["https://exemplo.invalid/registo?assinatura=abc"], app: { slug: "app", ownerAccount: { name: "conta" } }, ...mais,
+});
 
 test("registo da Expo: mostra a primeira fase que falhou, sem cores nem endereços assinados", async () => {
-  assert.deepEqual(lerRegisto(registo), { fase: "RUN_GRADLEW", linhas: ["Start phase: RUN_GRADLEW", "> Task :app:lintVitalRelease FAILED", "End phase: RUN_GRADLEW"] });
-  const build = { id: "b1", platform: "ANDROID", status: "ERRORED", error: { message: "Gradle build failed" }, logFileUrls: ["https://exemplo.invalid/registo?assinatura=abc"], app: { slug: "app", ownerAccount: { name: "conta" } } };
+  assert.deepEqual(lerRegisto(registo), { fase: "RUN_GRADLEW", linhas: ["Start phase: RUN_GRADLEW", "> Task :app:lintVitalRelease FAILED", "motivo só em err", "End phase: RUN_GRADLEW"] });
   const pedidos: string[] = [];
-  const texto = await resumo([build], async (u: string) => { pedidos.push(u); return new Response(registo); });
-  assert.deepEqual(pedidos, build.logFileUrls);
-  assert.match(texto, /ANDROID: ERRORED, Gradle build failed/);
-  assert.match(texto, /https:\/\/expo\.dev\/accounts\/conta\/projects\/app\/builds\/b1/);
-  assert.match(texto, /RUN_GRADLEW[\s\S]*lintVitalRelease FAILED/);
+  const texto = await resumo([compilacao({})], async (u: string) => { pedidos.push(u); return new Response(registo); });
+  assert.deepEqual(pedidos, ["https://exemplo.invalid/registo?assinatura=abc"]);
+  assert.match(texto, /^ANDROID: ERRORED\nhttps:\/\/expo\.dev\/accounts\/conta\/projects\/app\/builds\/b1\nGradle build failed\n/);
+  assert.match(texto, /RUN_GRADLEW:\n```text\n[\s\S]*lintVitalRelease FAILED[\s\S]*\n```$/);
   assert.doesNotMatch(texto, /assinatura=abc/);
 });
 
-test("registo da Expo: se a compilação correu bem, não vai buscar o registo", async () => {
-  const texto = await resumo([{ id: "b2", platform: "ANDROID", status: "FINISHED", logFileUrls: ["https://exemplo.invalid/x"], app: { slug: "app", ownerAccount: { name: "conta" } } }], async () => { throw new Error("não devia pedir"); });
-  assert.match(texto, /ANDROID: FINISHED/);
+test("registo da Expo: sem acesso ao registo, diz o estado, a página e que não o conseguiu ler", async () => {
+  const semRede = async (u: string) => { throw new Error(`fetch failed ${u}`); };
+  const recusado = async () => new Response("não", { status: 403 });
+  for (const buscar of [semRede, recusado]) {
+    const texto = await resumo([compilacao({}), compilacao({ id: "b2", status: "FINISHED" })], buscar);
+    assert.match(texto, /ANDROID: ERRORED[\s\S]*Não consegui ler o registo[\s\S]*ANDROID: FINISHED/);
+    assert.doesNotMatch(texto, /assinatura=abc/);
+  }
+});
+
+test("registo da Expo: o do iPhone não se mostra (pode trazer o nome do titular da conta Apple)", async () => {
+  const texto = await resumo([compilacao({ platform: "IOS", error: { message: "common name = Apple Distribution: Rita Inventada (ABCDE12345)" } })], async () => { throw new Error("não devia pedir"); });
+  assert.match(texto, /IOS: ERRORED/);
+  assert.doesNotMatch(texto, /Rita|ABCDE12345/);
+});
+
+test("registo da Expo: só há verde com todas as apps feitas", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "expo-"));
+  const saida = (conteudo?: string) => {
+    const f = join(pasta, "build.json");
+    if (conteudo === undefined) rmSync(f, { force: true }); else writeFileSync(f, conteudo);
+    return spawnSync(process.execPath, ["mobile/scripts/registo-expo.mjs", f], { cwd: new URL("..", import.meta.url) }).status;
+  };
+  const feita = compilacao({ status: "FINISHED" });
+  assert.equal(saida(JSON.stringify([feita])), 0);
+  assert.equal(saida(JSON.stringify([feita, compilacao({ status: "CANCELED" })])), 1, "cancelada");
+  assert.equal(saida(""), 1, "a Expo não respondeu");
+  assert.equal(saida(), 1, "o passo anterior nem chegou a correr");
+  rmSync(pasta, { recursive: true });
 });
