@@ -10,3 +10,4 @@ export async function requireAuth(req: any, res: any, next: () => void) {
   req.user = user;
   next();
 }
+export const requireFeature = () => (_req: any, _res: any, next: () => void) => next();

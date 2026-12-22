@@ -393,7 +393,8 @@ router.get("/callback/:platform", async (req, res) => {
     meta,
   });
 
-  return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=connected`);
+  // O negócio vai no endereço: numa agência, a página volta a abrir antes de saber qual estava escolhido.
+  return res.redirect(`${APP_BASE_URL}/?platformConnect=${platform}&status=connected&establishmentId=${stateEntry.establishmentId}`);
 });
 
 // RJ-4.7: escolher a página do Facebook quando a pessoa gere mais do que uma.
@@ -477,7 +478,9 @@ router.get("/sync/google", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "Nenhuma ligação Google ativa encontrada." });
   }
 
-  const imported = await reviewSyncService.syncGoogle(rows);
+  const { imported, failed } = await reviewSyncService.syncGoogle(rows);
+  // Antes dizia «concluída» mesmo quando o Google recusava.
+  if (failed === rows.length) return res.status(502).json({ error: "Não foi possível sincronizar com o Google. Tente outra vez ou volte a ligar o Google." });
   return res.json({ ok: true, syncedConnections: rows.length, imported, syncedAt: new Date().toISOString() });
 });
 

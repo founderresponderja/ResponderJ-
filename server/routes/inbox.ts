@@ -8,9 +8,13 @@ import { establishments, responses, reviews, socialPlatformConnections } from ".
 import { requireAuth } from "../auth.js";
 import { GoogleReviewsService } from "../services/google-reviews-service.js";
 import { FacebookReviewsService } from "../services/facebook-reviews-service.js";
+import { googleOwnerReply, sameReply } from "../services/google-reviews-logic.js";
 import { sentimentFromRating } from "../../shared/sentiment.js";
 
 const router = Router();
+
+/** Avaliação guardada antes de 22/12/2026, sem o nome completo: a sincronização seguinte (diária ou à mão) acrescenta-o. */
+const NEEDS_GOOGLE_SYNC = { message: "Falta atualizar esta avaliação. Em Plataformas, carregue em «Sincronizar Google» e tente outra vez." };
 
 function resolveUserId(req: any): number | null {
   const raw = req.user?.id;
@@ -45,6 +49,67 @@ async function getFacebookConnection(establishmentId: number): Promise<{ pageTok
   if (!conn?.accessToken) return null;
   const { decryptSensitiveData } = await import("../encryption.js");
   return { pageToken: await decryptSensitiveData(conn.accessToken) };
+}
+
+/** Fica com a vez de publicar esta resposta. A reserva caduca ao fim de 2 minutos, para o caso de o pedido morrer a meio. */
+async function reservePublish(responseId: number): Promise<boolean> {
+  const { rows } = await db.execute(sql`
+    UPDATE responses SET learning_meta = coalesce(learning_meta, '{}'::jsonb) || jsonb_build_object('publishingAt', now())
+     WHERE id = ${responseId} AND coalesce(is_published, false) = false
+       AND coalesce((learning_meta->>'publishingAt')::timestamptz < now() - interval '2 minutes', true)
+    RETURNING id`);
+  return rows.length > 0;
+}
+const releasePublish = (responseId: number) =>
+  db.execute(sql`UPDATE responses SET learning_meta = learning_meta - 'publishingAt' WHERE id = ${responseId}`);
+
+type PlatformResult = { ok: true; meta: Record<string, string> } | { ok: false; status: number; body: Record<string, unknown> };
+const refused = (status: number, message: string, error?: string): PlatformResult => ({ ok: false, status, body: error ? { ok: false, error, message } : { message } });
+
+/** Envia a resposta para a plataforma da avaliação. `meta`: o que é preciso guardar para a poder retirar. */
+async function sendToPlatform(review: typeof reviews.$inferSelect, text: string, establishmentId: number): Promise<PlatformResult> {
+  const externalId = String(review.externalId);
+  // RJ-4.7: Facebook responde com um comentário da página na recomendação.
+  // RJ-16.2: comentário do Instagram — resposta da conta (POST /{comment-id}/replies), pela ligação do Facebook.
+  if (review.platform === "facebook" || review.platform === "instagram") {
+    const fb = await getFacebookConnection(establishmentId);
+    if (!fb) return refused(409, "O Facebook não está ligado a este negócio.");
+    try {
+      return { ok: true, meta: review.platform === "facebook"
+        ? { facebookCommentId: await FacebookReviewsService.reply(externalId, fb.pageToken, text) }
+        : { instagramReplyId: await FacebookReviewsService.replyInstagram(externalId, fb.pageToken, text) } };
+    } catch (error: any) {
+      console.error("[inbox] plataforma falhou:", error?.message);
+      return review.platform === "facebook"
+        ? refused(502, "Não foi possível publicar no Facebook. Tente outra vez.", "facebook_api_failed")
+        : refused(502, "Não foi possível publicar no Instagram. Tente outra vez.", "instagram_api_failed");
+    }
+  }
+  if (review.platform !== "google") {
+    return refused(400, "Esta plataforma ainda não permite publicar daqui. Copie a resposta e publique na própria plataforma.");
+  }
+
+  const userExternalId = await getGoogleConnectionExternalId(establishmentId);
+  if (!userExternalId) return refused(409, "O Google não está ligado a este negócio.");
+  if (!review.externalName) return refused(409, NEEDS_GOOGLE_SYNC.message);
+  try {
+    // Publicar substitui a resposta que lá estiver: se o dono já respondeu no próprio Google, não a apagar.
+    const current = await GoogleReviewsService.fetchReview(userExternalId, review.externalName, establishmentId);
+    if (!current) return refused(404, "Esta avaliação já não existe no Google. O cliente pode tê-la apagado.");
+    const reply = googleOwnerReply(current);
+    if (reply && !sameReply(reply.text, text)) {
+      await db.update(reviews).set({ externalResponseText: reply.text, externalResponseAt: reply.at }).where(eq(reviews.id, review.id));
+      return refused(409, "Esta avaliação já tem uma resposta no Google, que passa a aparecer aqui. Para a substituir, apague-a primeiro no Google.");
+    }
+    if (!reply && sameReply(current.reviewReply?.comment, text)) {
+      return refused(409, "O Google recusou esta resposta por causa das regras dele (contactos, links ou linguagem ofensiva). Responda diretamente no Google, com outro texto.");
+    }
+    if (!reply) await GoogleReviewsService.replyToReview(userExternalId, review.externalName, text, establishmentId);
+  } catch (error: any) {
+    console.error("[inbox] plataforma falhou:", error?.message);
+    return refused(502, "Não foi possível publicar no Google. Tente outra vez.", "google_api_failed");
+  }
+  return { ok: true, meta: {} };
 }
 
 // GET /api/inbox
@@ -309,75 +374,26 @@ router.post("/:reviewId/publish", requireAuth, async (req: any, res) => {
       return res.status(400).json({ message: "Esta avaliação foi adicionada à mão: publique a resposta na própria plataforma." });
     }
 
-    // RJ-4.7: Facebook responde com um comentário da página na recomendação.
-    if (review.platform === "facebook") {
-      const fb = await getFacebookConnection(establishment.id);
-      if (!fb) return res.status(409).json({ message: "O Facebook não está ligado a este negócio." });
-      let commentId: string;
-      try {
-        commentId = await FacebookReviewsService.reply(review.externalId, fb.pageToken, response.responseText);
-      } catch (error: any) {
-        console.error("[inbox] plataforma falhou:", error?.message);
-        return res.status(502).json({ ok: false, error: "facebook_api_failed", message: "Não foi possível publicar no Facebook. Tente outra vez." });
-      }
-      const publishedAt = new Date();
-      await db.update(responses).set({
-        isPublished: true,
-        publishedAt,
-        learningMeta: { ...((response.learningMeta as any) || {}), facebookCommentId: commentId },
-      }).where(eq(responses.id, responseId));
-      return res.json({ ok: true, publishedAt });
-    }
-    // RJ-16.2: comentário do Instagram — resposta da conta (POST /{comment-id}/replies), pela ligação do Facebook.
-    if (review.platform === "instagram") {
-      const fb = await getFacebookConnection(establishment.id);
-      if (!fb) return res.status(409).json({ message: "O Facebook não está ligado a este negócio." });
-      let replyId: string;
-      try {
-        replyId = await FacebookReviewsService.replyInstagram(review.externalId, fb.pageToken, response.responseText);
-      } catch (error: any) {
-        console.error("[inbox] plataforma falhou:", error?.message);
-        return res.status(502).json({ ok: false, error: "instagram_api_failed", message: "Não foi possível publicar no Instagram. Tente outra vez." });
-      }
-      const publishedAt = new Date();
-      await db.update(responses).set({
-        isPublished: true,
-        publishedAt,
-        learningMeta: { ...((response.learningMeta as any) || {}), instagramReplyId: replyId },
-      }).where(eq(responses.id, responseId));
-      return res.json({ ok: true, publishedAt });
-    }
-    if (review.platform !== "google") {
-      return res.status(400).json({ message: "Esta plataforma ainda não permite publicar daqui. Copie a resposta e publique na própria plataforma." });
-    }
-
-    const userExternalId = await getGoogleConnectionExternalId(establishment.id);
-    if (!userExternalId) {
-      return res.status(409).json({
-        message: "O Google não está ligado a este negócio.",
-      });
-    }
-
+    // Reserva a resposta antes de falar com a plataforma: dois pedidos ao mesmo tempo (dois separadores, ou sair da
+    // página a meio) criavam dois comentários iguais no Facebook e só o segundo se conseguia retirar.
+    if (!(await reservePublish(responseId))) return res.status(409).json({ message: "Esta resposta já está a ser publicada." });
+    let sent: PlatformResult;
     try {
-      await GoogleReviewsService.replyToReview(
-        userExternalId,
-        review.externalId,
-        response.responseText,
-        establishment.id,
-      );
-    } catch (error: any) {
-      console.error("[inbox] plataforma falhou:", error?.message);
-      return res.status(502).json({
-        ok: false,
-        error: "google_api_failed", message: "Não foi possível publicar no Google. Tente outra vez.",
-      });
+      sent = await sendToPlatform(review, response.responseText, establishment.id);
+    } catch (error) {
+      await releasePublish(responseId);
+      throw error;
     }
-
+    if (sent.ok === false) {
+      await releasePublish(responseId);
+      return res.status(sent.status).json(sent.body);
+    }
     const publishedAt = new Date();
-    await db
-      .update(responses)
-      .set({ isPublished: true, publishedAt })
-      .where(eq(responses.id, responseId));
+    await db.update(responses).set({
+      isPublished: true,
+      publishedAt,
+      learningMeta: { ...((response.learningMeta as any) || {}), ...sent.meta },
+    }).where(eq(responses.id, responseId));
 
     res.json({ ok: true, publishedAt });
   } catch (error) {
@@ -469,13 +485,17 @@ router.post("/:reviewId/unpublish", requireAuth, async (req: any, res) => {
         message: "O Google não está ligado a este negócio.",
       });
     }
+    if (!review.externalName) return res.status(409).json(NEEDS_GOOGLE_SYNC);
 
     try {
-      await GoogleReviewsService.deleteReply(
-        userExternalId,
-        review.externalId,
-        establishment.id,
-      );
+      const reply = googleOwnerReply(await GoogleReviewsService.fetchReview(userExternalId, review.externalName, establishment.id));
+      // O dono mudou-a no próprio Google: retirar apagava a versão dele sem aviso.
+      if (reply && !sameReply(reply.text, response.responseText)) {
+        await db.update(responses).set({ isPublished: false, publishedAt: null }).where(eq(responses.id, responseId));
+        await db.update(reviews).set({ externalResponseText: reply.text, externalResponseAt: reply.at }).where(eq(reviews.id, reviewId));
+        return res.status(409).json({ message: "Esta resposta foi alterada no Google, e a versão de lá passa a aparecer aqui. Para a retirar, apague-a no Google." });
+      }
+      if (reply) await GoogleReviewsService.deleteReply(userExternalId, review.externalName, establishment.id);
     } catch (error: any) {
       console.error("[inbox] plataforma falhou:", error?.message);
       return res.status(502).json({

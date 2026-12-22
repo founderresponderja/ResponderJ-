@@ -43,6 +43,7 @@ export function registerAnalyticsRoutes(app: any) {
       // (também a comentários e as do gerador avulso) e podia passar de 100 % (revisão do #192).
       const reviewIds = new Set(userReviews.map((r) => r.id));
       const answered = new Set(userResponses.filter((r) => r.reviewId != null && reviewIds.has(r.reviewId)).map((r) => r.reviewId));
+      for (const r of userReviews) if (r.externalResponseText) answered.add(r.id); // respondidas na própria plataforma
       const responseRate = totalReviewsReceived > 0 ? Math.min(100, (answered.size / totalReviewsReceived) * 100) : 0;
 
       const ratingByPlatform: Record<string, { sum: number; count: number }> = {};

@@ -113,7 +113,9 @@ const MainApp: React.FC<MainAppProps> = ({
   const [statsTab, setStatsTab] = useState<'reviews' | 'ai'>('reviews');
   // Avaliação que Plataformas pede para abrir na Caixa de entrada.
   const [inboxReviewId, setInboxReviewId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>(() => (abrirCalendarioPedido() ? 'social' : 'overview')); // ?social=calendario: link do lembrete
+  const [activeTab, setActiveTab] = useState<'overview' | 'inbox' | 'analytics' | 'platforms' | 'pricing' | 'business-profile' | 'crm' | 'social-manager' | 'team' | 'agency' | 'privacy' | 'complaints' | 'review-requests' | 'extension' | 'social'>(() => (abrirCalendarioPedido() ? 'social' // ?social=calendario: link do lembrete
+    : new URLSearchParams(window.location.search).has('platformConnect') ? 'platforms' // regresso da autorização do Google ou do Facebook: o aviso e a escolha da página estão lá
+    : 'overview'));
   // Sair da Caixa de entrada esquece a avaliação pedida por Plataformas.
   useEffect(() => {
     if (activeTab !== 'inbox') setInboxReviewId(null);

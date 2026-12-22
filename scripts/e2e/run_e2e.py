@@ -66,6 +66,7 @@ class FakeBackend:
                            'drafts': [{'platform': 'instagram', 'label': 'Instagram', 'content': 'Começamos 2027 com um menu especial!'}]}]
         self.falhas = {}          # caminho -> (código, corpo): o próximo pedido a esse caminho falha uma vez
         self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
+        self.clientes = []        # negócios do plano Agência
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
@@ -92,6 +93,11 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/platforms/sync/google':
+            self.calls.append((method, path, query))
+            return {'ok': True, 'imported': 2}
+        if path == '/api/agency/clients' and self.clientes:
+            return self.clientes
         if path == '/api/social/schedule' and method == 'POST':
             post = {'id': len(self.agenda) + 1, 'platform': body['platform'], 'text': body['text'], 'imageUrl': None,
                     'scheduledFor': body['scheduledFor'], 'status': 'agendado', 'establishmentId': body.get('establishmentId')}
@@ -130,7 +136,7 @@ class FakeBackend:
         if path.startswith('/api/inbox') and method == 'GET':
             self.inbox_queries.append(query)
         if path.startswith('/api/inbox'):
-            items = list(self.reviews.values())
+            items = [r for r in self.reviews.values() if not self.clientes or f"establishmentId={r['establishment_id']}" in query]
             return {'items': items, 'page': 1, 'pageSize': 20, 'total': len(items)}
         fixed = [
             ('/api/account/preferences', {'emailNotifications': True}),
@@ -172,12 +178,17 @@ def publicacoes(b):
     return [c for c in b.calls if c[1].endswith('/publish')]
 
 
+def abre_separador(pg, tab):
+    pg.evaluate("(tab)=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab}}))", tab)
+
+
 def abre_caixa(pg):
-    pg.evaluate("()=>window.dispatchEvent(new CustomEvent('sofia:navigate',{detail:{view:'app',tab:'inbox'}}))")
+    abre_separador(pg, 'inbox')
 
 
-def nova_pagina(browser, backend, url=URL, caixa=True, timezone=None):
-    ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, locale='pt-PT', **({'timezone_id': timezone} if timezone else {}))
+def nova_pagina(browser, backend, url=URL, caixa=True, timezone=None, telemovel=False):
+    ecra = dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True) if telemovel else dict(viewport={'width': 1280, 'height': 900})
+    ctx = browser.new_context(**ecra, locale='pt-PT', **({'timezone_id': timezone} if timezone else {}))
     pg = ctx.new_page()
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
@@ -239,6 +250,98 @@ def fluxo_google(browser):
     assert b.reviews[1]['is_published'] and b.reviews[1]['response_text'] == texto
     ctx.close()
     return erros, b.unknown
+
+
+def fluxo_publicar_sem_perder(browser):
+    """Computador: publicar duas seguidas, desfazer, ir a outro separador, sair da Caixa de entrada e voltar, e fechar a
+    página antes dos 30 s. Telemóvel: trocar de app. Nenhuma resposta se perde nem sai a dobrar."""
+    nomes = {1: 'Joana Lopes', 5: 'Pedro Neves', 6: 'Rita Sousa', 7: 'Rui Dias'}
+    b = FakeBackend([review(i, 'google', nome, 'Comida ótima.') for i, nome in nomes.items()])
+    ctx, pg, erros = nova_pagina(browser, b)
+    def abre(i): pg.get_by_role('button', name=re.compile(nomes[i])).first.click()
+    def esconde(): pg.evaluate("()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}")
+    def publica(i):
+        abre(i)
+        pg.get_by_role('button', name='Publicar resposta no Google').click()
+        expect(pg.get_by_text('A publicar em 30 segundos...').first).to_be_visible()
+    def publicadas(espera):
+        for _ in range(50):
+            if len(publicacoes(b)) >= len(espera): break
+            pg.wait_for_timeout(100)
+        assert [int(c[1].split('/')[3]) for c in publicacoes(b)] == espera, publicacoes(b)
+    for i, nome in nomes.items():
+        abre(i)
+        pg.get_by_role('button', name='Responder com IA').click()
+        pg.get_by_role('button', name='Aceitar', exact=True).click()
+        expect(pg.get_by_role('button', name='Publicar resposta no Google')).to_be_visible()
+    publica(1); publica(5)
+    publicadas([1])  # a primeira sai logo que se publica a segunda (antes era cancelada sem aviso)
+    expect(pg.get_by_role('button', name='Desfazer')).to_have_count(1)  # o aviso da primeira já saiu
+    pg.get_by_role('button', name='Desfazer').click()
+    pg.clock.fast_forward(40_000); pg.wait_for_timeout(300)
+    publicadas([1])  # desfeita: não sai
+    publica(5)
+    esconde(); pg.clock.fast_forward(5_000); pg.wait_for_timeout(300)
+    publicadas([1])  # no computador, ir ver a avaliação noutro separador não publica nem tira o «Desfazer»
+    expect(pg.get_by_role('button', name='Desfazer')).to_have_count(1)
+    pg.evaluate("()=>{delete document.visibilityState}")
+    abre_separador(pg, 'overview')
+    expect(pg.get_by_role('button', name=re.compile(nomes[5]))).to_have_count(0)
+    abre_caixa(pg); abre(5)
+    expect(pg.get_by_role('button', name='Publicar resposta no Google')).to_be_disabled()  # voltou: a mesma resposta continua à espera
+    pg.clock.fast_forward(26_000)
+    expect(pg.get_by_text('Publicada no Google').first).to_be_visible()  # e a lista atualiza-se quando sai
+    publicadas([1, 5])
+    publica(6)
+    pg.evaluate("()=>window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+    publicadas([1, 5, 6])  # fechar a página: sai logo
+    pg.clock.fast_forward(40_000); pg.wait_for_timeout(300)
+    publicadas([1, 5, 6])  # e nenhuma sai a dobrar
+    ctx.close()
+
+    ctx, pg, outros = nova_pagina(browser, b, telemovel=True)
+    publica(7); esconde()
+    publicadas([1, 5, 6, 7])  # telemóvel: trocar de app ou bloquear o ecrã para o temporizador, por isso sai logo
+    ctx.close()
+    return erros + outros, b.unknown
+
+
+def fluxo_agencia_troca(browser):
+    """Agência: publicar e escolher outro cliente antes dos 30 s. A resposta sai e a lista continua a ser a do cliente escolhido."""
+    aceite = {'response_id': 101, 'response_text': 'Obrigado!', 'approval_status': 'approved', 'attempts_count': 1, 'is_published': False}
+    b = FakeBackend([{**review(1, 'google', 'Joana Lopes', 'Ótimo.'), 'establishment_id': 10, **aceite},
+                     {**review(2, 'google', 'Pedro Neves', 'Bom.'), 'establishment_id': 11}],
+                    billing=dict(PLANO_ATIVO, planId='agency', capabilities={'hasAnalytics': True, 'hasClientManagement': True}))
+    b.clientes = [{'id': 10, 'name': 'Cliente Um'}, {'id': 11, 'name': 'Cliente Dois'}]
+    ctx, pg, erros = nova_pagina(browser, b, caixa=False)
+    escolha = pg.locator('select').first
+    escolha.select_option('10'); abre_caixa(pg)
+    pg.get_by_role('button', name=re.compile('Joana Lopes')).first.click()
+    pg.get_by_role('button', name='Publicar resposta no Google').click()
+    escolha.select_option('11')
+    expect(pg.get_by_role('button', name=re.compile('Pedro Neves')).first).to_be_visible()
+    pg.clock.fast_forward(31_000); pg.wait_for_timeout(500)
+    assert [c[1] for c in publicacoes(b)] == ['/api/inbox/1/publish'], b.calls
+    expect(pg.get_by_role('button', name=re.compile('Pedro Neves')).first).to_be_visible()
+    expect(pg.get_by_role('button', name=re.compile('Joana Lopes'))).to_have_count(0)
+    ctx.close()
+    return erros, b.unknown
+
+
+def fluxo_ligar_google(browser):
+    """Regresso da autorização do Google: abre Plataformas, diz que ligou e importa logo as avaliações do negócio que se ligou.
+    O link do lembrete do Social abre o calendário."""
+    b = FakeBackend([])
+    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=connected&establishmentId=11', caixa=False)
+    expect(pg.get_by_text('Google ligado. A importar as avaliações…')).to_be_visible()
+    expect(pg.get_by_text('Sincronização do Google concluída.')).to_be_visible()
+    assert [c for c in b.calls if c[1].endswith('/sync/google')] == [('GET', '/api/platforms/sync/google', 'establishmentId=11')], b.calls
+    assert pg.url.endswith('/?app=completa'), pg.url
+    ctx.close()
+    ctx, pg, outros = nova_pagina(browser, b, url=f'{URL}?app=completa&social=calendario', caixa=False)
+    expect(pg.get_by_role('tab', name='Calendário', selected=True).or_(pg.get_by_role('button', name='Calendário', pressed=True)).first).to_be_visible()
+    ctx.close()
+    return erros + outros, b.unknown
 
 
 def fluxo_assistido(browser):
@@ -446,6 +549,9 @@ def fluxo_plano_gratuito(browser):
 
 
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
+          ('Google: publicar duas seguidas, desfazer e sair da página sem perder nenhuma', fluxo_publicar_sem_perder),
+          ('Google: regresso da autorização → Plataformas → importa as avaliações', fluxo_ligar_google),
+          ('Agência: publicar e trocar de cliente antes dos 30 s', fluxo_agencia_troca),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),
           ('Plano: pago por renovar → Essencial → Stripe → plano ativo', fluxo_plano),
           ('Plano: Stripe cancelado → aviso e continua sem plano', fluxo_plano_cancelado),

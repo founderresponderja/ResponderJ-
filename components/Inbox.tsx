@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { Inbox as InboxIcon, Plus, RefreshCw, AlertCircle, AlertTriangle, CheckCircle, ExternalLink, Send, X, Star, ArrowLeft } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
@@ -9,6 +9,7 @@ import ResponseCard from './ResponseCard';
 import { useResponseActions } from '../hooks/useResponseActions';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess, toast } from '../utils/notify';
+import { publishAfterDelay, waitingPublishes } from '../utils/publish-delay';
 import { publishModeFor, assistedUrlFor } from '../shared/publish-modes';
 import { useGenerateResponse } from '../services/geminiService';
 import ReviewToPostModal from './ReviewToPostModal';
@@ -150,6 +151,10 @@ function mapLanguage(lang: string | null): LanguageEnum {
   return code ? BY_CODE[code] : LanguageEnum.PT;
 }
 
+// Atualiza a Caixa de entrada que estiver à vista quando uma publicação acaba: até 30 s depois do clique, a pessoa pode ter
+// trocado de negócio ou saído e voltado, e a do clique já não serve.
+let refreshOpenInbox: (() => Promise<void>) | null = null;
+
 const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = null, onOpenReviewHandled }) => {
   const t = translations[lang].app.inbox;
   const [filters, setFilters] = useState<InboxFilters>({});
@@ -228,11 +233,11 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   // Retirar uma resposta publicada no Google/Facebook (maqueta aprovada a 15/12/2026).
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [isUnpublishing, setIsUnpublishing] = useState(false);
-  const [pendingPublish, setPendingPublish] = useState<{
-    reviewId: number;
-    responseId: number;
-    timeoutId: ReturnType<typeof setTimeout>;
-  } | null>(null);
+  const waiting = useSyncExternalStore(waitingPublishes.subscribe, waitingPublishes.get);
+  useEffect(() => {
+    refreshOpenInbox = fetchInbox;
+    return () => { refreshOpenInbox = null; };
+  }, [fetchInbox]);
 
   const generate = useGenerateResponse();
   const [isGenerating, setIsGenerating] = useState(false);
@@ -457,29 +462,29 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [establishmentId]);
 
-  const executePublish = useCallback(async (reviewId: number, responseId: number) => {
-    setPendingPublish(null);
-    setIsPublishing(true);
+  // `ready`: cabeçalhos já preparados, quando a pessoa está a sair da página e o pedido tem de sair sem esperar.
+  const executePublish = useCallback(async (reviewId: number, responseId: number, ready: Record<string, string> | null = null) => {
     try {
-      const headers = await buildAuthHeaders({ getToken });
-      const res = await fetch(`/api/inbox/${reviewId}/publish`, {
+      const send = (headers: Record<string, string>) => fetch(`/api/inbox/${reviewId}/publish`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ responseId }),
+        keepalive: true, // o browser acaba o pedido mesmo que a página feche
       });
+      const res = await (ready ? send(ready) : buildAuthHeaders({ getToken }).then(send));
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         notifyError(err.message || t.publishFailed);
-        return;
+        if (res.status !== 409) return; // 409: já havia resposta na plataforma, que passa a aparecer aqui
       }
-      await fetchInbox();
+      await refreshOpenInbox?.();
     } catch (e) {
       console.error('executePublish failed:', e);
       notifyError(t.publishFailed);
     } finally {
-      setIsPublishing(false);
+      waitingPublishes.remove(reviewId);
     }
-  }, [getToken, fetchInbox, t]);
+  }, [getToken, t]);
 
   const executeUnpublish = useCallback(async () => {
     if (!selectedItem?.response_id) return;
@@ -496,6 +501,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         notifyError(err.message || pick(lang, 'Não foi possível retirar a resposta.', 'Could not remove the reply.', 'No se pudo retirar la respuesta.'));
+        if (res.status === 409) { setConfirmUnpublish(false); await fetchInbox(); } // o dono mudou-a no Google: mostra a versão de lá
         return;
       }
       // Atualiza só esta avaliação: com o filtro «Respondidas», voltar a pedir a lista tirava-a do
@@ -512,7 +518,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     } finally {
       setIsUnpublishing(false);
     }
-  }, [selectedItem, getToken, lang]);
+  }, [selectedItem, getToken, fetchInbox, lang]);
 
   // RJ-4.7: TripAdvisor, Booking e reviews adicionadas à mão — copiar, abrir a plataforma e marcar.
   const handleAssistedCopy = useCallback(async () => {
@@ -571,33 +577,29 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
 
   const handlePublish = useCallback(() => {
     if (!selectedItem || !selectedItem.response_id) return;
-
-    if (pendingPublish) {
-      clearTimeout(pendingPublish.timeoutId);
-      toast.dismiss();
-    }
-
     const reviewId = selectedItem.id;
     const responseId = selectedItem.response_id;
+    // Publicar outra a seguir não desiste da anterior: essa sai já.
+    waiting.forEach((p) => p.now());
 
-    const timeoutId = setTimeout(() => {
-      executePublish(reviewId, responseId);
-    }, 30_000);
-
-    setPendingPublish({ reviewId, responseId, timeoutId });
-
-    toast(t.publishPending, {
+    let toastId: string | number | undefined;
+    const envio = publishAfterDelay({
+      delayMs: 30_000,
+      prepare: () => buildAuthHeaders({ getToken }),
+      send: (ready) => { toast.dismiss(toastId); executePublish(reviewId, responseId, ready); },
+    });
+    toastId = toast(t.publishPending, {
       duration: 30_000,
       action: {
         label: t.publishUndo,
         onClick: () => {
-          clearTimeout(timeoutId);
-          setPendingPublish(null);
-          toast.dismiss();
+          envio.cancel();
+          waitingPublishes.remove(reviewId);
         },
       },
     });
-  }, [selectedItem, pendingPublish, executePublish, t]);
+    waitingPublishes.add(reviewId, envio);
+  }, [selectedItem, waiting, executePublish, getToken, t]);
 
   const handleGenerateForReview = async () => {
     if (!selectedItem) return;
@@ -1034,7 +1036,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                         <button
                           id="rj-publish-btn"
                           onClick={handlePublish}
-                          disabled={isPublishing || pendingPublish?.reviewId === selectedItem.id}
+                          disabled={waiting.has(selectedItem.id)}
                           className="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
                         >
                           <Send size={16} />

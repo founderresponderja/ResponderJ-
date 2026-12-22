@@ -55,17 +55,24 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     loadStatus();
   }, [loadStatus]);
 
-  // RJ-4.7: mensagens no regresso do login do Facebook.
+  // Regresso da autorização do Google e do Facebook (RJ-4.7): diz o que aconteceu. Com o Google ligado, importa
+  // logo as avaliações (22/12/2026: antes não dizia nada e a Caixa de entrada ficava vazia até à noite).
   React.useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    if (query.get('platformConnect') !== 'facebook') return;
+    const platform = query.get('platformConnect');
+    if (platform !== 'facebook' && platform !== 'google') return;
     const status = query.get('status');
-    if (status === 'connected') notifySuccess(tr('Página de Facebook ligada.', 'Facebook page connected.', 'Página de Facebook conectada.'));
+    if (platform === 'google') {
+      if (status === 'connected') { notifySuccess(tr('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…')); syncGoogle(Number(query.get('establishmentId')) || establishmentId); }
+      else if (status) notifyError(tr('Não foi possível ligar o Google. Tente novamente.', 'Could not connect Google. Please try again.', 'No se pudo conectar Google. Inténtelo de nuevo.'));
+    }
+    else if (status === 'connected') notifySuccess(tr('Página de Facebook ligada.', 'Facebook page connected.', 'Página de Facebook conectada.'));
     else if (status === 'choose_page') notifySuccess(tr('Escolha qual das suas páginas de Facebook quer ligar.', 'Choose which of your Facebook pages to connect.', 'Elija cuál de sus páginas de Facebook quiere conectar.'));
     else if (status === 'no_pages') notifyError(tr('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
     else if (status) notifyError(tr('Não foi possível ligar o Facebook. Tente novamente.', 'Could not connect Facebook. Please try again.', 'No se pudo conectar Facebook. Inténtelo de nuevo.'));
     query.delete('platformConnect');
     query.delete('status');
+    query.delete('establishmentId');
     const rest = query.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
   }, []);
@@ -113,6 +120,9 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
   React.useEffect(() => {
     loadPending();
   }, [loadPending, connections]);
+  // A importação demora: quando acaba, atualiza a lista do negócio que estiver escolhido nessa altura.
+  const loadPendingNow = React.useRef(loadPending);
+  loadPendingNow.current = loadPending;
 
   const handleConnect = async (platformKey: string) => {
     if (!clerkUserId) return;
@@ -177,17 +187,23 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       notifyError(tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.'));
       return;
     }
+    await syncGoogle(establishmentId);
+  };
+
+  const syncGoogle = async (id: number | null | undefined) => {
     setSyncingGoogle(true);
     try {
       const headers = await buildAuthHeaders({ getToken });
-      const response = await fetch(`/api/platforms/sync/google?establishmentId=${establishmentId ?? ''}`, { headers });
+      const response = await fetch(`/api/platforms/sync/google?establishmentId=${id ?? ''}`, { headers });
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({}));
         notifyError(errorPayload?.error || tr('Falha ao sincronizar o Google.', 'Google sync failed.', 'Error al sincronizar Google.'));
         return;
       }
-      await loadPending();
+      await loadPendingNow.current();
       notifySuccess(tr('Sincronização do Google concluída.', 'Google sync complete.', 'Sincronización de Google completada.'));
+    } catch {
+      notifyError(tr('Falha ao sincronizar o Google.', 'Google sync failed.', 'Error al sincronizar Google.'));
     } finally {
       setSyncingGoogle(false);
     }
