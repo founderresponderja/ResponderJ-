@@ -44,7 +44,6 @@ import { registerContentRoutes } from "./routes/content.js";
 import reviewsRouter from "./routes/reviews.js";
 import reviewsAiRouter from "./routes/reviews-ai.js";
 import inboxRouter from "./routes/inbox.js";
-import sofiaChatRoutes from "./routes/ai-chat.js"; // NEW IMPORT
 import platformIntegrationsRoutes from "./routes/platform-integrations.js";
 import accountRoutes from "./routes/account.js";
 import consentRoutes from "./routes/consents.js";
@@ -99,8 +98,6 @@ export async function registerRoutes(app: any): Promise<void> {
   // palavras como "update"). A proteção real é usar sempre consultas com parâmetros (Drizzle),
   // sem nunca juntar texto do utilizador ao SQL — confirmado no código.
   
-  // SOFIA AI CHAT ROUTE
-  app.use("/api/ai", sofiaChatRoutes);
   app.use("/api/platforms", platformIntegrationsRoutes);
   // RJ-7.1: exportação e apagamento dos dados pessoais (RGPD).
   app.use("/api/account", accountRoutes);
