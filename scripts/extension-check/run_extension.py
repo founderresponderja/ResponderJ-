@@ -175,10 +175,21 @@ def main():
         pg = abre(); pg.fill('#review', 'Avaliação um.'); pg.click('#generate'); pg.wait_for_timeout(300); pg.close()
         pg = abre(tab2); pg.fill('#review', 'Avaliação dois.')
         pg.click('#generate'); pg.wait_for_timeout(300)
-        exige('noutro separador' in pg.inner_text('#error'), 'uma segunda geração por cima da primeira devia ser recusada')
+        exige('para outra avaliação' in pg.inner_text('#error'), 'uma segunda geração por cima da primeira devia ser recusada')
         pg.wait_for_timeout(1800)
         exige(pg.locator('.result').count() == 0 and 'estão prontas' in pg.inner_text('#error'), 'respostas de uma avaliação por baixo de outra')
         pg.close(); pg = abre(); pg.wait_for_selector('.result'); pg.close()
+
+        # O texto foi editado antes de gerar e continua selecionado na página: as respostas pagas têm de aparecer.
+        estado['demora'] = 0.6; antes = estado['geracoes']
+        site.evaluate("()=>{const p=document.getElementById('avaliacao');p.textContent='Bom, diz o João.';getSelection().selectAllChildren(p)}")
+        pg = abre(); pg.fill('#review', 'Bom, diz o cliente.'); pg.click('#generate'); pg.wait_for_timeout(200); pg.close()
+        pg = abre(); pg.wait_for_selector('.result'); pg.close()
+        exige(estado['geracoes'] == antes + 1, 'texto editado: gerou outra vez')
+        # Depois de vistas, outra avaliação no mesmo separador não traz o aviso das anteriores.
+        site.evaluate("()=>{const p=document.getElementById('avaliacao');p.textContent='Terceira.';getSelection().selectAllChildren(p)}")
+        pg = abre(); exige(pg.inner_text('#error') == '' and pg.locator('.result').count() == 0, 'aviso a mais numa avaliação nova'); pg.close()
+        site.evaluate("()=>getSelection().removeAllRanges()")
 
         # 9. O Chrome para o background.js a meio: avisa em segundos, em vez de ficar 2 minutos em «A gerar…».
         estado['demora'] = 20

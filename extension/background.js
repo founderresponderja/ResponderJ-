@@ -31,7 +31,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 /**
  * Uma geração de cada vez, guardada em chrome.storage.session (só na memória; apaga-se ao fechar o Chrome):
- * { id, state: "running" | "done" | "error", startedAt, tabId, input, data | message, status }.
+ * { id, state: "running" | "done" | "error", startedAt, tabId, picked (texto da página, antes de editado), input, data | message, status }.
  */
 async function generate(job) {
   // O Chrome para este ficheiro ao fim de 30 s sem atividade: um pedido à API do Chrome mantém-no vivo.
@@ -67,7 +67,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     // Uma geração de cada vez: outra por cima fazia perder a primeira, já paga (120 s: tempo máximo do servidor).
     const { job: other } = await chrome.storage.session.get("job");
     if (other?.state === "running" && Date.now() - other.startedAt < 120000) return reply({ busy: true });
-    const job = { id: crypto.randomUUID(), state: "running", startedAt: Date.now(), tabId: msg.tabId ?? null, input: msg.input };
+    const job = { id: crypto.randomUUID(), state: "running", startedAt: Date.now(), tabId: msg.tabId ?? null, picked: msg.picked || "", input: msg.input };
     await chrome.storage.session.set({ job });
     reply({ id: job.id });
     await generate(job);

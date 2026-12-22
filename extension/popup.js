@@ -9,9 +9,10 @@ const GENERATE_LABEL = "Gerar 3 respostas (1 crédito)";
 let accountLoaded = false;
 let shownJob = null;
 // Separador e avaliação desta janela: só mostra as respostas que são dela.
-const here = { tabId: null, text: "" };
+const here = { tabId: null, text: "", picked: "" };
 const sameText = (a, b) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-const isHere = (job) => job.tabId === here.tabId && (!here.text || sameText(here.text, job.input.reviewText));
+const isHere = (job) => job.tabId === here.tabId && (!here.text || sameText(here.text, job.input.reviewText) || sameText(here.text, job.picked || ""));
+const OTHER_READY = "As respostas da outra avaliação estão prontas. Para as ver, abra a extensão na página dela, sem texto selecionado.";
 
 /** Limpa e volta a escrever: o mesmo aviso duas vezes seguidas também é lido pelo leitor de ecrã. */
 function say(id, message) {
@@ -111,17 +112,18 @@ async function showMain() {
   $("setup").hidden = true;
   $("main").hidden = false;
   const tab = await activeTab();
-  const { pendingReview: pending, job } = await chrome.storage.session.get(["pendingReview", "job"]);
+  const { pendingReview: pending, job, seenJob } = await chrome.storage.session.get(["pendingReview", "job", "seenJob"]);
   await chrome.storage.session.remove("pendingReview");
   await chrome.action.setBadgeText({ text: "" });
   const text = pending?.text || (tab?.id ? await selectedText(tab.id) : "");
   // A última geração volta a aparecer no mesmo separador, a não ser que haja outra avaliação selecionada.
   here.tabId = tab?.id ?? null;
-  here.text = text;
+  here.text = here.picked = text; // o texto tal como veio da página, mesmo que a pessoa o edite antes de gerar
   const reuse = !!job && isHere(job);
   $("platform").value = reuse ? job.input.platform : platformFromUrl(pending?.url || tab?.url);
   $("review").value = reuse ? job.input.reviewText : text;
   if (reuse) showJob(job);
+  else if (job?.state === "done" && job.id !== seenJob) say("error", OTHER_READY); // pagas e ainda por ver
 }
 
 function setBusy(busy) {
@@ -140,7 +142,7 @@ async function forgetReview() {
   shownJob = null;
   accountLoaded = false;
   setBusy(false);
-  for (const id of ["results", "credits", "error"]) say(id, "");
+  for (const id of ["results", "credits", "error", "status"]) say(id, "");
   $("review").value = "";
 }
 
@@ -157,7 +159,10 @@ function showJob(job) {
   }
   setBusy(false);
   say("status", "");
-  if (job.state === "done") return renderResults(job.data, job.tabId);
+  if (job.state === "done") {
+    chrome.storage.session.set({ seenJob: job.id });
+    return renderResults(job.data, job.tabId);
+  }
   if (job.status === 401) return showSetup(job.message);
   say("error", job.message || "A geração não terminou. Tente outra vez.");
 }
@@ -260,8 +265,8 @@ $("generate").onclick = async () => {
     here.tabId = tab?.id ?? null;
     here.text = reviewText;
     $("results").innerHTML = "";
-    const sent = await chrome.runtime.sendMessage({ type: "generate", tabId: tab?.id ?? null, input: { reviewText, establishmentId, platform: $("platform").value } });
-    if (sent?.busy) throw new Error("Já há uma geração a decorrer noutro separador. Espere que termine.");
+    const sent = await chrome.runtime.sendMessage({ type: "generate", tabId: tab?.id ?? null, picked: here.picked, input: { reviewText, establishmentId, platform: $("platform").value } });
+    if (sent?.busy) throw new Error("Já há uma geração a decorrer para outra avaliação. Espere que termine.");
   } catch (e) {
     setBusy(false);
     if (e.status === 401) return showSetup(e.message);
@@ -272,7 +277,7 @@ $("generate").onclick = async () => {
 chrome.storage.session.onChanged.addListener(({ job }) => {
   if (!job?.newValue || $("main").hidden) return;
   if (isHere(job.newValue)) return showJob(job.newValue);
-  if (job.newValue.state === "done") say("error", "As respostas da outra avaliação estão prontas. Para as ver, abra a extensão na página dela, sem texto selecionado.");
+  if (job.newValue.state === "done") say("error", OTHER_READY);
 });
 
 $("disconnect").onclick = async () => {
