@@ -14,6 +14,9 @@ globalThis.Uint8Array = new Proxy(Uint8Array, {
   },
 });
 
+// O descompressor do Node trabalha fora destas contas (um PDF de 1 MB chegava a 650 MB). Sem ele, o leitor usa o seu.
+globalThis.DecompressionStream = undefined;
+
 const { extractText, getDocumentProxy } = await import("unpdf");
 const pdf = await getDocumentProxy(bytes);
 const text = pdf.numPages > maxPages ? "" : (await extractText(pdf, { mergePages: true })).text;

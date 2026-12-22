@@ -8,18 +8,13 @@ export const CONTACT_DOMAIN = "responderja.pt";
 export const DEFAULT_CONTACT_FORWARD_TO = "founder.responderja@gmail.com";
 export const MAX_FORWARD_ATTACHMENTS = 10;
 
-const addressOf = (v: unknown) => {
-  const s = String(v ?? "").slice(-1000).trim().toLowerCase();
-  const m = s.match(/<([^<>]{1,320})>$/);
-  return (m ? m[1] : s).trim();
-};
-
 /** O endereço @responderja.pt (domínio principal) a que o email foi enviado, ou null. */
 export function contactRecipient(recipients: unknown): string | null {
   const list = Array.isArray(recipients) ? recipients : [recipients];
   for (const r of list) {
-    const a = addressOf(r);
-    if (a.endsWith(`@${CONTACT_DOMAIN}`) && /^[a-z0-9._%+-]+@responderja\.pt$/.test(a)) return a;
+    // Qualquer um dos endereços da linha («Ana <ana@x.pt>, Geral <geral@responderja.pt>»).
+    const ours = String(r ?? "").slice(0, 5000).toLowerCase().match(/(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,64}@responderja\.pt(?![a-z0-9.-])/);
+    if (ours) return ours[0];
   }
   return null;
 }

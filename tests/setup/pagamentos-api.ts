@@ -21,6 +21,8 @@ const SEGREDO = "whsec_so_para_testes";
 
 export async function arrancar() {
   Object.assign(process.env, { STRIPE_SECRET_KEY: "sk_test_so_para_testes", STRIPE_WEBHOOK_SECRET: SEGREDO, RESEND_API_KEY: "re_teste", EMAIL_FROM: "teste@exemplo.pt", APP_BASE_URL: "https://www.responderja.pt" });
+  // O registo de pedidos do servidor mistura-se com as mensagens do Node aos testes, na mesma saída.
+  if (!process.env.VERBOSO) for (const k of ["log", "warn", "error"] as const) console[k] = () => {};
   const emails: any[] = [];
   const verdadeiro = globalThis.fetch;
   globalThis.fetch = (async (alvo: any, init: any = {}) => {
@@ -37,6 +39,8 @@ export async function arrancar() {
   const app = express();
   app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
   app.use(express.json());
+  // Tal como em produção: o que estiver aqui no meio não pode mexer no corpo do aviso, ou a assinatura deixa de bater certo.
+  app.use((await import("../../server/middleware/security.ts")).applySecurity);
   registerBillingRoutes(app);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));

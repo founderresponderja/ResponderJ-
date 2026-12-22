@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { deflateSync } from "node:zlib";
+import { constants, deflateRawSync } from "node:zlib";
 import { applySecurity } from "../server/middleware/security.ts";
 import { MAX_HTML_CHARS, htmlToPlainText, trimEndLines } from "../server/utils/plain-text.ts";
 import { emailAddress, extractComplaintReference, extractForwardingCode, findConsumerEmail, isOriginVerified, parseLreSheet } from "../server/services/complaint-logic.ts";
@@ -89,19 +89,37 @@ test("registo de erros, hashtags e tradução das mensagens", () => {
   assert.match(translateMessage("A foto «praia.jpg» tem 22 MB, mais do que os 20 MB permitidos.", "en"), /^The photo «praia\.jpg»/);
 });
 
-test("um PDF pequeno que cresce muito depois de aberto não se lê, e o servidor não pára enquanto ele é visto", async () => {
-  // O mesmo PDF de teste, com a página comprimida: 300 KB que abertos ocupam 100 MB.
-  const linhas = Buffer.alloc(100 * 1024 * 1024, "BT /F1 12 Tf 10 10 Td (AAAAAAAAAAAAAAAAAAAAAAAA) Tj ET\n");
-  const pagina = deflateSync(linhas, { level: 9 }).toString("latin1");
+/** PDF com a página comprimida, que aberta ocupa `mb` MB (blocos iguais repetidos: faz-se num instante). */
+function pdfQueCresce(mb: number): Uint8Array {
+  const bloco = deflateRawSync(Buffer.alloc(1024 * 1024, "BT /F1 12 Tf 10 10 Td (AAAAAAAAAAAAAAAAAAAAAAAA) Tj ET\n"), { level: 9, finishFlush: constants.Z_FULL_FLUSH });
+  const pagina = Buffer.concat([Buffer.from([0x78, 0x9c]), ...Array(mb).fill(bloco), Buffer.from([0x03, 0x00])]).toString("latin1");
   const original = Buffer.from(minimalPdf(["X"])).toString("latin1");
-  const pdf = Buffer.from(original.replace(/<< \/Length \d+ >>\nstream\n[\s\S]*?\nendstream/, () =>
-    `<< /Length ${pagina.length} /Filter /FlateDecode >>\nstream\n${pagina}\nendstream`), "latin1");
-  assert.ok(pdf.length < 1024 * 1024, `${pdf.length} bytes`);
-  let parado = 0, antes = performance.now();
-  const relogio = setInterval(() => { parado = Math.max(parado, performance.now() - antes); antes = performance.now(); }, 20);
-  const texto = await pdfToText(new Uint8Array(pdf));
+  return new Uint8Array(Buffer.from(original.replace(/<< \/Length \d+ >>\nstream\n[\s\S]*?\nendstream/, () =>
+    `<< /Length ${pagina.length} /Filter /FlateDecode >>\nstream\n${pagina}\nendstream`), "latin1"));
+}
+
+test("PDF pequenos que crescem muito depois de abertos: não se leem, não param o servidor nem lhe enchem a memória", async () => {
+  const pdf = pdfQueCresce(1000);
+  assert.ok(pdf.length < 4 * 1024 * 1024, `${pdf.length} bytes`);
+  const memoria = () => process.memoryUsage().rss / 1024 / 1024;
+  const base = memoria();
+  let parado = 0, pico = 0, antes = performance.now();
+  const relogio = setInterval(() => { parado = Math.max(parado, performance.now() - antes); antes = performance.now(); pico = Math.max(pico, memoria()); }, 20);
+  // Um email com três anexos, e outro a chegar ao mesmo tempo.
+  const textos = await Promise.all([pdf, pdf, pdf, pdf].map((p) => pdfToText(p)));
   clearInterval(relogio);
-  assert.equal(texto, null);
+  assert.deepEqual(textos, [null, null, null, null]);
   assert.ok(parado < 1000, `o servidor esteve parado ${Math.round(parado)} ms`);
+  assert.ok(pico - base < 450, `memória: mais ${Math.round(pico - base)} MB`);
   assert.match(String(await pdfToText(minimalPdf(["Uma ficha normal"]))), /Uma ficha normal/, "os PDF normais continuam a ler-se");
+});
+
+test("emails: imagens grandes dentro do HTML, letras de outras línguas e vários destinatários na mesma linha", () => {
+  const imagem = `<img src="data:image/png;base64,${"A".repeat(900_000)}">`;
+  assert.equal(depressa("imagem no HTML", () => htmlToPlainText(`${imagem}<p>Reclamação n.º 12345/2026</p>o quarto estava frio`)), "Reclamação n.º 12345/2026\no quarto estava frio");
+  assert.equal(htmlToPlainText(`Texto <img src="${"A".repeat(MAX_HTML_CHARS)}`), "Texto", "uma etiqueta cortada a meio por nós não é texto");
+  assert.equal(htmlToPlainText("İstanbul<br>Olá<STYLE>p{color:red}</STYLE>fim"), "İstanbul\nOlá fim");
+  assert.equal(contactRecipient("Geral <geral@responderja.pt>, Ana <ana@exemplo.pt>"), "geral@responderja.pt");
+  assert.equal(contactRecipient(["Ana <ana@exemplo.pt>", "geral@responderja.pt.exemplo.com", "erros@suporte.responderja.pt"]), null);
+  assert.equal(isOriginVerified({ from: "\"Livro <noreply@livroreclamacoes.pt> (\" <outro@exemplo.com> )", authentication: { dmarc: "pass" } }), false);
 });

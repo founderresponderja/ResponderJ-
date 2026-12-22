@@ -16,7 +16,7 @@ export function looksLikePdf(contentType: string, filename: string, bytes?: Uint
 }
 
 /** Quanto tempo e memória um PDF pode gastar (a ficha do livro lê-se em meio segundo e ocupa menos de 5 MB). */
-const PDF_LIMITS = { ms: 10_000, heapMb: 192, bytes: 64 * 1024 * 1024 };
+const PDF_LIMITS = { ms: 6_000, heapMb: 192, bytes: 64 * 1024 * 1024 };
 
 /** Lê o PDF à parte (pdf-worker.mjs, que a Vercel leva por estar escrito aqui). Rejeita se passar do tempo ou da memória. */
 function readApart(bytes: Uint8Array): Promise<string> {
@@ -35,11 +35,16 @@ function readApart(bytes: Uint8Array): Promise<string> {
   }).finally(() => { clearTimeout(timer); return worker.terminate(); });
 }
 
+/** Um PDF de cada vez em cada servidor: vários emails ao mesmo tempo não somam memória. */
+let queue: Promise<unknown> = Promise.resolve();
+
 /** Texto do PDF, uma linha por bloco. Devolve null se não for possível ler (PDF digitalizado, protegido ou grande). */
 export async function pdfToText(bytes: Uint8Array): Promise<string | null> {
   if (!bytes.length || bytes.length > MAX_PDF_BYTES) return null;
   try {
-    const text = await readApart(bytes);
+    const turn = queue.then(() => readApart(bytes));
+    queue = turn.catch(() => {});
+    const text = await turn;
     return text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim() || null;
   } catch (error: any) {
     console.error("[complaints] PDF ilegível:", error?.message);
