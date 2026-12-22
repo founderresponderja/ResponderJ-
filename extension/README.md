@@ -38,7 +38,7 @@ Não prova: as páginas verdadeiras do Google, Booking, Tripadvisor e Facebook, 
 4. Justificação das permissões: usar o texto acima.
 
 ## Acessibilidade (RJ-A11Y.2)
-- Tudo funciona só com teclado (Tab, Enter); o foco é sempre visível (contorno dourado).
+- Tudo funciona só com teclado (Tab, Enter); o foco é sempre visível (contorno petróleo escuro).
 - Leitores de ecrã: campos com nome, erros associados ao campo, anúncio de "A gerar…" e de "3 respostas prontas", e cada resposta identificada ("Resposta 1 de 3, curta").
 - Depois de gerar, o foco passa para a primeira resposta, que é lida antes dos botões e com a voz da língua em que está escrita.
 - O nome de cada botão começa pelo texto que se vê (comando de voz).

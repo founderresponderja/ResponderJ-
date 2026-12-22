@@ -23,3 +23,15 @@ test("a geração é pedida no background.js: fechar a janela não a perde", () 
   assert.match(ler("background.js"), /api\("\/generate"/);
   assert.doesNotMatch(ler("popup.js"), /"\/generate"/);
 });
+
+test("RJ-A11Y.2: borda dos campos e contorno do teclado com pelo menos 3:1 (WCAG 1.4.11)", () => {
+  const css = ler("popup.css");
+  const cor = (nome: string) => css.match(new RegExp(`--${nome}: (#[0-9A-Fa-f]{6})`))![1];
+  const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contraste = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const borda = css.match(/input, textarea, select \{[^}]*border: 1px solid var\(--([a-z-]+)\)/)![1];
+  const foco = css.match(/:focus-visible \{ outline: 3px solid var\(--([a-z-]+)\)/)![1];
+  assert.ok(contraste(cor(borda), "#ffffff") >= 3 && contraste(cor(borda), cor("pedra")) >= 3, `borda: ${borda}`);
+  assert.ok(contraste(cor(foco), cor("pedra")) >= 3, `contorno: ${foco}`);
+});
