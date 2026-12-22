@@ -41,52 +41,6 @@ export class BillingService {
     locations: number; users: number; byokSupported: boolean; features: string[];
   }>;
 
-  static async createSubscription(userId: string, planId: string, paymentMethodId: string) {
-    const plan = this.PAYMENT_PLANS[planId as keyof typeof this.PAYMENT_PLANS];
-    if (!plan) {
-      throw new Error("Plano inválido");
-    }
-
-    const user = await storage.getUser(userId);
-    if (!user) {
-      throw new Error("Utilizador não encontrado");
-    }
-
-    // Criar customer no Stripe se não existir
-    let customerId = user.stripeCustomerId;
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: user.email,
-        metadata: { userId }
-      });
-      customerId = customer.id;
-      await storage.updateUserStripeCustomerId(userId, customerId);
-    }
-
-    // Attach payment method to customer
-    await stripe.paymentMethods.attach(paymentMethodId, {
-      customer: customerId,
-    });
-
-    // Create subscription
-    const subscription = await stripe.subscriptions.create({
-      customer: customerId,
-      items: [{ price: plan.priceId }],
-      default_payment_method: paymentMethodId,
-      expand: ['latest_invoice.payment_intent'],
-    });
-
-    // Update user subscription info
-    await storage.updateUserStripeInfo(userId, { customerId, subscriptionId: subscription.id });
-    await storage.updateUser(userId, { subscriptionPlan: planId });
-
-    return {
-      subscriptionId: subscription.id,
-      clientSecret: (subscription.latest_invoice as any)?.payment_intent?.client_secret,
-      status: subscription.status
-    };
-  }
-
   static async getUserBillingInfo(userId: string) {
     const user = await storage.getUser(userId);
     if (!user) {
@@ -235,6 +189,8 @@ export class BillingService {
     }
 
     const subAny = subscription as any;
+    const givenCredits = user.subscriptionPlan !== planId && user.currentPeriodStart
+      ? await storage.getCreditsGivenSince(user.id, new Date(user.currentPeriodStart)) : 0;
     const result = computeSubscriptionSync(
       user,
       {
@@ -244,7 +200,7 @@ export class BillingService {
         currentPeriodEnd: subscriptionPeriodEnd(subscription),
       },
       planId,
-      options,
+      { ...options, givenCredits },
     );
     if (result.skip) {
       // Mesmo plano e período, mas o estado pode ter mudado (ex.: cancelamento agendado, pagamento em atraso).

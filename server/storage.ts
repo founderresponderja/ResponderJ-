@@ -22,7 +22,7 @@ export interface AcceptChargeResult {
   reason?: "not_acceptable" | "insufficient_credits";
 }
 import { db } from "./db.js";
-import { eq, ilike, or, and, desc, sql, gte, lt, isNull } from "drizzle-orm";
+import { eq, ilike, or, and, desc, sql, gte, lt, isNull, ne } from "drizzle-orm";
 
 export interface IStorage {
   
@@ -77,6 +77,7 @@ export interface IStorage {
   getUserCreditTransactions(userId: number | string): Promise<CreditTransaction[]>;
   createCreditTransaction(transaction: InsertCreditTransaction): Promise<CreditTransaction>;
   addCreditsToUser(userId: number | string, amount: number, description: string): Promise<void>;
+  getCreditsGivenSince(userId: number | string, since: Date): Promise<number>;
   updateUserCredits(userId: number | string, credits: number): Promise<void>;
   deductUserCreditsAtomic(userId: number | string, amount: number): Promise<{ ok: boolean; creditsRemaining: number }>;
   acceptResponseAndCharge(input: {
@@ -423,6 +424,13 @@ export class DatabaseStorage implements IStorage {
   async createCreditTransaction(transaction: InsertCreditTransaction): Promise<CreditTransaction> {
     const [newTransaction] = await db.insert(creditTransactions).values(transaction).returning();
     return newTransaction;
+  }
+
+  /** Respostas dadas ou tiradas à parte do plano (bónus, acertos), sem contar as gastas. */
+  async getCreditsGivenSince(userId: number | string, since: Date): Promise<number> {
+    const [row] = await db.select({ total: sql<number>`COALESCE(SUM(${creditTransactions.amount}), 0)::int` }).from(creditTransactions)
+      .where(and(eq(creditTransactions.userId, Number(userId)), ne(creditTransactions.type, "usage"), gte(creditTransactions.createdAt, since)));
+    return Number(row?.total || 0);
   }
 
   async addCreditsToUser(userId: number | string, amount: number, description: string): Promise<void> {

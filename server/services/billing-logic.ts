@@ -142,6 +142,7 @@ export interface BillingUserSnapshot {
   stripeCustomerId?: string | null;
   currentPeriodStart?: Date | string | null;
   currentPeriodEnd?: Date | string | null;
+  creditsUsedThisPeriod?: number | null;
 }
 
 export interface SubscriptionSnapshot {
@@ -163,7 +164,8 @@ export interface SubscriptionSyncResult {
 /**
  * O que gravar no utilizador quando chega uma subscrição.
  * - Mesma subscrição, mesmo plano e mesmo período: nada a fazer (evento repetido).
- * - Plano mudou, ou foi pedido reset (checkout/criação): créditos repostos ao valor do plano.
+ * - Subscrição nova, ou foi pedido reset (checkout/criação): créditos repostos ao valor do plano.
+ * - Plano mudou a meio do mês, na mesma subscrição: os do plano novo, mais os dados à parte, menos os já gastos.
  * - Novo período (renovação mensal): créditos repostos.
  * - Outra alteração (ex.: estado do cartão): só atualiza os campos, não mexe nos créditos.
  */
@@ -171,7 +173,8 @@ export function computeSubscriptionSync(
   user: BillingUserSnapshot,
   sub: SubscriptionSnapshot,
   planId: PaidPlan,
-  options: { resetCreditsOnPlanChange?: boolean } = {},
+  /** givenCredits: respostas dadas à parte do plano neste período (bónus e acertos do backoffice). */
+  options: { resetCreditsOnPlanChange?: boolean; givenCredits?: number } = {},
   now: Date = new Date(),
 ): SubscriptionSyncResult {
   const periodStart = sub.currentPeriodStart
@@ -208,7 +211,11 @@ export function computeSubscriptionSync(
   };
 
   const creditsReset = planChanged || !!options.resetCreditsOnPlanChange || periodChanged;
-  if (creditsReset) {
+  const midPeriodChange = planChanged && !options.resetCreditsOnPlanChange && !periodChanged
+    && existingEndMs !== null && user.stripeSubscriptionId === sub.id;
+  if (midPeriodChange) {
+    update.credits = Math.max(0, creditsForPlan(planId) + (options.givenCredits || 0) - Number(user.creditsUsedThisPeriod || 0));
+  } else if (creditsReset) {
     update.credits = creditsForPlan(planId);
     update.creditsUsedThisPeriod = 0;
   }

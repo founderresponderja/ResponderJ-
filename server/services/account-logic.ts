@@ -34,6 +34,19 @@ export function stripSecrets<T extends Record<string, any>>(row: T): Partial<T> 
   return out as Partial<T>;
 }
 
+/** Campos da conta que a app recebe em /api/auth/user (lista fechada: um campo novo na tabela não sai sozinho). */
+const PUBLIC_ACCOUNT_FIELDS = [
+  "id", "email", "firstName", "lastName", "companyName", "companyAddress", "phone", "nif", "profileImageUrl", "role",
+  "isActive", "isAdmin", "isSuperAdmin", "isAgencyOwner", "isSandbox", "agencyId", "weeklyReport",
+  "credits", "creditsUsedThisPeriod", "selectedPlan", "subscriptionPlan", "subscriptionStatus", "cancelAtPeriodEnd",
+  "currentPeriodStart", "currentPeriodEnd", "createdAt",
+] as const;
+
+export function publicAccount(user: Record<string, any>): Record<string, any> {
+  const out = Object.fromEntries(PUBLIC_ACCOUNT_FIELDS.map((k) => [k, user?.[k] ?? null]));
+  return { ...out, isAdmin: Boolean(user?.isAdmin), isSuperAdmin: Boolean(user?.isSuperAdmin) };
+}
+
 /**
  * Quem pode apagar a própria conta por aqui.
  * - Operadores e o super administrador: não (o super administrador tem de transferir a função

@@ -23,8 +23,13 @@ export function acceptedRecords(kinds: unknown): { kind: LegalDocument; version:
     .map((kind) => ({ kind, version: LEGAL_VERSIONS[kind] }));
 }
 
-/** O IP não fica guardado em claro: só uma impressão (prova sem expor o endereço). */
-export function hashIp(ip: string, salt = process.env.CONSENT_IP_SALT || "responder-ja"): string | null {
+/**
+ * O IP não fica guardado em claro: só uma impressão (prova sem expor o endereço). Há poucos IP possíveis, por isso
+ * a impressão só esconde alguma coisa se levar um segredo: sem CONSENT_IP_SALT, usa um derivado da ENCRYPTION_KEY.
+ */
+const ipSecret = () => process.env.CONSENT_IP_SALT
+  || crypto.createHmac("sha256", process.env.ENCRYPTION_KEY || "desenvolvimento").update("consentimentos-ip").digest("hex");
+export function hashIp(ip: string, salt = ipSecret()): string | null {
   const clean = String(ip || "").split(",")[0].trim();
   if (!clean) return null;
   return crypto.createHash("sha256").update(`${salt}|${clean}`).digest("hex").slice(0, 32);

@@ -75,6 +75,7 @@ class FakeBackend:
         self.falhas = {}          # caminho -> (código, corpo): o próximo pedido a esse caminho falha uma vez
         self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
         self.clientes = []        # negócios do plano Agência
+        self.ligado = None        # negócio com o Google ligado
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
@@ -101,6 +102,11 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/platforms/finish' and method == 'POST':
+            self.ligado = 11
+            return {'platform': 'google', 'status': 'connected', 'establishmentId': 11}
+        if path == '/api/platforms/status' and self.clientes:  # Agência: cada negócio tem as suas ligações
+            return {'google': {'connected': query == f'establishmentId={self.ligado}', 'status': 'connected'}}
         if path == '/api/platforms/sync/google':
             self.calls.append((method, path, query))
             return {'ok': True, 'imported': 2}
@@ -338,15 +344,36 @@ def fluxo_agencia_troca(browser):
 
 
 def fluxo_ligar_google(browser):
-    """Regresso da autorização do Google: abre Plataformas, diz que ligou e importa logo as avaliações do negócio que se ligou.
-    O link do lembrete do Social abre o calendário."""
+    """Regresso da autorização do Google: abre Plataformas, conclui a ligação com a sessão, diz que ligou e importa logo as
+    avaliações do negócio que se ligou. O link do lembrete do Social abre o calendário."""
     b = FakeBackend([])
-    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=connected&establishmentId=11', caixa=False)
+    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=finish&ticket={"a1" * 32}', caixa=False)
     expect(pg.get_by_text('Google ligado. A importar as avaliações…')).to_be_visible()
     expect(pg.get_by_text('Sincronização do Google concluída.')).to_be_visible()
+    assert [c for c in b.calls if c[1].endswith('/finish')] == [('POST', '/api/platforms/finish', {'ticket': 'a1' * 32})], b.calls
     assert [c for c in b.calls if c[1].endswith('/sync/google')] == [('GET', '/api/platforms/sync/google', 'establishmentId=11')], b.calls
     assert pg.url.endswith('/?app=completa'), pg.url
     ctx.close()
+    # Agência com o segundo negócio escolhido: o cartão passa logo a «Desligar» (ficava em «Ligar» até trocar de negócio).
+    a = FakeBackend([], billing=dict(PLANO_ATIVO, planId='agency', capabilities={'hasAnalytics': True, 'hasClientManagement': True}))
+    a.clientes = [{'id': 10, 'name': 'Cliente Um'}, {'id': 11, 'name': 'Cliente Dois'}]
+    ctx, pg, agencia = nova_pagina(browser, a, caixa=False)
+    pg.locator('select').first.select_option('11')
+    pg.goto(f'{URL}?app=completa&platformConnect=google&status=finish&ticket={"b2" * 32}')
+    expect(pg.get_by_text('Google ligado. A importar as avaliações…')).to_be_visible()
+    expect(pg.get_by_role('button', name='Desligar').first).to_be_visible()
+    # Desligar e trocar logo de negócio: quando a resposta chega, o cartão continua a ser o do negócio escolhido.
+    por_responder = []
+    pg.route('**/api/platforms/disconnect/**', lambda r: por_responder.append(r))
+    pg.get_by_role('button', name='Desligar').first.click()
+    pg.locator('select').first.select_option('10')
+    expect(pg.get_by_role('button', name='Desligar')).to_have_count(0)
+    with pg.expect_response(re.compile('/api/platforms/status')):
+        por_responder[0].fulfill(status=200, content_type='application/json', body='{}')
+    pg.wait_for_timeout(300)
+    expect(pg.get_by_role('button', name='Desligar')).to_have_count(0)
+    ctx.close()
+    erros += agencia
     ctx, pg, outros = nova_pagina(browser, b, url=f'{URL}?app=completa&social=calendario', caixa=False)
     expect(pg.get_by_role('tab', name='Calendário', selected=True).or_(pg.get_by_role('button', name='Calendário', pressed=True)).first).to_be_visible()
     ctx.close()

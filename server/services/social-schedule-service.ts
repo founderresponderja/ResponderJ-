@@ -2,12 +2,12 @@
 // Corre no agendamento diário (api/cron/sync-reviews.ts, 03:00 UTC). Cada lembrete sai uma vez:
 // o UPDATE … WHERE reminded_at IS NULL … RETURNING reserva-o antes de enviar.
 import { and, eq, gte, isNull, lt } from "drizzle-orm";
-import { db, pool } from "../db.js";
+import { db } from "../db.js";
 import { socialScheduledPosts, users } from "../../shared/schema.js";
 import { reminderContent, reminderDue, type SchedulePlatform } from "../../shared/social-schedule.js";
 import { sendMail } from "./mailer.js";
 import { pushLang, type PushMessage } from "./push-logic.js";
-import { sendPushMessages } from "./push-service.js";
+import { sendPushMessages, tokensFor } from "./push-service.js";
 
 export async function sendScheduleReminders(opts: { deadline: number; now?: Date }) {
   const now = opts.now ?? new Date();
@@ -37,8 +37,7 @@ export async function sendScheduleReminders(opts: { deadline: number; now?: Date
       const r = await sendMail({ to: email, subject: c.subject, text: c.emailText, idempotencyKey: `social-schedule-${post.id}` });
       if (!r.ok) stats.emailFailed++;
     }
-    const { rows: tokens } = await pool.query("SELECT token, lang FROM push_tokens WHERE user_id = $1", [post.userId]);
-    for (const tk of tokens as { token: string; lang: string }[]) {
+    for (const tk of await tokensFor([post.userId])) {
       // A notificação segue a língua do telemóvel; o resto do lembrete, a do agendamento.
       const t = reminderContent({ platform: post.platform as SchedulePlatform, text: post.text, scheduledFor: post.scheduledFor, lang: pushLang(tk.lang) }, baseUrl);
       pushes.push({ to: tk.token, title: t.title, body: t.body, sound: "default", channelId: "avaliacoes", data: { screen: "social", scheduleId: post.id } });

@@ -2,6 +2,7 @@
 import type { Express } from "express";
 import { BillingService } from "../services/billing-service.js";
 import { requireAuth } from "../auth.js";
+import { refuseMember } from "../middleware/member-rules.js";
 import { storage } from "../storage.js";
 import {
   decideWebhookReplay,
@@ -33,13 +34,6 @@ const getEnv = (...keys: string[]) => {
 };
 
 export function registerBillingRoutes(app: any) {
-  const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} timeout`)), timeoutMs)
-    );
-    return Promise.race([promise, timeoutPromise]);
-  };
-
   const CHECKOUT_PLANS: Record<string, { label: string; amount: number; description: string; envPriceKeys: string[] }> = {
     starter: {
       label: "Essencial",
@@ -174,24 +168,6 @@ export function registerBillingRoutes(app: any) {
     }
   });
 
-  // Criar subscrição
-  app.post("/api/billing/subscription", requireAuth, async (req: any, res: any) => {
-    try {
-      const userId = req.user?.id || req.user?.claims?.sub;
-      const { planId, paymentMethodId } = req.body;
-
-      if (!userId) {
-        return res.status(401).json({ error: "Inicie sessão para continuar." });
-      }
-
-      const result = await BillingService.createSubscription(userId, planId, paymentMethodId);
-      res.json(result);
-    } catch (error: any) {
-      console.error("Erro ao criar subscrição:", error);
-      res.status(500).json({ error: error.message });
-    }
-  });
-
   // Obter informações de billing
   app.get("/api/billing/info", requireAuth, async (req: any, res: any) => {
     try {
@@ -202,7 +178,8 @@ export function registerBillingRoutes(app: any) {
       }
 
       const billingInfo = await BillingService.getUserBillingInfo(userId);
-      res.json(billingInfo);
+      // As faturas (com a morada e o NIF) são só do dono da conta.
+      res.json(req.member ? { ...billingInfo, invoices: [] } : billingInfo);
     } catch (error: any) {
       console.error("Erro ao obter informações de billing:", error);
       res.status(500).json({ error: error.message });
@@ -373,7 +350,7 @@ export function registerBillingRoutes(app: any) {
 
   // RJ-3.2: portal do cliente do Stripe (cancelar, mudar de plano, atualizar o cartão, ver faturas).
   // Bloqueado para sandboxes e para membros de equipa (só o dono paga), ver server/auth.ts.
-  app.post("/api/billing/portal", requireAuth, async (req: any, res: any) => {
+  app.post("/api/billing/portal", requireAuth, refuseMember, async (req: any, res: any) => {
     try {
       if (!STRIPE_SECRET_KEY) return res.status(500).json({ error: "Os pagamentos não estão disponíveis neste momento. Contacte o suporte." });
       const user = await storage.getUser(req.user?.id);
@@ -404,7 +381,7 @@ export function registerBillingRoutes(app: any) {
     }
   });
 
-  app.post("/api/billing/create-checkout-session", requireAuth, async (req: any, res: any) => {
+  app.post("/api/billing/create-checkout-session", requireAuth, refuseMember, async (req: any, res: any) => {
     try {
       if (!STRIPE_SECRET_KEY) {
         console.error("[stripe] checkout error: STRIPE_SECRET_KEY is not configured");
@@ -525,99 +502,6 @@ export function registerBillingRoutes(app: any) {
         code: error?.code,
         type: error?.type,
       });
-    }
-  });
-
-  app.get("/api/billing/subscription-status", requireAuth, async (req: any, res: any) => {
-    try {
-      // Only the caller's own status (RJ-1.7): it used to accept any email or Clerk id
-      // in the query string and reveal whether that person was a customer and on which plan.
-      const clerkUserId = String(req.clerkUserId || "") || undefined;
-      const email = String(req.user?.email || "") || undefined;
-      if (!email && !clerkUserId) {
-        return res.json({ active: false, status: "trial", planId: "trial" });
-      }
-
-      // Quick DB lookup first to avoid slow Stripe round-trips on cold starts.
-      const dbUser = email ? await storage.getUserByEmail(email) : undefined;
-      const dbPlan = dbUser?.subscriptionPlan || dbUser?.selectedPlan || "trial";
-
-      if (!process.env.STRIPE_SECRET_KEY) {
-        return res.json({
-          active: dbPlan !== "trial" && dbPlan !== "free",
-          status: dbPlan === "free" ? "trial" : dbPlan,
-          planId: dbPlan,
-          source: "database_fallback_no_stripe",
-        });
-      }
-
-      const customers = await withTimeout(
-        email
-          ? stripe.customers.list({ email, limit: 1 })
-          : stripe.customers.list({ limit: 20 }),
-        2000,
-        "stripe.customers.list"
-      );
-
-      const candidateCustomer = customers.data.find((customer) => {
-        const sameEmail = email ? customer.email === email : true;
-        const sameClerkUser = clerkUserId ? customer.metadata?.clerkUserId === clerkUserId : true;
-        return sameEmail && sameClerkUser;
-      });
-
-      if (!candidateCustomer) {
-        if (!dbUser) {
-          return res.json({ active: false, status: "trial", planId: "trial" });
-        }
-        return res.json({
-          active: dbPlan !== "trial" && dbPlan !== "free",
-          status: dbPlan === "free" ? "trial" : dbPlan,
-          planId: dbPlan,
-          source: "database_fallback",
-        });
-      }
-
-      const subscriptions = await withTimeout(
-        stripe.subscriptions.list({
-          customer: candidateCustomer.id,
-          status: "all",
-          limit: 10,
-        }),
-        2000,
-        "stripe.subscriptions.list"
-      );
-
-      const activeSub = subscriptions.data.find((sub) => sub.status === "active" || sub.status === "trialing");
-      if (!activeSub) {
-        return res.json({ active: false, status: "trial", planId: "trial" });
-      }
-
-      res.json({
-        active: true,
-        status: activeSub.status,
-        subscriptionId: activeSub.id,
-      });
-    } catch (error: any) {
-      console.error("Erro ao validar subscricao:", {
-        message: error?.message,
-        stack: error?.stack,
-        type: error?.type,
-        raw: error,
-      });
-      try {
-        const email = req.query?.email as string | undefined;
-        const dbUser = email ? await storage.getUserByEmail(email) : undefined;
-        const planId = dbUser?.subscriptionPlan || dbUser?.selectedPlan || "trial";
-        return res.json({
-          active: planId !== "trial" && planId !== "free",
-          status: planId === "free" ? "trial" : planId,
-          planId,
-          source: "error_fallback",
-          error: error?.message || "subscription_status_failed",
-        });
-      } catch {
-        return res.json({ active: false, status: "trial", planId: "trial", source: "safe_fallback" });
-      }
     }
   });
 }

@@ -242,10 +242,12 @@ test("avaliação já respondida no Google: sai das pendentes, conta na taxa de 
   assert.equal((await t.avaliacao(joana.reviewId)).automation_checked_at, null);
 });
 
-test("ligar o Google ao segundo negócio da conta: o regresso diz a qual pertence", async () => {
-  const r = await t.pedir("GET", "/api/platforms/callback/google?state=pedido-do-negocio-11&code=x");
+test("ligar o Google ao segundo negócio da conta: o fim da ligação diz a qual pertence", async () => {
+  const r = await t.pedir("GET", `/api/platforms/callback/google?state=${"11".repeat(16)}&code=x`);
   assert.equal(r.status, 302);
-  assert.match(r.destino!, /platformConnect=google&status=connected&establishmentId=11$/);
+  const ticket = /platformConnect=google&status=finish&ticket=([0-9a-f]{64})$/.exec(r.destino!)![1];
+  const fim = await t.pedir("POST", "/api/platforms/finish", { ticket });
+  assert.deepEqual(fim.corpo, { platform: "google", status: "connected", establishmentId: 11 });
   assert.equal((await t.sql("SELECT status FROM social_platform_connections WHERE establishment_id = 11"))[0].status, "connected");
 });
 

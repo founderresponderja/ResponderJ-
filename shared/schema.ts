@@ -682,6 +682,8 @@ export const stripeEvents = pgTable("stripe_events", {
 export const extensionKeys = pgTable("extension_keys", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Membro da equipa que criou a chave (null = o dono): deixa de funcionar quando ele sai ou é suspenso. */
+  memberId: integer("member_id").references(() => users.id, { onDelete: "cascade" }),
   keyHash: text("key_hash").notNull().unique(),
   label: text("label"),
   lastFour: text("last_four").notNull(),

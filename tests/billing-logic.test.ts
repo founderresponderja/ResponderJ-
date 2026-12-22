@@ -128,6 +128,19 @@ describe("aplicar subscrição ao utilizador", () => {
     assert.ok(r.planChanged);
   });
 
+  test("mudar de plano e voltar no mesmo mês não repõe os créditos já gastos", () => {
+    const base = { stripeSubscriptionId: "sub_1", stripeCustomerId: "cus_1", currentPeriodEnd: new Date(end * 1000) };
+    const desce = computeSubscriptionSync({ ...base, subscriptionPlan: "pro", creditsUsedThisPeriod: 150 }, sub, "starter", {}, now);
+    assert.equal(desce.update!.credits, 0, "já gastou mais do que o Essencial dá");
+    assert.equal("creditsUsedThisPeriod" in desce.update!, false, "o que gastou continua a contar");
+    const volta = computeSubscriptionSync({ ...base, subscriptionPlan: "starter", creditsUsedThisPeriod: 150 }, sub, "pro", {}, now);
+    assert.equal(volta.update!.credits, 0);
+    const sobe = computeSubscriptionSync({ ...base, subscriptionPlan: "starter", creditsUsedThisPeriod: 45 }, sub, "pro", {}, now);
+    assert.equal(sobe.update!.credits, 105, "quem sobe de plano fica com os do plano novo menos os gastos");
+    const outroMes = computeSubscriptionSync({ ...base, subscriptionPlan: "starter", creditsUsedThisPeriod: 45, currentPeriodEnd: new Date(start * 1000) }, sub, "pro", {}, now);
+    assert.equal(outroMes.update!.credits, 150, "mês novo: todos");
+  });
+
   test("atualização sem mudar plano nem período (ex.: outro cartão): créditos intactos", () => {
     const r = computeSubscriptionSync(
       { subscriptionPlan: "pro", stripeSubscriptionId: "sub_OLD", stripeCustomerId: "cus_1", currentPeriodEnd: new Date(end * 1000) },

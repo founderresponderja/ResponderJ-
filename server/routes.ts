@@ -4,9 +4,11 @@ import { genAIConfig, mainModel } from "./services/genai-client.js";
 import { acceptCost, acceptChargeDescription, buildAcceptUpdate } from "./services/billing-logic.js";
 import { storage } from "./storage.js";
 import { realBusinessName } from "../shared/business-name.js";
+import { refuseMember } from "./middleware/member-rules.js";
 import { registerRouteGroups } from "./utils/route-registration.js";
 import { recordAppError } from "./services/error-tracking.js";
 import { setupAuth, requireAuth, requireFeature } from "./auth.js";
+import { publicAccount } from "./services/account-logic.js";
 import { 
   applySecurity, 
   authRateLimit, 
@@ -505,18 +507,13 @@ export async function registerRoutes(app: any): Promise<void> {
     }
   });
 
-  app.get('/api/auth/user', requireAuth, async (req: any, res: any) => {
+  app.get('/api/auth/user', requireAuth, refuseMember, async (req: any, res: any) => {
     try {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ message: "Utilizador não encontrado." });
       
-      const mappedUser = {
-        ...user,
-        isAdmin: user.isAdmin || false,
-        isSuperAdmin: user.isSuperAdmin || false
-      };
-      res.json(mappedUser);
+      res.json(publicAccount(user as any));
     } catch (error) {
       res.status(500).json({ message: "Não foi possível carregar a conta." });
     }

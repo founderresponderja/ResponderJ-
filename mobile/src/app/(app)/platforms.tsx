@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Botao, Cabecalho, Cartao, Text, TextoErro } from '@/components/ui';
@@ -21,6 +21,8 @@ export default function Plataformas() {
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aLigar, setALigar] = useState<string | null>(null);
   const [erro, setErro, vezErro] = useErro();
+  // À parte do erro de carregar: ao voltar à app o ecrã recarrega, e apagava esta mensagem antes de se ler.
+  const [erroLigar, setErroLigar, vezErroLigar] = useErro();
 
   const carregar = useCallback(async () => {
     setAAtualizar(true); setErro(null);
@@ -36,14 +38,39 @@ export default function Plataformas() {
     return () => sub.remove();
   }, [carregar]);
 
-  const ligar = async (plataforma: 'google' | 'facebook') => {
-    setALigar(plataforma); setErro(null);
+  // A autorização volta à app com um bilhete; a ligação só fica feita com a sessão da conta que a começou.
+  // No Android o endereço chega de duas maneiras (pela janela e pela navegação): cada bilhete usa-se uma vez.
+  const usados = useRef(new Set<string>());
+  const naoLigou = () => t('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.');
+  const concluir = useCallback(async (bilhete: string) => {
+    if (usados.current.has(bilhete)) return;
+    usados.current.add(bilhete);
     try {
-      const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: '{}' });
-      await WebBrowser.openBrowserAsync(oauthUrl);
-      await carregar();
+      const { status } = await api<{ status: string }>('/platforms/finish', { method: 'POST', body: JSON.stringify({ ticket: bilhete }) });
+      if (status === 'no_pages') setErroLigar(t('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
+      else setErroLigar(status === 'connected' || status === 'choose_page' ? null : naoLigou());
+    } catch (e) { setErroLigar(e instanceof Error ? e.message : naoLigou()); }
+    await carregar();
+  }, [api, carregar]);
+  const { ticket, status } = useLocalSearchParams<{ ticket?: string; status?: string }>();
+  useEffect(() => {
+    if (ticket) concluir(ticket);
+    else if (status) setErroLigar(naoLigou()); // recusou a autorização, ou passou o prazo
+  }, [ticket, status, concluir]);
+
+  const ligar = async (plataforma: 'google' | 'facebook') => {
+    setALigar(plataforma); setErroLigar(null);
+    try {
+      const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: JSON.stringify({ client: 'app' }) });
+      const volta = await WebBrowser.openAuthSessionAsync(oauthUrl, 'responderja://platforms');
+      const bilhete = volta.type === 'success' ? /[?&]ticket=([0-9a-f]+)/.exec(volta.url)?.[1] : undefined;
+      if (bilhete) await concluir(bilhete);
+      else {
+        if (volta.type === 'success') setErroLigar(naoLigou());
+        await carregar();
+      }
     } catch (e) {
-      setErro(e instanceof Error ? e.message : t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.'));
+      setErroLigar(e instanceof Error ? e.message : t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.'));
     } finally { setALigar(null); }
   };
 
@@ -55,6 +82,7 @@ export default function Plataformas() {
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md }}
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={carregar} tintColor={colors.marca} />}>
         {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
+        {erroLigar ? <TextoErro vez={vezErroLigar}>{erroLigar}</TextoErro> : null}
         <Plataforma
           nome="Google"
           ligacao={estado?.google}
