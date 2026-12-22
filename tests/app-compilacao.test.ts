@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lerRegisto, resumo } from "../mobile/scripts/registo-expo.mjs";
@@ -36,6 +37,24 @@ test("GitHub: um pedido de merge que mexa na configuração da app compila mesmo
   assert.match(yml, /expo prebuild --platform android/);
   assert.match(yml, /gradlew :app:assembleRelease/);
   assert.doesNotMatch(yml, /secrets\./, "corre em pedidos de merge: sem chaves");
+});
+
+test("Firebase: entra só quando a Expo tem o ficheiro, e os ficheiros nunca vão para o repositório", () => {
+  const config = createRequire(import.meta.url)("../mobile/app.config.js");
+  const base = JSON.parse(ler("mobile/app.json")).expo;
+  const antes = process.env.GOOGLE_SERVICES_JSON;
+  try {
+    delete process.env.GOOGLE_SERVICES_JSON;
+    assert.deepEqual(config({ config: base }), base);
+    process.env.GOOGLE_SERVICES_JSON = "/tmp/exemplo/google-services.json";
+    assert.deepEqual(config({ config: base }), { ...base, android: { ...base.android, googleServicesFile: "/tmp/exemplo/google-services.json" } });
+  } finally {
+    if (antes === undefined) delete process.env.GOOGLE_SERVICES_JSON; else process.env.GOOGLE_SERVICES_JSON = antes;
+  }
+  const { build } = JSON.parse(ler("mobile/eas.json"));
+  assert.deepEqual([build.preview.environment, build.production.environment], ["preview", "production"]);
+  for (const f of ["mobile/google-services.json", "responder-ja-firebase-adminsdk-abc12-0123456789.json"])
+    assert.equal(spawnSync("git", ["check-ignore", "-q", f], { cwd: new URL("..", import.meta.url) }).status, 0, f);
 });
 
 const linha = (o: object) => JSON.stringify(o);

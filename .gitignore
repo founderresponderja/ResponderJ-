@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 .vercel
 __pycache__/
+
+# Firebase: os dois ficheiros ficam na Expo (o repositório é público)
+google-services.json
+*firebase-adminsdk*.json

@@ -88,3 +88,13 @@ Workflow **«Apps - iOS para o TestFlight»** (`.github/workflows/ios-testflight
 - **1.ª vez:** o EAS regista `pt.responderja.app` na Apple e cria o certificado e o perfil de distribuição (guardados no Expo). Se a app ainda não existir no App Store Connect, o workflow para com o aviso «Falta criar a app»: criar em App Store Connect → Apps → «+» → «Nova app» com o ID do pacote `pt.responderja.app` e correr outra vez.
 - **Número da app (`ascAppId`):** o workflow procura-o na Apple (`mobile/scripts/asc.mjs`); não fica no repositório.
 - **Notificações no iPhone:** o workflow não cria a chave APNs (a Apple não deixa criá-la com a chave da API). Criar à mão em developer.apple.com → Keys e carregar no expo.dev → Credentials quando as notificações forem testadas no iPhone.
+
+## Notificações no Android: Firebase (uma vez)
+
+Sem isto a app funciona, mas não recebe avisos. Nada entra no repositório, que é público: o `.gitignore` recusa os dois ficheiros.
+
+1. **Firebase Console:** criar o projeto, adicionar uma app **Android** com o nome do pacote `pt.responderja.app` e descarregar o `google-services.json`. Os passos seguintes do assistente não são precisos.
+2. **Firebase Console → Configurações do projeto → Contas de serviço:** gerar uma chave privada nova. É um segredo: só vai para a Expo e depois apaga-se do computador.
+3. **expo.dev → projeto → Project settings → Credentials → Android → `pt.responderja.app`:** Service credentials → FCM V1 service account key → «Add a service account key» → ficheiro do passo 2.
+4. **expo.dev → projeto → Project settings → Environment variables → «Add Variables»:** nome `GOOGLE_SERVICES_JSON`, tipo ficheiro, o `google-services.json` do passo 1, visibilidade «Secret», ambientes `preview` e `production`.
+5. Compilar uma versão nova. O `mobile/app.config.js` liga o ficheiro à app; sem a variável, a app compila como antes.
