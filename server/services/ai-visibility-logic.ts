@@ -90,7 +90,8 @@ function properNames(text: string, anyCase = false): string[][] {
     // Só espaço ou «&» entre palavras do mesmo nome; pontuação separa.
     if (cur.length && !/^\s(&\s)?$/.test(src.slice(end, m.index))) close();
     end = m.index! + m[0].length;
-    if (anyCase || /^[\p{Lu}\p{N}]/u.test(m[0])) {
+    if (cur.length && ARTICLES.has(w) && LINKS.has(links.at(-1) ?? cur.at(-1)!)) links.push(w); // «Casa de la Abuela»
+    else if (anyCase || /^[\p{Lu}\p{N}]/u.test(m[0])) {
       if (ARTICLES.has(w) && cur.length) close(); // «Visite O Pátio»: o artigo com maiúscula começa outro nome
       cur.push(...links, ...w.split(" ").filter(Boolean));
       links = [];
@@ -118,7 +119,8 @@ function hasFullName(text: string, biz: string[], distinct: string[], anyCase: b
 export function mentions(text: string, businessName: string, city = "", anyCase = false): boolean {
   const biz = wordsOf(businessName);
   if (!biz.length) return false;
-  const cityWords = cityWordsOf(city);
+  // Sem cidade indicada, vale a do nome: «Ibis Lisboa» não é o «Ibis Porto».
+  const cityWords = cityWordsOf(city || biz.filter((w) => CITIES.flat().includes(w)).join(" "));
   const distinct = biz.filter((w) => w.length >= 3 && !TYPES.has(w) && !LINKS.has(w) && !ARTICLES.has(w) && !cityWords.has(w));
   if (distinct.length > 1 && hasFullName(text, biz, distinct, anyCase)) return true;
   const names = properNames(text, anyCase);

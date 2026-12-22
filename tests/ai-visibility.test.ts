@@ -51,11 +51,12 @@ test("nomes como a IA os escreve: tipo a mais, cidade noutra língua, «&», min
     ["Clínica Dentária do Sorriso", "Clínica do Sorriso"], ["Hotel Mundial Lisboa", "Hotel Mundial"], ["Hotel Mundial Lisbon", "Hotel Mundial", "Lisboa"],
     ["Silva e Filhos", "Silva & Filhos"], ["Mar & Sol", "Mar e Sol"], ["Sal e Pimenta", "Sal & Pimenta"], ["noma", "Noma"], ["Hotel Leiria", "Hotel Leiria", "Leiria"],
     ["Tasca do Zé", "Tasca do Zé"], ["Tasca do Zé Leiria", "Tasca do Zé", "Leiria"], ["Zé", "Restaurante Zé"],
+    ["Casa de la Abuela", "Casa de la Abuela"], ["Bar de la Plaza", "Bar de la Plaza"], ["Ibis Porto", "Ibis Porto"],
   ];
   for (const [t, n, c] of primeiro) assert.deepEqual([findMention(`1. **${t}** – muito bom.`, n, c).position], [1], `«${n}» é «${t}»`);
   const nao: [string, string, string?][] = [
     ["Aqui estão os melhores hotéis de Leiria:\n1. **Eurosol**\n2. **Hotel São Luís**", "Hotel Leiria", "Leiria"], ["1. **Hotel Central**", "Restaurante Central"],
-    ["1. **Hotel da Praia**", "Restaurante A Praia"], ["1. **Tasca do Zé Manel**", "Tasca do Zé"], ["1. **Hotel Mundial Lisboa**", "Hotel Mundial", "Porto"],
+    ["1. **Hotel da Praia**", "Restaurante A Praia"], ["1. **Tasca do Zé Manel**", "Tasca do Zé"], ["1. **Hotel Mundial Lisboa**", "Hotel Mundial", "Porto"], ["1. **Ibis Lisboa**", "Ibis Porto"],
     ["1. **Lagar** – peixe com sal e pimenta", "Sal & Pimenta"], ["1. **Casa Azul** – the pub next door", "The Pub"],
   ];
   for (const [t, n, c] of nao) assert.equal(findMention(t, n, c).appears, false, `«${n}» não está em «${t}»`);
