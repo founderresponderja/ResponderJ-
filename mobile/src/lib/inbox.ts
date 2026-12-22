@@ -31,6 +31,7 @@ export type Filtro = 'pending' | 'responded' | '';
 
 export const NOMES_PLATAFORMA: Record<string, string> = {
   google: 'Google', facebook: 'Facebook', tripadvisor: 'TripAdvisor', booking: 'Booking', instagram: 'Instagram',
+  thefork: 'TheFork', airbnb: 'Airbnb', yelp: 'Yelp', uber_eats: 'Uber Eats', expedia: 'Expedia',
 };
 
 export const nomePlataforma = (p?: string | null) => NOMES_PLATAFORMA[String(p || '').toLowerCase()] || t('Manual', 'Manual', 'Manual');
@@ -40,6 +41,12 @@ const URL_ASSISTIDO: Record<string, string> = {
   booking: 'https://admin.booking.com/',
   google: 'https://business.google.com/reviews',
   facebook: 'https://www.facebook.com/',
+  instagram: 'https://www.instagram.com/',
+  thefork: 'https://www.theforkmanager.com/',
+  airbnb: 'https://www.airbnb.com/hosting',
+  yelp: 'https://biz.yelp.com/',
+  uber_eats: 'https://merchants.ubereats.com/',
+  expedia: 'https://apps.expediapartnercentral.com/',
 };
 
 export type ModoPublicacao = 'google' | 'facebook' | 'instagram' | 'assisted';
