@@ -1,8 +1,5 @@
-import { loadStripe } from '@stripe/stripe-js';
 import { PlanId } from '../types.js';
 import { buildAuthHeaders } from '../utils/api';
-
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '');
 
 export async function createCheckoutSession(
   payload: { planId: PlanId },
@@ -26,6 +23,7 @@ export async function createCheckoutSession(
   return res.json();
 }
 
+/** O pagamento é uma página do Stripe: não é preciso carregar o script deles no site (nem os cookies que ele põe). */
 export async function redirectToCheckout(url: string) {
   if (!url) throw new Error('URL de checkout em falta.');
   window.location.href = url;

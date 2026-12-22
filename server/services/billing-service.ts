@@ -1,7 +1,9 @@
 import Stripe from "stripe";
 import { PLANS } from "../../shared/plans.js";
 import { storage } from "../storage.js";
-import { resolvePaidPlan, computeSubscriptionSync, subscriptionDeletedUpdate, subscriptionAccess, revokesToFree } from "./billing-logic.js";
+import {
+  computeSubscriptionSync, invoiceSubscriptionId, isOtherApp, paymentFailedEmail, resolvePaidPlan, revokesToFree, STRIPE_APP, subscriptionAccess, subscriptionDeletedUpdate, subscriptionPeriodEnd,
+} from "./billing-logic.js";
 import { sendMail } from "./mailer.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_mock", {
@@ -95,11 +97,11 @@ export class BillingService {
     if (user.stripeSubscriptionId) {
       try {
         const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
-        const subscriptionAny = subscription as any;
+        const periodEnd = subscriptionPeriodEnd(subscription);
         subscriptionData = {
           id: subscription.id,
           status: subscription.status,
-          currentPeriodEnd: new Date(subscriptionAny.current_period_end * 1000),
+          currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : user.currentPeriodEnd,
           cancelAtPeriodEnd: subscription.cancel_at_period_end,
           plan: this.PAYMENT_PLANS[user.subscriptionPlan as keyof typeof this.PAYMENT_PLANS]
         };
@@ -175,6 +177,7 @@ export class BillingService {
     }
 
     const metadata = ((subscription as any).metadata || {}) as Record<string, string>;
+    if (isOtherApp(metadata)) return { updated: false, reason: "other_product" };
     const user = await this.findUserForSubscription(customerId, metadata);
     if (!user) {
       // Não é erro do nosso lado: pode ser um cliente criado fora da app. Fica registado.
@@ -190,6 +193,13 @@ export class BillingService {
       metadataPlanId: metadata.planId,
       env: process.env,
     });
+    // Chegou aqui só pelo número de utilizador nos metadados, sem preço nosso nem a nossa marca: é de outro produto
+    // da mesma conta Stripe. Ignora sem erro (com erros repetidos, o Stripe desliga o endereço dos avisos).
+    // Uma subscrição criada à mão no painel precisa de app=responderja nos metadados (README).
+    if (user.stripeCustomerId !== customerId && via !== "price" && via !== "lookup_key" && metadata.app !== STRIPE_APP) {
+      console.warn(`[billing.sync] ignoring subscription ${subscription.id}: not from this product (price ${priceId})`);
+      return { updated: false, reason: "other_product" };
+    }
     if (!planId) {
       throw new Error(
         `Preço desconhecido ${priceId} na subscrição ${subscription.id} (utilizador ${user.id}). ` +
@@ -231,7 +241,7 @@ export class BillingService {
         id: subscription.id,
         customerId,
         currentPeriodStart: subAny.current_period_start ?? subAny.items?.data?.[0]?.current_period_start ?? null,
-        currentPeriodEnd: subAny.current_period_end ?? subAny.items?.data?.[0]?.current_period_end ?? null,
+        currentPeriodEnd: subscriptionPeriodEnd(subscription),
       },
       planId,
       options,
@@ -252,61 +262,56 @@ export class BillingService {
     return { updated: true, userId: user.id, planId };
   }
 
-  static async handleSubscriptionDeleted(subscription: Stripe.Subscription): Promise<void> {
+  static async handleSubscriptionDeleted(subscription: Stripe.Subscription): Promise<{ reason?: string }> {
+    if (isOtherApp(subscription.metadata)) return { reason: "other_product" };
     const customerId =
       typeof subscription.customer === "string"
         ? subscription.customer
         : (subscription.customer as any)?.id;
     if (!customerId) {
       console.warn("[billing.subscription_deleted] missing subscription.customer");
-      return;
+      return {};
     }
     const user = await storage.getUserByStripeCustomerId(customerId);
     if (!user) {
       console.warn("[billing.subscription_deleted] user not found for customer:", customerId);
-      return;
+      return {};
     }
     // Só desliga se for a subscrição atual do utilizador (uma antiga cancelada não lhe tira o plano).
     if (!revokesToFree(user, subscription.id)) {
       console.log(`[billing.subscription_deleted] ignoring subscription ${subscription.id} for user ${user.id} (antiga, ou a conta já está no Gratuito)`);
       if (!user.stripeSubscriptionId) await storage.updateUser(user.id, { subscriptionStatus: "canceled", cancelAtPeriodEnd: false } as any);
-      return;
+      return {};
     }
     // RJ-6.3: erros de base de dados são lançados para o Stripe repetir (antes eram engolidos).
     await storage.updateUser(user.id, { ...subscriptionDeletedUpdate(), subscriptionStatus: "canceled", cancelAtPeriodEnd: false } as any);
     console.log(`[billing.subscription_deleted] user ${user.id} reverted to trial`);
+    return {};
   }
 
   /**
-   * RJ-3.2: pagamento de renovação falhou. Antes só escrevia no registo e engolia erros.
-   * Agora: guarda o estado (past_due) e avisa o cliente por email, com o caminho para
-   * atualizar o cartão. O plano mantém-se enquanto o Stripe volta a tentar (período de graça);
-   * se as tentativas acabarem, chega customer.subscription.updated/deleted e o plano sai.
+   * RJ-3.2: pagamento falhado. Guarda o estado e avisa o cliente por email, com o caminho para resolver.
+   * O plano mantém-se enquanto o Stripe volta a tentar (período de graça); se as tentativas acabarem,
+   * chega customer.subscription.updated/deleted e o plano sai.
    * Erros de base de dados são lançados para o Stripe repetir o aviso.
    */
-  static async handlePaymentFailure(subscriptionId: string | any, invoiceId: string, _error: any) {
-    const subId = typeof subscriptionId === "string" ? subscriptionId : subscriptionId.id;
-    const subscription = await stripe.subscriptions.retrieve(subId);
+  static async handlePaymentFailure(invoice: Stripe.Invoice): Promise<{ reason?: string }> {
+    const subscriptionId = invoiceSubscriptionId(invoice);
+    if (!subscriptionId) return {};
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (isOtherApp(subscription.metadata)) return { reason: "other_product" };
     const customerId = typeof subscription.customer === "string" ? subscription.customer : (subscription.customer as any)?.id;
     const user = customerId ? await storage.getUserByStripeCustomerId(customerId) : undefined;
     if (!user) {
       console.warn("[billing.payment_failed] user not found for customer:", customerId);
-      return;
+      return {};
     }
     await storage.updateUser(user.id, { subscriptionStatus: subscription.status } as any);
     if (user.email) {
-      const base = process.env.APP_BASE_URL || "https://www.responderja.pt";
-      const sent = await sendMail({
-        to: user.email,
-        subject: "O pagamento da sua subscrição falhou",
-        text:
-          `Olá${user.firstName ? ` ${user.firstName}` : ""},\n\n` +
-          `Não conseguimos cobrar a renovação da sua subscrição da Responder Já (fatura ${invoiceId}).\n\n` +
-          `O seu plano continua ativo enquanto voltamos a tentar nos próximos dias. Para evitar a interrupção, ` +
-          `atualize o cartão em ${base} → Planos → "Gerir subscrição e pagamento".\n\nEquipa Responder Já`,
-      });
+      const sent = await sendMail({ to: user.email, ...paymentFailedEmail(invoice, user.firstName, process.env.APP_BASE_URL || "https://www.responderja.pt") });
       if (!sent.ok) console.warn("[billing.payment_failed] email failed:", sent.error);
     }
+    return {};
   }
 
   static async cancelSubscription(userId: string) {

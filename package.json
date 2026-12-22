@@ -24,7 +24,6 @@
     "@clerk/localizations": "^3.37.11",
     "@google/genai": "^1.33.0",
     "@neondatabase/serverless": "^1.0.2",
-    "@stripe/stripe-js": "^9.1.0",
     "bcrypt": "^6.0.0",
     "buffer": "^6.0.3",
     "class-variance-authority": "^0.7.1",

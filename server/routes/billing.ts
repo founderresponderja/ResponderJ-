@@ -11,6 +11,7 @@ import {
   checkoutTaxParams,
   envFlag,
   stripeLocale,
+  STRIPE_APP,
 } from "../services/billing-logic.js";
 import { requestLang } from "../i18n/messages.js";
 import Stripe from "stripe";
@@ -247,7 +248,9 @@ export function registerBillingRoutes(app: any) {
       }
 
       // Objeto (não "let") para o TypeScript não estreitar o valor a null depois do switch.
-      const outcome: { error: string | null } = { error: null };
+      const outcome: { error: string | null; ignored: boolean } = { error: null, ignored: false };
+      /** De outro produto da mesma conta Stripe: fica registado como ignorado, para se perceber porque não fez nada. */
+      const note = (result: { reason?: string }) => { outcome.ignored = result.reason === "other_product"; };
       const fail = (where: string, error: any) => {
         outcome.error = `${where}: ${error?.message || error}`;
         console.error(`[webhook] ${where} failed:`, error);
@@ -264,7 +267,8 @@ export function registerBillingRoutes(app: any) {
             // Sem isto o primeiro pagamento não encontrava o utilizador e o plano não era aplicado.
             const refUserId = Number(session.client_reference_id);
             const sessionCustomer = typeof session.customer === "string" ? session.customer : (session.customer as any)?.id;
-            if (sessionCustomer && Number.isInteger(refUserId) && refUserId > 0) {
+            // Só nas nossas compras: outro produto da mesma conta Stripe pode ter um utilizador com o mesmo número.
+            if (session.metadata?.app === STRIPE_APP && sessionCustomer && Number.isInteger(refUserId) && refUserId > 0) {
               const refUser = await storage.getUser(refUserId);
               if (refUser && !refUser.stripeCustomerId) {
                 await storage.updateUserStripeCustomerId(refUserId, sessionCustomer);
@@ -272,7 +276,7 @@ export function registerBillingRoutes(app: any) {
             }
             if (session.subscription) {
               const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
-              await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true });
+              note(await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true }));
             }
             console.log(`[webhook] checkout completed for customer ${session.customer}`);
           } catch (error: any) {
@@ -284,7 +288,7 @@ export function registerBillingRoutes(app: any) {
         case 'customer.subscription.created': {
           const subscription = event.data.object as Stripe.Subscription;
           try {
-            await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true });
+            note(await BillingService.syncSubscriptionToDatabase(subscription, { resetCreditsOnPlanChange: true }));
           } catch (error: any) {
             fail("customer.subscription.created", error);
           }
@@ -294,7 +298,7 @@ export function registerBillingRoutes(app: any) {
         case 'customer.subscription.updated': {
           const subscription = event.data.object as Stripe.Subscription;
           try {
-            await BillingService.syncSubscriptionToDatabase(subscription);
+            note(await BillingService.syncSubscriptionToDatabase(subscription));
           } catch (error: any) {
             fail("customer.subscription.updated", error);
           }
@@ -304,7 +308,7 @@ export function registerBillingRoutes(app: any) {
         case 'customer.subscription.deleted': {
           const subscription = event.data.object as Stripe.Subscription;
           try {
-            await BillingService.handleSubscriptionDeleted(subscription);
+            note(await BillingService.handleSubscriptionDeleted(subscription));
           } catch (error: any) {
             fail("customer.subscription.deleted", error);
           }
@@ -312,16 +316,8 @@ export function registerBillingRoutes(app: any) {
         }
 
         case 'invoice.payment_failed': {
-          const failedInvoice = event.data.object as Stripe.Invoice;
-          const failedSubscription = (failedInvoice as any).subscription;
           try {
-            if (failedSubscription) {
-              await BillingService.handlePaymentFailure(
-                failedSubscription,
-                failedInvoice.id,
-                { message: "Pagamento falhado" }
-              );
-            }
+            note(await BillingService.handlePaymentFailure(event.data.object as Stripe.Invoice));
           } catch (error: any) {
             fail("invoice.payment_failed", error);
           }
@@ -363,7 +359,9 @@ export function registerBillingRoutes(app: any) {
       await db.update(stripeEvents)
         .set(outcome.error
           ? { status: "failed", error: outcome.error.slice(0, 1000) }
-          : { status: "processed", processedAt: new Date() })
+          : outcome.ignored
+            ? { status: "ignored", error: "other_product", processedAt: new Date() }
+            : { status: "processed", processedAt: new Date() })
         .where(eq(stripeEvents.id, event.id));
       if (outcome.error) return res.status(500).json({ received: true, processed: false });
       res.json({ received: true, verified: true });
@@ -459,8 +457,8 @@ export function registerBillingRoutes(app: any) {
       // RJ-6.3: quem já é cliente Stripe (ex.: voltou a subscrever) usa o mesmo cliente,
       // para o pagamento chegar à conta certa e não se criarem clientes duplicados.
       const existingCustomerId = (await storage.getUser(req.user?.id).catch(() => undefined))?.stripeCustomerId || null;
-      // IVA automático, morada e NIF / número de IVA europeu, códigos promocionais (PILOTO50).
-      // Só com STRIPE_TAX_CHECKOUT=true (ambiente de testes); o live fica igual até ao «aprovo live».
+      // IVA automático, morada e NIF / número de IVA europeu: só com STRIPE_TAX_CHECKOUT=true.
+      // Códigos promocionais (PILOTO50): também com STRIPE_PROMO_CODES=true. Sem as variáveis, o live fica igual.
       const taxParams = checkoutTaxParams({
         enabled: envFlag(process.env.STRIPE_TAX_CHECKOUT),
         existingCustomer: !!existingCustomerId,
@@ -470,9 +468,11 @@ export function registerBillingRoutes(app: any) {
         locale: stripeLocale(requestLang(req.headers)),
         ...(existingCustomerId ? { customer: existingCustomerId } : { customer_email: email }),
         ...taxParams,
+        ...(envFlag(process.env.STRIPE_PROMO_CODES) ? { allow_promotion_codes: true } : {}),
         // RJ-6.3: identificam o utilizador quando o Stripe avisa do pagamento (webhook).
         client_reference_id: String(req.user?.id || ""),
         metadata: {
+          app: STRIPE_APP,
           userId: String(req.user?.id || ""),
           clerkUserId: clerkUserId || "",
           planId: planId || "",
@@ -480,6 +480,7 @@ export function registerBillingRoutes(app: any) {
         },
         subscription_data: {
           metadata: {
+            app: STRIPE_APP,
             userId: String(req.user?.id || ""),
             clerkUserId: clerkUserId || "",
             planId: planId || "",
