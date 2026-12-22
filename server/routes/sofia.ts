@@ -6,6 +6,7 @@ import { requireAuth } from "../auth.js";
 import { platformRole } from "../middleware/roles.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { getGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
+import { AiLimitError } from "../services/ai-budget.js";
 import { withTimeout, remainingMs } from "../utils/timeout.js";
 import { recordAppError } from "../services/error-tracking.js";
 import { AUDIENCE_LABEL, audienceFor, buildProposal, computeNudges, firstNameOf, isAllowedProposalPath, type SofiaProposal } from "../sofia/sofia-logic.js";
@@ -131,6 +132,8 @@ router.post("/chat", requireAuth, async (req: any, res) => {
         proposals, tools: usedTools,
       });
     }
+    // Teto do dia: não é um erro do servidor, por isso não vai para a Saúde técnica.
+    if (error instanceof AiLimitError) return res.status(429).json({ error: error.message, message: error.message, code: "AI_DAILY_LIMIT" });
     const detail = String(error?.message || error).slice(0, 500);
     console.error(`[sofia-app] erro (${ctx.audience}, ${model}): ${detail}`);
     await recordAppError({ source: "server", kind: "exception", message: `Sofia (app): ${detail}`, path: "/api/sofia/chat", userId: Number(req.user?.id) || null });

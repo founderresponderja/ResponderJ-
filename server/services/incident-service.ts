@@ -7,6 +7,7 @@ import { incidents, incidentAttachments, incidentEvents, users } from "../../sha
 import { sendMail } from "./mailer.js";
 import { withTimeout } from "../utils/timeout.js";
 import { getGenAI, mainModel, thinkingConfigFor } from "./genai-client.js";
+import { forgetAiBlock } from "./ai-budget.js";
 import {
   CATEGORIES, SEVERITIES, CATEGORY_LABEL, SLA_BUSINESS_DAYS, normalizeClassification, dueDateFor,
   ackEmail, resolvedEmail, type Severity,
@@ -69,6 +70,7 @@ ${description.slice(0, 4000)}`;
     return { ...normalizeClassification(JSON.parse(res.text || "{}")), classified: true };
   } catch (error: any) {
     console.warn("[incidents] AI classification failed:", error?.message);
+    forgetAiBlock();
     return { ...normalizeClassification({}), reason: "Classificação automática indisponível; gravidade média por omissão.", classified: false };
   }
 }
@@ -79,7 +81,11 @@ export async function logIncidentEvent(incidentId: number, actorUserId: number |
 }
 
 export async function createIncident(input: NewIncidentInput) {
-  const cls = await classifyIncident(input.subject, input.description);
+  // Quem não é cliente (email de fora) não gasta IA nem recebe emails nossos: o reporte fica no backoffice.
+  const customer = input.userId !== null;
+  const cls = customer
+    ? await classifyIncident(input.subject, input.description)
+    : { ...normalizeClassification({}), reason: "Email de quem não é cliente: gravidade média por omissão.", classified: false };
   const now = new Date();
   const slaDays = SLA_BUSINESS_DAYS[cls.severity as Severity];
   const dueAt = dueDateFor(now, slaDays);
@@ -113,6 +119,7 @@ export async function createIncident(input: NewIncidentInput) {
   await logIncidentEvent(inc.id, input.userId, "created", { source: input.source, attachments: input.attachments.length });
   await logIncidentEvent(inc.id, null, "classified", { category: cls.category, severity: cls.severity, ai: cls.classified });
 
+  if (!customer) return inc;
   const mail = ackEmail({ id: inc.id, severity: cls.severity as Severity, dueAt, summary: cls.summary });
   const sent = await sendMail({ to: input.reporterEmail, ...mail });
   await logIncidentEvent(inc.id, null, "email", { kind: "ack", ok: sent.ok, error: sent.error || null });
@@ -121,7 +128,7 @@ export async function createIncident(input: NewIncidentInput) {
 
 export async function sendResolvedEmail(incidentId: number) {
   const [inc] = await db.select().from(incidents).where(eq(incidents.id, incidentId));
-  if (!inc) return;
+  if (!inc || inc.userId === null) return;
   const mail = resolvedEmail({ id: inc.id, resolutionNote: inc.resolutionNote });
   const sent = await sendMail({ to: inc.reporterEmail, ...mail });
   await logIncidentEvent(inc.id, null, "email", { kind: "resolved", ok: sent.ok, error: sent.error || null });

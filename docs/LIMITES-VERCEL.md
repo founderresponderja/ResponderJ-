@@ -13,8 +13,7 @@ O que o código faz:
 - **Arranque falhado já não bloqueia a instância.** Antes, se o arranque falhasse uma vez, todos os pedidos seguintes dessa instância falhavam até a Vercel a reciclar. Agora o pedido falhado recebe `503` ("Serviço a arrancar…") e o seguinte tenta de novo.
 - **Verificação de saúde.** `GET /api/health` responde sem montar a app. Devolve:
   - o estado da base de dados e o tempo que demorou;
-  - se a app já arrancou e quanto tempo demorou;
-  - a idade da instância.
+  - se a app já arrancou e se a IA está configurada (sem dizer o projeto nem o modelo: o endereço é público).
 
   Num monitor externo, de 5 em 5 minutos, vigiar só a página inicial. O `/api/health` acorda a base de dados de cada vez: chamado de 5 em 5 minutos, gasta cerca de 180 horas de computação por mês, e o plano gratuito do Neon só tem 100. No máximo, de hora a hora.
 

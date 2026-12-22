@@ -31,6 +31,8 @@ import { buildReviewPostPrompt, parseReviewPostResponse, reviewPostResponseSchem
 import { saveProfilePatch } from "../services/social-profile-store.js";
 import { requireAuth } from "../auth.js";
 import { SOCIAL_AI_PATHS, requireSocialPlan } from "../services/social-plan.js";
+import { withAiBudget } from "../services/ai-budget.js";
+import { spendDaily } from "../services/daily-limits.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { generateRateLimit } from "../middleware/security.js";
 import { genAIConfig, mainModel, requireGenAI, thinkingConfigFor } from "../services/genai-client.js";
@@ -259,6 +261,9 @@ router.post("/media/upload-url", async (req: any, res) => {
   if (check.ok === false) return res.status(400).json({ message: check.error, code: "media_invalid" });
   const origin = String(req.get("origin") || "");
   if (!allowedOrigins().includes(origin)) return res.status(403).json({ message: "Envio só a partir da app.", code: "media_origin" });
+  const megabytes = Math.ceil(Number(req.body.size) / (1024 * 1024));
+  const room = await spendDaily([{ key: `ficheiros-mb:${req.user.id}`, max: isAgencyUser(req.user) ? 10_000 : 3_000, amount: megabytes }]);
+  if (!room.ok) return res.status(429).json({ message: "Chegou ao limite diário de envio de fotos e vídeos. Volte a tentar amanhã.", code: "media_daily_limit" });
   try {
     const objectName = objectNameFor(req.user.id, randomUUID(), check.value.type);
     const uploadUrl = await createUploadSession({ objectName, contentType: check.value.type, size: Number(req.body.size), origin });
@@ -437,7 +442,7 @@ function getImageClient(): GoogleGenAI {
   const cfg = genAIConfig();
   if (!cfg.configured) return requireGenAI();
   const options = cfg.options.vertexai && cfg.options.project ? { ...cfg.options, location: "global" } : cfg.options;
-  imageClient = new GoogleGenAI(options as any);
+  imageClient = withAiBudget(new GoogleGenAI(options as any));
   return imageClient;
 }
 
@@ -732,7 +737,7 @@ let videoClient: GoogleGenAI | null = null;
 function getVideoClient(): GoogleGenAI {
   if (videoClient) return videoClient;
   const cfg = genAIConfig();
-  videoClient = new GoogleGenAI({ ...(cfg.options as any), location: process.env.SOCIAL_VIDEO_LOCATION || "us-central1" });
+  videoClient = withAiBudget(new GoogleGenAI({ ...(cfg.options as any), location: process.env.SOCIAL_VIDEO_LOCATION || "us-central1" }));
   return videoClient;
 }
 

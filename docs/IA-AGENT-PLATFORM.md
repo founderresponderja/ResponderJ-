@@ -15,7 +15,7 @@
 5. **Vercel → Settings → Environment Variables** (ambiente **Production**):
    - `AGENT_PLATFORM_API_KEY` = a chave (és tu que a colas; não a envies por chat)
 6. Fazer **Redeploy** do último deployment de produção.
-7. Abrir `/api/health`: o campo `"ai"` deve dizer **"Agent Platform (chave)"**.
+7. Abrir `/api/health`: o campo `"ai"` deve dizer **"ok"**. Nos registos da Vercel, `[ia] cliente Gemini:` diz **"Agent Platform (chave)"**.
 
 ## Opção 2: conta de serviço (recomendada pela Google para produção)
 
@@ -28,7 +28,7 @@ Usar se a Opção 1 der problemas.
    - `GOOGLE_CLOUD_PROJECT` = o ID do projeto
    - `GOOGLE_CLOUD_LOCATION` = `europe-west3` (Frankfurt, dados processados na UE; é o valor por omissão)
    - `GOOGLE_SERVICE_ACCOUNT_JSON` = o conteúdo do ficheiro JSON (texto ou base64)
-5. **Redeploy**. Em `/api/health`, `"ai"` deve dizer **"Agent Platform (conta de serviço, …)"**.
+5. **Redeploy**. Em `/api/health`, `"ai"` deve dizer **"ok"**. Nos registos da Vercel, `[ia] cliente Gemini:` diz **"Agent Platform (conta de serviço, …)"**.
 
 Se a consola disser que a criação de chaves está bloqueada (política `iam.disableServiceAccountKeyCreation`), isso é uma regra da organização Google Cloud. Ou se usa a Opção 1, ou se cria uma exceção para este projeto.
 

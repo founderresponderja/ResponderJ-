@@ -6,13 +6,16 @@
 import { Router } from "express";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { incidents } from "../../shared/schema.js";
+import { establishments, incidents } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
 import { createIncident, findUserIdByEmail } from "../services/incident-service.js";
 import { storeInboundComplaint } from "../services/complaint-service.js";
 import { complaintsTokenFromRecipients } from "../services/complaint-logic.js";
 import { htmlToPlainText } from "../utils/plain-text.js";
 import { buildForward, contactRecipient, forwardTarget } from "../services/contact-forward-logic.js";
+import { emailAddress } from "../services/complaint-logic.js";
+import { hasRoom, limitKeyFor, spendDaily, type DailyLimit } from "../services/daily-limits.js";
+import { alertOperators } from "../services/operator-alert.js";
 import {
   ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, validateAttachments, verifySvixSignature,
 } from "../services/incident-logic.js";
@@ -35,6 +38,9 @@ router.post("/", requireAuth, async (req: any, res) => {
     });
     const invalid = validateAttachments(attachments.map((a: any) => ({ contentType: a.contentType, size: a.sizeBytes })));
     if (invalid) return res.status(400).json({ message: invalid });
+    if (!(await spendDaily([{ key: `reportes:${Number(reporter.id)}`, max: 20 }])).ok) {
+      return res.status(429).json({ message: "Já recebemos muitos reportes seus hoje. Volte a tentar amanhã." });
+    }
 
     const inc = await createIncident({
       userId: Number(reporter.id),
@@ -65,6 +71,21 @@ router.get("/mine", requireAuth, async (req: any, res) => {
 // Email: o Resend recebe o email e avisa este endereço (webhook assinado).
 // O corpo e os anexos não vêm no aviso: vão-se buscar à API do Resend.
 // ---------------------------------------------------------------------------
+/** Emails recebidos: tetos por destino e, em cada destino, por remetente (o do Livro de Reclamações escreve a todos os negócios). */
+const emailLimits = (target: string, max: number, from: string): DailyLimit[] =>
+  [{ key: `emails-de:${target}:${limitKeyFor(emailAddress(from))}`, max: 30 }, { key: `emails-para:${target}`, max }];
+
+/** Um aviso por dia e por destino, para que o de um endereço não esconda o de outro. */
+const alertTooManyEmails = (target: string, name: string, what: string) => alertOperators(`emails:${target}`, `Emails a mais: ${name}`,
+  `Hoje chegaram emails a mais para ${name}. ${what}\n\nTodos os emails recebidos estão em https://resend.com/emails/receiving.`);
+
+/** Contacto e reportes de erro: passado o teto, o email fica só no Resend. */
+async function emailRoom(target: string, name: string, max: number, from: string): Promise<boolean> {
+  const { ok } = await spendDaily(emailLimits(target, max, from));
+  if (!ok) await alertTooManyEmails(target, name, "Os que passam do teto não entram na app.");
+  return ok;
+}
+
 // Ler emails recebidos exige uma chave com "Full access". A chave de envio
 // (RESEND_API_KEY, "Sending access") não chega; usa-se RESEND_INBOUND_API_KEY.
 async function resendGet(path: string) {
@@ -96,6 +117,15 @@ router.post("/inbound-email", async (req: any, res) => {
   // RJ-13.1: emails para reclamacoes-<código>@ vão para a caixa de reclamações do negócio, não para os erros.
   const complaintsToken = complaintsTokenFromRecipients(event.data?.to);
   if (complaintsToken) {
+    // Pode ser uma reclamação com prazo legal: nunca se deita fora. Com 503, o Resend volta a tentar durante horas, e
+    // só contam as que ficam guardadas (as repetições do mesmo aviso não gastam o teto).
+    const limits = emailLimits(`negocio:${complaintsToken}`, 100, from);
+    if (!(await hasRoom(limits))) {
+      const [business] = await db.select({ name: establishments.name }).from(establishments).where(eq(establishments.complaintsToken, complaintsToken));
+      await alertTooManyEmails(complaintsToken, `as reclamações de «${business?.name || "negócio apagado"}»`,
+        "Podem ser reclamações com prazo legal. O Resend volta a tentar durante horas; se o teto não chegar, suba-o em server/routes/incidents.ts.");
+      return res.status(503).json({ ignored: false, reason: "limite diário" });
+    }
     try {
       const result = await storeInboundComplaint({
         token: complaintsToken,
@@ -109,6 +139,7 @@ router.post("/inbound-email", async (req: any, res) => {
           return file.ok ? new Uint8Array(await file.arrayBuffer()) : null;
         },
       });
+      if (result.stored) await spendDaily(limits);
       return res.json({ complaint: true, ...result });
     } catch (error: any) {
       console.error("[complaints] inbound failed:", error?.message);
@@ -120,6 +151,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // Email de contacto geral (geral@responderja.pt e outros do domínio principal): reencaminhar.
   const contactTo = contactRecipient(event.data?.to);
   if (contactTo) {
+    if (!(await emailRoom("contacto", "o contacto geral", 100, from))) return res.json({ ignored: true, reason: "limite diário" });
     try {
       const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
       const list = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}/attachments`).catch(() => ({ data: [] }));
@@ -153,6 +185,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // Idempotência: o Resend pode repetir o aviso.
   const [existing] = await db.select({ id: incidents.id }).from(incidents).where(eq(incidents.inboundEmailId, emailId));
   if (existing) return res.json({ duplicate: true, id: existing.id });
+  if (!(await emailRoom("reportes", "os reportes de erro", 200, from))) return res.json({ ignored: true, reason: "limite diário" });
 
   try {
     const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
@@ -176,8 +209,10 @@ router.post("/inbound-email", async (req: any, res) => {
       attachments.push({ filename: String(a?.filename || "") || null, contentType: type, sizeBytes: buf.length, dataBase64: buf.toString("base64") });
     }
 
+    // O remetente de um email escreve-se à mão: só conta como cliente se a assinatura do domínio dele bater certo.
+    const signed = email?.authentication?.dmarc === "pass" || email?.authentication?.dkim === "pass";
     const inc = await createIncident({
-      userId: await findUserIdByEmail(from),
+      userId: signed ? await findUserIdByEmail(emailAddress(from)) : null,
       reporterEmail: from,
       source: "email",
       subject: String(event.data?.subject || email?.subject || "").slice(0, 200) || null,

@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { LEGAL_VERSIONS } from "../../shared/legal-versions.js";
+import { spendDaily } from "../services/daily-limits.js";
 import { acceptedRecords, cookieChoices, hashIp, pendingDocuments, type ConsentRow } from "../services/consent-logic.js";
 
 const router = Router();
@@ -50,6 +51,10 @@ router.post("/cookies", optionalAuth, async (req: any, res) => {
   const userId = Number(req.user?.id) || null;
   const anonId = userId ? null : String(req.body?.anonId || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) || null;
   if (!userId && !anonId) return res.status(400).json({ message: "Identificador em falta." });
+  // Sem sessão, qualquer programa podia encher a tabela: há um teto por dia. A escolha fica sempre no navegador.
+  if (!userId && !(await spendDaily([{ key: "consentimentos-anonimos", max: 5000 }])).ok) {
+    return res.status(429).json({ message: "Muitos pedidos. Tente mais tarde." });
+  }
   const choices = cookieChoices(req.body);
   await db.execute(sql`
     INSERT INTO consent_records (user_id, anon_id, kind, version, granted, choices, source, ip_hash, user_agent)
