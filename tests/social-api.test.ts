@@ -2,6 +2,7 @@
 // Os outros ficheiros social-*.test.ts testam as regras uma a uma; aqui prova-se que a rota as aplica pela ordem certa.
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { arrancar, ligarArmazenamento, BUCKET } from "./setup/social-api.ts";
 import { PNG } from "./setup/fakes/ai.ts";
 
@@ -12,6 +13,9 @@ const mudo = { log: console.log, error: console.error };
 before(async () => {
   console.log = console.error = () => {}; // as rotas registam cada geração e cada erro: aqui são esperados
   ligarArmazenamento();
+  // No primeiro minuto do mês (UTC) as gerações «antigas» dos testes contariam no limite por minuto: espera que passe.
+  const doMes = Date.now() - Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1);
+  if (doMes < 62_000) await new Promise((r) => setTimeout(r, 62_000 - doMes));
   s = await arrancar();
 });
 after(async () => { Object.assign(console, mudo); await s.fechar(); });
@@ -19,8 +23,7 @@ beforeEach(() => s.limpar());
 
 const geracoes = async (conta: number) => (await s.pedir(conta, "GET", "/usage")).corpo;
 /**
- * Gasta `n` gerações do mês em poucos pedidos (vídeos prontos valem 5): nunca chega aos 5 pedidos por minuto,
- * nem no primeiro minuto do mês, quando não dá para datar mais atrás.
+ * Gasta `n` gerações do mês, há mais de um minuto para não contarem no limite por minuto (ver `before`).
  */
 const jaFez = async (conta: number, n: number) => {
   const inserir = (kind: string, vezes: number) => s.sql(`INSERT INTO social_generations (user_id, kind, result, created_at)
@@ -96,6 +99,12 @@ describe("gerar textos", () => {
       assert.deepEqual([r.status, r.corpo.code], [status, code]);
       assert.doesNotMatch(r.corpo.message, /quebrou|timeout/, "o erro técnico não chega ao cliente");
     }
+    for (const [c, corpo] of [["/from-review", { reviewId: 100 }], ["/carousel", { idea: "Menu de Natal", slides: 3 }]] as const) {
+      for (const responder of [falha("quebrou"), () => ({ text: "não consigo" })]) {
+        s.ai.responder = responder;
+        assert.equal((await s.pedir(PRO, "POST", c, corpo)).status, 502, c);
+      }
+    }
     assert.equal((await geracoes(PRO)).used, 0);
   });
 
@@ -131,6 +140,13 @@ describe("gerar textos", () => {
       assert.equal(s.ai.pedidos.length, 1, c);
       assert.equal((await geracoes(ESSENCIAL)).used, 20, c);
     }
+  });
+
+  test("a contagem e a reserva correm com bloqueio por conta", () => {
+    // O PostgreSQL em memória só tem uma ligação e não prova o bloqueio; provado à mão com PostgreSQL 16 (#200).
+    const src = readFileSync(new URL("../server/routes/social.ts", import.meta.url), "utf8");
+    const reserva = src.slice(src.indexOf("async function reserve"), src.indexOf("const release ="));
+    assert.ok(reserva.indexOf("pg_advisory_xact_lock") > 0 && reserva.indexOf("pg_advisory_xact_lock") < reserva.indexOf("await usage("));
   });
 
   test("uma reserva esquecida (servidor parado a meio) deixa de contar e nunca aparece no histórico", async () => {
