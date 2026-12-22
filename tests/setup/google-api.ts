@@ -28,6 +28,10 @@ export class GoogleFalso {
   pedidos: string[] = [];
   avariado = 0; // código de erro a devolver em todos os pedidos (0 = a funcionar)
   locais = ["222"];
+  /** Nome e morada de um local, quando interessam ao teste. */
+  fichas = new Map<string, { title?: string; storefrontAddress?: object }>();
+  locaisAvariados = new Set<string>(); // as avaliações destes locais dão erro
+  contas = ["111"]; // só a 111 tem locais; as outras recusam a lista
 
   por(...lista: Avaliacao[]) { this.porEm("222", ...lista); }
   /** Avaliações de outro local da mesma conta Google. */
@@ -36,7 +40,7 @@ export class GoogleFalso {
     for (const a of lista) this.avaliacoes.set(`${nomeDe(local)}/reviews/${a.reviewId}`, { ...a });
   }
   de(reviewId: string) { return this.avaliacoes.get(`${LOCAL}/reviews/${reviewId}`); }
-  repor() { this.avaliacoes.clear(); this.pedidos = []; this.avariado = 0; this.locais = ["222"]; }
+  repor() { this.avaliacoes.clear(); this.pedidos = []; this.avariado = 0; this.locais = ["222"]; this.fichas.clear(); this.locaisAvariados.clear(); this.contas = ["111"]; }
 
   private ver(nome: string, a: Avaliacao) {
     return {
@@ -52,10 +56,14 @@ export class GoogleFalso {
     const naoExiste = () => json({ error: { code: 404, message: "Requested entity was not found.", status: "NOT_FOUND" } }, 404);
     if (this.avariado) return json({ error: { code: this.avariado } }, this.avariado);
     if (url.hostname === "oauth2.googleapis.com") return json({ access_token: "novo", refresh_token: "novo", expires_in: 3600 });
-    if (url.hostname === "mybusinessaccountmanagement.googleapis.com" && url.pathname === "/v1/accounts") return json({ accounts: [{ name: "accounts/111" }] });
-    if (url.hostname === "mybusinessbusinessinformation.googleapis.com" && url.pathname === "/v1/accounts/111/locations") return json({ locations: this.locais.map((l) => ({ name: `locations/${l}`, title: "O Pátio" })) });
+    if (url.hostname === "mybusinessaccountmanagement.googleapis.com" && url.pathname === "/v1/accounts") return json({ accounts: this.contas.map((c) => ({ name: `accounts/${c}` })) });
+    if (url.hostname === "mybusinessbusinessinformation.googleapis.com" && url.pathname.endsWith("/locations")) {
+      if (url.pathname !== "/v1/accounts/111/locations") return json({ error: { code: 403 } }, 403);
+      return json({ locations: this.locais.map((l) => ({ name: `locations/${l}`, title: "O Pátio", ...this.fichas.get(l) })) });
+    }
     if (url.hostname !== "mybusiness.googleapis.com") return naoExiste();
     const lista = this.locais.map(nomeDe).find((nome) => url.pathname === `/v4/${nome}/reviews`);
+    if (lista && this.locaisAvariados.has(lista.split("/").pop()!)) return json({ error: { code: 500 } }, 500);
     if (metodo === "GET" && lista) {
       const inicio = Number(url.searchParams.get("pageToken") || 0);
       const todas = [...this.avaliacoes].filter(([nome]) => nome.startsWith(`${lista}/`)).map(([nome, a]) => this.ver(nome, a));

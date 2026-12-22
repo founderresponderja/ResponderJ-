@@ -77,6 +77,8 @@ class FakeBackend:
         self.inbox_queries = []   # parâmetros dos pedidos à Caixa de entrada
         self.clientes = []        # negócios do plano Agência
         self.ligado = None        # negócio com o Google ligado
+        self.locais = []          # locais da conta Google, quando há vários por escolher
+        self.local = None         # o escolhido
 
     def by_response(self, response_id):
         return next(r for r in self.reviews.values() if r['response_id'] == response_id)
@@ -103,6 +105,14 @@ class FakeBackend:
             assert body['responseId'] == r['response_id'], f'publish com responseId errado: {body}'
             r.update(is_published=True, published_at=NOW)
             return {'ok': True}
+        if path == '/api/platforms/finish' and self.locais:
+            return {'platform': 'google', 'status': 'choose_location', 'establishmentId': 11}
+        if path == '/api/platforms/status' and self.locais:
+            return {'google': {'connected': True, 'status': 'connected', 'pageName': self.local} if self.local
+                    else {'connected': False, 'status': 'pending_location', 'pages': self.locais}}
+        if path == '/api/platforms/google/select-location':
+            self.local = next(l['name'] for l in self.locais if l['id'] == body['locationId'])
+            return {'connected': True, 'pageName': self.local}
         if path == '/api/platforms/finish' and method == 'POST':
             self.ligado = 11
             return {'platform': 'google', 'status': 'connected', 'establishmentId': 11}
@@ -417,6 +427,30 @@ def fluxo_ligar_google(browser):
     return erros + outros, b.unknown
 
 
+def fluxo_escolher_local(browser):
+    """Conta Google com vários locais: pergunta qual é o deste negócio, não deixa escolher um já usado noutro, e só depois
+    importa as avaliações."""
+    b = FakeBackend([])
+    b.locais = [{'id': 'accounts/1/locations/1', 'name': 'O Pátio · Cais do Sodré'},
+                {'id': 'accounts/1/locations/2', 'name': 'O Pátio · Belém', 'usedBy': 'A Horta'}]
+    ctx, pg, erros = nova_pagina(browser, b, url=f'{URL}?app=completa&platformConnect=google&status=finish&ticket={"c3" * 32}', caixa=False)
+    expect(pg.get_by_text('Esta conta do Google tem vários locais. Escolha o deste negócio.')).to_be_visible()
+    lista = pg.get_by_role('combobox', name='Escolha o local')
+    expect(lista.locator('option')).to_have_text(['Local…', 'O Pátio · Cais do Sodré', 'O Pátio · Belém (já ligado a A Horta)', 'Usar outra conta…'])
+    expect(lista.locator('option').nth(2)).to_be_disabled()
+    pg.get_by_role('button', name='Sincronizar Google').click()
+    expect(pg.get_by_text('Escolha o local do Google deste negócio para sincronizar as avaliações.').first).to_be_visible()
+    assert not [c for c in b.calls if c[1].endswith('/sync/google')], b.calls
+    lista.select_option('accounts/1/locations/1')
+    expect(pg.get_by_text('Ligado: O Pátio · Cais do Sodré')).to_be_visible()
+    expect(pg.get_by_text('Sincronização do Google concluída.')).to_be_visible()
+    escolha = [c for c in b.calls if c[1].endswith('/select-location')]
+    assert [c[2]['locationId'] for c in escolha] == ['accounts/1/locations/1'], b.calls
+    assert len([c for c in b.calls if c[1].endswith('/sync/google')]) == 1, b.calls
+    ctx.close()
+    return erros, b.unknown
+
+
 def fluxo_assistido(browser):
     """Avaliação do TripAdvisor (modo assistido) → Responder com IA → Aceitar → «Já publiquei»."""
     b = FakeBackend([review(2, 'tripadvisor', 'Pedro Neves', 'Vista bonita, voltarei.')])
@@ -624,6 +658,7 @@ def fluxo_plano_gratuito(browser):
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Google: publicar duas seguidas, desfazer e sair da página sem perder nenhuma', fluxo_publicar_sem_perder),
           ('Google: regresso da autorização → Plataformas → importa as avaliações', fluxo_ligar_google),
+          ('Google: conta com vários locais → escolher o do negócio → importa só esse', fluxo_escolher_local),
           ('Agência: publicar e trocar de cliente antes dos 30 s', fluxo_agencia_troca),
           ('Agência: suspender um membro da equipa', fluxo_agencia_equipa),
           ('TripAdvisor (modo assistido): gerar, aceitar e «Já publiquei»', fluxo_assistido),

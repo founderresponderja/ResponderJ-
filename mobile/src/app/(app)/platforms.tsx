@@ -48,6 +48,9 @@ export default function Plataformas() {
     try {
       const { status } = await api<{ status: string }>('/platforms/finish', { method: 'POST', body: JSON.stringify({ ticket: bilhete }) });
       if (status === 'no_pages') setErroLigar(t('Esta conta do Facebook não gere nenhuma página.', 'This Facebook account does not manage any page.', 'Esta cuenta de Facebook no gestiona ninguna página.'));
+      else if (status === 'choose_location') setErroLigar(t('Esta conta do Google tem vários locais. Escolha o deste negócio em responderja.pt, em Plataformas.', 'This Google account has several locations. Choose the one for this business at responderja.pt, in Platforms.', 'Esta cuenta de Google tiene varias ubicaciones. Elija la de este negocio en responderja.pt, en Plataformas.'));
+      else if (status === 'no_locations') setErroLigar(t('Esta conta do Google não gere nenhum Perfil da Empresa.', 'This Google account does not manage any Business Profile.', 'Esta cuenta de Google no gestiona ningún Perfil de Empresa.'));
+      else if (status === 'location_in_use') setErroLigar(t('Os locais desta conta do Google já estão ligados a outros negócios seus.', 'The locations in this Google account are already connected to other businesses of yours.', 'Las ubicaciones de esta cuenta de Google ya están conectadas a otros negocios suyos.'));
       else setErroLigar(status === 'connected' || status === 'choose_page' ? null : naoLigou());
     } catch (e) { setErroLigar(e instanceof Error ? e.message : naoLigou()); }
     await carregar();
@@ -86,7 +89,7 @@ export default function Plataformas() {
         <Plataforma
           nome="Google"
           ligacao={estado?.google}
-          detalhe={t('As avaliações sincronizam sozinhas e as respostas publicam-se pela app.', 'Reviews sync on their own and replies are posted from the app.', 'Las reseñas se sincronizan solas y las respuestas se publican desde la app.')}
+          detalhe={estado?.google.connected && estado.google.pageName ? `${t('Local', 'Location', 'Ubicación')}: ${estado.google.pageName}` : t('As avaliações sincronizam sozinhas e as respostas publicam-se pela app.', 'Reviews sync on their own and replies are posted from the app.', 'Las reseñas se sincronizan solas y las respuestas se publican desde la app.')}
           acao={estado && !estado.google.connected ? <Botao titulo={t('Ligar o Google', 'Connect Google', 'Conectar Google')} onPress={() => ligar('google')} aCarregar={aLigar === 'google'} /> : null}
         />
         {estado?.facebook.available ? (
@@ -100,7 +103,7 @@ export default function Plataformas() {
         <Plataforma nome="TripAdvisor" assistido detalhe={assistidoTexto()} />
         <Plataforma nome="Booking" assistido detalhe={assistidoTexto()} />
         <Text style={{ fontSize: 13, color: colors.textoSecundario }}>
-          {t('Para desligar uma plataforma ou escolher outra página do Facebook, use o site responderja.pt no computador.', 'To disconnect a platform or choose another Facebook page, use responderja.pt on a computer.', 'Para desconectar una plataforma o elegir otra página de Facebook, use responderja.pt en el ordenador.')}
+          {t('Para desligar uma plataforma, ou escolher o local do Google ou a página do Facebook, use o site responderja.pt no computador.', 'To disconnect a platform, or choose the Google location or the Facebook page, use responderja.pt on a computer.', 'Para desconectar una plataforma, o elegir la ubicación de Google o la página de Facebook, use responderja.pt en el ordenador.')}
         </Text>
       </ScrollView>
     </>
@@ -111,7 +114,7 @@ const assistidoTexto = () => t('Modo assistido: a app copia a resposta e abre a 
 
 function Plataforma({ nome, ligacao, detalhe, acao, assistido }: { nome: string; ligacao?: Ligacao; detalhe: string; acao?: React.ReactNode; assistido?: boolean }) {
   const ligada = !!ligacao?.connected;
-  const estado = assistido ? t('Modo assistido', 'Assisted mode', 'Modo asistido') : ligada ? t('Ligada', 'Connected', 'Conectada') : ligacao?.status === 'expired' ? t('Ligação expirada', 'Connection expired', 'Conexión caducada') : ligacao ? t('Não ligada', 'Not connected', 'No conectada') : t('A verificar…', 'Checking…', 'Comprobando…');
+  const estado = assistido ? t('Modo assistido', 'Assisted mode', 'Modo asistido') : ligada ? t('Ligada', 'Connected', 'Conectada') : ligacao?.status === 'expired' ? t('Ligação expirada', 'Connection expired', 'Conexión caducada') : ligacao?.status === 'pending_location' ? t('Falta escolher o local', 'Location not chosen', 'Falta elegir la ubicación') : ligacao ? t('Não ligada', 'Not connected', 'No conectada') : t('A verificar…', 'Checking…', 'Comprobando…');
   const cor = assistido ? colors.marca : ligada ? colors.sucesso : ligacao?.status === 'expired' ? colors.perigo : colors.textoSecundario;
   return (
     <Cartao style={{ gap: espaco.sm }}>

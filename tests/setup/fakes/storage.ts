@@ -14,5 +14,6 @@ export const storage = {
   getOAuthState: async (state: string) => estados.get(state),
   createOAuthState: async (linha: any) => { estados.set(linha.state, linha); return linha; },
   deleteOAuthState: async (state: string) => { estados.delete(state); },
+  cleanupExpiredOAuthStates: async () => {},
   ensureEstablishmentForUser: async (userId: number) => (await db.select().from(establishments).where(eq(establishments.userId, userId)).limit(1))[0],
 };
