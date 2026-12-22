@@ -141,8 +141,9 @@ export default function SocialCalendarPanel({ api, reloadKey = 0, establishmentI
                         </span>
                         {doDia.map((p) => (
                           <button key={p.id} type="button" onClick={() => setAberto(p)}
-                            className={`block w-full text-left mt-1 rounded-md px-1.5 py-1 leading-snug line-clamp-2 break-words ${CHIP[p.platform]} ${p.status === 'publicado' ? 'line-through' : ''}`}>
-                            {/* O nome do botão inclui o texto que se vê (WCAG 2.5.3); o dia e o estado são só para o leitor de ecrã.
+                            className={`relative block w-full text-left mt-1 rounded-md px-1.5 py-1 leading-snug line-clamp-2 break-words ${CHIP[p.platform]} ${p.status === 'publicado' ? 'line-through' : ''}`}>
+                            {/* «relative» no botão: sem ele, o texto só para o leitor de ecrã alargava a página no telemóvel (revisão do #195).
+                                O nome do botão inclui o texto que se vê (WCAG 2.5.3); o dia e o estado são só para o leitor de ecrã.
                                 90 caracteres chegam para as duas linhas à vista e evitam ouvir o post inteiro. */}
                             <span className="sr-only">{nomeDia(day)}, </span>
                             {lisbonTime(new Date(p.scheduledFor))} {PLATFORM_LABEL[p.platform]} · {p.text.length > 90 ? `${p.text.slice(0, 90)}…` : p.text}

@@ -127,6 +127,7 @@ def teste_foco(pg, telemovel):
     # O botão usado desaparece depois da ação: o foco tem de ir para um sítio com sentido, não para o <body>.
     abre_separador(pg, 'inbox')
     if pg.get_by_text('2 de 5 estrelas').count() == 0: raise SystemExit('Caixa de entrada: as estrelas não se leem por palavras.')
+    if pg.locator('button', has_text='Recomendo.').get_by_text('Sem classificação').count() != 1: raise SystemExit('Caixa de entrada: uma recomendação sem estrelas é lida como nota.')
     item = pg.locator('button', has_text='Demorou muito.').first
     item.press('Enter')
     if telemovel:
@@ -142,6 +143,14 @@ def teste_foco(pg, telemovel):
     pg.get_by_role('button', name='Aceitar', exact=True).press('Enter'); espera_foco(pg, 'rj-resposta', 'depois de aceitar a resposta')
     # Calendário: cancelar tira a publicação do mês; o foco vai para o nome do mês.
     abre_separador(pg, 'social'); pg.get_by_role('tab', name='Calendário').click(); pg.wait_for_timeout(700)
+    if telemovel:
+        # A página não pode alargar; o calendário desliza dentro da sua região, também com as setas.
+        largura = pg.evaluate("()=>document.documentElement.scrollWidth")
+        if largura > 390: raise SystemExit(f'Calendário no telemóvel: a página tem {largura} px (ecrã de 390).')
+        r = pg.get_by_role('region', name='Calendário'); r.focus()
+        for _ in range(5): pg.keyboard.press('ArrowRight')
+        pg.wait_for_timeout(500)
+        if r.evaluate('e=>e.scrollLeft') < 50: raise SystemExit('Calendário no telemóvel: não desliza com as setas.')
     pg.get_by_role('button', name='Instagram · Menu de Natal').press('Enter'); pg.wait_for_timeout(500)
     pg.get_by_role('button', name='Cancelar agendamento').press('Enter'); espera_foco(pg, 'social-calendario-mes', 'depois de cancelar um agendamento')
 

@@ -81,10 +81,12 @@ function stars(n: number | null): string {
 // O leitor de ecrã lia «estrela preta, estrela preta…»: as estrelas são só para ver, e lê-se «4 de 5 estrelas».
 function Estrelas({ n, lang }: { n: number | null; lang: Language }) {
   const k = Math.max(0, Math.min(5, n ?? 0));
+  // Uma recomendação do Facebook não tem estrelas: não é «0 de 5».
+  const lido = k === 0 ? pick(lang, 'Sem classificação', 'No rating', 'Sin valoración') : pick(lang, `${k} de 5 estrelas`, `${k} out of 5 stars`, `${k} de 5 estrellas`);
   return (
     <>
       <span aria-hidden="true">{stars(n)}</span>
-      <span className="sr-only">{pick(lang, `${k} de 5 estrelas`, `${k} out of 5 stars`, `${k} de 5 estrellas`)}</span>
+      <span className="sr-only">{lido}</span>
     </>
   );
 }
