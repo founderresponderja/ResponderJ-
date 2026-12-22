@@ -23,6 +23,7 @@ Proposta de 24/11/2026, aceite por Luís Pereira para implementar. **Rever com o
 | Registo de ações de administração e do agendamento | 24 meses | Limpeza diária automática | Auditoria e segurança |
 | Imagens geradas no módulo Social | 12 meses | Limpeza diária automática | Biblioteca «Imagens»; quem quiser guardar descarrega-as |
 | Fotos e vídeos enviados no módulo Social (Social PR 1) | 30 dias | Regra automática do bucket no Google Cloud Storage (aplicada pela app) | Servem para a IA escrever o texto e para descarregar os cortes; os textos ficam em «Gerações anteriores» (decidido a 07/12/2026) |
+| Contadores dos tetos diários (pedidos à IA, emails, envios) | 40 dias | Limpeza diária automática | Travar abusos; só guarda números, com o número da conta ou uma impressão do remetente |
 | Testes da Visibilidade na IA (RJ-16.4) | 24 meses | Limpeza diária automática | Comparar o mesmo mês de um ano para o outro (decidido a 01/12/2026) |
 | Contas gratuitas sem acesso há 12 meses | 12 meses sem acesso | Aviso por email 30 dias antes; se a pessoa não voltar a entrar, a conta e os dados são apagados como no botão "Apagar a minha conta". Nunca se apaga sem aviso enviado há pelo menos 30 dias | Minimização: contas abandonadas não ficam guardadas para sempre (decidido por Luís a 24/11/2026) |
 | Registos da Vercel | 1 hora | Plano Hobby | Fornecedor |

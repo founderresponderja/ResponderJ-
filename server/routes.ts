@@ -572,7 +572,11 @@ export async function registerRoutes(app: any): Promise<void> {
   app.post('/api/generate-response', requireAuth, trialRateLimit, generateRateLimit, async (req: any, res: any) => {
     try {
       const userId = req.user?.id;
-      const { platform, originalMessage, tone, businessProfileId, responseType, extraInstructions, language } = req.body;
+      const { platform, businessProfileId, responseType, language } = req.body;
+      const tone = String(req.body.tone ?? "").slice(0, 60);
+      const originalMessage = String(req.body.originalMessage ?? "");
+      const extraInstructions = String(req.body.extraInstructions ?? "").slice(0, 1000);
+      if (originalMessage.length > 5000) return res.status(400).json({ message: "O texto é demasiado longo (máximo 5000 caracteres)." });
       const effectiveGeminiModel = mainModel();
       console.log("[generate-response] request", {
         userId,
@@ -730,15 +734,7 @@ export async function registerRoutes(app: any): Promise<void> {
         stack: error?.stack,
         raw: error,
       });
-      res.status(500).json({
-        message: "Falha na geração da resposta",
-        error: error?.message || "unknown_error",
-        stack: process.env.NODE_ENV !== "production" ? error?.stack : undefined,
-        debug: {
-          ai: genAIConfig().description,
-          geminiModel: mainModel(),
-        },
-      });
+      res.status(500).json({ message: "Falha na geração da resposta" });
     }
   });
 

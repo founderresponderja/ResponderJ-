@@ -12,6 +12,9 @@ import { createIncident, findUserIdByEmail } from "../services/incident-service.
 import { storeInboundComplaint } from "../services/complaint-service.js";
 import { complaintsTokenFromRecipients } from "../services/complaint-logic.js";
 import { buildForward, contactRecipient, forwardTarget } from "../services/contact-forward-logic.js";
+import { emailAddress } from "../services/complaint-logic.js";
+import { limitKeyFor, spendDaily } from "../services/daily-limits.js";
+import { alertOperators } from "../services/operator-alert.js";
 import {
   ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, validateAttachments, verifySvixSignature,
 } from "../services/incident-logic.js";
@@ -34,6 +37,9 @@ router.post("/", requireAuth, async (req: any, res) => {
     });
     const invalid = validateAttachments(attachments.map((a: any) => ({ contentType: a.contentType, size: a.sizeBytes })));
     if (invalid) return res.status(400).json({ message: invalid });
+    if (!(await spendDaily([{ key: `reportes:${Number(reporter.id)}`, max: 20 }])).ok) {
+      return res.status(429).json({ message: "Já recebemos muitos reportes seus hoje. Volte a tentar amanhã." });
+    }
 
     const inc = await createIncident({
       userId: Number(reporter.id),
@@ -64,6 +70,16 @@ router.get("/mine", requireAuth, async (req: any, res) => {
 // Email: o Resend recebe o email e avisa este endereço (webhook assinado).
 // O corpo e os anexos não vêm no aviso: vão-se buscar à API do Resend.
 // ---------------------------------------------------------------------------
+/**
+ * Emails recebidos: tetos por destino e, em cada destino, por remetente (o do Livro de Reclamações escreve a todos os
+ * negócios). Passado o teto, o email fica só no Resend, e os operadores são avisados: pode ser uma reclamação com prazo.
+ */
+async function emailRoom(target: string, max: number, from: string): Promise<boolean> {
+  const { ok } = await spendDaily([{ key: `emails-de:${target}:${limitKeyFor(emailAddress(from))}`, max: 30 }, { key: `emails-para:${target}`, max }]);
+  if (!ok) await alertOperators("emails-a-mais", "Emails recebidos a mais", "Um dos endereços do Responder Já passou hoje o teto de emails recebidos. Os que passam do teto não entram na app: veja-os em https://resend.com/emails/receiving.");
+  return ok;
+}
+
 // Ler emails recebidos exige uma chave com "Full access". A chave de envio
 // (RESEND_API_KEY, "Sending access") não chega; usa-se RESEND_INBOUND_API_KEY.
 async function resendGet(path: string) {
@@ -97,6 +113,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // RJ-13.1: emails para reclamacoes-<código>@ vão para a caixa de reclamações do negócio, não para os erros.
   const complaintsToken = complaintsTokenFromRecipients(event.data?.to);
   if (complaintsToken) {
+    if (!(await emailRoom(`negocio:${complaintsToken}`, 100, from))) return res.json({ ignored: true, reason: "limite diário" });
     try {
       const result = await storeInboundComplaint({
         token: complaintsToken,
@@ -121,6 +138,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // Email de contacto geral (geral@responderja.pt e outros do domínio principal): reencaminhar.
   const contactTo = contactRecipient(event.data?.to);
   if (contactTo) {
+    if (!(await emailRoom("contacto", 100, from))) return res.json({ ignored: true, reason: "limite diário" });
     try {
       const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
       const list = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}/attachments`).catch(() => ({ data: [] }));
@@ -154,6 +172,7 @@ router.post("/inbound-email", async (req: any, res) => {
   // Idempotência: o Resend pode repetir o aviso.
   const [existing] = await db.select({ id: incidents.id }).from(incidents).where(eq(incidents.inboundEmailId, emailId));
   if (existing) return res.json({ duplicate: true, id: existing.id });
+  if (!(await emailRoom("reportes", 200, from))) return res.json({ ignored: true, reason: "limite diário" });
 
   try {
     const email = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`);
@@ -177,8 +196,10 @@ router.post("/inbound-email", async (req: any, res) => {
       attachments.push({ filename: String(a?.filename || "") || null, contentType: type, sizeBytes: buf.length, dataBase64: buf.toString("base64") });
     }
 
+    // O remetente de um email escreve-se à mão: só conta como cliente se a assinatura do domínio dele bater certo.
+    const signed = email?.authentication?.dmarc === "pass" || email?.authentication?.dkim === "pass";
     const inc = await createIncident({
-      userId: await findUserIdByEmail(from),
+      userId: signed ? await findUserIdByEmail(emailAddress(from)) : null,
       reporterEmail: from,
       source: "email",
       subject: String(event.data?.subject || email?.subject || "").slice(0, 200) || null,

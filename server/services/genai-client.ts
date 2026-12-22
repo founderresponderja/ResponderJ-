@@ -1,6 +1,7 @@
 // Um só sítio onde se cria o cliente do Gemini (Agent Platform; ver genai-config.ts).
 import { GoogleGenAI } from "@google/genai";
 import { resolveGenAIConfig, resolveModel, thinkingConfigFor } from "./genai-config.js";
+import { withAiBudget } from "./ai-budget.js";
 
 let cached: GoogleGenAI | null = null;
 
@@ -26,7 +27,7 @@ export function getGenAI(): GoogleGenAI | null {
   if (cached) return cached;
   const cfg = resolveGenAIConfig();
   if (!cfg.configured) return null;
-  cached = new GoogleGenAI(cfg.options as any);
+  cached = withAiBudget(new GoogleGenAI(cfg.options as any));
   console.log(`[ia] cliente Gemini: ${cfg.description}`);
   return cached;
 }

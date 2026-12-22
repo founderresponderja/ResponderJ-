@@ -25,6 +25,7 @@ import {
 } from "../services/complaint-logic.js";
 import { users } from "../../shared/schema.js";
 import { sendMail } from "../services/mailer.js";
+import { spendDaily } from "../services/daily-limits.js";
 import { requireGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
 import { withTimeout } from "../utils/timeout.js";
 import { createHash } from "node:crypto";
@@ -34,6 +35,7 @@ import { createHash } from "node:crypto";
 // ainda chegam por email (uma conta que desceu e deixou a regra do Gmail ativa), continuam visíveis e
 // respondíveis, porque têm prazos legais; o teste mensal da ligação deixa de ser enviado.
 import { requireComplaintsPlan } from "../services/complaints-plan.js";
+import { normalizePlan } from "../../shared/plans.js";
 import { businessDaysLeft } from "../../shared/business-days.js";
 import { REVIEW_LANGUAGE_PROMPT, detectReviewLanguage } from "../../shared/review-languages.js";
 import { looksLikePdf, pdfToText } from "../services/pdf-text.js";
@@ -248,6 +250,14 @@ router.post("/:id/send", requireAuth, async (req: any, res) => {
   if (row.complaint.replySentAt && req.body?.again !== true) return res.status(409).json({ message: "Esta resposta já foi enviada." });
   const owner = await storage.getUserById(userId);
   const ownerEmail = String(owner?.email || "");
+  // Este email sai do nosso domínio para fora: tetos folgados para reclamações e curtos para outra coisa.
+  const agency = normalizePlan(owner?.subscriptionPlan || owner?.selectedPlan) === "agency";
+  const room = await spendDaily([
+    { key: `resposta-reclamacao:${row.complaint.id}`, max: 3 },
+    { key: `respostas-reclamacoes:${userId}`, max: agency ? 15 : 5 },
+    { key: `respostas-reclamacoes:${userId}`, max: agency ? 150 : 50, period: "mes" },
+  ]);
+  if (!room.ok) return res.status(429).json({ message: "Chegou ao limite de emails de resposta por hoje. Pode copiar o texto e enviá-lo do seu email." });
   const mail = buildReplyEmail({
     businessName: row.businessName || "", businessEmail: ownerEmail, text,
     reference: row.complaint.reference, kind: row.complaint.kind as ComplaintKind,

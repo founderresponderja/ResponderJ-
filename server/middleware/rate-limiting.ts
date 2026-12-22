@@ -106,7 +106,7 @@ export const contactRateLimit = rateLimit({
 // Rate limiting específico para uploads (previne abuso de storage)
 export const uploadRateLimit = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutos
-  max: 5, // Máximo 5 uploads por 10 minutos
+  max: 60, // Um post leva até 10 fotos, e cada foto é um pedido: com 5, a sexta era recusada. O teto de espaço é por dia (social.ts).
   message: {
     error: 'Muitos uploads. Tente novamente em 10 minutos.',
     code: 'UPLOAD_RATE_LIMIT_EXCEEDED'

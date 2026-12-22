@@ -39,7 +39,7 @@ export async function arrancar() {
     import("./fakes/db.ts"), import("./fakes/ai.ts"), import("../../shared/schema.ts"), import("express"), import("../../server/routes/social.ts"),
   ]);
   for (const t of [schema.users, schema.establishments, schema.reviews]) await criarTabela(t);
-  for (const m of ["20261130_01_social_generations", "20261130_02_social_profiles", "20261130_03_social_images", "20261221_01_social_scheduled_posts"]) {
+  for (const m of ["20261130_01_social_generations", "20261130_02_social_profiles", "20261130_03_social_images", "20261221_01_social_scheduled_posts", "20261222_03_limites_por_dia"]) {
     await pg.exec(readFileSync(new URL(`../../migrations/${m}.sql`, import.meta.url), "utf8"));
   }
   // Dados inventados. Conta 1 Profissional, 2 Essencial, 3 Gratuito, 4 Agência.

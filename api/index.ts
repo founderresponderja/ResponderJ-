@@ -5,6 +5,7 @@ import { ensureDatabaseConnection } from "../server/db.js";
 import { retryOnce, withTimeout } from "../server/utils/timeout.js";
 import { lazyGenAI, isGenAIConfigured, genAIConfig, mainModel, thinkingConfigFor } from "../server/services/genai-client.js";
 import { requestLang, translateMessage } from "../server/i18n/messages.js";
+import { AiLimitError, aiBlockedMessage, publicAiAccount, runWithAiAccount } from "../server/services/ai-budget.js";
 import { SOFIA_DOWN, preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
 
 // RJ-8.3: a app é montada de novo em cada tentativa de arranque. Antes, se o arranque falhasse
@@ -13,8 +14,6 @@ import { SOFIA_DOWN, preparePublicChat, createPublicChatLimiter, limitedMessage,
 let currentApp: any = null;
 let initialized = false;
 let initializing: Promise<void> | null = null;
-let initMs: number | null = null;
-const instanceStartedAt = Date.now();
 const ai = lazyGenAI; // cliente único (Agent Platform)
 
 // Sofia da página inicial: validação, limite de pedidos e preços em server/services/sofia-public.ts.
@@ -80,9 +79,13 @@ async function initApp() {
     // RJ-8.2: regista as respostas 5xx da API (agrupadas) para o backoffice → Saúde técnica.
     const { recordAppError } = await import("../server/services/error-tracking.js");
     const { shouldRecordStatus, sanitizeClientError } = await import("../server/services/error-tracking-logic.js");
+    const { spendDaily } = await import("../server/services/daily-limits.js");
     app.use((req: any, res: any, next: any) => {
       const originalJson = res.json.bind(res);
       res.json = (body: any) => {
+        // Teto diário da IA: cada rota trata a falha à sua maneira; aqui a pessoa fica a saber a razão.
+        const paused = res.statusCode >= 500 ? aiBlockedMessage() : null;
+        if (paused) { res.statusCode = 429; return originalJson({ error: paused, message: paused, code: "AI_DAILY_LIMIT" }); }
         if (res.statusCode >= 500 && body && typeof body === "object") res.locals.errorMessage = body.message || body.error;
         return originalJson(body);
       };
@@ -104,6 +107,7 @@ async function initApp() {
     // Erros do navegador (sem sessão obrigatória; limitado por IP).
     const clientErrorHits = new Map<string, { n: number; t: number }>();
     app.post("/api/client-errors", async (req: any, res: any) => {
+      // Sem sessão e grava na base de dados: além do limite por endereço, um teto por dia para todos.
       const ip = String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim();
       const now = Date.now();
       const hit = clientErrorHits.get(ip);
@@ -111,6 +115,7 @@ async function initApp() {
       clientErrorHits.set(ip, hit && now - hit.t < 60000 ? { n: hit.n + 1, t: hit.t } : { n: 1, t: now });
       let body = req.body;
       if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
+      if (!(await spendDaily([{ key: "erros-navegador", max: 5000 }])).ok) return res.status(204).end();
       const e = sanitizeClientError(body || {});
       // Grava antes de responder: depois da resposta a Vercel congela a função.
       await recordAppError({ source: "client", kind: e.kind, message: e.message, path: e.path, sample: { stack: e.stack, userAgent: e.userAgent } });
@@ -140,8 +145,7 @@ async function initApp() {
     });
     currentApp = app;
     initialized = true;
-    initMs = Date.now() - started;
-    console.log(`[cold-start] app pronta em ${initMs} ms`);
+    console.log(`[cold-start] app pronta em ${Date.now() - started} ms`);
   })();
 
   try {
@@ -175,9 +179,7 @@ export default async function handler(req: Request, res: Response) {
       database,
       databaseMs: Date.now() - t,
       appReady: initialized,
-      ai: `${genAIConfig().description} · ${mainModel()}`,
-      initMs,
-      instanceAgeS: Math.round((Date.now() - instanceStartedAt) / 1000),
+      ai: isGenAIConfigured() ? "ok" : "por configurar",
       time: new Date().toISOString(),
     });
   }
@@ -199,7 +201,7 @@ export default async function handler(req: Request, res: Response) {
         return res.status(503).json({ error: said(SOFIA_DOWN), message: said(SOFIA_DOWN) });
       }
 
-      const response = await withTimeout(ai.models.generateContent({
+      const response = await withTimeout(runWithAiAccount(publicAiAccount(), () => ai.models.generateContent({
         model: mainModel(),
         contents: prepared.prompt,
         config: {
@@ -209,13 +211,14 @@ export default async function handler(req: Request, res: Response) {
           maxOutputTokens: 1024,
           ...thinkingConfigFor(mainModel()),
         },
-      }), 20000, "Sofia");
+      })), 20000, "Sofia");
 
       return res.status(200).json({
         response: toPlainText(response.text || ""),
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
+      if (error instanceof AiLimitError) return res.status(429).json({ error: said(SOFIA_DOWN), message: said(SOFIA_DOWN) });
       // Antes o erro ficava escondido: agora fica nos registos da Vercel e na Saúde técnica (RJ-8.2).
       const detail = String(error?.message || error || "Chat error").slice(0, 500);
       console.error(`[sofia] erro da IA (${genAIConfig().description}, modelo ${mainModel()}): ${detail}`);

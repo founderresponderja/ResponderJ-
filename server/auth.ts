@@ -2,6 +2,7 @@ import { Express, Request, Response, NextFunction } from "express";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { createClerkClient, verifyToken } from "@clerk/backend";
+import { aiAccountFor, runWithAiAccount } from "./services/ai-budget.js";
 import { storage } from "./storage.js";
 import { User } from "../shared/schema.js";
 import { PLAN_CAPABILITIES, normalizePlan } from "../shared/planCapabilities.js";
@@ -173,7 +174,8 @@ export function requireAuth(req: any, res: any, next: NextFunction) {
       if (blocked) return res.status(blocked.status).json({ message: blocked.message, code: blocked.code });
       const memberBlocked = await applyAgencyMembership(req);
       if (memberBlocked) return res.status(memberBlocked.status).json({ message: memberBlocked.message, code: memberBlocked.code });
-      next();
+      // O que este pedido gastar em IA conta para o teto diário desta conta (a da agência, se for um membro).
+      runWithAiAccount(aiAccountFor(req.user), next);
     })
     .catch(() => res.status(401).json({ message: "Sessão expirada ou inválida." }));
 }

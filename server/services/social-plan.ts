@@ -4,8 +4,8 @@ import { PLANS, normalizePlan } from "../../shared/plans.js";
 
 export const SOCIAL_PLAN_MESSAGE = "As redes sociais estão disponíveis a partir do plano Essencial.";
 
-/** Pedidos que usam IA ou pesquisa paga (ver o histórico e o calendário continua aberto). */
-export const SOCIAL_AI_PATHS = ["/generate", "/from-review", "/translate", "/image", "/trends", "/carousel", "/carousel/:id/slides/:index/image"];
+/** Pedidos que custam dinheiro: IA, pesquisa paga e armazenamento (ver o histórico e o calendário continua aberto). */
+export const SOCIAL_AI_PATHS = ["/media/upload-url", "/generate", "/from-review", "/translate", "/image", "/trends", "/carousel", "/carousel/:id/slides/:index/image"];
 
 export function requireSocialPlan(req: any, res: any, next: () => void) {
   const u = req.user || {};

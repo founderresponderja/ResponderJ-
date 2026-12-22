@@ -13,6 +13,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import { db } from "../db.js";
 import { establishments, extensionKeys } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
+import { aiAccountFor, runWithAiAccount } from "../services/ai-budget.js";
 import { storage } from "../storage.js";
 import { generateRateLimit } from "../middleware/security.js";
 import {
@@ -68,7 +69,7 @@ async function requireExtensionKey(req: any, res: any, next: any) {
   req.user = user;
   req.extensionKeyId = row.id;
   db.update(extensionKeys).set({ lastUsedAt: new Date() }).where(eq(extensionKeys.id, row.id)).catch(() => {});
-  next();
+  runWithAiAccount(aiAccountFor(user), next);
 }
 
 router.get("/me", requireExtensionKey, async (req: any, res) => {

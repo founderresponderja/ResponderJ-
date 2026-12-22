@@ -109,11 +109,9 @@ export const createRateLimit = (
       return next();
     }
     
-    // Usar múltiplos identificadores para prevenir bypass
+    // Por conta (ou pelo endereço, sem sessão). O nome do navegador não conta: é quem pede que o escreve.
     const clientId = (req.get('X-Forwarded-For')?.split(',')[0]?.trim() || req.ip) || 'unknown';
-    const userAgent = req.get('User-Agent')?.substring(0, 50) || 'unknown';
-    const sessionId = req.sessionID || 'anonymous';
-    const key = `${clientId}:${req.path}:${Buffer.from(userAgent).toString('base64').substring(0, 10)}:${sessionId}`;
+    const key = `${req.user?.id ? `conta ${req.user.id}` : clientId}:${req.baseUrl || ''}${req.path}`;
     const now = Date.now();
     
     if (!rateLimitStore.has(key)) {
