@@ -45,6 +45,7 @@ import pushRoutes from "./routes/push.js";
 
 import { db, pool } from "./db.js";
 import { AGENCY_OVERVIEW_SQL } from "./services/agency-overview-sql.js";
+import { canChangeMember, canInvite, managesOwnAgency, seatsTaken } from "./services/agency-invite-logic.js";
 import { users, establishments, reviews, responses, socialPlatformConnections, agencyMembers, agencies } from "../shared/schema.js";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
@@ -136,47 +137,41 @@ export async function registerRoutes(app: any): Promise<void> {
 
   // RJ-5.3 (Equipa): gestor da agência = dono (agencies.owner_id) ou membro com papel "admin".
   // Um cliente do plano Agência sem agência criada recebe uma automaticamente na primeira vez.
+  // req.agencyId: a agência de quem fez o pedido, a única que estas rotas usam. users.agency_id não serve:
+  // na conta do dono pode estar outra, a de um convite que ele aceitou.
   const requireAgencyManager = async (req: any, res: any, next: any) => {
     try {
       const user = req.user;
       // RJ-5.5: um membro corre como o dono (req.user = dono); quem decide é o próprio membro.
       if (req.member) {
         const { canManageTeam } = await import("./middleware/member-rules.js");
-        if (canManageTeam({ isOwner: false, memberRole: req.memberRole })) return next();
-        return res.status(403).json({ message: "Só o dono ou um administrador da agência pode gerir a equipa." });
+        if (!canManageTeam({ isOwner: false, memberRole: req.memberRole })) {
+          return res.status(403).json({ message: "Só o dono ou um administrador da agência pode gerir a equipa." });
+        }
+        req.agencyId = Number(req.agency.id);
+        return next();
       }
-      let agencyId = user.agencyId ? Number(user.agencyId) : null;
-      if (!agencyId) {
-        const [agency] = await db.insert(agencies).values({
-          name: user.companyName || `Agência de ${user.firstName || user.email}`,
-          ownerId: user.id,
-        }).returning();
-        await db.insert(agencyMembers).values({ agencyId: agency.id, userId: user.id, role: "admin", status: "active", joinedAt: new Date() });
-        await storage.updateUser(user.id, { agencyId: agency.id, isAgencyOwner: true } as any);
-        user.agencyId = agency.id;
-        agencyId = agency.id;
-      }
-      const [agency] = await db.select().from(agencies).where(eq(agencies.id, agencyId));
-      const [membership] = await db.select().from(agencyMembers).where(and(
-        eq(agencyMembers.agencyId, agencyId), eq(agencyMembers.userId, Number(user.id)), eq(agencyMembers.status, "active"),
-      ));
-      if (agency?.ownerId === Number(user.id) || membership?.role === "admin") return next();
-      return res.status(403).json({ message: "Só o dono ou um administrador da agência pode gerir a equipa." });
+      req.agencyId = await storage.getOrCreateOwnAgency(user);
+      return next();
     } catch (error: any) {
       console.error("[agency] requireAgencyManager failed:", error?.message);
       return res.status(500).json({ message: "Erro ao verificar a agência." });
     }
   };
 
+  const agencyOwnerId = async (agencyId: number): Promise<number> => {
+    const [agency] = await db.select({ ownerId: agencies.ownerId }).from(agencies).where(eq(agencies.id, Number(agencyId)));
+    return Number(agency?.ownerId);
+  };
+
   // Agency Management
   app.get('/api/agency/members', requireAuth, requireFeature("hasClientManagement"), requireAgencyManager, async (req: any, res: any) => {
     try {
-      const user = req.user;
-      if (!user.agencyId) return res.status(400).json({ message: "Utilizador não pertence a uma agência" });
-      
+      const agencyId = Number(req.agencyId);
+
       // A mesma pessoa aparece uma só vez (havia linhas repetidas de convites aceites duas vezes).
       const seen = new Set<number>();
-      const members = (await storage.getAgencyMembers(user.agencyId)).filter((m: any) => {
+      const members = (await storage.getAgencyMembers(agencyId)).filter((m: any) => {
         if (m.userId == null) return true;
         if (seen.has(Number(m.userId))) return false;
         seen.add(Number(m.userId));
@@ -185,7 +180,7 @@ export async function registerRoutes(app: any): Promise<void> {
       
       const invitationsResult = await db.execute(sql`
         SELECT * FROM agency_invitations 
-        WHERE agency_id = ${user.agencyId} AND status = 'pending' AND expires_at > NOW()
+        WHERE agency_id = ${agencyId} AND status = 'pending' AND expires_at > NOW()
       `);
       
       const invitations = invitationsResult.rows.map((inv: any) => ({
@@ -197,7 +192,21 @@ export async function registerRoutes(app: any): Promise<void> {
         user: null
       }));
       
-      res.json([...members, ...invitations]);
+      // Nome e email de cada pessoa: sem eles, o ecrã mostrava toda a gente como «Convidado».
+      const ids = members.map((m: any) => Number(m.userId)).filter(Boolean);
+      const people = ids.length
+        ? await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email }).from(users).where(inArray(users.id, ids))
+        : [];
+      const ownerId = await agencyOwnerId(agencyId);
+      const callerId = Number(req.member?.id || req.user.id);
+      res.json([
+        ...members.map((m: any) => ({
+          ...m,
+          user: people.find((p) => p.id === Number(m.userId)) || null,
+          canEdit: canChangeMember({ memberUserId: Number(m.userId), ownerId, callerId }).ok,
+        })),
+        ...invitations,
+      ]);
     } catch (e: any) {
       res.status(500).json({ message: e.message || "Erro ao obter membros" });
     }
@@ -207,7 +216,7 @@ export async function registerRoutes(app: any): Promise<void> {
     try {
       const { email, role } = req.body;
       const user = req.user;
-      if (!user.agencyId) return res.status(400).json({ message: "Utilizador não pertence a uma agência" });
+      const agencyId = Number(req.agencyId);
 
       const cleanEmail = String(email || "").trim().toLowerCase();
       if (cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ message: "Email inválido" });
@@ -218,16 +227,13 @@ export async function registerRoutes(app: any): Promise<void> {
       // RJ-2.4: limite de utilizadores do plano (shared/plans.ts), contando o dono.
       // Contam pessoas distintas (o dono incluído) e convites ainda pendentes; não se repetem convites.
       const { PLANS } = await import("../shared/plans.js");
-      const { canInvite } = await import("./services/agency-invite-logic.js");
-      const [members, memberEmails, invites] = await Promise.all([
-        storage.getAgencyMembers(user.agencyId),
-        storage.getAgencyMemberEmails(user.agencyId),
-        storage.getAgencyInvitations(user.agencyId),
-      ]);
-      const check = canInvite(cleanEmail, members, memberEmails, invites, PLANS.agency.users);
+      const { check, invite } = await db.transaction(async (tx) => {
+        await storage.lockAgencyTeam(tx, agencyId);
+        const check = canInvite(cleanEmail, await storage.getAgencyMembers(agencyId, tx), await storage.getAgencyMemberEmails(agencyId, tx),
+          await storage.getAgencyInvitations(agencyId, tx), PLANS.agency.users);
+        return { check, invite: check.ok ? await storage.inviteAgencyMember(agencyId, cleanEmail, safeRole, user.id, tx) : null };
+      });
       if (!check.ok) return res.status(check.status).json({ message: check.message });
-
-      const invite = await storage.inviteAgencyMember(user.agencyId, cleanEmail, safeRole, user.id);
 
       // RJ-5.3: o convite passa a ser mesmo enviado por email (antes só ficava na base de dados).
       const { sendMail } = await import("./services/mailer.js");
@@ -247,15 +253,18 @@ export async function registerRoutes(app: any): Promise<void> {
   app.patch('/api/agency/members/:memberId', requireAuth, requireFeature("hasClientManagement"), requireAgencyManager, async (req: any, res: any) => {
     try {
       const { memberId } = req.params;
-      const user = req.user;
-      if (!user.agencyId) return res.status(400).json({ message: "Utilizador não pertence a uma agência" });
+      const agencyId = Number(req.agencyId);
 
       // The member must belong to the caller's agency (RJ-1.7).
       const [member] = await db.select().from(agencyMembers).where(and(
         eq(agencyMembers.id, Number(memberId)),
-        eq(agencyMembers.agencyId, Number(user.agencyId)),
+        eq(agencyMembers.agencyId, agencyId),
       )).limit(1);
       if (!member) return res.status(404).json({ message: "Membro não encontrado" });
+      const allowed = canChangeMember({
+        memberUserId: Number(member.userId), ownerId: await agencyOwnerId(agencyId), callerId: Number(req.member?.id || req.user.id),
+      });
+      if (!allowed.ok) return res.status(allowed.status!).json({ message: allowed.message });
 
       // Only these fields may be changed; agencyId/userId are never taken from the request.
       const body = req.body || {};
@@ -277,44 +286,29 @@ export async function registerRoutes(app: any): Promise<void> {
       }
       if (Object.keys(updates).length === 0) return res.json(member);
 
-      const updatedMember = await storage.updateAgencyMember(member.id, updates);
+      // Voltar a dar acesso é entrar outra vez na equipa: as mesmas regras do convite.
+      const returning = updates.status === "active" && member.status !== "active";
+      if (returning && managesOwnAgency(await storage.getUser(Number(member.userId)))) {
+        return res.status(409).json({ message: "Esta pessoa já gere a sua própria agência. Convide-a com outro email." });
+      }
+      const { PLANS } = await import("../shared/plans.js");
+      const limit = PLANS.agency.users;
+      let teamIsFull = false;
+      const updatedMember = await db.transaction(async (tx) => {
+        await storage.lockAgencyTeam(tx, agencyId);
+        teamIsFull = returning && limit !== -1
+          && seatsTaken(await storage.getAgencyMembers(agencyId, tx), await storage.getAgencyInvitations(agencyId, tx)) >= limit;
+        if (teamIsFull) return null;
+        // Pela pessoa e não pela linha: um convite aceite duas vezes deixou linhas repetidas, e suspender só uma não tirava o acesso.
+        const [row] = await tx.update(agencyMembers).set({ ...updates, updatedAt: new Date() })
+          .where(and(eq(agencyMembers.agencyId, agencyId), eq(agencyMembers.userId, Number(member.userId)))).returning();
+        return row;
+      });
+      if (teamIsFull) return res.status(403).json({ message: `Limite de ${limit} utilizadores atingido (contando com convites pendentes).` });
+      if (!updatedMember) return res.status(404).json({ message: "Membro não encontrado" }); // apagou a conta entretanto
       res.json(updatedMember);
     } catch (e: any) {
       res.status(500).json({ message: e.message || "Erro ao atualizar membro" });
-    }
-  });
-
-  app.get('/api/agency/delegations', requireAuth, requireFeature("hasClientManagement"), requireAgencyManager, async (req: any, res: any) => {
-    try {
-      const user = req.user;
-      if (!user.agencyId) return res.status(400).json({ message: "Utilizador não pertence a uma agência" });
-      
-      const delegations = await storage.getAgencyDelegations(user.agencyId);
-      res.json(delegations);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message || "Erro ao obter delegações" });
-    }
-  });
-
-  app.post('/api/agency/delegate-admin', requireAuth, requireFeature("hasClientManagement"), requireAgencyManager, async (req: any, res: any) => {
-    try {
-      const user = req.user;
-      const { userId, type, days } = req.body;
-      
-      if (!user.agencyId) return res.status(400).json({ message: "Utilizador não pertence a uma agência" });
-
-      const delegation = await storage.createAgencyDelegation({
-        agencyId: user.agencyId,
-        delegatedBy: user.id,
-        delegatedTo: userId,
-        type,
-        days: type === 'temporary' ? parseInt(days) : null,
-        permissions: ['admin']
-      });
-
-      res.json(delegation);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message || "Erro ao delegar administração" });
     }
   });
 
