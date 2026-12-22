@@ -58,9 +58,9 @@ test("Privacidade: subcontratantes nomeados e IA sem treino", () => {
 
 test("versões dos documentos iguais às datas mostradas (obriga a nova aceitação)", () => {
   assert.equal(LEGAL_VERSIONS.terms, "2026-12-21"); // RJ-13.7: plano Gratuito para sempre (21/12/2026)
-  assert.equal(LEGAL_VERSIONS.privacy, "2026-12-10"); // fotos e vídeos do Social (10/12/2026)
+  assert.equal(LEGAL_VERSIONS.privacy, "2026-12-22"); // extensão de Chrome (22/12/2026)
   assert.match(read("components/TermsAndConditionsPage.tsx"), /versão 2026-12-21/);
-  assert.match(read("components/PrivacyPolicyPage.tsx"), /versão 2026-12-10/);
+  assert.match(read("components/PrivacyPolicyPage.tsx"), /versão 2026-12-22/);
 });
 
 test("Sofia diz que é uma IA logo na primeira mensagem (art. 50.º, n.º 1)", () => {
