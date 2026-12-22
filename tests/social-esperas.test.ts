@@ -61,8 +61,7 @@ test("o aviso dos 25 s não promete uma segunda tentativa que pode não acontece
   assert.doesNotMatch(page, /a app tenta outra vez sozinha/);
 });
 
-test("repetir diz que custa 1 geração; imagem que falha a guardar não conta", () => {
+// «Imagem que falha a guardar não conta»: provado a correr a rota em tests/social-api.test.ts.
+test("repetir diz que custa 1 geração", () => {
   assert.match(read("components/SocialWaiting.tsx"), /t\('Tentar outra vez', 'Try again', 'Intentar de nuevo'\)\} · \{t\('1 geração'/);
-  const route = read("server/routes/social.ts");
-  assert.match(route, /catch \(saveError\) \{[\s\S]*?db\.delete\(socialGenerations\)\.where\(and\(eq\(socialGenerations\.id, gen\.id\), eq\(socialGenerations\.userId, req\.user\.id\)\)\)/);
 });

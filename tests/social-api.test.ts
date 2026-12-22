@@ -210,6 +210,14 @@ describe("imagens", () => {
     assert.equal((await s.pedir(PRO, "POST", "/image", { prompt: "mesa de Natal" })).corpo.code, "ai_no_image");
     assert.equal((await geracoes(PRO)).used, 0);
   });
+
+  test("a imagem não fica guardada: erro e nenhuma geração gasta", async () => {
+    await s.sql("ALTER TABLE social_images RENAME TO social_images_fora");
+    try {
+      assert.equal((await s.pedir(PRO, "POST", "/image", { prompt: "mesa de Natal" })).status, 502);
+    } finally { await s.sql("ALTER TABLE social_images_fora RENAME TO social_images"); }
+    assert.equal((await geracoes(PRO)).used, 0);
+  });
 });
 
 describe("carrossel", () => {
