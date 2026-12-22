@@ -20,16 +20,23 @@ export async function resolve(specifier, context, next) {
 
 type Avaliacao = { reviewId: string; autor: string; estrelas: string; texto: string; resposta?: string; estadoResposta?: string };
 const LOCAL = "accounts/111/locations/222";
+const nomeDe = (local: string) => LOCAL.replace("222", local);
 
 /** Google Business Profile em memória, com as regras que interessam da API verdadeira. */
 export class GoogleFalso {
   avaliacoes = new Map<string, Avaliacao>();
   pedidos: string[] = [];
   avariado = 0; // código de erro a devolver em todos os pedidos (0 = a funcionar)
+  locais = ["222"];
 
-  por(...lista: Avaliacao[]) { for (const a of lista) this.avaliacoes.set(`${LOCAL}/reviews/${a.reviewId}`, { ...a }); }
+  por(...lista: Avaliacao[]) { this.porEm("222", ...lista); }
+  /** Avaliações de outro local da mesma conta Google. */
+  porEm(local: string, ...lista: Avaliacao[]) {
+    if (!this.locais.includes(local)) this.locais.push(local);
+    for (const a of lista) this.avaliacoes.set(`${nomeDe(local)}/reviews/${a.reviewId}`, { ...a });
+  }
   de(reviewId: string) { return this.avaliacoes.get(`${LOCAL}/reviews/${reviewId}`); }
-  repor() { this.avaliacoes.clear(); this.pedidos = []; this.avariado = 0; }
+  repor() { this.avaliacoes.clear(); this.pedidos = []; this.avariado = 0; this.locais = ["222"]; }
 
   private ver(nome: string, a: Avaliacao) {
     return {
@@ -46,11 +53,12 @@ export class GoogleFalso {
     if (this.avariado) return json({ error: { code: this.avariado } }, this.avariado);
     if (url.hostname === "oauth2.googleapis.com") return json({ access_token: "novo", refresh_token: "novo", expires_in: 3600 });
     if (url.hostname === "mybusinessaccountmanagement.googleapis.com" && url.pathname === "/v1/accounts") return json({ accounts: [{ name: "accounts/111" }] });
-    if (url.hostname === "mybusinessbusinessinformation.googleapis.com" && url.pathname === "/v1/accounts/111/locations") return json({ locations: [{ name: "locations/222", title: "O Pátio" }] });
+    if (url.hostname === "mybusinessbusinessinformation.googleapis.com" && url.pathname === "/v1/accounts/111/locations") return json({ locations: this.locais.map((l) => ({ name: `locations/${l}`, title: "O Pátio" })) });
     if (url.hostname !== "mybusiness.googleapis.com") return naoExiste();
-    if (metodo === "GET" && url.pathname === `/v4/${LOCAL}/reviews`) {
+    const lista = this.locais.map(nomeDe).find((nome) => url.pathname === `/v4/${nome}/reviews`);
+    if (metodo === "GET" && lista) {
       const inicio = Number(url.searchParams.get("pageToken") || 0);
-      const todas = [...this.avaliacoes].map(([nome, a]) => this.ver(nome, a));
+      const todas = [...this.avaliacoes].filter(([nome]) => nome.startsWith(`${lista}/`)).map(([nome, a]) => this.ver(nome, a));
       return json({ reviews: todas.slice(inicio, inicio + 50), ...(inicio + 50 < todas.length ? { nextPageToken: String(inicio + 50) } : {}) });
     }
     const m = /^\/v4\/(accounts\/[^/]+\/locations\/[^/]+\/reviews\/[^/]+)(\/reply)?$/.exec(url.pathname);

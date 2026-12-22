@@ -123,20 +123,27 @@ export class GoogleReviewsService {
 
   /**
    * Obtém reviews de uma ligação Google concreta (pelo id da linha em social_platform_connections).
-   * Depois de `deadline` não pede mais páginas: devolve o que já leu (as mais recentes vêm primeiro).
+   * Depois de `deadline` não pede mais páginas e devolve o que já leu (as mais recentes vêm primeiro). A primeira
+   * página lê-se sempre: renovar o acesso e listar os locais também gasta tempo, e uma ligação sem nada lido contava
+   * como sincronizada. `next`: ficou leitura por fazer, e é por este local que se começa na vez seguinte (`startAt`);
+   * sem isto, numa conta com muitos locais os últimos nunca eram lidos.
    */
-  static async fetchReviewsForConnection(connectionId: number, opts: { deadline?: number } = {}) {
+  static async fetchReviewsForConnection(connectionId: number, opts: { deadline?: number; startAt?: string } = {}): Promise<{ reviews: any[]; next?: string }> {
     // Sem token válido não há nada a fazer; o erro sobe para a sincronização o registar (meta.lastSync).
     const accessToken = await this.getValidAccessToken(connectionId);
 
-    const locations = await this.fetchLocations(accessToken);
-    const allReviews: any[] = [];
-    for (const location of locations) {
-      if (opts.deadline && Date.now() > opts.deadline) break;
-      const locationReviews = await this.fetchReviewsByLocation(location.reviewsParent, accessToken, opts.deadline);
-      allReviews.push(...locationReviews.map((review: any) => ({ ...review, locationName: location.reviewsParent, locationTitle: location.title })));
+    const all = await this.fetchLocations(accessToken);
+    const start = Math.max(0, all.findIndex((l) => l.reviewsParent === opts.startAt));
+    const locations = [...all.slice(start), ...all.slice(0, start)];
+    const found: any[] = [];
+    for (const [i, { reviewsParent, title }] of locations.entries()) {
+      if (i > 0 && opts.deadline && Date.now() > opts.deadline) return { reviews: found, next: reviewsParent };
+      const { items, cut } = await this.fetchReviewsByLocation(reviewsParent, accessToken, opts.deadline);
+      found.push(...items.map((review: any) => ({ ...review, locationName: reviewsParent, locationTitle: title })));
+      // Cortado a meio: recomeça-se por ele. Se já era o primeiro, nem sozinho cabe: passa a vez ao seguinte.
+      if (cut) return { reviews: found, next: locations[i === 0 ? 1 % locations.length : i].reviewsParent };
     }
-    return allReviews;
+    return { reviews: found };
   }
 
   /**
@@ -184,7 +191,7 @@ export class GoogleReviewsService {
     throw new Error(`Google delete reply failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
   }
 
-  /** GET paginado: segue nextPageToken até ao fim (ou até maxPages, por segurança). */
+  /** GET paginado: segue nextPageToken até ao fim (ou até maxPages, por segurança). `cut`: parou por causa do prazo. */
   private static async fetchAllPages<T>(
     baseUrl: string,
     itemsKey: string,
@@ -192,11 +199,11 @@ export class GoogleReviewsService {
     label: string,
     maxPages = 20,
     deadline?: number,
-  ): Promise<T[]> {
+  ): Promise<{ items: T[]; cut: boolean }> {
     const items: T[] = [];
     let pageToken = "";
     for (let page = 0; page < maxPages; page++) {
-      if (page > 0 && deadline && Date.now() > deadline) return items;
+      if (page > 0 && deadline && Date.now() > deadline) return { items, cut: true };
       const url = new URL(baseUrl);
       if (pageToken) url.searchParams.set("pageToken", pageToken);
       const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS) });
@@ -208,10 +215,10 @@ export class GoogleReviewsService {
       const payload = (await response.json()) as Record<string, any>;
       items.push(...((payload[itemsKey] as T[]) || []));
       pageToken = payload.nextPageToken || "";
-      if (!pageToken) return items;
+      if (!pageToken) return { items, cut: false };
     }
     console.warn(`[google] ${label}: stopped after ${maxPages} pages`);
-    return items;
+    return { items, cut: false };
   }
 
   /**
@@ -221,12 +228,12 @@ export class GoogleReviewsService {
    * que nunca devolvia nada; e faltava o readMask, obrigatório na listagem de locais.
    */
   private static async fetchLocations(accessToken: string) {
-    const accounts = await this.fetchAllPages<{ name: string }>(
+    const { items: accounts } = await this.fetchAllPages<{ name: string }>(
       `${this.accountManagementUrl}/accounts?pageSize=20`, "accounts", accessToken, "accounts", 10,
     );
     const locations: Array<{ name: string; title: string; reviewsParent: string }> = [];
     for (const account of accounts) {
-      const accountLocations = await this.fetchAllPages<{ name: string; title?: string }>(
+      const { items: accountLocations } = await this.fetchAllPages<{ name: string; title?: string }>(
         `${this.businessInfoUrl}/${account.name}/locations?readMask=name,title&pageSize=100`,
         "locations", accessToken, `locations of ${account.name}`, 10,
       );

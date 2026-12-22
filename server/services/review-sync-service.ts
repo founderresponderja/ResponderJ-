@@ -52,17 +52,17 @@ export const reviewSyncService = {
         console.warn(`[sync] connection ${connection.id} has no establishment_id; skipped`);
         continue;
       }
+      const startAt = (connection.meta as any)?.lastSync?.next;
       try {
-        const found = await GoogleReviewsService.fetchReviewsForConnection(connection.id, opts);
+        const { reviews: found, next } = await GoogleReviewsService.fetchReviewsForConnection(connection.id, { ...opts, startAt });
+        const inserted = await this.saveGoogleReviews(connection.establishmentId, found);
         // Leitura cortada pelo prazo: guarda o que leu e marca a ligação à mesma. Sem a marca, uma ligação enorme
         // voltava a ser a primeira todas as noites e mais ninguém sincronizava (revisão do #207).
-        const partial = !!opts.deadline && Date.now() > opts.deadline;
-        const inserted = await this.saveGoogleReviews(connection.establishmentId, found);
-        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted, ...(partial ? { partial } : {}) });
+        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted, ...(next ? { partial: true, next } : {}) });
         imported += inserted;
       } catch (error: any) {
         failed++;
-        await this.markSynced(connection.id, { provider: "google", ok: false, error: error?.message || "sync_failed" });
+        await this.markSynced(connection.id, { provider: "google", ok: false, error: error?.message || "sync_failed", ...(startAt ? { next: startAt } : {}) });
       }
     }
     return { imported, failed };
