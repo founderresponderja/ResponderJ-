@@ -1,28 +1,18 @@
 name: Apps - compilar versão de teste
 
-# Corre só quando alguém carrega em "Run workflow" no separador Actions do GitHub.
+# Ramo temporário: só lê o resultado das últimas compilações no Expo.
 on:
   workflow_dispatch:
     inputs:
-      plataforma:
-        description: "Plataforma"
-        required: true
-        default: android
-        type: choice
-        options: [android, ios, all]
-      perfil:
-        description: "Perfil (preview = versão de teste para instalar diretamente)"
-        required: true
-        default: preview
-        type: choice
-        options: [preview, production]
+      plataforma: { required: true, default: android }
+      perfil: { required: true, default: preview }
 
 permissions:
   contents: read
 
 jobs:
-  compilar:
-    name: Compilar no Expo (EAS)
+  ler:
+    name: Ler o resultado no Expo
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,12 +22,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
-      # A chave da Expo só entra depois de instalar: nenhum pacote a consegue ler durante a instalação.
       - run: npm ci --no-audit --no-fund
       - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
         with:
           eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
-      - run: eas build --platform ${{ inputs.plataforma }} --profile ${{ inputs.perfil }} --non-interactive --no-wait
+      - run: |
+          eas build:list --platform android --limit 8 --json --non-interactive > /tmp/lista.json
+          node -e '
+          const l = require("/tmp/lista.json");
+          for (const b of l) console.log(b.createdAt, (b.gitCommitHash || "").slice(0, 7), b.buildProfile, b.status, b.id, b.error ? `${b.error.errorCode}: ${b.error.message}` : "");
+          '
+          eas build:view 3b72faaa-c715-443b-9d3b-5105174c10ab --json > /tmp/build.json
+          node ../.github/ler-registo.mjs /tmp/build.json
