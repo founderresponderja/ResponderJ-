@@ -33,16 +33,27 @@ test("quando a palavra-passe não serve, a mensagem diz como entrar", () => {
   assert.match(diz("strategy_for_user_invalid"), /não tem palavra-passe\. Entre com um código por email/);
   for (const c of ["form_password_pwned", "form_password_compromised"]) assert.match(diz(c), /fuga de dados\. Entre com um código por email/);
   assert.match(diz("user_locked"), /bloqueada por demasiadas tentativas/);
+  // Não há botão de reenviar: as mensagens não o prometem.
+  for (const c of ["verification_expired", "verification_failed"]) assert.match(diz(c), /Volte atrás e peça outro\.$/);
 });
 
 test("ecrã de entrada: palavra-passe para todos, Google só fora do iPhone, e os textos legais abrem", () => {
   assert.match(ecra, /const COM_GOOGLE = Platform\.OS !== 'ios';/);
   assert.equal(ecra.match(/Continuar com Google/g)?.length, 1);
   assert.match(ecra, /\{COM_GOOGLE && <Botao titulo=\{t\('Continuar com Google'/);
-  assert.match(ecra, /onPress=\{\(\) => irPara\('palavraPasse'\)\}[^>]*>\s*<Text[^>]*textDecorationLine: 'underline'[^>]*>\{t\('Entrar com palavra-passe'/);
+  assert.match(ecra, /disabled=\{aCarregar\} onPress=\{\(\) => irPara\('palavraPasse'\)\}[^>]*>\s*<Text[^>]*textDecorationLine: 'underline'[^>]*>\{t\('Entrar com palavra-passe'/);
   // A palavra-passe não fica guardada ao mudar de passo.
   assert.match(ecra, /const irPara = [^}]*setPalavraPasse\(''\)/);
   for (const [pagina, texto] of [["terms", "Termos"], ["privacy", "Política de privacidade"]]) {
     assert.match(ecra, new RegExp(`accessibilityRole="link" onPress=\\{\\(\\) => abrirNoSite\\('${pagina}'\\)\\}[^>]*>\\{t\\('${texto}'`));
   }
+});
+
+test("a sessão abre-se sempre a ver se a conta ficou por completar; o leitor de ecrã lê cada passo novo", () => {
+  // O Clerk dá a sessão como «pendente» (ex.: palavra-passe de uma fuga de dados por mudar) sem erro: o ecrã ficava parado, sem aviso.
+  assert.match(ecra, /porCompletar = !!session\?\.currentTask/);
+  assert.match(ecra, /if \(!porCompletar\) return;\s*await signOut\(\);\s*irPara\('email'\);\s*setErro\(/);
+  for (const abre of ["signIn.finalize(opcoes)", "signUp.finalize(opcoes)", "setActive({ session: createdSessionId, ...opcoes })"]) assert.ok(ecra.includes(`abrirSessao((opcoes) => ${abre})`), abre);
+  assert.equal(ecra.match(/\.finalize\(|setActive\(/g)?.length, 3, "nenhuma sessão se abre por outro caminho");
+  assert.match(ecra, /if \(explicacao\) AccessibilityInfo\.announceForAccessibility\(explicacao\);\s*\}, \[explicacao\]\);/);
 });

@@ -4,7 +4,8 @@ import { t } from './i18n-core';
 const mensagens = (): Record<string, string> => ({
   form_identifier_not_found: t('Não há nenhuma conta com este email.', 'There is no account with this email.', 'No hay ninguna cuenta con este email.'),
   form_code_incorrect: t('O código não está certo. Confirme e tente outra vez.', 'The code is not right. Check it and try again.', 'El código no es correcto. Compruébelo e inténtelo de nuevo.'),
-  verification_expired: t('O código expirou. Peça um novo.', 'The code has expired. Ask for a new one.', 'El código ha caducado. Pida uno nuevo.'),
+  verification_expired: t('O código expirou. Volte atrás e peça outro.', 'The code has expired. Go back and ask for another one.', 'El código ha caducado. Vuelva atrás y pida otro.'),
+  verification_failed: t('Demasiadas tentativas com este código. Volte atrás e peça outro.', 'Too many attempts with this code. Go back and ask for another one.', 'Demasiados intentos con este código. Vuelva atrás y pida otro.'),
   form_password_incorrect: t('A palavra-passe não está certa.', 'The password is not right.', 'La contraseña no es correcta.'),
   form_password_pwned: t('Esta palavra-passe apareceu numa fuga de dados. Escolha outra.', 'This password appeared in a data breach. Choose another one.', 'Esta contraseña apareció en una filtración de datos. Elija otra.'),
   form_password_length_too_short: t('A palavra-passe é demasiado curta.', 'The password is too short.', 'La contraseña es demasiado corta.'),
