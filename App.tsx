@@ -3,7 +3,7 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Toaster } from 'sonner';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth, useUser, useClerk } from '@clerk/clerk-react';
-import { setAppLang, linguaGuardada, lembrarLingua } from './lib/ui-lang-store';
+import { setAppLang, linguaGuardada, lembrarLingua, temaGuardado, lembrarTema } from './lib/ui-lang-store';
 import LandingPage from './components/LandingPage';
 import SofiaChat from './components/SofiaChat';
 import { Language } from './utils/translations';
@@ -14,6 +14,7 @@ import { PlanId } from './types';
 import { getViewAs, stopViewAs } from './utils/viewAs';
 import ConsentGate from './components/ConsentGate';
 import { LangProvider, useT } from './utils/i18n';
+import { PrefsProvider } from './components/Preferencias';
 import { buildAuthHeaders } from './utils/api';
 import { notifyError } from './utils/notify';
 import DialogPanel from './components/ui/DialogPanel';
@@ -72,7 +73,7 @@ function App() {
   // <html lang> e os ecrãs do Clerk seguem a língua escolhida (lib/ui-lang-store.ts).
   useEffect(() => { setAppLang(currentLang); lembrarLingua(currentLang); }, [currentLang]);
   const tr = (pt: string, en: string, es: string) => (currentLang === 'en' ? en : currentLang === 'es' ? es : pt);
-  const [theme, setTheme] = useState<Theme>('light');
+  const [theme, setTheme] = useState<Theme>(() => temaGuardado() ?? 'light');
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
@@ -148,6 +149,7 @@ function App() {
     } else {
       document.documentElement.classList.remove('dark');
     }
+    lembrarTema(theme);
   }, [theme]);
 
   useEffect(() => {
@@ -375,6 +377,7 @@ function App() {
 
   return (
     <LangProvider lang={currentLang}>
+    <PrefsProvider value={{ lang: currentLang, setLang: setCurrentLang, theme, toggleTheme }}>
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'} transition-colors duration-200 relative`}>
       <Suspense fallback={<PageLoader />}>
         <ViewWrapper id="conteudo" className={`transition-opacity duration-200 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
@@ -543,6 +546,7 @@ function App() {
       )}
       <Toaster position="top-right" richColors closeButton />
     </div>
+    </PrefsProvider>
     </LangProvider>
   );
 }

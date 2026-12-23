@@ -1,4 +1,5 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
+import { usePrefs } from './Preferencias';
 import React, { useState, useEffect } from 'react';
 import { 
   ArrowLeft, 
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Switch } from './ui/Switch';
 import { useT, useLang, localeOf } from '../utils/i18n';
-import { getAppLang, lembrarLingua } from '../lib/ui-lang-store';
+import { getAppLang, lembrarLingua, lembrarTema } from '../lib/ui-lang-store';
 import { Card, CardContent, CardHeader } from './ui/Card';
 
 // RJ-7.2: regista as escolhas no servidor. Com sessão ligada à conta; sem sessão, a um id anónimo do navegador.
@@ -55,6 +56,7 @@ const defaultConsent: ConsentState = {
 const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) => {
   const t = useT();
   const locale = localeOf(useLang());
+  const prefs = usePrefs();
   const [consent, setConsent] = useState<ConsentState>(defaultConsent);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [notification, setNotification] = useState<{type: 'success' | 'info', message: string} | null>(null);
@@ -86,9 +88,6 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
       document.cookie = "_ga=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
       document.cookie = "_gid=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     }
-    if (!consent.functional) {
-      document.cookie = "theme=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-    }
     if (!consent.marketing) {
       document.cookie = "marketing_consent=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     }
@@ -96,8 +95,9 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
     const date = new Date().toISOString();
     localStorage.setItem("cookie-consent", JSON.stringify(consent));
     localStorage.setItem("cookie-consent-date", date);
-    // Preferência de idioma (cookie funcional): guarda-a já ou apaga-a, conforme o consentimento.
+    // Língua e tema (funcionais): guarda-os já ou apaga-os, conforme o consentimento.
     lembrarLingua(getAppLang());
+    if (prefs) lembrarTema(prefs.theme);
     // RJ-7.2: fica também no registo de consentimentos do servidor (prova, com a versão da política).
     void recordCookieConsent(consent);
     
@@ -285,7 +285,7 @@ const CookieManagementPage: React.FC<CookieManagementPageProps> = ({ onBack }) =
         </div>
 
         {/* Actions */}
-        <div className="mt-8 p-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 sticky bottom-4 shadow-xl z-40">
+        <div className="mt-8 p-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 sticky bottom-4 max-md:bottom-24 shadow-xl z-40">
           <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
             <p className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
               {t('Ao guardar, as suas preferências serão aplicadas imediatamente neste dispositivo.', 'When you save, your preferences apply immediately on this device.', 'Al guardar, sus preferencias se aplican de inmediato en este dispositivo.')}

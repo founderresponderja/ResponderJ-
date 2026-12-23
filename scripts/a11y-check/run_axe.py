@@ -354,6 +354,34 @@ def ecras_sem_plano(ctx, results, sfx, dark, lang):
             check(pg, results, f'sem plano: Privacidade e dados ({sfx})')
         pg.close()
 
+def teste_preferencias(ctx, w):
+    # Língua e modo escuro em todas as páginas públicas, à vista e com 44 px no telemóvel (23/12/2026: não existiam lá).
+    def mede(alvo, onde):
+        if alvo.count() == 0: raise SystemExit(f'{onde} ({w} px): falta o controlo.')
+        cx = alvo.first.bounding_box()
+        if cx['x'] < 0 or cx['x'] + cx['width'] > w + 1: raise SystemExit(f'{onde} ({w} px): fora do ecrã.')
+        if w < 768 and min(cx['width'], cx['height']) < 44: raise SystemExit(f"{onde} ({w} px): {cx['width']:.0f}x{cx['height']:.0f}, menos de 44.")
+    for path in PUBLIC:
+        pg = ctx.new_page(); pg.goto(f'http://127.0.0.1:4181{path}', wait_until='load'); pg.wait_for_timeout(1200)
+        # No computador, a página inicial tem três botões (PT, EN, ES) em vez da lista.
+        if w >= 768 and path in ('/', '/pricing'): pg.get_by_role('button', name='EN', exact=True).click()
+        else:
+            lingua = pg.get_by_label('Língua', exact=True).filter(visible=True)
+            mede(lingua, f'{path}: língua'); lingua.first.select_option('en')
+        pg.wait_for_timeout(200)
+        if pg.evaluate('()=>document.documentElement.lang') != 'en-GB': raise SystemExit(f'{path} ({w} px): a língua não mudou.')
+        escuro = pg.get_by_role('button', name='Switch to dark mode').filter(visible=True)
+        mede(escuro, f'{path}: modo escuro'); escuro.first.click(); pg.wait_for_timeout(200)
+        if not pg.evaluate("()=>document.documentElement.classList.contains('dark')"): raise SystemExit(f'{path} ({w} px): o modo escuro não ligou.')
+        pg.close()
+    pg = ctx.new_page(); pg.goto('http://127.0.0.1:4182/', wait_until='load'); pg.wait_for_timeout(1500)
+    mede(pg.get_by_role('button', name='Mudar para o modo escuro').filter(visible=True), 'Área de cliente: modo escuro')
+    if w < 768: abre_menu(pg)
+    menu = pg.locator('#menu-lateral')
+    mede(menu.get_by_role('button', name='EN', exact=True), 'Menu: língua')
+    mede(menu.get_by_role('button', name='Terminar sessão'), 'Menu: terminar sessão')
+    pg.close()
+
 def main():
     serve('/tmp/rj-a11y-site', 4181); serve('/tmp/rj-a11y-app', 4182)
     results = {}
@@ -376,6 +404,7 @@ def main():
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
             if not dark:
+                teste_preferencias(ctx, w)
                 testes = [teste_setas, lambda p: teste_foco(p, False), teste_chave, teste_tablet] if w == 1280 else [lambda p: teste_foco(p, True)]
                 for f in testes: pg = ctx.new_page(); f(pg); pg.close()
             ecras_de_clique(ctx, results, sfx, w, dark, 'pt')

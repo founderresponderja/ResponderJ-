@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Logo } from './Logo';
 import { useT } from '../utils/i18n';
+import { Preferencias } from './Preferencias';
 
 // Cabeçalho e rodapé comuns às páginas públicas (Sobre, Blog). Antes cada página tinha o seu,
 // com cores e ligações diferentes da página inicial.
@@ -28,7 +29,8 @@ export function PublicHeader({ onNavigate, backLabel }: { onNavigate: (v: Public
           <Logo className="w-8 h-8" />
           <span className="text-xl font-bold text-brand-600 dark:text-white">Responder Já</span>
         </button>
-        <div className="flex items-center gap-4">
+        <Preferencias className="md:ml-auto" />
+        <div className="flex items-center gap-4 max-md:w-full max-md:justify-between">
           {backLabel && (
             <button type="button" onClick={() => onNavigate('landing')} className="hidden sm:flex items-center gap-1 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600">
               <ArrowLeft size={16} aria-hidden /> {backLabel}
@@ -85,15 +87,16 @@ export function PageHero({ onBack, icon: Icon, title, subtitle, width = 'max-w-4
   const t = useT();
   return (
     <header className="bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-lg border-b border-brand-800 sticky top-0 z-50">
-      <div className={`${width} mx-auto px-4 py-6`}>
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={onBack} className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-brand-800 transition-colors text-sm font-medium text-white/90 hover:text-white shrink-0">
+      <div className={`${width} mx-auto px-4 py-6 max-md:py-3`}>
+        <div className="flex items-center gap-x-4 max-md:flex-wrap">
+          <button type="button" onClick={onBack} className="flex items-center gap-2 px-3 py-1.5 max-md:-ml-3 rounded-lg hover:bg-brand-800 transition-colors text-sm font-medium text-white/90 hover:text-white shrink-0">
             <ArrowLeft className="w-4 h-4" aria-hidden /> {backLabel ?? t('Voltar', 'Back', 'Volver')}
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
             <h1 className="text-2xl font-bold flex items-center gap-2"><Icon className="w-6 h-6 shrink-0" aria-hidden /> {title}</h1>
             {subtitle && <p className="text-brand-100 text-sm mt-1">{subtitle}</p>}
           </div>
+          <Preferencias sobreCor className="ml-auto" />
         </div>
       </div>
     </header>

@@ -4,6 +4,7 @@ import { SignIn, useAuth } from '@clerk/clerk-react';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import { Logo } from './Logo';
+import { Preferencias } from './Preferencias';
 
 interface LoginPageProps {
   onLoginSuccess: () => void;
@@ -28,12 +29,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBack, onRegiste
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-4 transition-colors duration-300">
       <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
         <div className="p-8">
-          <button 
-            onClick={onBack}
-            className="flex items-center gap-1 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-sm mb-6 transition-colors"
-          >
-            <ArrowLeft size={16} aria-hidden /> {nav.back}
-          </button>
+          <div className="mb-4 flex items-center justify-between">
+            <button 
+              onClick={onBack}
+              className="flex items-center gap-1 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white text-sm transition-colors"
+            >
+              <ArrowLeft size={16} aria-hidden /> {nav.back}
+            </button>
+            <Preferencias className="-mr-3" />
+          </div>
 
           <div className="flex justify-center mb-6">
             <div className="w-16 h-16 bg-brand-50 dark:bg-brand-900/30 rounded-2xl flex items-center justify-center text-brand-600 dark:text-brand-400 p-3">
