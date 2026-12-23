@@ -1,12 +1,20 @@
 // Dados de uma conta guardados na memória da app (avaliações e gerações do Social, para os ecrãs
 // abrirem sem novo pedido). Têm de desaparecer quando a conta muda: sem isto, num telemóvel com
 // duas contas, a segunda podia abrir uma avaliação da primeira (revisão do PR #161).
+import { definirDemo, type Demo } from './demo';
 import { novaEpoca } from './epoca-conta';
 import { limparAvaliacoes } from './inbox';
 import { limparGeracoes } from './social';
 import { apagarGuardado } from './sem-rede';
 
+/** Entra numa conta de demonstração, ou sai dela (null): nada de uma conta passa para a outra. */
+export function mudarDemo(d: Demo | null): void {
+  limparDadosDaConta();
+  definirDemo(d);
+}
+
 export function limparDadosDaConta(): void {
+  definirDemo(null);
   novaEpoca(); // pedidos da conta antiga que ainda estejam a correr já não guardam nada
   limparAvaliacoes();
   limparGeracoes();

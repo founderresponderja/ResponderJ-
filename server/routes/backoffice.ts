@@ -349,7 +349,7 @@ router.get("/sandboxes", async (_req, res) => {
       }).from(establishments).where(eq(establishments.userId, u.id));
       counts = row ?? counts;
     }
-    return { key: s.key, label: s.label, description: s.description, plan: s.plan, userId: u?.id ?? null, ...counts };
+    return { key: s.key, label: s.label, description: s.description, plan: s.plan, business: s.establishments.length === 1 || s.key === "pro" ? s.establishments[0].name : null, userId: u?.id ?? null, ...counts };
   }));
   res.json({ sandboxes: list, aiToday: await sandboxGenerationsToday(), aiLimit: SANDBOX_DAILY_AI_LIMIT });
 });

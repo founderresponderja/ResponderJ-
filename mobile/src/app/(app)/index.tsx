@@ -11,7 +11,9 @@ import {
   dataCurta, estadoDe, estrelas, guardarItens, nomePlataforma, rotuloEstado,
   type Filtro, type InboxItem, type InboxPage,
 } from '@/lib/inbox';
-import { colors, espaco, ouro, raio } from '@/theme';
+import { colors, espaco, raio } from '@/theme';
+import { demoAtual, donoDosDados } from '@/lib/demo';
+import { useAparencia } from '@/lib/preferencias';
 import { nomeSaudacao, t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 import { PARAM_SEM_REDE, eSemRede, horaGuardada } from '@/lib/sem-rede';
@@ -26,9 +28,11 @@ const filtros = (): { valor: Filtro; rotulo: string }[] => [
 
 // Maqueta 2 (aprovada a 25/11/2026): lista de avaliações, filtros, puxar para atualizar.
 export default function CaixaDeEntrada() {
+  useAparencia();
   const api = useApi();
   const { user } = useUser();
-  const nome = nomeSaudacao(user?.firstName, user?.fullName, user?.primaryEmailAddress?.emailAddress);
+  const nome = demoAtual() ? '' : nomeSaudacao(user?.firstName, user?.fullName, user?.primaryEmailAddress?.emailAddress);
+  const dono = donoDosDados(user?.id);
   const [filtro, setFiltro] = useState<Filtro>('pending');
   const [itens, setItens] = useState<InboxItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -57,12 +61,12 @@ export default function CaixaDeEntrada() {
       setTotal(data.total);
       setPagina(p);
       setGuardadaAs(null);
-      if (user?.id) void guardarCaixa(user.id, f, lista, data.total);
+      if (dono) void guardarCaixa(dono, f, lista, data.total);
     } catch (e) {
       if (meu !== pedido.current) return;
       if (eSemRede(e)) {
         // Sem rede: mostra a última lista guardada desta conta, se houver; senão o erro de sempre.
-        const g = await lerCaixa(user?.id, f);
+        const g = await lerCaixa(dono, f);
         if (meu !== pedido.current || desde !== epocaAtual()) return;
         if (g) {
           guardarItens(g.itens, desde);
@@ -77,10 +81,10 @@ export default function CaixaDeEntrada() {
     } finally {
       if (meu === pedido.current) { setAAtualizar(false); setACarregarMais(false); }
     }
-  }, [api, user?.id]);
+  }, [api, dono]);
 
   // Avaliações guardadas de outra conta (sessão expirada com a app fechada): apaga ao abrir.
-  useEffect(() => { if (user?.id) void limparSeOutraConta(user.id); }, [user?.id]);
+  useEffect(() => { if (dono) void limparSeOutraConta(dono); }, [dono]);
 
   // Recarrega ao voltar do ecrã da avaliação (o estado pode ter mudado).
   useFocusEffect(useCallback(() => { carregar(filtro, 1); }, [carregar, filtro]));
@@ -104,7 +108,7 @@ export default function CaixaDeEntrada() {
               accessibilityRole="tab"
               accessibilityState={{ selected: ativo }}
               onPress={() => mudarFiltro(f.valor)}
-              style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativo ? colors.marca : colors.linha, backgroundColor: ativo ? colors.marca : colors.cartao }}>
+              style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativo ? colors.bordaMarca : colors.linha, backgroundColor: ativo ? colors.fundoMarca : colors.cartao }}>
               <Text style={{ fontSize: 14, color: ativo ? '#FFFFFF' : colors.texto }}>{f.rotulo}</Text>
             </Pressable>
           );
@@ -155,7 +159,7 @@ function Cartao({ item, semRede }: { item: InboxItem; semRede: boolean }) {
         {item.kind === 'comentario' ? `${t('Comentário', 'Comment', 'Comentario')} · ` : ''}{nomePlataforma(item.platform)}{item.establishment_name ? ` · ${item.establishment_name}` : ''}{item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}
       </Text>
       {item.review_text ? <Text style={{ fontSize: 14 }} numberOfLines={3}>{item.review_text}</Text> : null}
-      <Text style={{ fontSize: 12, color: estado === 'publicada' ? colors.sucesso : estado === 'por-responder' ? ouro[700] : colors.marca }}>
+      <Text style={{ fontSize: 12, color: estado === 'publicada' ? colors.sucesso : estado === 'por-responder' ? colors.aviso : colors.marca }}>
         {rotuloEstado(estado)}
       </Text>
     </Pressable>

@@ -4,9 +4,8 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Cartao, CartaoAvaliacao, FaixaSemRede, Pilula, Text } from '@/components/ui';
+import { Botao, Cartao, CartaoAvaliacao, FaixaSemRede, Pilula, Text, useTopo } from '@/components/ui';
 import { PARAM_SEM_REDE, eSemRede } from '@/lib/sem-rede';
 import { useApi } from '@/lib/api';
 import { ApiError, textoDoErro } from '@/lib/errors';
@@ -15,6 +14,7 @@ import {
   type InboxItem,
 } from '@/lib/inbox';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { useAparencia } from '@/lib/preferencias';
 import { linguaAtual, t } from '@/lib/i18n';
 import { canTurnIntoPost, cardLogo, cardSignature, customerDisplayName, REVIEW_POST_DEFAULT_NETWORKS, reviewQuote, type NameMode } from '@/lib/review-post';
 import { epocaAtual } from '@/lib/epoca-conta';
@@ -25,10 +25,11 @@ type Resposta = { id: number; responseText?: string; generatedResponse?: string;
 // Maqueta 3 (aprovada a 25/11/2026): gerar a resposta com IA, editar, aprovar e publicar;
 // TripAdvisor, Booking e avaliações manuais em modo assistido (copiar, abrir a plataforma, «Já publiquei»).
 export default function Avaliacao() {
+  useAparencia();
   const { isLoaded, isSignedIn } = useAuth();
   const { id, [PARAM_SEM_REDE]: abertaSemRede } = useLocalSearchParams<{ id: string; semRede?: string }>();
   const api = useApi();
-  const insets = useSafeAreaInsets();
+  const topo = useTopo();
   const [item, setItem] = useState<InboxItem | undefined>(() => itemEmCache(Number(id)));
   const [texto, setTexto] = useState(item?.response_text || '');
   // Aberta por uma notificação com a app fechada: a avaliação ainda não está na memória e vem do
@@ -119,7 +120,7 @@ export default function Avaliacao() {
 
   if (!item) {
     return (
-      <Ecra topo={insets.top} titulo={t('Avaliação', 'Review', 'Reseña')}>
+      <Ecra topo={topo} titulo={t('Avaliação', 'Review', 'Reseña')}>
         <Text accessibilityLiveRegion="polite">
           {aProcurar
             ? t('A abrir a avaliação…', 'Opening the review…', 'Abriendo la reseña…')
@@ -244,7 +245,7 @@ export default function Avaliacao() {
   };
 
   return (
-    <Ecra topo={insets.top} titulo={item.author_name || t('Cliente', 'Customer', 'Cliente')} subtitulo={`${nomePlataforma(item.platform)}${item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}`}>
+    <Ecra topo={topo} titulo={item.author_name || t('Cliente', 'Customer', 'Cliente')} subtitulo={`${nomePlataforma(item.platform)}${item.review_date ? ` · ${dataCurta(item.review_date)}` : ''}`}>
       <Cartao style={{ gap: 6 }}>
         {item.kind === 'comentario' ? (
           <>
@@ -311,7 +312,7 @@ export default function Avaliacao() {
             multiline
             value={texto}
             onChangeText={setTexto}
-            style={{ minHeight: 160, textAlignVertical: 'top', backgroundColor: '#FFFFFF', borderRadius: raio.controlo, borderWidth: 1, borderColor: colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
+            style={{ minHeight: 160, textAlignVertical: 'top', backgroundColor: colors.cartao, borderRadius: raio.controlo, borderWidth: 1, borderColor: colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
           />
           {estado === 'rascunho' ? (
             <View style={{ gap: espaco.sm }}>
@@ -347,7 +348,7 @@ export default function Avaliacao() {
 function Ecra({ topo, titulo, subtitulo, children }: { topo: number; titulo: string; subtitulo?: string; children: React.ReactNode }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.fundo }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ backgroundColor: colors.marca, paddingTop: topo + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+      <View style={{ backgroundColor: colors.cabecalho, paddingTop: topo + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Voltar', 'Back', 'Volver')} onPress={() => router.back()} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: '#FFFFFF', fontSize: 24 }}>‹</Text>
         </Pressable>

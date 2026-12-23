@@ -15,12 +15,30 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alturaControlo, colors, espaco, fonte, ouro, petroleo, raio } from '@/theme';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+
+import { alturaControlo, colors, CORES, espaco, fonte, marcaEscura, ouro, petroleo, raio } from '@/theme';
+import { demoAtual } from '@/lib/demo';
 import { estrelas } from '@/lib/inbox';
 import { anunciarAgora, type ErroMostrado } from '@/lib/anunciar-erro';
 
 export function Text({ style, ...props }: TextProps) {
   return <RNText {...props} style={[{ fontFamily: fonte, color: colors.texto, fontSize: 16 }, style]} />;
+}
+
+/** Ícone do sistema (SF Symbols no iPhone, Material Symbols no Android). Decorativo: o texto ao lado diz o que é. */
+export function Icone({ nome, cor, tamanho = 22 }: { nome: Exclude<SymbolViewProps['name'], string>; cor?: string; tamanho?: number }) {
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <SymbolView name={nome} size={tamanho} tintColor={cor ?? colors.texto} />
+    </View>
+  );
+}
+
+/** Margem do cimo. Com a faixa da demonstração, é a faixa que fica por baixo da barra do telemóvel. */
+export function useTopo(): number {
+  const { top } = useSafeAreaInsets();
+  return demoAtual() ? 0 : top;
 }
 
 type Variante = 'principal' | 'destaque' | 'contorno';
@@ -33,23 +51,25 @@ export function Botao({
   escuro = false,
   perigo = false,
   desativado = false,
+  icone,
   style,
 }: {
   titulo: string;
   onPress: () => void;
   variante?: Variante;
   aCarregar?: boolean;
-  /** Botão de contorno sobre fundo escuro (ecrã de entrada). */
+  /** Ecrã de entrada, sempre escuro: igual nos dois modos. */
   escuro?: boolean;
   /** Contorno vermelho: ações que desfazem algo (ex.: retirar uma resposta publicada). */
   perigo?: boolean;
   /** Indisponível (ex.: sem rede): cinzento, não reage e o leitor de ecrã diz «indisponível». */
   desativado?: boolean;
+  icone?: Exclude<SymbolViewProps['name'], string>;
   style?: ViewStyle;
 }) {
-  const fundo = desativado ? colors.linha : variante === 'principal' ? colors.marca : variante === 'destaque' ? colors.destaque : 'transparent';
+  const fundo = desativado ? colors.linha : variante === 'principal' ? colors.fundoMarca : variante === 'destaque' ? (escuro ? ouro[500] : colors.destaque) : 'transparent';
   const corTexto = desativado ? colors.textoSecundario :
-    variante === 'principal' ? '#FFFFFF' : variante === 'destaque' ? colors.marcaEscura : escuro ? '#FFFFFF' : perigo ? colors.perigo : colors.marca;
+    variante === 'principal' ? '#FFFFFF' : variante === 'destaque' ? marcaEscura : escuro ? '#FFFFFF' : perigo ? colors.perigo : colors.marca;
   const borda = desativado ? colors.linha : variante === 'contorno' ? (escuro ? '#9FB9BB' : perigo ? colors.perigo : colors.marca) : 'transparent';
   return (
     <Pressable
@@ -65,18 +85,26 @@ export function Botao({
           backgroundColor: fundo,
           borderWidth: 1.5,
           borderColor: borda,
+          flexDirection: 'row',
+          gap: espaco.sm,
           alignItems: 'center',
           justifyContent: 'center',
           opacity: pressed ? 0.85 : 1,
         },
         style,
       ]}>
-      {aCarregar ? <ActivityIndicator color={corTexto} /> : <Text style={{ color: corTexto }}>{titulo}</Text>}
+      {aCarregar ? <ActivityIndicator color={corTexto} /> : (
+        <>
+          {icone ? <Icone nome={icone} cor={corTexto} tamanho={20} /> : null}
+          <Text style={{ color: corTexto }}>{titulo}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
 
-export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotulo: string; rotuloClaro?: boolean }) {
+export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotulo: string; /** Ecrã de entrada: rótulo claro e campo branco nos dois modos. */ rotuloClaro?: boolean }) {
+  const c = rotuloClaro ? CORES.claras : colors;
   return (
     <View style={{ gap: espaco.xs }}>
       {/* O rótulo vai para o próprio campo (accessibilityLabel): sem isso, o leitor de ecrã anunciava
@@ -85,19 +113,19 @@ export function Campo({ rotulo, rotuloClaro, ...props }: TextInputProps & { rotu
       <Text accessibilityElementsHidden style={{ fontSize: 13, color: rotuloClaro ? '#C9D6D7' : colors.textoSecundario }}>{rotulo}</Text>
       <TextInput
         accessibilityLabel={rotulo}
-        placeholderTextColor={colors.textoSecundario}
+        placeholderTextColor={c.textoSecundario}
         {...props}
         style={[
           {
             height: alturaControlo,
             borderRadius: raio.controlo,
             borderWidth: 1,
-            borderColor: colors.linha,
-            backgroundColor: '#FFFFFF',
+            borderColor: c.linha,
+            backgroundColor: c.cartao,
             paddingHorizontal: 14,
             fontFamily: fonte,
             fontSize: 16,
-            color: colors.texto,
+            color: c.texto,
           },
           props.style,
         ]}
@@ -124,9 +152,9 @@ export function TextoErro({ children, style, vez = 0 }: { children: string; styl
 
 /** Cabeçalho petróleo com título e subtítulo, como nas maquetas aprovadas. */
 export function Cabecalho({ titulo, subtitulo, saudacao }: { titulo: string; subtitulo?: string; saudacao?: string }) {
-  const insets = useSafeAreaInsets();
+  const topo = useTopo();
   return (
-    <View style={{ backgroundColor: colors.marca, paddingTop: insets.top + espaco.md, paddingBottom: 14, paddingHorizontal: espaco.lg }}>
+    <View style={{ backgroundColor: colors.cabecalho, paddingTop: topo + espaco.md, paddingBottom: 14, paddingHorizontal: espaco.lg }}>
       {saudacao ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginBottom: 2 }}>{saudacao}</Text> : null}
       <Text accessibilityRole="header" style={{ color: '#FFFFFF', fontSize: 20 }}>{titulo}</Text>
       {subtitulo ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginTop: 2 }}>{subtitulo}</Text> : null}
@@ -153,7 +181,7 @@ export function Pilula({ rotulo, ativa, onPress, acao = false }: { rotulo: strin
       accessibilityRole={acao ? 'button' : 'radio'}
       accessibilityState={acao ? undefined : { checked: ativa }}
       onPress={onPress}
-      style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativa ? colors.marca : colors.linha, backgroundColor: ativa ? colors.marca : colors.cartao }}>
+      style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativa ? colors.bordaMarca : colors.linha, backgroundColor: ativa ? colors.fundoMarca : colors.cartao }}>
       <Text style={{ fontSize: 14, color: ativa ? '#FFFFFF' : colors.texto }}>{rotulo}</Text>
     </Pressable>
   );
@@ -161,9 +189,9 @@ export function Pilula({ rotulo, ativa, onPress, acao = false }: { rotulo: strin
 
 /** Cabeçalho petróleo com «‹» para voltar (ecrãs abertos por cima dos separadores). */
 export function CabecalhoVoltar({ titulo, subtitulo, rotuloVoltar, onVoltar }: { titulo: string; subtitulo?: string; rotuloVoltar: string; onVoltar: () => void }) {
-  const insets = useSafeAreaInsets();
+  const topo = useTopo();
   return (
-    <View style={{ backgroundColor: colors.marca, paddingTop: insets.top + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+    <View style={{ backgroundColor: colors.cabecalho, paddingTop: topo + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
       <Pressable accessibilityRole="button" accessibilityLabel={rotuloVoltar} onPress={onVoltar} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: '#FFFFFF', fontSize: 24 }}>‹</Text>
       </Pressable>
@@ -182,7 +210,7 @@ export function CartaoAvaliacao({ rating, quote, signature, logo, largura = 220,
     return (
       <View ref={ref} collapsable={false} accessible accessibilityLabel={`${estrelas(n).falado}. “${quote}” ${signature}`}
         style={{ width: largura, aspectRatio: 1, backgroundColor: petroleo[700], borderRadius: 14 * k, padding: 18 * k, justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.destaque, fontSize: 18 * k }}>{'★'.repeat(n)}</Text>
+        <Text style={{ color: ouro[500], fontSize: 18 * k }}>{'★'.repeat(n)}</Text>
         <Text style={{ color: '#FFFFFF', fontSize: 15 * k, lineHeight: 21 * k }} numberOfLines={7}>“{quote}”</Text>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 * k }}>
           <Text style={{ flex: 1, color: '#C9D6D7', fontSize: 10 * k }} numberOfLines={2}>{signature}</Text>
@@ -197,9 +225,9 @@ export function FaixaSemRede({ children, style }: { children: string; style?: Vi
   useEffect(() => { AccessibilityInfo.announceForAccessibility(children); }, [children]);
   return (
     <View accessibilityRole="alert"
-      style={[{ flexDirection: 'row', gap: 8, backgroundColor: ouro[50], borderWidth: 1, borderColor: ouro[300], borderRadius: raio.controlo, padding: 12 }, style]}>
-      <Text style={{ color: ouro[900], fontSize: 13 }} accessibilityElementsHidden importantForAccessibility="no">⚠</Text>
-      <Text style={{ color: ouro[900], fontSize: 13, flexShrink: 1 }}>{children}</Text>
+      style={[{ flexDirection: 'row', gap: 8, backgroundColor: colors.faixa, borderWidth: 1, borderColor: colors.faixaLinha, borderRadius: raio.controlo, padding: 12 }, style]}>
+      <Text style={{ color: colors.faixaTexto, fontSize: 13 }} accessibilityElementsHidden importantForAccessibility="no">⚠</Text>
+      <Text style={{ color: colors.faixaTexto, fontSize: 13, flexShrink: 1 }}>{children}</Text>
     </View>
   );
 }

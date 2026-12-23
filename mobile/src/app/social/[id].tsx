@@ -14,11 +14,13 @@ import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { geracaoEmCache, MAX_CARACTERES, urlAbsoluta, type ImagemGerada, type Rede } from '@/lib/social';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { useAparencia } from '@/lib/preferencias';
 
 const PROPORCAO: Record<string, number> = { '1:1': 1, '4:3': 4 / 3, '16:9': 16 / 9, '9:16': 9 / 16 };
 
 // Maqueta B (aprovada a 30/11/2026): 5 textos por rede, copiar, partilhar e imagem (guardar na galeria).
 export default function Post() {
+  useAparencia();
   const { id } = useLocalSearchParams<{ id: string }>();
   const geracao = geracaoEmCache(Number(id));
   const api = useApi();
@@ -143,7 +145,7 @@ export default function Post() {
           multiline
           value={texto}
           onChangeText={(v) => setTextos((m) => ({ ...m, [rede]: v }))}
-          style={{ minHeight: 160, textAlignVertical: 'top', backgroundColor: '#FFFFFF', borderRadius: raio.controlo, borderWidth: 1, borderColor: passa ? colors.perigo : colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
+          style={{ minHeight: 160, textAlignVertical: 'top', backgroundColor: colors.cartao, borderRadius: raio.controlo, borderWidth: 1, borderColor: passa ? colors.perigo : colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
         />
         <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, textAlign: 'right', color: passa ? colors.perigo : colors.textoSecundario }}>
           {passa ? t(`${texto.length} / ${max}: encurte antes de publicar`, `${texto.length} / ${max}: shorten before posting`, `${texto.length} / ${max}: acorte antes de publicar`) : `${texto.length} / ${max}`}

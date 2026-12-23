@@ -2,15 +2,17 @@ import { useClerk, useSignIn, useSignUp, useSSO } from '@clerk/expo';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Botao, Campo, Text, TextoErro } from '@/components/ui';
+import { Botao, Campo, Icone, Text, TextoErro } from '@/components/ui';
 import { SITE_URL } from '@/lib/api';
 import { eCodigoDeReserva, limparCodigo, mensagemDePalavraPasse, oQueFalta } from '@/lib/entrada';
 import { errorCode, mensagemDeErro } from '@/lib/errors';
-import { alturaControlo, colors, espaco } from '@/theme';
-import { t } from '@/lib/i18n';
+import { alturaControlo, espaco, marcaEscura } from '@/theme';
+import { escolherLingua, useAparencia } from '@/lib/preferencias';
+import { linguaAtual, t, type Lingua } from '@/lib/i18n';
+import { NOME_LINGUA } from '@/lib/preferencias-core';
 import { useErro } from '@/lib/use-erro';
 
 // Um só ecrã para entrar ou criar conta (como no site): email com código, ou com palavra-passe.
@@ -21,6 +23,7 @@ type Passo = 'email' | 'codigo' | 'palavraPasse' | 'segundoPasso' | 'criar' | 'c
 const COM_GOOGLE = Platform.OS !== 'ios';
 
 export default function SignIn() {
+  useAparencia();
   const insets = useSafeAreaInsets();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
@@ -63,6 +66,8 @@ export default function SignIn() {
     correr(async () => {
       const { createdSessionId, setActive, signIn: entrada } = await startSSOFlow({
         strategy: 'oauth_google',
+        // Mostra sempre a escolha de conta: sem isto, o Google entrava com a última usada no navegador do telemóvel.
+        oidcPrompt: 'select_account',
         // Endereço de regresso autorizado no Clerk (Native applications → redirect URLs).
         redirectUrl: AuthSession.makeRedirectUri({ scheme: 'responderja', path: 'sso-callback' }),
       });
@@ -197,6 +202,10 @@ export default function SignIn() {
     if (explicacao) AccessibilityInfo.announceForAccessibility(explicacao);
   }, [explicacao]);
 
+  // Três botões, o máximo de um aviso no Android; carregar fora fecha sem mudar.
+  const mudarLingua = () => Alert.alert(t('Língua', 'Language', 'Idioma'), undefined,
+    (Object.keys(NOME_LINGUA) as Lingua[]).map((l) => ({ text: NOME_LINGUA[l], onPress: () => { escolherLingua(l); setErro(null); } })), { cancelable: true });
+
   const abrirNoSite = (pagina: string) => WebBrowser.openBrowserAsync(`${SITE_URL}/${pagina}`);
 
   const campoEmail = (
@@ -215,14 +224,23 @@ export default function SignIn() {
   const ligacao = { color: '#9FB9BB', fontSize: 12, textDecorationLine: 'underline' } as const;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.marcaEscura }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: marcaEscura }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, padding: espaco.xl, paddingTop: insets.top + espaco.xxl, paddingBottom: insets.bottom + espaco.xl }}>
+        contentContainerStyle={{ flexGrow: 1, padding: espaco.xl, paddingTop: insets.top + espaco.sm, paddingBottom: insets.bottom + espaco.xl }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('Língua', 'Language', 'Idioma')}: ${NOME_LINGUA[linguaAtual()]}`}
+          onPress={mudarLingua}
+          style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: espaco.sm }}>
+          <Icone nome={{ ios: 'globe', android: 'language' }} cor="#FFFFFF" tamanho={20} />
+          <Text style={{ color: '#FFFFFF', fontSize: 15 }}>{NOME_LINGUA[linguaAtual()]}</Text>
+          <Icone nome={{ ios: 'chevron.down', android: 'expand_more' }} cor="#FFFFFF" tamanho={20} />
+        </Pressable>
         <Image
           source={require('../../../assets/images/icon.png')}
           accessibilityIgnoresInvertColors
-          style={{ width: 112, height: 112, borderRadius: 26, alignSelf: 'center', marginBottom: espaco.lg }}
+          style={{ width: 112, height: 112, borderRadius: 26, alignSelf: 'center', marginTop: espaco.md, marginBottom: espaco.lg }}
         />
         <Text accessibilityRole="header" style={{ color: '#FFFFFF', fontSize: 26, textAlign: 'center' }}>Responder Já</Text>
         <Text style={{ color: '#C9D6D7', fontSize: 14, textAlign: 'center', marginTop: espaco.xs }}>
@@ -235,7 +253,7 @@ export default function SignIn() {
             <>
               {COM_GOOGLE && <Botao titulo={t('Continuar com Google', 'Continue with Google', 'Continuar con Google')} variante="contorno" escuro onPress={entrarComGoogle} aCarregar={aCarregar} />}
               {campoEmail}
-              <Botao titulo={t('Continuar', 'Continue', 'Continuar')} variante="destaque" onPress={enviarCodigo} aCarregar={aCarregar} />
+              <Botao titulo={t('Continuar', 'Continue', 'Continuar')} variante="destaque" escuro onPress={enviarCodigo} aCarregar={aCarregar} />
             </>
           )}
 
@@ -252,7 +270,7 @@ export default function SignIn() {
                 autoComplete="current-password"
                 textContentType="password"
               />
-              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" onPress={entrarComPalavraPasse} aCarregar={aCarregar} />
+              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" escuro onPress={entrarComPalavraPasse} aCarregar={aCarregar} />
             </>
           )}
 
@@ -270,7 +288,7 @@ export default function SignIn() {
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
               />
-              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" onPress={confirmarSegundoPasso} aCarregar={aCarregar} />
+              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" escuro onPress={confirmarSegundoPasso} aCarregar={aCarregar} />
             </>
           )}
 
@@ -286,7 +304,7 @@ export default function SignIn() {
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
               />
-              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" onPress={confirmarCodigo} aCarregar={aCarregar} />
+              <Botao titulo={t('Entrar', 'Sign in', 'Entrar')} variante="destaque" escuro onPress={confirmarCodigo} aCarregar={aCarregar} />
             </>
           )}
 
@@ -303,7 +321,7 @@ export default function SignIn() {
               />
               {/* Proteção contra robôs do Clerk (obrigatória nos registos). */}
               <View nativeID="clerk-captcha" />
-              <Botao titulo={t('Criar conta', 'Create account', 'Crear cuenta')} variante="destaque" onPress={criarConta} aCarregar={aCarregar} />
+              <Botao titulo={t('Criar conta', 'Create account', 'Crear cuenta')} variante="destaque" escuro onPress={criarConta} aCarregar={aCarregar} />
             </>
           )}
 
@@ -319,7 +337,7 @@ export default function SignIn() {
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
               />
-              <Botao titulo={t('Confirmar e entrar', 'Confirm and sign in', 'Confirmar y entrar')} variante="destaque" onPress={confirmarRegisto} aCarregar={aCarregar} />
+              <Botao titulo={t('Confirmar e entrar', 'Confirm and sign in', 'Confirmar y entrar')} variante="destaque" escuro onPress={confirmarRegisto} aCarregar={aCarregar} />
             </>
           )}
 

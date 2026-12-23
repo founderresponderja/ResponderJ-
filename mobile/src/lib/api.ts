@@ -1,5 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { useCallback } from 'react';
+import { cabecalhoDemo } from './demo';
 import { ApiError, fraseDoServidor } from './errors';
 import { linguaAtual } from './i18n-core';
 
@@ -23,6 +24,7 @@ export function useApi() {
           Accept: 'application/json',
           // O servidor escreve as mensagens de erro na língua do telemóvel (server/i18n).
           'X-RJ-Lang': linguaAtual(),
+          ...cabecalhoDemo(path),
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...init.headers,
