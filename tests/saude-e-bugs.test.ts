@@ -15,18 +15,23 @@ const app = await import("../mobile/src/lib/administracao.ts");
 const { avisoDaAdministracao, destinoDaNotificacao } = await import("../mobile/src/lib/push-destino.ts");
 
 const avisos: any[] = [], emails: any[] = [];
-let expo: "ok" | "error" = "ok", resend = 200;
+let expo: "ok" | "error" = "ok", resend = 200, bilhete = 0;
+let recibo: any = { status: "ok" }, falhasRecibo = 0;
+const { receiptWaits, checkPushReceipts } = await import("../server/services/push-service.ts");
+receiptWaits.splice(0, 3, 1, 1, 1);
 const rede = globalThis.fetch;
 const migracao = (f: string) => pg.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 before(async () => {
   for (const t of [s.users, s.adminAuditLog, s.socialPlatformConnections]) await criarTabela(t);
-  for (const f of ["20261117_16_app_errors.sql", "20261222_03_limites_por_dia.sql", "20261223_01_avisos_administracao.sql"]) await migracao(f);
+  for (const f of ["20261117_16_app_errors.sql", "20261222_03_limites_por_dia.sql", "20261223_01_avisos_administracao.sql", "20261223_02_recibos_notificacoes.sql"]) await migracao(f);
   await pg.exec("CREATE TABLE push_tokens (user_id int, token text, lang text, member_id int)");
   await pg.exec(`INSERT INTO users (id, email, is_admin, is_super_admin, is_active, is_sandbox) VALUES
     (1, 'chefe@exemplo.pt', true, true, true, false), (2, 'cliente@exemplo.pt', false, false, true, false), (3, 'saiu@exemplo.pt', true, false, false, false), (4, 'demo@exemplo.pt', false, false, true, true)`);
   globalThis.fetch = (async (url: any, init: any) => {
     const corpo = JSON.parse(init.body);
-    if (String(url).startsWith("https://exp.host/")) { avisos.push(...corpo); return Response.json({ data: corpo.map(() => ({ status: expo, message: "falta a chave" })) }); }
+    if (String(url).endsWith("/getReceipts") && falhasRecibo-- > 0) return new Response("em baixo", { status: 503 });
+    if (String(url).endsWith("/getReceipts")) return Response.json({ data: Object.fromEntries((corpo.ids as string[]).map((id) => [id, recibo])) });
+    if (String(url).startsWith("https://exp.host/")) { avisos.push(...corpo); return Response.json({ data: corpo.map(() => ({ status: expo, message: "falta a chave", ...(expo === "ok" ? { id: `t${++bilhete}` } : {}) })) }); }
     if (String(url).startsWith("https://api.resend.com/")) { if (resend !== 200) return Response.json({ message: "em baixo" }, { status: resend }); emails.push(corpo); return Response.json({ id: "x" }); }
     throw new Error(`pedido inesperado: ${url}`);
   }) as typeof fetch;
@@ -34,8 +39,8 @@ before(async () => {
 after(() => { globalThis.fetch = rede; });
 const passagem = (acao: string, horas: number, details: object) => pg.query("INSERT INTO admin_audit_log (id, action, created_at, details) VALUES ((SELECT coalesce(max(id),0)+1 FROM admin_audit_log), $1, now() - make_interval(mins => $2::int), $3)", [acao, Math.round(horas * 60), JSON.stringify(details)]);
 beforeEach(async () => {
-  expo = "ok"; resend = 200; avisos.length = 0; emails.length = 0;
-  await pg.exec("TRUNCATE admin_audit_log, social_platform_connections, app_errors, daily_usage, operator_alerts, push_tokens");
+  expo = "ok"; resend = 200; recibo = { status: "ok" }; falhasRecibo = 0; avisos.length = 0; emails.length = 0;
+  await pg.exec("TRUNCATE admin_audit_log, social_platform_connections, app_errors, daily_usage, operator_alerts, push_tokens, push_receipts");
   await pg.exec("INSERT INTO push_tokens VALUES (1, 'ExponentPushToken[chefe]', 'pt', NULL), (2, 'ExponentPushToken[cliente]', 'pt', NULL), (3, 'ExponentPushToken[saiu]', 'pt', NULL)");
   await passagem("hourly_sync", 1, { ok: true }); await passagem("cron_sync", 6, { ok: true });
 });
@@ -85,6 +90,35 @@ test("se o aviso não chegar a ninguém, a passagem seguinte tenta outra vez", a
   await pg.exec("TRUNCATE operator_alerts"); await pg.exec("UPDATE daily_usage SET used = 20 WHERE key = 'dia:avisos-saude'"); expo = "ok";
   assert.equal((await notifyHealth()).told, false); await pg.exec("DELETE FROM daily_usage"); await notifyHealth();
   assert.equal(avisos.filter((a) => a.title === "Problema na app").length, 3, "as duas recusadas pela Expo e a de agora");
+});
+
+test("a Expo aceita e a Google recusa: o recibo diz porquê, e o aviso segue por email", async () => {
+  recibo = { status: "error", message: "x", details: { error: "MismatchSenderId" } };
+  await notifyBug({ id: 12, severity: "high", category: "publishing" });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(emails.some((e) => /Bug novo/.test(e.subject)), "o bug chega por email");
+  const { rows } = await pg.query<any>("SELECT kind, message, count FROM app_errors");
+  assert.deepEqual(rows.map((r) => [r.kind, r.message]), [["push", "Notificações recusadas: MismatchSenderId"]], "e fica à vista em Saúde");
+  assert.equal((await pg.query<any>("SELECT count(*)::int AS n FROM push_receipts")).rows[0].n, 0);
+});
+
+test("uma falha ao pedir o recibo não perde o aviso: volta a perguntar e, sem resposta, manda email", async () => {
+  falhasRecibo = 1;
+  await notifyBug({ id: 13, severity: "high", category: "publishing" });
+  assert.equal(emails.length, 0, "à segunda pergunta soube que chegou");
+  recibo = undefined;
+  await notifyBug({ id: 14, severity: "high", category: "publishing" });
+  assert.equal(emails.length, 1, "sem recibo, segue por email");
+});
+
+test("recibos por ler: app desinstalada sai da lista; sem recibo, fica para a passagem seguinte", async () => {
+  await pg.exec("INSERT INTO push_receipts (ticket_id, token) VALUES ('a', 'ExponentPushToken[cliente]'); INSERT INTO push_receipts (ticket_id, token, created_at) VALUES ('velho', 'x', now() - interval '2 days')");
+  recibo = undefined;
+  assert.deepEqual(await checkPushReceipts(), { delivered: 0, gone: 0, refused: 0 });
+  recibo = { status: "error", details: { error: "DeviceNotRegistered" } };
+  assert.deepEqual(await checkPushReceipts(), { delivered: 0, gone: 1, refused: 0 });
+  assert.equal((await pg.query<any>("SELECT count(*)::int AS n FROM push_tokens WHERE user_id = 2")).rows[0].n, 0);
+  assert.match(readFileSync(new URL("../server/services/hourly-sync.ts", import.meta.url), "utf8"), /step\("push receipts", checkPushReceipts\)/);
 });
 
 test("duas verificações cruzadas: a que leu antes não apaga o aviso da outra", async () => {

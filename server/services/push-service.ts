@@ -2,7 +2,8 @@
 import { pool } from "../db.js";
 import { ACTIVE_MEMBER_SQL } from "./agency-membership.js";
 import { withTimeout } from "../utils/timeout.js";
-import { CLAIM_NEW_REVIEWS_SQL, EXPO_PUSH_URL, buildNewReviewMessages, chunk, deadTokens, pushLang, type DeviceToken, type NewReviewsGroup, type PushLang, type PushMessage } from "./push-logic.js";
+import { recordAppError } from "./error-tracking.js";
+import { CLAIM_NEW_REVIEWS_SQL, EXPO_PUSH_URL, EXPO_RECEIPTS_URL, acceptedTickets, buildNewReviewMessages, chunk, deadTokens, pushLang, readReceipts, type DeviceToken, type NewReviewsGroup, type PushLang, type PushMessage, type Receipts, type Ticket } from "./push-logic.js";
 
 /** `memberId`: o membro da equipa que usa este telemóvel (null = o dono da conta). */
 export async function saveToken(userId: number, token: string, platform: string | null, lang: PushLang, memberId: number | null = null) {
@@ -44,7 +45,8 @@ export async function notifyNewReviews(): Promise<{ users: number; sent: number;
  * Envia notificações pela Expo e apaga os tokens que já não existem. Usado também pelos lembretes do calendário do Social.
  * Só dá erro se nenhum lote (100 telemóveis) sair: repetir tudo por causa de um avisava os outros duas vezes.
  */
-export async function sendPushMessages(messages: PushMessage[]): Promise<{ sent: number; removed: number }> {
+export async function sendPushMessages(messages: PushMessage[]): Promise<{ sent: number; removed: number; tickets: Ticket[] }> {
+  const accepted: Ticket[] = [];
   let sent = 0, delivered = 0, failure: any;
   const dead: string[] = [];
   for (const batch of chunk(messages)) {
@@ -60,6 +62,7 @@ export async function sendPushMessages(messages: PushMessage[]): Promise<{ sent:
       const tickets = Array.isArray(json?.data) ? json.data : [];
       sent += tickets.filter((t: any) => t?.status === "ok").length;
       dead.push(...deadTokens(batch, tickets));
+      accepted.push(...acceptedTickets(batch, tickets));
       // Ex.: falta a chave do Firebase na Expo.
       const refused = tickets.find((t: any) => t?.status === "error" && t.details?.error !== "DeviceNotRegistered");
       if (refused) console.error("[push] refused by Expo:", refused.message);
@@ -70,5 +73,60 @@ export async function sendPushMessages(messages: PushMessage[]): Promise<{ sent:
   }
   if (failure && !delivered) throw failure;
   if (dead.length) await pool.query("DELETE FROM push_tokens WHERE token = ANY($1::text[])", [dead]).catch((e) => console.error("[push] cleanup failed:", e?.message));
-  return { sent, removed: dead.length };
+  if (accepted.length) {
+    await pool.query("INSERT INTO push_receipts (ticket_id, token) SELECT * FROM unnest($1::text[], $2::text[]) ON CONFLICT DO NOTHING", [accepted.map((a) => a.id), accepted.map((a) => a.token)])
+      .catch((e) => console.error("[push] receipts not saved:", e?.message));
+  }
+  return { sent, removed: dead.length, tickets: accepted };
+}
+
+const RECEIPT_TIMEOUT = 5000;
+/**
+ * Pergunta à Expo se as notificações foram entregues. Uma recusa da Google ou da Apple só se sabe aqui: o envio dá sempre «ok»
+ * (23/12/2026: a primeira notificação verdadeira não chegou e nada o dizia). As recusas ficam em Erros técnicos.
+ */
+async function askReceipts(ids: string[]): Promise<Receipts> {
+  const res = await withTimeout(fetch(EXPO_RECEIPTS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ ids }),
+  }), RECEIPT_TIMEOUT, "Expo receipts");
+  const json: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Expo receipts ${res.status}`);
+  const r = readReceipts(json?.data);
+  if (r.gone.length) await pool.query("DELETE FROM push_tokens WHERE token IN (SELECT token FROM push_receipts WHERE ticket_id = ANY($1::text[]))", [r.gone]);
+  const known = [...r.delivered, ...r.gone, ...r.refused.map((x) => x.id)];
+  if (known.length) await pool.query("DELETE FROM push_receipts WHERE ticket_id = ANY($1::text[])", [known]);
+  for (const code of new Set(r.refused.map((x) => x.code))) await recordAppError({ source: "server", kind: "push", message: `Notificações recusadas: ${code}` });
+  return r;
+}
+
+/** Recibos por ler, de todas as contas (passagem de hora a hora): um pedido por passagem, para caber no tempo da função. */
+export async function checkPushReceipts(): Promise<{ delivered: number; gone: number; refused: number }> {
+  await pool.query("DELETE FROM push_receipts WHERE created_at < now() - interval '1 day'");
+  const { rows } = await pool.query("SELECT ticket_id FROM push_receipts ORDER BY created_at LIMIT 300");
+  if (!rows.length) return { delivered: 0, gone: 0, refused: 0 };
+  const r = await askReceipts(rows.map((x: any) => x.ticket_id as string));
+  return { delivered: r.delivered.length, gone: r.gone.length, refused: r.refused.length };
+}
+
+/** Quanto se espera por cada pergunta. O recibo costuma estar pronto em segundos. */
+export const receiptWaits = [2000, 4000, 6000];
+/** Algum telemóvel recebeu? Só diz que sim com um recibo de entrega. Na dúvida diz que não: antes um email a mais do que um aviso perdido. */
+export async function anyDelivered(tickets: Ticket[]): Promise<boolean> {
+  let waiting = tickets.map((x) => x.id);
+  if (!waiting.length) return false;
+  for (const ms of receiptWaits) {
+    await new Promise((r) => setTimeout(r, ms));
+    try {
+      const r = await askReceipts(waiting);
+      if (r.delivered.length) return true;
+      const known = new Set([...r.gone, ...r.refused.map((x) => x.id)]);
+      waiting = waiting.filter((id) => !known.has(id));
+      if (!waiting.length) return false;
+    } catch (e: any) {
+      console.error("[push] receipts:", e?.message);
+    }
+  }
+  return false;
 }

@@ -5,7 +5,7 @@ import { db } from "../db.js";
 import { closeRun, INTERRUPTED, step } from "../utils/scheduled-run.js";
 import { retryOnce } from "../utils/timeout.js";
 import { notifyHealth } from "./health-service.js";
-import { notifyNewReviews } from "./push-service.js";
+import { checkPushReceipts, notifyNewReviews } from "./push-service.js";
 import { reviewSyncService } from "./review-sync-service.js";
 
 /**
@@ -25,7 +25,7 @@ async function reserveRun(): Promise<number | null> {
 }
 
 /** Segundos, a contar do início, para começar a ler ligações; cabe no `maxDuration` da função (vercel.json, tests/hora-a-hora.test.ts). */
-export const HOURLY_DEADLINE = 120;
+export const HOURLY_DEADLINE = 80;
 
 export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; error?: string | null; imported?: number }> {
   const started = Date.now();
@@ -34,6 +34,8 @@ export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; er
   if (runId === null) return { ok: true, skipped: true };
 
   const sync = await step("hourly sync", () => reviewSyncService.syncAllConnectedPlatforms({ deadline: started + HOURLY_DEADLINE * 1000, recent: true }));
+  // As da passagem anterior: foram mesmo entregues?
+  const receipts = await step("push receipts", checkPushReceipts);
   const push = await step("hourly push", () => notifyNewReviews());
 
   const error: string | null = sync.error ?? null;
@@ -41,7 +43,7 @@ export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; er
     ok: !error, error, imported: sync.total ?? 0,
     // null = não se sabe (a sincronização falhou).
     pendingConnections: sync.pending ?? null, failedConnections: sync.failed ?? null,
-    push, durationMs: Date.now() - started,
+    push, receipts, durationMs: Date.now() - started,
   });
   // Depois de fechar o registo, para esta passagem também contar.
   await step("health alerts", notifyHealth);
