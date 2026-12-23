@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { Activity, BarChart3, Bot, Bug, Crown, HeartPulse, Eye, LogOut, RefreshCw, RotateCcw, Search, ShieldCheck, UserCog, Users, X } from 'lucide-react';
 import { startViewAs } from '../utils/viewAs';
 import { IncidentsTab, IncidentStatsTab } from './BackofficeIncidents';
+import { BotaoTema, usePrefs } from './Preferencias';
 
 type Role = 'super_admin' | 'operator' | 'customer';
 type Tab = 'overview' | 'customers' | 'sandbox' | 'ai' | 'sync' | 'audit' | 'operators' | 'incidents' | 'incident-stats' | 'health';
@@ -89,6 +90,7 @@ interface BackofficeProps {
 
 const Backoffice: React.FC<BackofficeProps> = ({ onLogout }) => {
   const { getToken } = useAuth();
+  const prefs = usePrefs();
   const [tab, setTab] = useState<Tab>('overview');
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -151,9 +153,12 @@ const Backoffice: React.FC<BackofficeProps> = ({ onLogout }) => {
               {me && <div className="text-xs text-slate-500">{me.email} · {ROLE_LABEL[me.role]}</div>}
             </div>
           </div>
-          <button onClick={onLogout} className={`${btn} flex items-center gap-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800`}>
-            <LogOut className="h-4 w-4" /> Sair
-          </button>
+          <div className="flex shrink-0 items-center">
+            {prefs && <BotaoTema theme={prefs.theme} toggleTheme={prefs.toggleTheme} />}
+            <button onClick={onLogout} className={`${btn} flex items-center gap-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800`}>
+              <LogOut className="h-4 w-4" /> Sair
+            </button>
+          </div>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-6">
           {tabs.map((t) => (

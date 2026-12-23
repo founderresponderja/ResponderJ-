@@ -38,7 +38,7 @@ for (const p of pages) {
     .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${url}$2`)
     .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(p.title)}$2`)
     .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(p.description)}$2`)
-    .replace(/<div id="root">(?:\s*<!--[\s\S]*?-->\s*<main[\s\S]*?<\/main>\s*)?<\/div>/, `<div id="root"><main class="max-w-4xl mx-auto px-4 pt-32 pb-16 text-slate-900">${p.body}</main></div>`);
+    .replace(/<div id="root">(?:\s*<!--[\s\S]*?-->\s*<main[\s\S]*?<\/main>\s*)?<\/div>/, `<div id="root"><main class="max-w-4xl mx-auto px-4 pt-32 pb-16 text-slate-900 dark:text-white">${p.body}</main></div>`);
   const out = path.join(dist, p.path, 'index.html');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, html, 'utf8');

@@ -7,8 +7,6 @@ import {
   LayoutDashboard,
   List,
   LogOut,
-  Sun,
-  Moon,
   CreditCard,
   Activity,
   Store,
@@ -34,6 +32,7 @@ import { setasNoGrupo } from '../utils/teclado';
 
 import InboxPage from './Inbox';
 import { Logo } from './Logo';
+import { BotaoTema } from './Preferencias';
 import UpgradeModal from './UpgradeModal';
 import { PLAN_CAPABILITIES, normalizePlan } from '../shared/planCapabilities';
 import { translations, Language } from '../utils/translations';
@@ -415,31 +414,30 @@ const MainApp: React.FC<MainAppProps> = ({
                 )}
              </div>
 
-             <div className="flex items-center justify-between gap-2">
-                <button aria-label={theme === 'light' ? tr('Mudar para o modo escuro', 'Switch to dark mode', 'Cambiar al modo oscuro') : tr('Mudar para o modo claro', 'Switch to light mode', 'Cambiar al modo claro')} onClick={toggleTheme} className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors">
-                    {theme === 'light' ? <Moon size={16}/> : <Sun size={16} />}
-                </button>
-                <div className="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 p-1 rounded-lg">
+             <div className="flex items-center gap-2">
+                {/* No telemóvel o botão do modo escuro está sempre à vista, no cabeçalho. */}
+                <div className="max-md:hidden"><BotaoTema theme={theme} toggleTheme={toggleTheme} /></div>
+                <div role="group" aria-label={tr('Língua', 'Language', 'Idioma')} className="flex flex-1 gap-1 bg-slate-200/50 dark:bg-slate-800/50 p-1 rounded-lg">
                     {(['pt', 'en', 'es'] as Language[]).map((l) => (
-                        <button key={l} onClick={() => setLang(l as Language)} className={`text-[10px] font-bold px-2 py-1 rounded ${lang === l ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500'}`}>
+                        <button key={l} aria-pressed={lang === l} onClick={() => setLang(l as Language)} className={`flex-1 min-h-9 max-md:min-h-11 text-sm font-semibold rounded ${lang === l ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-600 dark:text-slate-300'}`}>
                             {l.toUpperCase()}
                         </button>
                     ))}
                 </div>
-                <button aria-label={tr('Sair da conta', 'Sign out', 'Cerrar sesión')} onClick={handleLogout} className="p-2 text-slate-500 hover:text-red-500 transition-colors">
-                    <LogOut size={16} />
-                </button>
              </div>
+             <button onClick={handleLogout} className="mt-2 w-full min-h-11 flex items-center gap-3 px-4 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-colors">
+                <LogOut size={18} aria-hidden /> {tr('Terminar sessão', 'Sign out', 'Cerrar sesión')}
+             </button>
         </div>
       </div>
 
       {/* min-w-0: um conteúdo largo (calendário) desliza dentro da sua região em vez de alargar a coluna e ficar cortado. */}
       <div className="flex-1 min-w-0 md:ml-64 flex flex-col min-h-screen">
-        <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
-            <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="p-2"><Menu size={20} /></button>
+        <header className="md:hidden flex items-center justify-between p-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
+            <button aria-label={tr('Abrir o menu', 'Open the menu', 'Abrir el menú')} onClick={() => setIsMobileMenuOpen(true)} className="flex h-11 w-11 items-center justify-center"><Menu size={20} /></button>
             {/* No telemóvel o menu fechado está invisível: este é o título (h1) da página. */}
             <div className="flex items-center gap-2"><Logo size={20} /><h1 className="font-bold">Responder Já</h1></div>
-            <div className="w-10"></div>
+            <BotaoTema theme={theme} toggleTheme={toggleTheme} />
         </header>
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full overflow-y-auto">

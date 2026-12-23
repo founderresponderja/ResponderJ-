@@ -1,4 +1,5 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
+import { useT } from '../utils/i18n';
 import React from 'react';
 import { ArrowLeft, ShieldCheck, UserCheck, Scale } from 'lucide-react';
 
@@ -7,23 +8,24 @@ interface PrivacyPolicyPageProps {
 }
 
 const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
+  const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 22 de dezembro de 2026 (versão 2026-12-22)" />
+      <PageHero onBack={onBack} icon={ShieldCheck} titleLang="pt-PT" title="Política de Privacidade" subtitle={t('Última atualização: 22 de dezembro de 2026 (versão 2026-12-22)', 'Last updated: 22 December 2026 (version 2026-12-22). This document is in Portuguese.', 'Última actualización: 22 de diciembre de 2026 (versión 2026-12-22). Este documento está en portugués.')} />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
+      <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
+          <div className="bg-blue-50 border border-blue-200 dark:bg-brand-900/40 dark:border-brand-800 rounded-xl p-6 mb-8">
             <div className="flex items-center gap-3 mb-3">
-              <UserCheck className="w-6 h-6 text-blue-600" />
-              <h2 className="text-lg font-semibold text-blue-900 m-0">Compromisso de conformidade</h2>
+              <UserCheck className="w-6 h-6 text-blue-600 dark:text-brand-300" />
+              <h2 className="text-lg font-semibold text-blue-900 dark:text-white m-0">Compromisso de conformidade</h2>
             </div>
-            <p className="text-blue-800 mb-0 leading-relaxed">
+            <p className="text-blue-800 dark:text-brand-100 mb-0 leading-relaxed">
               A Amplia Solutions Unipessoal, Lda. trata os dados pessoais de forma lícita, leal, transparente e segura, nos termos do RGPD e da legislação aplicável.
             </p>
           </div>
 
-          <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600">
+          <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600 dark:prose-invert dark:prose-headings:text-white dark:prose-p:text-slate-300 dark:prose-li:text-slate-300">
             <h2>Política de Privacidade — Responder Já</h2>
 
 
@@ -138,7 +140,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
 
             <h2>13. Reclamações</h2>
             <p>
-              Pode apresentar reclamação à Comissão Nacional de Proteção de Dados: <a href="https://www.cnpd.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">www.cnpd.pt</a>.
+              Pode apresentar reclamação à Comissão Nacional de Proteção de Dados: <a href="https://www.cnpd.pt/" className="text-purple-700 dark:text-brand-300 underline" target="_blank" rel="noopener noreferrer">www.cnpd.pt</a>.
             </p>
 
             <h2>14. Extensão para o Google Chrome</h2>
@@ -158,12 +160,12 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             </p>
           </div>
 
-          <div className="mt-12 bg-blue-50 border border-blue-200 rounded-xl p-6">
+          <div className="mt-12 bg-blue-50 border border-blue-200 dark:bg-brand-900/40 dark:border-brand-800 rounded-xl p-6">
             <div className="flex items-center gap-3 mb-3">
-              <Scale className="w-6 h-6 text-blue-600" />
-              <h3 className="text-lg font-semibold text-blue-900 m-0">Base legal de referência</h3>
+              <Scale className="w-6 h-6 text-blue-600 dark:text-brand-300" />
+              <h3 className="text-lg font-semibold text-blue-900 dark:text-white m-0">Base legal de referência</h3>
             </div>
-            <p className="text-blue-800 mb-0 text-sm">
+            <p className="text-blue-800 dark:text-brand-100 mb-0 text-sm">
               Regulamento (UE) 2016/679 (RGPD), Lei n.º 58/2019, Lei n.º 41/2004 e Decreto-Lei n.º 7/2004 (comércio eletrónico).
             </p>
           </div>

@@ -12,6 +12,15 @@
     <link rel="manifest" href="/site.webmanifest">
     <meta name="theme-color" content="#0A3A3F">
     
+    <!-- Modo escuro guardado (lib/ui-lang-store.ts), antes da primeira pintura: sem isto a página abria clara por um instante.
+         A página pública das avaliações (/avaliar) só existe em claro. -->
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem('cookie-consent') || '{}').functional === true && localStorage.getItem('rj-tema') === 'dark'
+          && !location.pathname.startsWith('/avaliar/')) document.documentElement.classList.add('dark');
+      } catch (e) { /* sem armazenamento */ }
+    </script>
+
     <!-- Performance Optimization: Preconnect/Preload -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,7 +71,7 @@
     <div id="root">
       <!-- Conteúdo da página inicial em HTML simples, para o Google e as IA lerem sem JavaScript.
            O React substitui-o ao arrancar. Manter igual ao texto de components/LandingPage.tsx. -->
-      <main class="max-w-4xl mx-auto px-4 pt-32 pb-16 text-slate-900">
+      <main class="max-w-4xl mx-auto px-4 pt-32 pb-16 text-slate-900 dark:text-white">
         <p>Para micro, pequenas e médias empresas</p>
         <h1 class="text-5xl">Já tem clientes, fornecedores e contas para tratar. As avaliações, as reclamações e as redes, deixe-as connosco.</h1>
         <p>Responder a quem o avalia e manter as redes ativas conta, mas não é o seu ofício. O Responder Já prepara as respostas e os posts com IA; revê, aprova em minutos e volta ao seu trabalho. Grátis para sempre, sem cartão de crédito.</p>

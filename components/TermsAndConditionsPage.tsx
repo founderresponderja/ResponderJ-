@@ -1,4 +1,5 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
+import { useT } from '../utils/i18n';
 import React from 'react';
 import { ArrowLeft, FileText, Scale } from 'lucide-react';
 
@@ -7,25 +8,26 @@ interface TermsAndConditionsPageProps {
 }
 
 const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack }) => {
+  const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 21 de dezembro de 2026 (versão 2026-12-21)" />
+      <PageHero onBack={onBack} icon={FileText} titleLang="pt-PT" title="Termos e Condições" subtitle={t('Última atualização: 21 de dezembro de 2026 (versão 2026-12-21)', 'Last updated: 21 December 2026 (version 2026-12-21). This document is in Portuguese.', 'Última actualización: 21 de diciembre de 2026 (versión 2026-12-21). Este documento está en portugués.')} />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
+      <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
+          <div className="bg-blue-50 border border-blue-200 dark:bg-brand-900/40 dark:border-brand-800 rounded-xl p-6 mb-8">
             <div className="flex items-center gap-3 mb-3">
-              <Scale className="w-6 h-6 text-blue-600" />
-              <h2 className="text-lg font-semibold text-blue-900 m-0">Identificação do prestador</h2>
+              <Scale className="w-6 h-6 text-blue-600 dark:text-brand-300" />
+              <h2 className="text-lg font-semibold text-blue-900 dark:text-white m-0">Identificação do prestador</h2>
             </div>
-            <div className="text-blue-800 text-sm space-y-1">
+            <div className="text-blue-800 dark:text-brand-100 text-sm space-y-1">
               <p><strong>Entidade:</strong> Amplia Solutions Unipessoal, Lda.</p>
               <p><strong>Serviço:</strong> Responder Já (resposta a avaliações com inteligência artificial)</p>
               <p><strong>NIF:</strong> PT222428635 · <strong>Contacto:</strong> geral@responderja.pt</p>
             </div>
           </div>
 
-          <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600">
+          <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:text-slate-600 prose-li:text-slate-600 dark:prose-invert dark:prose-headings:text-white dark:prose-p:text-slate-300 dark:prose-li:text-slate-300">
             <h2>Termos e Condições de Utilização</h2>
 
 
@@ -122,7 +124,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
 
             <h2>13. Livro de Reclamações e resolução alternativa de litígios</h2>
             <p>
-              O Utilizador pode apresentar reclamação no <a href="https://www.livroreclamacoes.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico</a>. Nos litígios de consumo, pode ainda recorrer a uma entidade de resolução alternativa de litígios; a lista está no <a href="https://www.consumidor.gov.pt/" className="text-purple-700 underline" target="_blank" rel="noopener noreferrer">Portal do Consumidor</a>.
+              O Utilizador pode apresentar reclamação no <a href="https://www.livroreclamacoes.pt/" className="text-purple-700 dark:text-brand-300 underline" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico</a>. Nos litígios de consumo, pode ainda recorrer a uma entidade de resolução alternativa de litígios; a lista está no <a href="https://www.consumidor.gov.pt/" className="text-purple-700 dark:text-brand-300 underline" target="_blank" rel="noopener noreferrer">Portal do Consumidor</a>.
             </p>
 
             <h2 id="identificacao" className="scroll-mt-28">14. Identificação do Prestador e contactos</h2>

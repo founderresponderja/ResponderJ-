@@ -1,13 +1,14 @@
 
 import React from 'react';
 import { useT } from '../utils/i18n';
-import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Sun, Moon, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot, Megaphone, BookOpenCheck, Mail, CalendarClock } from 'lucide-react';
+import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot, Megaphone, BookOpenCheck, Mail, CalendarClock } from 'lucide-react';
 import { AiMark as Sparkles } from './Logo';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import PricingSection from './PricingSection';
 import { latestArticle } from './BlogPage';
 import { goToLegalId } from './PublicChrome';
+import { BotaoTema, Preferencias } from './Preferencias';
 import { Logo, RJSymbol } from './Logo';
 
 interface LandingPageProps {
@@ -268,18 +269,13 @@ const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center">
           <button type="button" aria-label={tr('Responder Já — voltar ao início da página', 'Responder Já — back to the top of the page', 'Responder Já — volver al inicio de la página')} className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
             <Logo className="w-8 h-8 group-hover:rotate-12 transition-transform duration-300" />
-            <span className="text-xl text-slate-900 dark:text-white">Responder Já</span>
+            <span className="text-xl text-slate-900 dark:text-white max-[349px]:sr-only">Responder Já</span>
           </button>
-          <div className="flex items-center gap-4">
+          <Preferencias className="md:hidden" />
+          <div className="flex items-center gap-4 max-md:w-full">
             {/* Controls */}
             <div className="hidden md:flex items-center gap-2 border-r border-slate-200 dark:border-slate-800 pr-4 mr-2">
-              <button 
-                  onClick={toggleTheme}
-                  className="p-2 text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  aria-label={tr('Alternar tema', 'Toggle theme', 'Cambiar tema')}
-              >
-                  {theme === 'light' ? <Moon size={18}/> : <Sun size={18} />}
-              </button>
+              <BotaoTema theme={theme} toggleTheme={toggleTheme} />
               <div className="flex gap-1">
                   {(['pt', 'en', 'es'] as Language[]).map((l) => (
                       <button
@@ -293,7 +289,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex gap-3 max-md:w-full max-md:justify-between">
               <button 
                 onClick={onNavigateToLogin}
                 className="text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 font-medium text-sm transition-colors"

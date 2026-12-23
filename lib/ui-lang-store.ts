@@ -7,8 +7,11 @@ import { localeOf } from '../utils/i18n-core';
 // Lembrar a língua escolhida ao recarregar a página (decisão do Luís a 16/12/2026).
 // A Política de Cookies põe a «Preferência de idioma» nos cookies funcionais: só fica guardada com o
 // consentimento «Funcionais» (cookie-consent, CookieManagementPage). Sem ele, apaga-se e volta a «pt».
+// O tema claro/escuro está na mesma lista e segue a mesma regra; o index.html aplica-o antes da primeira pintura.
 const CHAVE_LINGUA = 'rj-lang';
 const LINGUAS: readonly Language[] = ['pt', 'en', 'es'];
+const CHAVE_TEMA = 'rj-tema';
+const TEMAS = ['light', 'dark'] as const;
 
 function consentimentoFuncional(): boolean {
   try {
@@ -18,24 +21,29 @@ function consentimentoFuncional(): boolean {
   }
 }
 
-export function linguaGuardada(): Language | null {
+function guardado<T extends string>(chave: string, validos: readonly T[]): T | null {
   try {
     if (!consentimentoFuncional()) return null;
-    const v = localStorage.getItem(CHAVE_LINGUA);
-    return LINGUAS.includes(v as Language) ? (v as Language) : null;
+    const v = localStorage.getItem(chave) as T;
+    return validos.includes(v) ? v : null;
   } catch {
     return null;
   }
 }
 
-export function lembrarLingua(lang: Language): void {
+function lembrar(chave: string, valor: string): void {
   try {
-    if (consentimentoFuncional()) localStorage.setItem(CHAVE_LINGUA, lang);
-    else localStorage.removeItem(CHAVE_LINGUA);
+    if (consentimentoFuncional()) localStorage.setItem(chave, valor);
+    else localStorage.removeItem(chave);
   } catch {
     /* sem armazenamento */
   }
 }
+
+export const linguaGuardada = () => guardado(CHAVE_LINGUA, LINGUAS);
+export const lembrarLingua = (lang: Language) => lembrar(CHAVE_LINGUA, lang);
+export const temaGuardado = () => guardado(CHAVE_TEMA, TEMAS);
+export const lembrarTema = (tema: (typeof TEMAS)[number]) => lembrar(CHAVE_TEMA, tema);
 
 // Começa já na língua guardada (senão pt), antes da primeira pintura: o Clerk e o <html lang> não
 // aparecem em português por um instante a quem tinha escolhido outra língua (revisão do #184).
