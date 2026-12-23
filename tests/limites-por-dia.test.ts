@@ -177,13 +177,15 @@ const ultimo = async () => (await app.sql("SELECT user_id, reporter_email, ai_cl
 
 test("reportes por email: só respondemos, e só gastamos IA, com clientes de remetente confirmado", async () => {
   const cliente = `conta${ESSENCIAL}@exemplo.pt`;
+  // O aviso de bug novo à administração é outro email, sem limite de quem reporta (tests/saude-e-bugs.test.ts).
+  const aQuemReporta = () => app.emails.filter((e) => e.to[0] !== `conta${OPERADOR}@exemplo.pt`).length;
   assert.equal((await chegaEmail(cliente, "erros@suporte.responderja.pt", "pass")).status, 200);
-  assert.deepEqual([(await ultimo()).user_id, app.emails.length, app.ia.pedidos.length], [ESSENCIAL, 1, 1]);
+  assert.deepEqual([(await ultimo()).user_id, aQuemReporta(), app.ia.pedidos.length], [ESSENCIAL, 1, 1]);
   for (const [de, dominio] of [["desconhecido@exemplo.com", "pass"], [cliente, "fail"]] as const) {
     assert.equal((await chegaEmail(de, "erros@suporte.responderja.pt", dominio)).status, 200);
     assert.deepEqual([(await ultimo()).user_id, (await ultimo()).reporter_email], [null, de], "fica registado, sem conta");
   }
-  assert.deepEqual([app.emails.length, app.ia.pedidos.length], [1, 1], "sem email e sem IA para os outros");
+  assert.deepEqual([aQuemReporta(), app.ia.pedidos.length], [1, 1], "sem email e sem IA para os outros");
 });
 
 test("emails recebidos: passado o teto do remetente, deixam de criar reportes", async () => {
@@ -193,7 +195,7 @@ test("emails recebidos: passado o teto do remetente, deixam de criar reportes", 
   const antes = await quantos();
   const r = await chegaEmail("insistente@exemplo.com", "erros@suporte.responderja.pt", "pass");
   assert.deepEqual([r.status, r.corpo.ignored, await quantos()], [200, true, antes]);
-  assert.deepEqual(app.emails.map((e) => [e.to[0], e.subject]), [[`conta${OPERADOR}@exemplo.pt`, "[Responder Já] Emails a mais: os reportes de erro"]], "os operadores ficam a saber");
+  assert.deepEqual(app.emails.filter((e) => !/Bug novo/.test(e.subject)).map((e) => [e.to[0], e.subject]), [[`conta${OPERADOR}@exemplo.pt`, "[Responder Já] Emails a mais: os reportes de erro"]], "os operadores ficam a saber");
 });
 
 test("reclamações por email: o mesmo remetente pode escrever a muitos negócios (o Livro de Reclamações escreve a todos)", async () => {

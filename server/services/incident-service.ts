@@ -1,5 +1,7 @@
 // RJ-5.6: criar incidentes (app ou email), classificar com o Gemini e avisar o cliente.
 
+import { keepAlive } from "./error-tracking.js";
+import { notifyBug } from "./health-service.js";
 import { GoogleGenAI, Type } from "@google/genai";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
@@ -118,6 +120,8 @@ export async function createIncident(input: NewIncidentInput) {
   }
   await logIncidentEvent(inc.id, input.userId, "created", { source: input.source, attachments: input.attachments.length });
   await logIncidentEvent(inc.id, null, "classified", { category: cls.category, severity: cls.severity, ai: cls.classified });
+
+  keepAlive(notifyBug(inc));
 
   if (!customer) return inc;
   const mail = ackEmail({ id: inc.id, severity: cls.severity as Severity, dueAt, summary: cls.summary });

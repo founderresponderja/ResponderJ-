@@ -95,6 +95,9 @@ export default async function handler(req: Request, res: Response) {
     socialSchedule, socialScheduleLate, freePlans, aiVisibility, weeklyReports, durationMs: Date.now() - started,
   });
 
+  // Saúde da app: às 3h só avisa se a passagem de hora a hora estiver parada ou a falhar; senão, avisa ela às 8h.
+  await step("health alerts", async () => (await import("../../server/services/health-service.js")).notifyHealth({ onlyIfHourlyStopped: true }));
+
   if (error) return res.status(500).json({ ok: false, error });
   return res.json({ ok: true, imported: sync.total, automation, lifecycle });
 }

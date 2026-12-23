@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { closeRun, INTERRUPTED, step } from "../utils/scheduled-run.js";
 import { retryOnce } from "../utils/timeout.js";
+import { notifyHealth } from "./health-service.js";
 import { notifyNewReviews } from "./push-service.js";
 import { reviewSyncService } from "./review-sync-service.js";
 
@@ -42,5 +43,7 @@ export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; er
     pendingConnections: sync.pending ?? null, failedConnections: sync.failed ?? null,
     push, durationMs: Date.now() - started,
   });
+  // Depois de fechar o registo, para esta passagem também contar.
+  await step("health alerts", notifyHealth);
   return { ok: !error, error, imported: sync.total ?? 0 };
 }

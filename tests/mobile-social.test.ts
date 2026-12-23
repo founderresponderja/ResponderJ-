@@ -45,9 +45,8 @@ test("plano Gratuito: diz que as redes sociais não estão no plano, em vez de �
   assert.equal(textoUso(gratuito), undefined);
   assert.equal(foraDoPlano({ ...gratuito, limit: 20 }), false);
   assert.equal(foraDoPlano({ ...gratuito, limit: -1 }), false);
-  for (const ecra of ["../components/SocialPage.tsx", "../mobile/src/app/(app)/social.tsx"]) {
-    assert.match(readFileSync(new URL(ecra, import.meta.url), "utf8"), /As redes sociais não estão no plano Gratuito\./, ecra);
-  }
+  assert.match(readFileSync(new URL("../components/SocialPage.tsx", import.meta.url), "utf8"), /As redes sociais não estão no plano Gratuito\./);
+  assert.match(readFileSync(new URL("../mobile/src/app/(app)/social.tsx", import.meta.url), "utf8"), /Não está no plano Gratuito/);
   // O servidor recusa as tendências no Gratuito: o site não as mostra.
   assert.match(readFileSync(new URL("../components/SocialPage.tsx", import.meta.url), "utf8"), /!notInPlan && \(\s*<SocialTrendsPanel/);
 });

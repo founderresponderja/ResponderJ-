@@ -1,9 +1,11 @@
 import { useUser } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { epocaAtual } from '@/lib/epoca-conta';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 
+import { EmAdministracao } from '@/components/em-administracao';
+import { Saude } from '@/components/saude';
 import { Cabecalho, FaixaSemRede, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
@@ -27,7 +29,7 @@ const filtros = (): { valor: Filtro; rotulo: string }[] => [
 ];
 
 // Maqueta 2 (aprovada a 25/11/2026): lista de avaliações, filtros, puxar para atualizar.
-export default function CaixaDeEntrada() {
+function CaixaDeEntrada() {
   useAparencia();
   const api = useApi();
   const { user } = useUser();
@@ -164,4 +166,9 @@ function Cartao({ item, semRede }: { item: InboxItem; semRede: boolean }) {
       </Text>
     </Pressable>
   );
+}
+
+/** Primeiro separador: «Saúde» na conta de administração, a Caixa de entrada nas outras. */
+export default function PrimeiroSeparador() {
+  return useContext(EmAdministracao) ? <Saude /> : <CaixaDeEntrada />;
 }

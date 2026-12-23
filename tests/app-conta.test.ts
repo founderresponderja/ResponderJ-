@@ -15,7 +15,7 @@ test("app: uma conta de administração não aparece como «Gratuito, 0 de 15 re
   assert.deepEqual([semPlano("super_admin"), semPlano("operator"), semPlano("customer"), semPlano(undefined)], [true, true, false, false]);
   const ecra = ler("settings.tsx");
   assert.match(ecra, /semPlano\(conta\.role\) \? t\('Conta de administração'/);
-  assert.match(ecra, /semPlano\(conta\?\.role\) \? null : <Linha ultima titulo=\{t\('Respostas restantes'/);
+  assert.match(ecra, /semPlano\(conta\?\.role\) \? null : <Linha titulo=\{t\('Respostas restantes'/);
 });
 
 test("app: ao ligar o Google importa logo as avaliações, como no site", () => {
