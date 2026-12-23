@@ -1,5 +1,6 @@
 // Separador «Plataformas» e escolha do local (maqueta 4, aprovada a 23/12/2026). Sem dependências nativas, para os testes em Node.
 import { hora, diaMes } from './administracao';
+import { redesenharEcras } from './ecras';
 import { epocaAtual } from './epoca-conta';
 import { t } from './i18n-core';
 
@@ -50,12 +51,15 @@ export const redes = (): { nome: string; detalhe?: string }[] => [
   { nome: 'TikTok' },
 ];
 
-/** O que o ecrã «Escolha o local» pede a «Plataformas» ao fechar. Serve uma vez, e nunca para outra conta. */
-export type Pedido = { acao: 'importar' | 'ligar'; negocio: number | null };
-let pedido: (Pedido & { epoca: number }) | null = null;
-export const pedirAoVoltar = (p: Pedido) => { pedido = { ...p, epoca: epocaAtual() }; };
-export function tirarPedido(): Pedido | null {
-  const p = pedido;
-  pedido = null;
-  return p && p.epoca === epocaAtual() ? { acao: p.acao, negocio: p.negocio } : null;
+/**
+ * Recados para o bloco de um negócio em «Plataformas»: chegam de «Escolha o local» e do regresso da autorização, às vezes já com
+ * outro negócio à vista. Só o negócio a que se destinam os lê, uma vez, e nunca depois de a conta mudar.
+ */
+export type Pedido = { acao: 'importar' | 'ligar' | 'atualizar'; negocio: number | null } | { acao: 'erro'; negocio: number | null; texto: string };
+let pedidos: { pedido: Pedido; epoca: number }[] = [];
+export function pedir(pedido: Pedido): void { pedidos.push({ pedido, epoca: epocaAtual() }); redesenharEcras(); }
+export function tirarPedido(negocio: number | null): Pedido | null {
+  pedidos = pedidos.filter((p) => p.epoca === epocaAtual());
+  const i = pedidos.findIndex((p) => p.pedido.negocio === negocio);
+  return i < 0 ? null : pedidos.splice(i, 1)[0].pedido;
 }

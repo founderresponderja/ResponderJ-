@@ -7,7 +7,7 @@ import { useApi } from '@/lib/api';
 import { epocaAtual } from '@/lib/epoca-conta';
 import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
-import { doNegocio, pedirAoVoltar, type Estado, type Opcao } from '@/lib/plataformas';
+import { doNegocio, pedir, type Estado, type Opcao } from '@/lib/plataformas';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco } from '@/theme';
@@ -45,8 +45,8 @@ export default function EscolherLocal() {
     try {
       await api(google ? '/platforms/google/select-location' : '/platforms/facebook/select-page', { method: 'POST', body: JSON.stringify({ establishmentId: negocio ?? undefined, [google ? 'locationId' : 'pageId']: escolha }) });
       if (desde !== epocaAtual()) return;
-      if (google) pedirAoVoltar({ acao: 'importar', negocio });
       if (aberto.current) router.back();
+      pedir({ acao: google ? 'importar' : 'atualizar', negocio }); // mesmo que já tenha voltado atrás
     } catch (e) {
       const texto = textoDoErro(e, t('Não foi possível ligar. Tente outra vez.', 'Could not connect. Try again.', 'No se pudo conectar. Inténtelo de nuevo.'));
       setALigar(false);
@@ -75,7 +75,7 @@ export default function EscolherLocal() {
           </Cartao>
         ) : null}
         {n ? <Botao titulo={google ? t('Ligar este local', 'Connect this location', 'Conectar esta ubicación') : t('Ligar esta página', 'Connect this page', 'Conectar esta página')} onPress={ligar} aCarregar={aLigar} /> : null}
-        {google && opcoes ? <Botao titulo={t('Usar outra conta Google', 'Use another Google account', 'Usar otra cuenta de Google')} variante="contorno" desativado={aLigar} onPress={() => { pedirAoVoltar({ acao: 'ligar', negocio }); router.back(); }} /> : null}
+        {google && opcoes ? <Botao titulo={t('Usar outra conta Google', 'Use another Google account', 'Usar otra cuenta de Google')} variante="contorno" desativado={aLigar} onPress={() => { router.back(); pedir({ acao: 'ligar', negocio }); }} /> : null}
       </ScrollView>
     </View>
   );

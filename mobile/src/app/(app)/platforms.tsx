@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, AppState, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, AppState, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Linha, Seccao } from '@/components/lista';
 import { EscolherNegocio, NegociosFalharam, useNegocios } from '@/components/negocios';
@@ -13,7 +13,7 @@ import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { nomePlataforma } from '@/lib/inbox';
 import { SEM_LIGACAO } from '@/lib/passos';
-import { avaliacoesNovas, diaEHora, doNegocio, erroAoLigar, estadoDaLigacao, porEscolher, redes, tirarPedido, type ComLigacao, type Estado, type Ligacao } from '@/lib/plataformas';
+import { avaliacoesNovas, diaEHora, doNegocio, erroAoLigar, estadoDaLigacao, porEscolher, pedir, redes, tirarPedido, type ComLigacao, type Estado, type Ligacao } from '@/lib/plataformas';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, raio } from '@/theme';
@@ -27,54 +27,9 @@ export default function Plataformas() {
   const api = useApi();
   const { negocios, pronto, falhou, vez: vezNegocios, tentar } = useNegocios();
   const [escolhido, setEscolhido] = useState<number | null>(null);
+  const agencia = negocios.length > 0;
   const negocio = escolhido ?? negocios[0]?.id ?? null;
   const [vista, setVista] = useState<Vista>('avaliacoes');
-  const [estado, setEstado] = useState<Estado | null>(null);
-  const [aAtualizar, setAAtualizar] = useState(false);
-  const [ocupado, setOcupado] = useState<string | null>(null);
-  const [erro, setErro, vezErro] = useErro();
-  // À parte do erro de carregar: ao voltar à app o ecrã recarrega, e apagava esta mensagem antes de se ler.
-  const [erroLigar, setErroLigar, vezErroLigar] = useErro();
-  const [aviso, setAviso] = useState<string | null>(null);
-  const pedido = useRef(0);
-  const aVista = useRef(negocio); // as mensagens de um negócio não aparecem noutro
-  aVista.current = negocio;
-
-  const carregar = useCallback(async () => {
-    if (!pronto) return;
-    const meu = ++pedido.current;
-    setAAtualizar(true); setErro(null);
-    try {
-      const novo = await api<Estado>(`/platforms/status${doNegocio(negocio)}`);
-      if (meu === pedido.current) setEstado(novo); // senão, entretanto mudou de negócio
-    } catch (e) { if (meu === pedido.current) setErro(textoDoErro(e, t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'))); }
-    finally { if (meu === pedido.current) setAAtualizar(false); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, negocio, pronto]);
-  // Quem espera por uma resposta e depois recarrega tem de recarregar o negócio que está à vista, não o de quando começou.
-  const recarregar = useRef(carregar);
-  recarregar.current = carregar;
-
-  const mudarNegocio = useCallback((id: number) => { setEscolhido(id); setEstado(null); setErroLigar(null); setAviso(null); }, [setErroLigar]);
-
-  /** Lê as avaliações do Google. Logo a seguir a ligar, sem isto, a Caixa de entrada ficava vazia até à passagem seguinte. */
-  const importar = useCallback(async (qual: number | null, acabouDeLigar: boolean) => {
-    const desde = epocaAtual();
-    const mudou = () => desde !== epocaAtual() || (qual !== null && qual !== aVista.current);
-    setOcupado('sincronizar'); setErroLigar(null);
-    setAviso(acabouDeLigar ? t('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…') : t('A procurar avaliações novas…', 'Looking for new reviews…', 'Buscando reseñas nuevas…'));
-    try {
-      const { imported } = await api<{ imported: number }>(`/platforms/sync/google${doNegocio(qual)}`);
-      if (!mudou()) setAviso(avaliacoesNovas(imported));
-    } catch (e) {
-      if (mudou()) return;
-      setAviso(null);
-      setErroLigar(textoDoErro(e, acabouDeLigar
-        ? t('O Google ficou ligado, mas as avaliações ainda não chegaram. Chegam sozinhas, de hora a hora, das 8h às 22h.', 'Google is connected, but the reviews have not arrived yet. They arrive on their own, every hour, from 8 am to 10 pm.', 'Google quedó conectado, pero las reseñas aún no han llegado. Llegan solas, cada hora, de 8 a 22 h.')
-        : t('Não foi possível sincronizar. Tente outra vez.', 'Could not sync. Try again.', 'No se pudo sincronizar. Inténtelo de nuevo.')));
-    } finally { setOcupado(null); }
-    await recarregar.current();
-  }, [api, setErroLigar]);
 
   const abrirEscolha = useCallback((plataforma: ComLigacao, qual: number | null) => {
     router.push(`/escolher-local?plataforma=${plataforma}${qual ? `&negocio=${qual}` : ''}`);
@@ -83,92 +38,33 @@ export default function Plataformas() {
   // A autorização volta à app com um bilhete; a ligação só fica feita com a sessão da conta que a começou.
   // No Android o endereço chega de duas maneiras (pela janela e pela navegação): cada bilhete usa-se uma vez.
   const usados = useRef(new Set<string>());
-  const concluir = useCallback(async (bilhete: string) => {
+  const concluir = useCallback(async (bilhete: string, qual: number | null) => {
     if (usados.current.has(bilhete)) return;
     usados.current.add(bilhete);
     const desde = epocaAtual();
     try {
       const { platform, status, establishmentId } = await api<{ platform: string; status: string; establishmentId: number }>('/platforms/finish', { method: 'POST', body: JSON.stringify({ ticket: bilhete }) });
       if (desde !== epocaAtual()) return;
-      setEscolhido(establishmentId);
-      aVista.current = establishmentId;
-      setErroLigar(erroAoLigar(status));
-      if (status === 'choose_location' || status === 'choose_page') abrirEscolha(platform === 'facebook' ? 'facebook' : 'google', establishmentId);
-      else if (platform === 'google' && status === 'connected') return await importar(establishmentId, true);
-    } catch (e) { setErroLigar(textoDoErro(e, erroAoLigar('erro')!)); }
-    await recarregar.current();
-  }, [api, abrirEscolha, importar, setErroLigar]);
-  const { ticket, status } = useLocalSearchParams<{ ticket?: string; status?: string }>();
-  useEffect(() => {
-    if (ticket) concluir(ticket);
-    else if (status) setErroLigar(erroAoLigar('erro')); // recusou a autorização, ou passou o prazo
-  }, [ticket, status, concluir, setErroLigar]);
-
-  const ligar = useCallback(async (plataforma: ComLigacao, qual: number | null) => {
-    setOcupado(`ligar-${plataforma}`); setErroLigar(null); setAviso(null);
-    try {
-      const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: JSON.stringify({ client: 'app', establishmentId: qual ?? undefined }) });
-      const volta = await WebBrowser.openAuthSessionAsync(oauthUrl, 'responderja://platforms');
-      const bilhete = volta.type === 'success' ? /[?&]ticket=([0-9a-f]+)/.exec(volta.url)?.[1] : undefined;
-      if (bilhete) await concluir(bilhete);
-      else {
-        if (volta.type === 'success') setErroLigar(erroAoLigar('erro'));
-        await recarregar.current();
-      }
+      const dono = agencia ? establishmentId : null; // o negócio que a começou, que pode não ser o que está à vista
+      if (dono) setEscolhido(dono);
+      const erro = erroAoLigar(status);
+      if (erro) pedir({ acao: 'erro', negocio: dono, texto: erro });
+      else pedir({ acao: platform === 'google' && status === 'connected' ? 'importar' : 'atualizar', negocio: dono });
+      if (status === 'choose_location' || status === 'choose_page') abrirEscolha(platform === 'facebook' ? 'facebook' : 'google', dono);
     } catch (e) {
-      setErroLigar(textoDoErro(e, t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.')));
-    } finally { setOcupado(null); }
-  }, [api, concluir, setErroLigar]);
-
-  const desligar = async (plataforma: ComLigacao, qual: number | null) => {
-    setOcupado(`desligar-${plataforma}`); setErroLigar(null); setAviso(null);
-    try {
-      await api(`/platforms/disconnect/${plataforma}`, { method: 'POST', body: JSON.stringify({ establishmentId: qual ?? undefined }) });
-      setAviso(t(`${nomePlataforma(plataforma)} desligado.`, `${nomePlataforma(plataforma)} disconnected.`, `${nomePlataforma(plataforma)} desconectado.`));
-    } catch (e) { setErroLigar(textoDoErro(e, t('Não foi possível desligar. Tente outra vez.', 'Could not disconnect. Try again.', 'No se pudo desconectar. Inténtelo de nuevo.'))); }
-    finally { setOcupado(null); }
-    await recarregar.current();
-  };
-  const confirmarDesligar = (plataforma: ComLigacao) => {
-    const nome = nomePlataforma(plataforma);
-    Alert.alert(
-      t(`Desligar o ${nome}?`, `Disconnect ${nome}?`, `¿Desconectar ${nome}?`),
-      t('Deixam de chegar avaliações novas e de se publicar respostas pela app. As que já tem ficam na Caixa de entrada.', 'New reviews stop arriving and replies can no longer be posted from the app. The ones you have stay in the Inbox.', 'Dejan de llegar reseñas nuevas y de publicarse respuestas desde la app. Las que ya tiene quedan en la Bandeja de entrada.'),
-      [
-        { text: t('Cancelar', 'Cancel', 'Cancelar'), style: 'cancel' },
-        { text: t('Desligar', 'Disconnect', 'Desconectar'), style: 'destructive', onPress: () => desligar(plataforma, negocio) },
-      ],
-    );
-  };
-
-  useFocusEffect(useCallback(() => {
-    const p = tirarPedido(); // deixado por «Escolha o local»
-    if (p?.acao === 'importar') importar(p.negocio, true);
-    else {
-      recarregar.current();
-      if (p) ligar('google', p.negocio);
+      if (desde === epocaAtual()) pedir({ acao: 'erro', negocio: qual, texto: textoDoErro(e, erroAoLigar('erro')!) });
     }
-  }, [importar, ligar]));
-  useEffect(() => { carregar(); }, [carregar]);
-  // Ao voltar da janela de autorização (o Android não avisa quando fecha), atualiza o estado.
+  }, [api, abrirEscolha, agencia]);
+  const { ticket, status } = useLocalSearchParams<{ ticket?: string; status?: string }>();
+  const tratado = useRef<string | null>(null);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') recarregar.current(); });
-    return () => sub.remove();
-  }, []);
+    if (!pronto || (!ticket && !status) || tratado.current === (ticket ?? status)) return;
+    tratado.current = (ticket ?? status)!;
+    if (ticket) concluir(ticket, negocio);
+    else pedir({ acao: 'erro', negocio, texto: erroAoLigar('erro')! }); // recusou a autorização, ou passou o prazo
+  }, [ticket, status, concluir, pronto, negocio]);
 
-  const botoes = (p: ComLigacao, l?: Ligacao) => {
-    if (!l) return null;
-    const outro = !!ocupado;
-    const botaoDesligar = <Botao titulo={t('Desligar', 'Disconnect', 'Desconectar')} variante="contorno" perigo style={{ flex: 1 }} onPress={() => confirmarDesligar(p)} aCarregar={ocupado === `desligar-${p}`} desativado={outro && ocupado !== `desligar-${p}`} />;
-    const par = (primeiro: ReactNode) => <View style={{ flexDirection: 'row', gap: espaco.sm }}>{primeiro}{botaoDesligar}</View>;
-    const botaoLigar = (titulo: string) => <Botao titulo={titulo} style={{ flex: 1 }} onPress={() => ligar(p, negocio)} aCarregar={ocupado === `ligar-${p}`} desativado={outro && ocupado !== `ligar-${p}`} />;
-    if (l.connected) return par(p === 'google' ? <Botao titulo={t('Sincronizar', 'Sync', 'Sincronizar')} variante="contorno" style={{ flex: 1 }} onPress={() => importar(negocio, false)} aCarregar={ocupado === 'sincronizar'} desativado={outro && ocupado !== 'sincronizar'} /> : null);
-    if (porEscolher(l)) return par(<Botao titulo={t('Escolher', 'Choose', 'Elegir')} style={{ flex: 1 }} onPress={() => abrirEscolha(p, negocio)} desativado={outro} />);
-    if (l.status === 'expired') return par(botaoLigar(t('Voltar a ligar', 'Reconnect', 'Reconectar')));
-    return <View style={{ flexDirection: 'row' }}>{botaoLigar(t(`Ligar o ${nomePlataforma(p)}`, `Connect ${nomePlataforma(p)}`, `Conectar ${nomePlataforma(p)}`))}</View>;
-  };
-  const google = estado?.google, facebook = estado?.facebook;
-  const aindaNao = t('Ainda não', 'Not yet', 'Aún no');
+  const [puxar, setPuxar] = useState<{ aAtualizar: boolean; carregar: () => void }>({ aAtualizar: false, carregar: () => {} });
 
   return (
     <>
@@ -176,7 +72,7 @@ export default function Plataformas() {
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.fundo }}
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xxl }}
-        refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={carregar} tintColor={colors.marca} />}>
+        refreshControl={<RefreshControl refreshing={puxar.aAtualizar} onRefresh={puxar.carregar} tintColor={colors.marca} />}>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: colors.linha, borderRadius: raio.controlo, padding: 3 }}>
           {([['avaliacoes', t('Avaliações', 'Reviews', 'Reseñas')], ['redes', t('Redes sociais', 'Social media', 'Redes sociales')]] as const).map(([v, nome]) => (
             <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: vista === v }} onPress={() => setVista(v)}
@@ -195,28 +91,12 @@ export default function Plataformas() {
             </View>
           </View>
           <Seccao titulo={t('Publicar direto, sem sair da app', 'Post directly, without leaving the app', 'Publicar directo, sin salir de la app')} />
-          {redes().map((r) => <Plataforma key={r.nome} nome={r.nome} estado={aindaNao} detalhe={r.detalhe} />)}
+          {redes().map((r) => <Plataforma key={r.nome} nome={r.nome} estado={aindaNao()} detalhe={r.detalhe} />)}
           <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textoSecundario }}>{t('Cada rede tem de aprovar o Responder Já antes de deixar publicar em nome dos clientes. Avisamos aqui quando abrir.', 'Each network has to approve Responder Já before it allows posting on behalf of customers. We will let you know here when it opens.', 'Cada red tiene que aprobar Responder Já antes de dejar publicar en nombre de los clientes. Avisaremos aquí cuando se abra.')}</Text>
-        </>) : falhou ? <NegociosFalharam tentar={tentar} vez={vezNegocios} /> : (<>
-          <EscolherNegocio negocios={negocios} escolhido={negocio} onEscolher={mudarNegocio} />
-          {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
-          {erroLigar ? <TextoErro vez={vezErroLigar}>{erroLigar}</TextoErro> : null}
-          {aviso ? <Text accessibilityLiveRegion="polite" style={{ color: colors.marca }}>{aviso}</Text> : null}
-          <Seccao titulo={t('Ligação direta', 'Direct connection', 'Conexión directa')} />
-          <Plataforma nome="Google" estado={estadoDaLigacao(google).texto} cor={colors[estadoDaLigacao(google).cor]}
-            detalhe={google?.connected && google.pageName ? `${t('Local', 'Location', 'Ubicación')}: ${google.pageName}` : t('As avaliações sincronizam sozinhas e as respostas publicam-se pela app.', 'Reviews sync on their own and replies are posted from the app.', 'Las reseñas se sincronizan solas y las respuestas se publican desde la app.')}
-            sincronizada={google?.connected ? google.lastSyncAt : null}>
-            {botoes('google', google)}
-          </Plataforma>
-          {facebook?.available || facebook?.connected ? (
-            <Plataforma nome="Facebook" estado={estadoDaLigacao(facebook).texto} cor={colors[estadoDaLigacao(facebook).cor]}
-              detalhe={facebook.pageName ? `${t('Página', 'Page', 'Página')}: ${facebook.pageName}` : t('Recomendações da sua página.', 'Recommendations for your page.', 'Recomendaciones de su página.')}
-              sincronizada={facebook.connected ? facebook.lastSyncAt : null}>
-              {botoes('facebook', facebook)}
-            </Plataforma>
-          ) : (
-            <Plataforma nome="Facebook" estado={aindaNao} detalhe={t('Abre a todos quando a Meta aprovar a app. Até lá, escreva as recomendações à mão.', 'Opens to everyone once Meta approves the app. Until then, type in the recommendations yourself.', 'Se abre a todos cuando Meta apruebe la app. Hasta entonces, escriba las recomendaciones a mano.')} />
-          )}
+        </>) : falhou ? <NegociosFalharam tentar={tentar} vez={vezNegocios} /> : !pronto ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar', 'Loading', 'Cargando')} /> : (<>
+          <EscolherNegocio negocios={negocios} escolhido={negocio} onEscolher={setEscolhido} />
+          {/* Um bloco por negócio: mensagens, botões ocupados e respostas atrasadas de um nunca aparecem noutro. */}
+          <Ligacoes key={`${epocaAtual()}:${negocio}`} negocio={negocio} onBilhete={concluir} onEscolher={abrirEscolha} onPuxar={setPuxar} />
           <Seccao titulo={t('Sem ligação direta: escreve-se a avaliação, a app copia a resposta e abre a plataforma', 'No direct connection: you type in the review, the app copies the reply and opens the platform', 'Sin conexión directa: se escribe la reseña, la app copia la respuesta y abre la plataforma')} />
           <Cartao style={{ paddingVertical: 2 }}>
             {SEM_LIGACAO.map((p, i) => (
@@ -226,6 +106,144 @@ export default function Plataformas() {
           </Cartao>
         </>)}
       </ScrollView>
+    </>
+  );
+}
+
+const aindaNao = () => t('Ainda não', 'Not yet', 'Aún no');
+
+/** As plataformas com ligação direta, de um negócio. */
+function Ligacoes({ negocio, onBilhete, onEscolher, onPuxar }: {
+  negocio: number | null; onBilhete: (bilhete: string, negocio: number | null) => Promise<void>; onEscolher: (p: ComLigacao, negocio: number | null) => void;
+  onPuxar: (p: { aAtualizar: boolean; carregar: () => void }) => void;
+}) {
+  const api = useApi();
+  const [estado, setEstado] = useState<Estado | null>(null);
+  const [aAtualizar, setAAtualizar] = useState(false);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [erro, setErro, vezErro] = useErro();
+  // À parte do erro de carregar: ao voltar à app o ecrã recarrega, e apagava esta mensagem antes de se ler.
+  const [erroLigar, setErroLigar, vezErroLigar] = useErro();
+  const [aviso, setAviso] = useState<string | null>(null);
+  // No iPhone, a liveRegion do texto não é lida (components/ui.tsx).
+  useEffect(() => { if (aviso && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(aviso); }, [aviso]);
+  const ultimo = useRef(0);
+
+  const carregar = useCallback(async () => {
+    const meu = ++ultimo.current;
+    setAAtualizar(true); setErro(null);
+    try {
+      const novo = await api<Estado>(`/platforms/status${doNegocio(negocio)}`);
+      if (meu === ultimo.current) setEstado(novo);
+    } catch (e) { if (meu === ultimo.current) setErro(textoDoErro(e, t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'))); }
+    finally { if (meu === ultimo.current) setAAtualizar(false); }
+  }, [api, negocio, setErro]);
+  useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
+  // Ao voltar da janela de autorização (o Android não avisa quando fecha), atualiza o estado.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') carregar(); });
+    return () => sub.remove();
+  }, [carregar]);
+  useEffect(() => { onPuxar({ aAtualizar, carregar }); }, [aAtualizar, carregar, onPuxar]);
+  useEffect(() => () => onPuxar({ aAtualizar: false, carregar: () => {} }), [onPuxar]); // mudou de negócio ou de vista a meio
+
+  /** Lê as avaliações do Google. Logo a seguir a ligar, sem isto, a Caixa de entrada ficava vazia até à passagem seguinte. */
+  const importar = async (acabouDeLigar: boolean) => {
+    setOcupado('sincronizar'); setErroLigar(null);
+    setAviso(acabouDeLigar ? t('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…') : t('A procurar avaliações novas…', 'Looking for new reviews…', 'Buscando reseñas nuevas…'));
+    if (acabouDeLigar) carregar(); // o cartão passa já a «Ligada»
+    try {
+      const { imported } = await api<{ imported: number }>(`/platforms/sync/google${doNegocio(negocio)}`);
+      setAviso(avaliacoesNovas(imported));
+    } catch (e) {
+      setAviso(null);
+      setErroLigar(textoDoErro(e, acabouDeLigar
+        ? t('O Google ficou ligado, mas as avaliações ainda não chegaram. Chegam sozinhas, de hora a hora, das 8h às 22h.', 'Google is connected, but the reviews have not arrived yet. They arrive on their own, every hour, from 8 am to 10 pm.', 'Google quedó conectado, pero las reseñas aún no han llegado. Llegan solas, cada hora, de 8 a 22 h.')
+        : t('Não foi possível sincronizar. Tente outra vez.', 'Could not sync. Try again.', 'No se pudo sincronizar. Inténtelo de nuevo.')));
+    } finally { setOcupado(null); }
+    await carregar();
+  };
+
+  const ligar = async (plataforma: ComLigacao) => {
+    setOcupado(`ligar-${plataforma}`); setErroLigar(null); setAviso(null);
+    let bilhete: string | undefined;
+    try {
+      const { oauthUrl } = await api<{ oauthUrl: string }>(`/platforms/connect/${plataforma}`, { method: 'POST', body: JSON.stringify({ client: 'app', establishmentId: negocio ?? undefined }) });
+      const volta = await WebBrowser.openAuthSessionAsync(oauthUrl, 'responderja://platforms');
+      bilhete = volta.type === 'success' ? /[?&]ticket=([0-9a-f]+)/.exec(volta.url)?.[1] : undefined;
+      if (volta.type === 'success' && !bilhete) setErroLigar(erroAoLigar('erro'));
+      if (bilhete) await onBilhete(bilhete, negocio);
+    } catch (e) {
+      setErroLigar(textoDoErro(e, t('Não foi possível abrir a ligação.', 'Could not open the connection.', 'No se pudo abrir la conexión.')));
+    } finally { setOcupado(null); }
+    if (!bilhete) await carregar();
+  };
+
+  const desligar = async (plataforma: ComLigacao) => {
+    const nome = nomePlataforma(plataforma);
+    setOcupado(`desligar-${plataforma}`); setErroLigar(null); setAviso(null);
+    try {
+      await api(`/platforms/disconnect/${plataforma}`, { method: 'POST', body: JSON.stringify({ establishmentId: negocio ?? undefined }) });
+      setAviso(t(`${nome} desligado.`, `${nome} disconnected.`, `${nome} desconectado.`));
+    } catch (e) { setErroLigar(textoDoErro(e, t('Não foi possível desligar. Tente outra vez.', 'Could not disconnect. Try again.', 'No se pudo desconectar. Inténtelo de nuevo.'))); }
+    finally { setOcupado(null); }
+    await carregar();
+  };
+  const confirmarDesligar = (plataforma: ComLigacao) => {
+    const nome = nomePlataforma(plataforma);
+    Alert.alert(
+      t(`Desligar o ${nome}?`, `Disconnect ${nome}?`, `¿Desconectar ${nome}?`),
+      t('Deixam de chegar avaliações novas e de se publicar respostas pela app. As que já tem ficam na Caixa de entrada.', 'New reviews stop arriving and replies can no longer be posted from the app. The ones you have stay in the Inbox.', 'Dejan de llegar reseñas nuevas y de publicarse respuestas desde la app. Las que ya tiene quedan en la Bandeja de entrada.'),
+      [
+        { text: t('Cancelar', 'Cancel', 'Cancelar'), style: 'cancel' },
+        { text: t('Desligar', 'Disconnect', 'Desconectar'), style: 'destructive', onPress: () => desligar(plataforma) },
+      ],
+    );
+  };
+
+  // Sem lista de dependências: um recado novo redesenha o ecrã (lib/plataformas.ts).
+  useEffect(() => {
+    if (ocupado) return; // fica para quando a ação em curso acabar
+    const p = tirarPedido(negocio);
+    if (p?.acao === 'importar') importar(true);
+    else if (p?.acao === 'ligar') ligar('google');
+    else if (p?.acao === 'atualizar') carregar();
+    else if (p?.acao === 'erro') { setAviso(null); setErroLigar(p.texto); carregar(); }
+  });
+
+  const botoes = (p: ComLigacao, l?: Ligacao) => {
+    if (!l) return null;
+    const outro = !!ocupado;
+    const botaoDesligar = <Botao titulo={t('Desligar', 'Disconnect', 'Desconectar')} variante="contorno" perigo style={{ flex: 1 }} onPress={() => confirmarDesligar(p)} aCarregar={ocupado === `desligar-${p}`} desativado={outro && ocupado !== `desligar-${p}`} />;
+    const par = (primeiro: ReactNode) => <View style={{ flexDirection: 'row', gap: espaco.sm }}>{primeiro}{botaoDesligar}</View>;
+    const botaoLigar = (titulo: string) => <Botao titulo={titulo} style={{ flex: 1 }} onPress={() => ligar(p)} aCarregar={ocupado === `ligar-${p}`} desativado={outro && ocupado !== `ligar-${p}`} />;
+    if (l.connected) return par(p === 'google' ? <Botao titulo={t('Sincronizar', 'Sync', 'Sincronizar')} variante="contorno" style={{ flex: 1 }} onPress={() => importar(false)} aCarregar={ocupado === 'sincronizar'} desativado={outro && ocupado !== 'sincronizar'} /> : null);
+    if (porEscolher(l)) return par(<Botao titulo={t('Escolher', 'Choose', 'Elegir')} style={{ flex: 1 }} onPress={() => onEscolher(p, negocio)} desativado={outro} />);
+    if (l.status === 'expired') return par(botaoLigar(t('Voltar a ligar', 'Reconnect', 'Reconectar')));
+    return <View style={{ flexDirection: 'row' }}>{botaoLigar(t(`Ligar o ${nomePlataforma(p)}`, `Connect ${nomePlataforma(p)}`, `Conectar ${nomePlataforma(p)}`))}</View>;
+  };
+  const google = estado?.google, facebook = estado?.facebook;
+
+  return (
+    <>
+          {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
+          {erroLigar ? <TextoErro vez={vezErroLigar}>{erroLigar}</TextoErro> : null}
+          {aviso ? <Text accessibilityLiveRegion="polite" style={{ color: colors.marca }}>{aviso}</Text> : null}
+          <Seccao titulo={t('Ligação direta', 'Direct connection', 'Conexión directa')} />
+          <Plataforma nome="Google" estado={estadoDaLigacao(google).texto} cor={colors[estadoDaLigacao(google).cor]}
+            detalhe={google?.connected && google.pageName ? `${t('Local', 'Location', 'Ubicación')}: ${google.pageName}` : t('As avaliações sincronizam sozinhas e as respostas publicam-se pela app.', 'Reviews sync on their own and replies are posted from the app.', 'Las reseñas se sincronizan solas y las respuestas se publican desde la app.')}
+            sincronizada={google?.connected ? google.lastSyncAt : null}>
+            {botoes('google', google)}
+          </Plataforma>
+          {!facebook || facebook.available || facebook.connected ? (
+            <Plataforma nome="Facebook" estado={estadoDaLigacao(facebook).texto} cor={colors[estadoDaLigacao(facebook).cor]}
+              detalhe={facebook?.pageName ? `${t('Página', 'Page', 'Página')}: ${facebook.pageName}` : t('Recomendações da sua página.', 'Recommendations for your page.', 'Recomendaciones de su página.')}
+              sincronizada={facebook?.connected ? facebook.lastSyncAt : null}>
+              {botoes('facebook', facebook)}
+            </Plataforma>
+          ) : (
+            <Plataforma nome="Facebook" estado={aindaNao()} detalhe={t('Abre a todos quando a Meta aprovar a app. Até lá, escreva as recomendações à mão.', 'Opens to everyone once Meta approves the app. Until then, type in the recommendations yourself.', 'Se abre a todos cuando Meta apruebe la app. Hasta entonces, escriba las recomendaciones a mano.')} />
+          )}
     </>
   );
 }

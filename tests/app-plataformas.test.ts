@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { definirLingua } from "../mobile/src/lib/i18n-core.ts";
 import { novaEpoca } from "../mobile/src/lib/epoca-conta.ts";
 import { PLATAFORMAS_A_MAO, SEM_LIGACAO } from "../mobile/src/lib/passos.ts";
-import { avaliacoesNovas, doNegocio, erroAoLigar, estadoDaLigacao, pedirAoVoltar, porEscolher, tirarPedido } from "../mobile/src/lib/plataformas.ts";
+import { avaliacoesNovas, doNegocio, erroAoLigar, estadoDaLigacao, pedir, porEscolher, tirarPedido } from "../mobile/src/lib/plataformas.ts";
 import { MANUAL_PLATFORMS } from "../shared/publish-modes.ts";
 import { appKnowledge } from "../server/sofia/knowledge.ts";
 
@@ -36,18 +36,21 @@ test("vários locais não é erro: abre a escolha; os outros finais dizem o que 
   assert.deepEqual([0, 1, 4].map(avaliacoesNovas), ["Sem avaliações novas.", "1 avaliação nova na Caixa de entrada.", "4 avaliações novas na Caixa de entrada."]);
 });
 
-test("o pedido deixado pela escolha serve uma vez e nunca para outra conta", () => {
-  pedirAoVoltar({ acao: "importar", negocio: 7 });
-  assert.deepEqual(tirarPedido(), { acao: "importar", negocio: 7 });
-  assert.equal(tirarPedido(), null);
-  pedirAoVoltar({ acao: "ligar", negocio: 7 });
+test("recados para um negócio: só ele os lê, uma vez, e nunca depois de a conta mudar", () => {
+  pedir({ acao: "importar", negocio: 7 });
+  pedir({ acao: "erro", negocio: 8, texto: "x" });
+  assert.equal(tirarPedido(9), null);
+  assert.deepEqual(tirarPedido(8), { acao: "erro", negocio: 8, texto: "x" });
+  assert.deepEqual([tirarPedido(7), tirarPedido(7)], [{ acao: "importar", negocio: 7 }, null]);
+  pedir({ acao: "ligar", negocio: 7 });
   novaEpoca();
-  assert.equal(tirarPedido(), null);
+  assert.equal(tirarPedido(7), null);
 });
 
 test("numa agência, tudo vai com o negócio escolhido; desligar pede confirmação", () => {
   assert.deepEqual([doNegocio(7), doNegocio(null)], ["?establishmentId=7", ""]);
-  for (const pedido of ["/platforms/connect/", "/platforms/disconnect/"]) assert.match(ecra.slice(ecra.indexOf(pedido)), /^[^\n]*establishmentId: qual/, pedido);
+  for (const pedido of ["/platforms/connect/", "/platforms/disconnect/"]) assert.match(ecra.slice(ecra.indexOf(pedido)), /^[^\n]*establishmentId: negocio/, pedido);
+  assert.match(ecra, /<Ligacoes key=\{`\$\{epocaAtual\(\)\}:\$\{negocio\}`\}/, "o estado de um negócio não passa para outro");
   assert.match(ecra, /style: 'destructive', onPress: \(\) => desligar\(/);
   assert.match(escolha, /establishmentId: negocio/);
 });
