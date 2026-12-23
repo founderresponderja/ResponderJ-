@@ -83,14 +83,14 @@ export default function PerfilDoNegocio() {
         <EscolherNegocio negocios={negocios} escolhido={alvo} onEscolher={trocar} />
         {!f && !erro && !falhou ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar o perfil', 'Loading the profile', 'Cargando el perfil')} /> : null}
         {f ? (<View pointerEvents={aGuardar ? 'none' : 'auto'} style={{ gap: espaco.md, opacity: aGuardar ? 0.6 : 1 }}>
-          <Campo rotulo={t('Nome do negócio', 'Business name', 'Nombre del negocio')} value={f.nome} onChangeText={(nome) => mudar({ nome })} maxLength={120} />
+          <Campo editable={!aGuardar} rotulo={t('Nome do negócio', 'Business name', 'Nombre del negocio')} value={f.nome} onChangeText={(nome) => mudar({ nome })} maxLength={120} />
           {escolhas(t('Tipo de negócio', 'Business type', 'Tipo de negocio'), tipos(), f.tipo, (tipo) => mudar({ tipo }))}
           {escolhas(t('Tom das respostas', 'Tone of replies', 'Tono de las respuestas'), tons(), f.tom, (tom) => mudar({ tom }))}
           <Text accessibilityElementsHidden style={{ fontSize: 13, color: colors.textoSecundario }}>{rotuloInstrucoes}</Text>
-          <TextInput accessibilityLabel={rotuloInstrucoes} value={f.instrucoes} onChangeText={(instrucoes) => mudar({ instrucoes })} multiline maxLength={2000} placeholderTextColor={colors.textoSecundario}
+          <TextInput editable={!aGuardar} accessibilityLabel={rotuloInstrucoes} value={f.instrucoes} onChangeText={(instrucoes) => mudar({ instrucoes })} multiline maxLength={2000} placeholderTextColor={colors.textoSecundario}
             placeholder={t('Ex.: Assinar «A equipa do Pátio». Nas queixas, convidar a ligar.', 'E.g.: Sign as “The Pátio team”. For complaints, invite them to call.', 'Ej.: Firmar «El equipo del Pátio». En las quejas, invitar a llamar.')}
             style={{ minHeight: 110, textAlignVertical: 'top', borderRadius: raio.controlo, borderWidth: 1, borderColor: colors.linha, backgroundColor: colors.cartao, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }} />
-          <Campo rotulo={t('Palavras-chave, separadas por vírgulas', 'Keywords, separated by commas', 'Palabras clave, separadas por comas')} value={f.palavras} onChangeText={(palavras) => mudar({ palavras })} />
+          <Campo editable={!aGuardar} rotulo={t('Palavras-chave, separadas por vírgulas', 'Keywords, separated by commas', 'Palabras clave, separadas por comas')} value={f.palavras} onChangeText={(palavras) => mudar({ palavras })} />
         </View>) : null}
         {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
         {guardado ? <Text style={{ color: colors.marca }}>{t('Perfil guardado.', 'Profile saved.', 'Perfil guardado.')}</Text> : null}

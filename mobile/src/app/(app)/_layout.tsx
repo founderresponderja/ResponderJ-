@@ -96,7 +96,8 @@ export default function AppLayout() {
     pedir();
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') pedir(); });
     return () => sub.remove();
-  }, [comSofia, quem, api]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comSofia, quem, api, linguaAtual()]);
 
   if (!isLoaded) return null;
   if (!isSignedIn) return <Redirect href="/sign-in" />;

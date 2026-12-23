@@ -100,5 +100,7 @@ test("agência: sem a lista de clientes não se guarda; voltar atrás a meio nã
   assert.match(ler("components/negocios.tsx"), /pronto: e instanceof ApiError && e\.status === 403/);
   for (const f of ["escrever", "negocio"]) assert.match(ler(`app/${f}.tsx`), /falhou \? <NegociosFalharam/, f);
   assert.match(ler("app/escrever.tsx"), /if \(aberto\.current && desde === epocaAtual\(\)\) router\.replace/);
+  assert.equal(ler("app/negocio.tsx").match(/editable=\{!aGuardar\}/g)?.length, 3);
+  assert.match(ler("app/sofia.tsx"), /signal: parar\.signal/);
   assert.doesNotMatch(ler("app/review/[id].tsx"), /onPress=\{\(\) => router\.back\(\)\}/);
 });

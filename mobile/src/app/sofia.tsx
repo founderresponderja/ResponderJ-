@@ -15,6 +15,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { aPensarAgora, avisosAtuais, conversaAtual, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala, perguntas, rotuloDestino, type Destino, type Fala, type Proposta } from '@/lib/sofia';
 import { colors, espaco, fonte, raio } from '@/theme';
 
+const ESPERA_MS = 60_000;
+
 // Maqueta 2C (aprovada a 23/12/2026): a mesma Sofia do site. Vê os dados da conta, avisa e propõe; nada muda sem um toque.
 export default function Sofia() {
   useAparencia();
@@ -37,12 +39,15 @@ export default function Sofia() {
     definirConversa([...antes, novaFala({ de: 'pessoa', texto: p })], true);
     setTexto('');
     let resposta: Omit<Fala, 'id'>;
+    // O servidor responde em 50 s. Numa rede que cai a meio, o Android esperava sem fim e a conversa ficava presa.
+    const parar = new AbortController();
+    const relogio = setTimeout(() => parar.abort(), ESPERA_MS);
     try {
-      const r = await api<{ response?: string; proposals?: Proposta[] }>('/sofia/chat', { method: 'POST', body: JSON.stringify({ message: p, history: historico(antes), language: linguaAtual(), client: `app-${Platform.OS}` }) });
+      const r = await api<{ response?: string; proposals?: Proposta[] }>('/sofia/chat', { method: 'POST', signal: parar.signal, body: JSON.stringify({ message: p, history: historico(antes), language: linguaAtual(), client: `app-${Platform.OS}` }) });
       resposta = { de: 'sofia', texto: r.response || t('Não consegui responder a isso. Pode reformular?', 'I could not answer that. Could you rephrase it?', 'No he podido responder a eso. ¿Puede reformularlo?'), propostas: r.proposals ?? [] };
     } catch (e) {
       resposta = { de: 'sofia', erro: true, texto: textoDoErro(e, t('Não consegui ligar-me agora. Tente outra vez daqui a pouco.', 'I could not connect right now. Try again in a moment.', 'No he podido conectarme ahora. Inténtelo de nuevo en un momento.')) };
-    }
+    } finally { clearTimeout(relogio); }
     if (desde !== epocaAtual()) return; // a conta mudou durante a resposta
     definirConversa([...conversaAtual(), novaFala(resposta)]);
     AccessibilityInfo.announceForAccessibility(`Sofia: ${resposta.texto}`);
