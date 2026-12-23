@@ -5,6 +5,8 @@ import { Loader2, CheckCircle, AlertTriangle, ArrowRight, Mail, Building } from 
 import { Theme } from '../App';
 import { useAuth, useClerk } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';
+import { clerkJanela } from '../lib/clerk-appearance';
+import { Preferencias } from './Preferencias';
 
 interface InvitePageProps {
   token: string;
@@ -90,7 +92,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
       return;
     }
     // Accounts are created only through Clerk (RJ-1.2); the invite is accepted on return.
-    openSignUp({ forceRedirectUrl: returnUrl, signInForceRedirectUrl: returnUrl });
+    openSignUp({ forceRedirectUrl: returnUrl, signInForceRedirectUrl: returnUrl, appearance: clerkJanela(theme) });
   };
 
   if (isLoading) {
@@ -108,6 +110,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-4">
         <div className="bg-white dark:bg-slate-900 p-8 rounded-2xl shadow-xl max-w-md w-full text-center border border-slate-200 dark:border-slate-800">
+          <Preferencias className="mb-4 -mr-3 justify-end" />
           <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-6">
             <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-400" />
           </div>
@@ -125,6 +128,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-4 transition-colors duration-300">
       <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="p-8">
+          <Preferencias className="mb-4 -mr-3 justify-end" />
           <div className="flex justify-center mb-6">
             <Logo size={48} />
           </div>
@@ -166,7 +170,7 @@ const InvitePage: React.FC<InvitePageProps> = ({ token, onNavigateToLogin, onSuc
               <div className="text-center text-sm">
                 {!isSignedIn && (
                   <button
-                    onClick={() => openSignIn({ forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl })}
+                    onClick={() => openSignIn({ forceRedirectUrl: returnUrl, signUpForceRedirectUrl: returnUrl, appearance: clerkJanela(theme) })}
                     className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
                   >
                     {t('Já tenho conta, fazer login', 'I already have an account, sign in', 'Ya tengo cuenta, iniciar sesión')}

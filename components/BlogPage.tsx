@@ -1,6 +1,7 @@
 import React from 'react';
 import { Newspaper } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { navegar } from '../utils/navegar';
 import { PageHero, FOOTER_PAGE_BG, type PublicTarget } from './PublicChrome';
 
 // Ordem: o mais recente primeiro. A página inicial mostra o primeiro (o mais recente por publishedAt).
@@ -125,9 +126,10 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
   return (
     <div className={FOOTER_PAGE_BG}>
       <PageHero
-        onBack={article ? () => { window.location.href = '/blog'; } : onBack}
+        onBack={article ? () => navegar('/blog') : onBack}
         icon={Newspaper}
         title={article ? article.title : 'Blog'}
+        titleLang={article ? 'pt-PT' : undefined}
         subtitle={t('Guias práticos para responder às avaliações e cuidar da reputação do seu negócio.', 'Practical guides to replying to reviews and looking after your business reputation.', 'Guías prácticas para responder a las reseñas y cuidar la reputación de su negocio.') + (ptOnly ? ` ${ptOnly}` : '')}
       />
 

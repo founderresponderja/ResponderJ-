@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Toaster } from 'sonner';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth, useUser, useClerk } from '@clerk/clerk-react';
@@ -14,9 +14,10 @@ import { PlanId } from './types';
 import { getViewAs, stopViewAs } from './utils/viewAs';
 import ConsentGate from './components/ConsentGate';
 import { LangProvider, useT } from './utils/i18n';
-import { PrefsProvider } from './components/Preferencias';
+import { Preferencias, PrefsProvider } from './components/Preferencias';
 import { buildAuthHeaders } from './utils/api';
 import { notifyError } from './utils/notify';
+import { navegar } from './utils/navegar';
 import DialogPanel from './components/ui/DialogPanel';
 import BlogPage, { blogArticles } from './components/BlogPage';
 
@@ -39,6 +40,9 @@ const InvitePage = lazy(() => import('./components/InvitePage'));
 
 type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility' | 'delete-account';
 export type Theme = 'light' | 'dark';
+
+/** Páginas do site com endereço próprio, abertas por uma ligação. */
+const PAGINA_DO_SITE = /^\/(blog(\/[\w-]+)?|about|privacy|terms|cookies|acessibilidade|apagar-conta|login|register|pricing)$/;
 
 /** Desliza até um elemento quando ele aparecer (as páginas carregam em diferido), até 5 s. */
 function scrollToWhenReady(id: string, tries = 50) {
@@ -64,6 +68,8 @@ function App() {
   const { signOut } = useClerk();
   const subscription = useSubscription();
   const [currentView, setCurrentView] = useState<ViewState>('landing');
+  // Entre o blog e um artigo muda o endereço e não o ecrã.
+  const [caminho, setCaminho] = useState(() => window.location.pathname);
   // Sem plano ativo: «Privacidade e dados» por cima do ecrã de planos (RJ-11.5, maqueta aprovada a 15/12/2026).
   const [semPlanoDados, setSemPlanoDados] = useState(false);
   const [aTentarPlano, setATentarPlano] = useState(false);
@@ -141,7 +147,7 @@ function App() {
     setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
     setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', defaultOgImage);
     setLink('canonical', canonicalUrl);
-  }, [currentView]);
+  }, [currentView, caminho]);
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -152,39 +158,54 @@ function App() {
     lembrarTema(theme);
   }, [theme]);
 
+  // A página de cada endereço, ao abrir o site e no «voltar» do navegador ou do telemóvel (antes mudava só o endereço).
+  const comSessao = useRef(false);
+  comSessao.current = !!isSignedIn;
   useEffect(() => {
-    const path = window.location.pathname;
-    if (path.startsWith('/convite/')) {
-      const token = path.split('/convite/')[1];
-      if (token) {
-        setInviteToken(token);
-        setCurrentView('invite');
+    // Com sessão iniciada, «voltar» à página inicial ou à entrada deixa a área de cliente como está, com o que se estava a escrever.
+    const abrirPublica = (vista: ViewState) => setCurrentView((atual) => (!comSessao.current ? vista : atual === 'admin' ? atual : 'app'));
+    const abrir = (e?: PopStateEvent) => {
+      const path = window.location.pathname;
+      setCaminho(path);
+      if (path.startsWith('/convite/')) {
+        const token = path.split('/convite/')[1];
+        if (token) {
+          setInviteToken(token);
+          setCurrentView('invite');
+        }
+      } else if (path === '/agency' || path === '/reclamacoes') {
+        setCurrentView('app');
+      } else if (path === '/blog' || path.startsWith('/blog/')) {
+        setCurrentView('blog');
+      } else if (path === '/about') {
+        setCurrentView('about');
+      } else if (path === '/privacy') {
+        setCurrentView('privacy');
+      } else if (path === '/terms') {
+        setCurrentView('terms');
+      } else if (path === '/cookies') {
+        setCurrentView('cookies');
+      } else if (path === '/acessibilidade') {
+        setCurrentView('accessibility');
+      } else if (path === '/apagar-conta') {
+        setCurrentView('delete-account');
+      } else if (path === '/pricing') {
+        // Não há página de preços própria: abre a página inicial na secção «Preços».
+        abrirPublica('landing');
+        scrollToWhenReady('pricing');
+      } else if (path === '/login') {
+        abrirPublica('login');
+      } else if (path === '/register') {
+        abrirPublica('register');
+      } else if (e && (path === '/app' || path === '/admin')) {
+        setCurrentView(path === '/app' ? 'app' : 'admin');
+      } else if (e) {
+        abrirPublica('landing');
       }
-    } else if (path === '/agency' || path === '/reclamacoes') {
-      setCurrentView('app');
-    } else if (path === '/blog' || path.startsWith('/blog/')) {
-      setCurrentView('blog');
-    } else if (path === '/about') {
-      setCurrentView('about');
-    } else if (path === '/privacy') {
-      setCurrentView('privacy');
-    } else if (path === '/terms') {
-      setCurrentView('terms');
-    } else if (path === '/cookies') {
-      setCurrentView('cookies');
-    } else if (path === '/acessibilidade') {
-      setCurrentView('accessibility');
-    } else if (path === '/apagar-conta') {
-      setCurrentView('delete-account');
-    } else if (path === '/pricing') {
-      // Não há página de preços própria: abre a página inicial na secção «Preços».
-      setCurrentView('landing');
-      scrollToWhenReady('pricing');
-    } else if (path === '/login') {
-      setCurrentView('login');
-    } else if (path === '/register') {
-      setCurrentView('register');
-    }
+    };
+    abrir();
+    window.addEventListener('popstate', abrir);
+    return () => window.removeEventListener('popstate', abrir);
   }, []);
 
   // Depois de pagar: volta a pedir o plano de 2 em 2 s (até 10 vezes) enquanto não estiver ativo.
@@ -363,8 +384,23 @@ function App() {
   };
 
   const handleLeafBack = () => {
-    handleNavigation(returnView);
+    handleNavigation(returnView === currentView ? (isSignedIn ? 'app' : 'landing') : returnView);
   };
+
+  // Ligações para páginas do próprio site: abrem sem o recarregar. Recarregar fazia voltar ao português e ao modo claro
+  // quem não aceitou os cookies «Funcionais», que começam desligados (revisão do #219).
+  useEffect(() => {
+    const aoClicar = (e: MouseEvent) => {
+      const ligacao = (e.target as Element).closest?.('a');
+      const href = ligacao?.getAttribute('href') ?? '';
+      if (!PAGINA_DO_SITE.test(href) || ligacao?.target || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (!(currentView === 'blog' && href.startsWith('/blog'))) setReturnView(currentView === 'login' || currentView === 'register' ? 'landing' : currentView);
+      navegar(href);
+    };
+    document.addEventListener('click', aoClicar);
+    return () => document.removeEventListener('click', aoClicar);
+  });
 
   // Páginas que já têm o seu <main> (área de cliente, backoffice, declaração de acessibilidade);
   // nas restantes o conteúdo vai dentro de <main> (WCAG 1.3.1: regiões da página).
@@ -434,6 +470,7 @@ function App() {
               // Erro ao ler o plano: não se sabe se a pessoa tem plano, por isso não mostra os planos (maqueta aprovada a 15/12/2026).
               <div className="min-h-screen flex items-center justify-center p-6">
                 <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+                  <Preferencias className="mb-2 -mr-3 justify-end" />
                   <h1 className="text-xl font-bold mb-2">{tr('Não foi possível carregar o seu plano', 'Could not load your plan', 'No se pudo cargar su plan')}</h1>
                   <p role="alert" className="text-slate-600 dark:text-slate-300 mb-4">{tr('Verifique a ligação à internet e tente novamente.', 'Check your internet connection and try again.', 'Compruebe la conexión a internet e inténtelo de nuevo.')}</p>
                   <button
@@ -457,9 +494,10 @@ function App() {
                 <div className="max-w-6xl mx-auto px-6 pt-6">
                   <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm">
                     <p>{tr('Não tem um plano ativo. Pode descarregar os seus dados ou apagar a conta em Privacidade e dados.', 'You have no active plan. You can download your data or delete your account in Privacy and data.', 'No tiene un plan activo. Puede descargar sus datos o eliminar la cuenta en Privacidad y datos.')}</p>
-                    <div className="flex flex-wrap gap-x-4">
+                    <div className="flex flex-wrap items-center gap-x-4">
                       <button type="button" onClick={() => setSemPlanoDados(true)} className="min-h-11 underline text-brand-700 dark:text-brand-300">{tr('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')}</button>
                       <button type="button" onClick={sairSemPlano} className="min-h-11 underline text-brand-700 dark:text-brand-300">{tr('Sair', 'Sign out', 'Salir')}</button>
+                      <Preferencias className="ml-auto -mr-3" />
                     </div>
                   </div>
                 </div>
@@ -505,7 +543,7 @@ function App() {
           )}
 
           {currentView === 'about' && <AboutPage onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
-          {currentView === 'blog' && <BlogPage onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
+          {currentView === 'blog' && <BlogPage key={caminho} onBack={handleLeafBack} onNavigate={(v) => (v === 'landing' || v === 'login' || v === 'register' ? handleNavigation(v) : navigateToLeaf(v))} />}
           {currentView === 'cookies' && <CookieManagementPage onBack={handleLeafBack} />}
           {currentView === 'accessibility' && <AccessibilityStatementPage onBack={handleLeafBack} />}
           {currentView === 'delete-account' && <DeleteAccountInfoPage onBack={handleLeafBack} onLogin={() => handleNavigation(isSignedIn ? 'app' : 'login')} />}

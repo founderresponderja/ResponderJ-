@@ -1,4 +1,5 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
+import { useT } from '../utils/i18n';
 import React from 'react';
 import { ArrowLeft, FileText, Scale } from 'lucide-react';
 
@@ -7,11 +8,12 @@ interface TermsAndConditionsPageProps {
 }
 
 const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack }) => {
+  const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={FileText} title="Termos e Condições" subtitle="Última atualização: 21 de dezembro de 2026 (versão 2026-12-21)" />
+      <PageHero onBack={onBack} icon={FileText} titleLang="pt-PT" title="Termos e Condições" subtitle={t('Última atualização: 21 de dezembro de 2026 (versão 2026-12-21)', 'Last updated: 21 December 2026 (version 2026-12-21). This document is in Portuguese.', 'Última actualización: 21 de diciembre de 2026 (versión 2026-12-21). Este documento está en portugués.')} />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
           <div className="bg-blue-50 border border-blue-200 dark:bg-brand-900/40 dark:border-brand-800 rounded-xl p-6 mb-8">
             <div className="flex items-center gap-3 mb-3">

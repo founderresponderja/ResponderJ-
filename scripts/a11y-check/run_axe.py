@@ -381,6 +381,24 @@ def teste_preferencias(ctx, w):
     mede(menu.get_by_role('button', name='EN', exact=True), 'Menu: língua')
     mede(menu.get_by_role('button', name='Terminar sessão'), 'Menu: terminar sessão')
     pg.close()
+    # Uma ligação do próprio site e o «voltar» não repõem o português e o modo claro a quem não aceitou os cookies «Funcionais».
+    pg = ctx.new_page(); pg.goto('http://127.0.0.1:4181/blog', wait_until='load'); pg.wait_for_timeout(1200)
+    pg.get_by_label('Língua', exact=True).first.select_option('en'); pg.get_by_role('button', name='Switch to dark mode').first.click()
+    def confirma(onde, titulo_do_blog):
+        pg.wait_for_timeout(400)
+        if (pg.locator('h1').text_content().strip() == 'Blog') != titulo_do_blog: raise SystemExit(f'{onde} ({w} px): não abriu a página certa.')
+        if not pg.evaluate("()=>document.documentElement.lang === 'en-GB' && document.documentElement.classList.contains('dark')"): raise SystemExit(f'{onde} ({w} px): perdeu a língua ou o modo escuro.')
+    pg.locator('a[href^="/blog/"]').first.click(); confirma('Artigo do blog', False)
+    pg.go_back(); confirma('«Voltar» do navegador', True)
+    # A barra de guardar dos cookies cabe em todas as larguras e a Sofia não a tapa.
+    pg.goto('http://127.0.0.1:4181/cookies', wait_until='load'); pg.wait_for_timeout(1200); pg.get_by_label('Língua', exact=True).first.select_option('es')
+    tamanho = pg.viewport_size
+    for larg in (320, 360, 640, 800, 1024, 1280):
+        pg.set_viewport_size({'width': larg, 'height': 800}); pg.wait_for_timeout(200)
+        g, s = pg.get_by_role('button', name='Guardar preferencias').bounding_box(), pg.locator('aside button').first.bounding_box()
+        if pg.evaluate('()=>document.documentElement.scrollWidth > innerWidth'): raise SystemExit(f'/cookies ({larg} px): sai do ecrã.')
+        if g['x'] < s['x'] + s['width'] and s['x'] < g['x'] + g['width'] and g['y'] < s['y'] + s['height'] and s['y'] < g['y'] + g['height']: raise SystemExit(f'/cookies ({larg} px): a Sofia tapa «Guardar».')
+    pg.set_viewport_size(tamanho); pg.close()
 
 def main():
     serve('/tmp/rj-a11y-site', 4181); serve('/tmp/rj-a11y-app', 4182)

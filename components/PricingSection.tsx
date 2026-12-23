@@ -24,7 +24,7 @@ const PricingSection: React.FC<PricingSectionProps> = ({ lang, onSelectPlan, cur
   const t = translations[lang].pricing;
 
   return (
-    <section id="pricing" className="py-12 md:py-24">
+    <section id="pricing" className="scroll-mt-20 py-12 md:py-24">
       <div className="max-w-7xl mx-auto px-4">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4">

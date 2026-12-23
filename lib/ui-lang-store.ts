@@ -7,7 +7,7 @@ import { localeOf } from '../utils/i18n-core';
 // Lembrar a língua escolhida ao recarregar a página (decisão do Luís a 16/12/2026).
 // A Política de Cookies põe a «Preferência de idioma» nos cookies funcionais: só fica guardada com o
 // consentimento «Funcionais» (cookie-consent, CookieManagementPage). Sem ele, apaga-se e volta a «pt».
-// O tema claro/escuro está na mesma lista e segue a mesma regra.
+// O tema claro/escuro está na mesma lista e segue a mesma regra; o index.html aplica-o antes da primeira pintura.
 const CHAVE_LINGUA = 'rj-lang';
 const LINGUAS: readonly Language[] = ['pt', 'en', 'es'];
 const CHAVE_TEMA = 'rj-tema';
@@ -48,11 +48,7 @@ export const lembrarTema = (tema: (typeof TEMAS)[number]) => lembrar(CHAVE_TEMA,
 // Começa já na língua guardada (senão pt), antes da primeira pintura: o Clerk e o <html lang> não
 // aparecem em português por um instante a quem tinha escolhido outra língua (revisão do #184).
 let current: Language = linguaGuardada() ?? 'pt';
-if (typeof document !== 'undefined') {
-  document.documentElement.lang = localeOf(current);
-  // O mesmo para o tema: sem isto, a página abria clara por um instante a quem escolheu o modo escuro.
-  if (temaGuardado() === 'dark') document.documentElement.classList.add('dark');
-}
+if (typeof document !== 'undefined') document.documentElement.lang = localeOf(current);
 const listeners = new Set<() => void>();
 
 export function getAppLang(): Language {

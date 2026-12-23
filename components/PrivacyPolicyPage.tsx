@@ -1,4 +1,5 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
+import { useT } from '../utils/i18n';
 import React from 'react';
 import { ArrowLeft, ShieldCheck, UserCheck, Scale } from 'lucide-react';
 
@@ -7,11 +8,12 @@ interface PrivacyPolicyPageProps {
 }
 
 const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
+  const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={ShieldCheck} title="Política de Privacidade" subtitle="Última atualização: 22 de dezembro de 2026 (versão 2026-12-22)" />
+      <PageHero onBack={onBack} icon={ShieldCheck} titleLang="pt-PT" title="Política de Privacidade" subtitle={t('Última atualização: 22 de dezembro de 2026 (versão 2026-12-22)', 'Last updated: 22 December 2026 (version 2026-12-22). This document is in Portuguese.', 'Última actualización: 22 de diciembre de 2026 (versión 2026-12-22). Este documento está en portugués.')} />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
           <div className="bg-blue-50 border border-blue-200 dark:bg-brand-900/40 dark:border-brand-800 rounded-xl p-6 mb-8">
             <div className="flex items-center gap-3 mb-3">

@@ -5,6 +5,7 @@ import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import { Logo } from './Logo';
 import { Preferencias } from './Preferencias';
+import { CLERK_BOTAO, clerkVariables } from '../lib/clerk-appearance';
 
 interface LoginPageProps {
   onLoginSuccess: () => void;
@@ -54,12 +55,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, onBack, onRegiste
               signUpUrl="/register"
               fallbackRedirectUrl="/"
               appearance={{
+                variables: clerkVariables(theme),
                 elements: {
                   card: 'shadow-none border-0 bg-transparent',
                   headerTitle: 'hidden',
                   headerSubtitle: 'hidden',
                   socialButtonsBlockButton: 'rounded-lg',
-                  formButtonPrimary: 'bg-brand-600 hover:bg-brand-700',
+                  formButtonPrimary: CLERK_BOTAO,
                 },
               }}
             />

@@ -34,7 +34,7 @@ test("cada página tem uma região principal e um título de nível 1", () => {
   assert.match(app, /<ViewWrapper id="conteudo"/);
   assert.match(read("components/LoginPage.tsx"), /<h1 /);
   assert.match(read("components/RegisterPage.tsx"), /<h1 /);
-  assert.match(app, /path === '\/pricing'\) \{[\s\S]{0,200}setCurrentView\('landing'\);[\s\S]{0,60}scrollToWhenReady\('pricing'\)/, "/pricing abria uma página vazia");
+  assert.match(app, /path === '\/pricing'\) \{[\s\S]{0,200}abrirPublica\('landing'\);[\s\S]{0,60}scrollToWhenReady\('pricing'\)/, "/pricing abria uma página vazia");
 });
 
 test("controlos com nome: interruptores de cookies, filtros e formulário da Caixa de entrada", () => {

@@ -32,7 +32,7 @@ export function Preferencias({ sobreCor = false, className = '' }: { sobreCor?: 
   return (
     <div className={`flex items-center ${className}`}>
       <select aria-label={t('Língua', 'Language', 'Idioma')} value={prefs.lang} onChange={(e) => prefs.setLang(e.target.value as Language)}
-        className={`h-11 cursor-pointer rounded-lg px-1 text-sm font-medium transition-colors ${sobreCor ? 'bg-brand-700 text-white' : 'bg-transparent text-slate-600 dark:text-slate-300 md:hover:bg-slate-200/60 md:dark:hover:bg-slate-800'}`}>
+        className={`h-11 cursor-pointer rounded-lg px-1 text-base md:text-sm font-medium transition-colors ${sobreCor ? 'bg-brand-700 text-white' : 'bg-transparent text-slate-600 dark:text-slate-300 md:hover:bg-slate-200/60 md:dark:hover:bg-slate-800'}`}>
         {LINGUAS.map(([valor, nome]) => <option key={valor} value={valor} lang={valor} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-white">{nome}</option>)}
       </select>
       <BotaoTema theme={prefs.theme} toggleTheme={prefs.toggleTheme} className={sobreCor ? 'text-white md:hover:bg-brand-800' : undefined} />

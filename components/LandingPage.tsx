@@ -269,7 +269,7 @@ const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center">
           <button type="button" aria-label={tr('Responder Já — voltar ao início da página', 'Responder Já — back to the top of the page', 'Responder Já — volver al inicio de la página')} className="flex items-center gap-2 group cursor-pointer" onClick={() => window.scrollTo(0,0)}>
             <Logo className="w-8 h-8 group-hover:rotate-12 transition-transform duration-300" />
-            <span className="text-xl text-slate-900 dark:text-white">Responder Já</span>
+            <span className="text-xl text-slate-900 dark:text-white max-[349px]:sr-only">Responder Já</span>
           </button>
           <Preferencias className="md:hidden" />
           <div className="flex items-center gap-4 max-md:w-full">
