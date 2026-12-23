@@ -159,14 +159,19 @@ function App() {
   }, [theme]);
 
   // A página de cada endereço, ao abrir o site e no «voltar» do navegador ou do telemóvel (antes mudava só o endereço).
-  const comSessao = useRef(false);
-  comSessao.current = !!isSignedIn;
+  const agora = useRef({ comSessao: false, naApp: false });
+  agora.current = { comSessao: !!isSignedIn, naApp: !!isSignedIn && (currentView === 'app' || currentView === 'admin') };
   useEffect(() => {
-    // Com sessão iniciada, «voltar» à página inicial ou à entrada deixa a área de cliente como está, com o que se estava a escrever.
-    const abrirPublica = (vista: ViewState) => setCurrentView((atual) => (!comSessao.current ? vista : atual === 'admin' ? atual : 'app'));
     const abrir = (e?: PopStateEvent) => {
+      // O «voltar» não fecha a área de cliente nem o backoffice: perdia-se o que se estava a escrever.
+      // (`isTrusted` é falso no aviso que o `navegar` envia: uma ligação carregada abre sempre.)
+      if (e?.isTrusted && agora.current.naApp) return;
+      // Depois do «voltar» do navegador, o botão «Voltar» da página leva ao início (o destino guardado já não é o certo).
+      if (e?.isTrusted) setReturnView(agora.current.comSessao ? 'app' : 'landing');
       const path = window.location.pathname;
       setCaminho(path);
+      // Página inicial e entrada: quem tem sessão vai para a área de cliente.
+      const irPublica = (vista: ViewState) => setCurrentView(agora.current.comSessao ? 'app' : vista);
       if (path.startsWith('/convite/')) {
         const token = path.split('/convite/')[1];
         if (token) {
@@ -191,16 +196,16 @@ function App() {
         setCurrentView('delete-account');
       } else if (path === '/pricing') {
         // Não há página de preços própria: abre a página inicial na secção «Preços».
-        abrirPublica('landing');
+        irPublica('landing');
         scrollToWhenReady('pricing');
       } else if (path === '/login') {
-        abrirPublica('login');
+        irPublica('login');
       } else if (path === '/register') {
-        abrirPublica('register');
+        irPublica('register');
       } else if (e && (path === '/app' || path === '/admin')) {
         setCurrentView(path === '/app' ? 'app' : 'admin');
       } else if (e) {
-        abrirPublica('landing');
+        irPublica('landing');
       }
     };
     abrir();

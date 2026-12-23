@@ -621,6 +621,34 @@ def fluxo_plano_gratuito(browser):
     return erros, b.unknown
 
 
+def fluxo_voltar(browser):
+    """«Voltar» do navegador: na área de cliente não perde o que se está a escrever; nas páginas públicas muda de página."""
+    b = FakeBackend([review(5, 'google', 'Rui Alves', 'Muito bom.')])
+    ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
+    abre = lambda caminho: pg.evaluate("(c)=>{history.pushState({}, '', c); dispatchEvent(new PopStateEvent('popstate'))}", caminho)  # como utils/navegar.ts
+    titulo = lambda nome: pg.get_by_role('heading', level=1, name=nome)
+    # Páginas públicas: a ligação abre sem recarregar e o «voltar» muda de página.
+    abre('/terms'); expect(titulo('Termos e Condições')).to_be_visible()
+    abre('/apagar-conta')
+    pg.locator('main a[href="/privacy"]').first.click()
+    expect(titulo('Política de Privacidade')).to_be_visible()
+    pg.go_back(); expect(titulo('Política de Privacidade')).to_have_count(0)
+    pg.go_back(); expect(titulo('Termos e Condições')).to_be_visible()
+    # Daí para a área de cliente, com uma resposta a meio.
+    pg.get_by_role('button', name='Voltar').first.click()
+    expect(pg.get_by_role('button', name='Caixa de entrada').first).to_be_visible()
+    abre_caixa(pg)
+    pg.get_by_role('button', name=re.compile('Rui Alves')).first.click()
+    pg.get_by_role('button', name='Responder com IA').click()
+    pg.get_by_role('button', name='Editar').click()
+    pg.locator('textarea').fill('Obrigado, Rui! A meio de escrever.')
+    pg.go_back(); pg.wait_for_timeout(300)
+    assert pg.url.endswith('/terms'), pg.url
+    expect(pg.locator('textarea')).to_have_value('Obrigado, Rui! A meio de escrever.')
+    ctx.close()
+    return erros, b.unknown
+
+
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Google: publicar duas seguidas, desfazer e sair da página sem perder nenhuma', fluxo_publicar_sem_perder),
           ('Google: regresso da autorização → Plataformas → importa as avaliações', fluxo_ligar_google),
@@ -632,7 +660,8 @@ FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Plano: por renovar → «Gratuito» → portal do Stripe (sem terminar a sessão)', fluxo_plano_gratuito),
           ('Social: gerar textos (com falha da IA), traduzir, imagem, contador e histórico', fluxo_social_gerar),
           ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda),
-          ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram)]
+          ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram),
+          ('«Voltar» do navegador: não perde o que se escreve e muda de página no site', fluxo_voltar)]
 
 
 def main():
