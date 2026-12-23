@@ -151,13 +151,16 @@ export function TextoErro({ children, style, vez = 0 }: { children: string; styl
 }
 
 /** Cabeçalho petróleo com título e subtítulo, como nas maquetas aprovadas. */
-export function Cabecalho({ titulo, subtitulo, saudacao }: { titulo: string; subtitulo?: string; saudacao?: string }) {
+export function Cabecalho({ titulo, subtitulo, saudacao, acao }: { titulo: string; subtitulo?: string; saudacao?: string; /** À direita: a Sofia e, na Caixa de entrada, o «+». */ acao?: ReactNode }) {
   const topo = useTopo();
   return (
-    <View style={{ backgroundColor: colors.cabecalho, paddingTop: topo + espaco.md, paddingBottom: 14, paddingHorizontal: espaco.lg }}>
+    <View style={{ backgroundColor: colors.cabecalho, paddingTop: topo + espaco.md, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
+      <View style={{ flex: 1 }}>
       {saudacao ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginBottom: 2 }}>{saudacao}</Text> : null}
       <Text accessibilityRole="header" style={{ color: '#FFFFFF', fontSize: 20 }}>{titulo}</Text>
       {subtitulo ? <Text style={{ color: '#FFFFFF', opacity: 0.85, fontSize: 13, marginTop: 2 }}>{subtitulo}</Text> : null}
+      </View>
+      {acao}
     </View>
   );
 }

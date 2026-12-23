@@ -3,6 +3,7 @@
 // em /api/ai/chat (sem sessão, só informação geral).
 import { Router } from "express";
 import { requireAuth } from "../auth.js";
+import { requestLang } from "../i18n/messages.js";
 import { platformRole } from "../middleware/roles.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { getGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
@@ -10,7 +11,7 @@ import { AiLimitError } from "../services/ai-budget.js";
 import { withTimeout, remainingMs } from "../utils/timeout.js";
 import { recordAppError } from "../services/error-tracking.js";
 import { AUDIENCE_LABEL, audienceFor, buildProposal, computeNudges, firstNameOf, isAllowedProposalPath, type SofiaProposal } from "../sofia/sofia-logic.js";
-import { knowledgeFor } from "../sofia/knowledge.js";
+import { appKnowledge, knowledgeFor } from "../sofia/knowledge.js";
 import { toPlainText } from "../services/sofia-public.js";
 import { isReadTool, nudgeFacts, runReadTool, toolsFor, type SofiaContext } from "../sofia/tools.js";
 
@@ -51,7 +52,7 @@ REGRAS
 7. Trata a pessoa por «você» em português (por exemplo «carregue», «pode», «o seu negócio»), nunca por «tu»; em espanhol, por «usted».
 
 CONHECIMENTO
-${knowledgeFor(ctx.audience)}`;
+${knowledgeFor(ctx.audience)}${appKnowledge(req.body?.client)}`;
 }
 
 router.post("/chat", requireAuth, async (req: any, res) => {
@@ -63,6 +64,7 @@ router.post("/chat", requireAuth, async (req: any, res) => {
   if (!ai) return res.status(503).json({ error: "IA não configurada." });
   const ctx = contextFor(req);
   const lang = ["pt", "en", "es"].includes(req.body?.language) ? req.body.language : "pt";
+  const t = (pt: string, en: string, es: string) => (lang === "en" ? en : lang === "es" ? es : pt);
   const message = String(req.body?.message || "").trim().slice(0, 2000);
   if (!message) return res.status(400).json({ error: "Mensagem vazia." });
 
@@ -92,7 +94,7 @@ router.post("/chat", requireAuth, async (req: any, res) => {
 
       const calls: any[] = response.functionCalls || [];
       if (!calls.length) {
-        return res.json({ response: toPlainText(String(response.text || "")) || "Não consegui responder a isso. Pode reformular?", proposals, tools: usedTools });
+        return res.json({ response: toPlainText(String(response.text || "")) || t("Não consegui responder a isso. Pode reformular?", "I could not answer that. Could you rephrase it?", "No he podido responder a eso. ¿Puede reformularlo?"), proposals, tools: usedTools });
       }
 
       // Guardar a resposta do modelo tal como veio (inclui as "assinaturas" de pensamento do Gemini 3).
@@ -118,7 +120,7 @@ router.post("/chat", requireAuth, async (req: any, res) => {
       contents.push({ role: "user", parts });
     }
     return res.json({
-      response: proposals.length ? "Deixei as propostas abaixo para confirmar." : "Demorei demasiado a responder. Pode tentar outra vez, com um pedido mais curto?",
+      response: proposals.length ? t("Deixei as propostas abaixo para confirmar.", "I left the suggestions below for you to confirm.", "He dejado abajo las propuestas para que las confirme.") : t("Demorei demasiado a responder. Pode tentar outra vez, com um pedido mais curto?", "I took too long to answer. Could you try again with a shorter question?", "He tardado demasiado en responder. ¿Puede intentarlo de nuevo con una pregunta más corta?"),
       proposals, tools: usedTools,
     });
   } catch (error: any) {
@@ -127,8 +129,8 @@ router.post("/chat", requireAuth, async (req: any, res) => {
       console.warn(`[sofia-app] tempo esgotado (${ctx.audience}, ${model}) após ${Date.now() - started} ms; ferramentas: ${usedTools.join(", ")}`);
       return res.json({
         response: proposals.length
-          ? "A análise demorou mais do que o previsto, mas deixei abaixo as propostas que já tinha preparado."
-          : "A análise está a demorar mais do que o previsto. Experimente pedir por partes (por exemplo, só os erros críticos ou um erro de cada vez).",
+          ? t("A análise demorou mais do que o previsto, mas deixei abaixo as propostas que já tinha preparado.", "The analysis took longer than expected, but I left below the suggestions I had ready.", "El análisis ha tardado más de lo previsto, pero he dejado abajo las propuestas que ya tenía preparadas.")
+          : t("A análise está a demorar mais do que o previsto. Experimente pedir por partes (por exemplo, só os erros críticos ou um erro de cada vez).", "The analysis is taking longer than expected. Try asking in smaller parts.", "El análisis está tardando más de lo previsto. Pruebe a pedirlo por partes."),
         proposals, tools: usedTools,
       });
     }
@@ -146,7 +148,7 @@ router.get("/nudges", requireAuth, async (req: any, res) => {
   try {
     const ctx = contextFor(req);
     const facts = await nudgeFacts(ctx);
-    res.json({ audience: ctx.audience, nudges: computeNudges(ctx.audience, facts) });
+    res.json({ audience: ctx.audience, nudges: computeNudges(ctx.audience, facts, requestLang(req.headers)) });
   } catch (error: any) {
     console.warn("[sofia-app] avisos falharam:", error?.message);
     res.json({ nudges: [] });

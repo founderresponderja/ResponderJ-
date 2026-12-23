@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
+import { BotaoSofia } from '@/components/sofia';
 import { Botao, Cabecalho, Cartao, Icone, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
@@ -26,7 +27,7 @@ function ForaDoPlano() {
   ];
   return (
     <>
-      <Cabecalho titulo={t('Redes sociais', 'Social media', 'Redes sociales')} />
+      <Cabecalho titulo={t('Redes sociais', 'Social media', 'Redes sociales')} acao={<BotaoSofia />} />
       <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ padding: espaco.lg }}>
         <Cartao style={{ alignItems: 'center', gap: espaco.md, paddingVertical: espaco.xl }}>
           <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: colors.iniciais, alignItems: 'center', justifyContent: 'center' }}>
@@ -116,7 +117,7 @@ export default function RedesSociais() {
 
   return (
     <>
-      <Cabecalho titulo={t('Redes sociais', 'Social media', 'Redes sociales')} subtitulo={textoUso(uso)} />
+      <Cabecalho titulo={t('Redes sociais', 'Social media', 'Redes sociales')} acao={<BotaoSofia />} subtitulo={textoUso(uso)} />
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.fundo }}
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xxl }}

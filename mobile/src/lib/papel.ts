@@ -8,7 +8,7 @@ import { demoAtual } from './demo';
 import { papelDe, type Papel } from './plans';
 
 const CHAVE = 'rj.papel';
-function guardado(userId: string): Papel | null {
+export function papelGuardado(userId: string): Papel | null {
   try {
     const [id, papel] = (SecureStore.getItem(CHAVE) || '').split('|');
     return id === userId && (papel === 'cliente' || papel === 'administracao') ? papel : null;
@@ -26,7 +26,7 @@ export function usePapel(userId: string | null | undefined): Papel | null {
     if (!userId) return;
     let ativo = true;
     let certo = false;
-    const provisorio = () => { if (ativo && !certo) setPapel({ de: userId, valor: guardado(userId) ?? 'cliente' }); };
+    const provisorio = () => { if (ativo && !certo) setPapel({ de: userId, valor: papelGuardado(userId) ?? 'cliente' }); };
     const perguntar = () => {
       if (certo || demoAtual()) return; // na demonstração o servidor responde como cliente: não é o papel desta conta
       api<{ role?: string }>('/billing/me')
@@ -46,5 +46,5 @@ export function usePapel(userId: string | null | undefined): Papel | null {
     return () => { ativo = false; clearTimeout(relogio); sub.remove(); };
   }, [api, userId]);
   if (!userId) return null;
-  return papel?.de === userId ? papel.valor : guardado(userId);
+  return papel?.de === userId ? papel.valor : papelGuardado(userId);
 }

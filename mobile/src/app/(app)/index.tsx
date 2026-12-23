@@ -6,7 +6,9 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 're
 
 import { EmAdministracao } from '@/components/em-administracao';
 import { Saude } from '@/components/saude';
-import { Cabecalho, FaixaSemRede, Text, TextoErro } from '@/components/ui';
+import { BotaoSofia } from '@/components/sofia';
+import { PrimeirosPassos } from '@/components/primeiros-passos';
+import { Cabecalho, FaixaSemRede, Icone, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import {
@@ -44,6 +46,8 @@ function CaixaDeEntrada() {
   const [erro, setErro, vezErro] = useErro();
   // Sem rede: hora da lista guardada no telemóvel que está a ser mostrada (maqueta de 21/12/2026).
   const [guardadaAs, setGuardadaAs] = useState<string | null>(null);
+  // A conta não tem avaliação nenhuma (não é só este filtro que está vazio).
+  const [semNenhuma, setSemNenhuma] = useState(false);
   const pedido = useRef(0);
   const itensRef = useRef<InboxItem[]>([]);
   itensRef.current = itens;
@@ -57,6 +61,9 @@ function CaixaDeEntrada() {
       const q = `?page=${p}&pageSize=${POR_PAGINA}${f ? `&status=${f}` : ''}`;
       const data = await api<InboxPage>(`/inbox${q}`);
       if (meu !== pedido.current) return;
+      const todas = data.total || !f ? data.total : (await api<InboxPage>('/inbox?page=1&pageSize=1').catch(() => ({ total: 1 }))).total;
+      if (meu !== pedido.current) return;
+      setSemNenhuma(!todas);
       if (!guardarItens(data.items, desde)) return; // a conta mudou durante o pedido
       const lista = p === 1 ? data.items : [...itensRef.current, ...data.items];
       setItens(lista);
@@ -97,6 +104,12 @@ function CaixaDeEntrada() {
   return (
     <>
       <Cabecalho
+        acao={<>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Escrever uma avaliação', 'Add a review', 'Escribir una reseña')} onPress={() => router.push('/escrever')} style={{ minHeight: 48, width: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}>
+            <Icone nome={{ ios: 'plus', android: 'add' }} cor="#FFFFFF" />
+          </Pressable>
+          <BotaoSofia />
+        </>}
         saudacao={nome ? t(`Olá, ${nome}`, `Hello, ${nome}`, `Hola, ${nome}`) : undefined}
         titulo={t('Caixa de entrada', 'Inbox', 'Bandeja de entrada')}
         subtitulo={total ? `${total} ${total === 1 ? t('avaliação', 'review', 'reseña') : t('avaliações', 'reviews', 'reseñas')}` : undefined}
@@ -127,7 +140,7 @@ function CaixaDeEntrada() {
         ListHeaderComponent={guardadaAs ? (
           <FaixaSemRede>{t(`Sem rede. A mostrar as avaliações guardadas às ${guardadaAs}. Puxe para baixo para tentar de novo.`, `No connection. Showing the reviews saved at ${guardadaAs}. Pull down to try again.`, `Sin conexión. Se muestran las reseñas guardadas a las ${guardadaAs}. Deslice hacia abajo para volver a intentarlo.`)}</FaixaSemRede>
         ) : erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : undefined}
-        ListEmptyComponent={aAtualizar ? undefined : (
+        ListEmptyComponent={aAtualizar ? undefined : semNenhuma && !erro && !guardadaAs ? <PrimeirosPassos /> : (
           <Text style={{ color: colors.textoSecundario, textAlign: 'center', marginTop: espaco.xl }}>
             {filtro === 'pending' ? t('Não há avaliações por responder.', 'No reviews awaiting a reply.', 'No hay reseñas por responder.') : t('Ainda não há avaliações.', 'No reviews yet.', 'Aún no hay reseñas.')}
           </Text>

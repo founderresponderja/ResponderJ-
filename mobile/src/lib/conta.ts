@@ -6,6 +6,7 @@ import { definirDemo, type Demo } from './demo';
 import { novaEpoca } from './epoca-conta';
 import { limparAvaliacoes } from './inbox';
 import { limparGeracoes } from './social';
+import { limparSofia } from './sofia';
 import { apagarGuardado } from './sem-rede';
 
 /** Entra numa conta de demonstração, ou sai dela (null): nada de uma conta passa para a outra. */
@@ -20,6 +21,7 @@ export function limparDadosDaConta(): void {
   limparAvaliacoes();
   limparGeracoes();
   definirBugsPorResolver(0);
+  limparSofia();
   apagarGuardado(); // avaliações guardadas no telemóvel para abrir sem rede
 }
 
