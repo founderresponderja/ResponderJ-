@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Botao, Cabecalho, Cartao, Icone, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { mudarDemo } from '@/lib/conta';
+import { epocaAtual } from '@/lib/epoca-conta';
 import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
@@ -46,8 +47,10 @@ export function Administracao() {
   const entrar = async (c: Conta) => {
     if (aEntrar) return;
     setAEntrar(c.key); setErro(null);
+    const desde = epocaAtual();
     try {
       const r = await api<{ userId: number }>(`/backoffice/sandboxes/${c.key}/enter`, { method: 'POST' });
+      if (desde !== epocaAtual()) return; // terminou a sessão entretanto
       mudarDemo({ userId: r.userId, label: c.business ? `${nome(c)} · ${c.business}` : nome(c) });
     } catch (e) {
       setErro(textoDoErro(e, t('Não foi possível abrir esta conta.', 'Could not open this account.', 'No se pudo abrir esta cuenta.')));

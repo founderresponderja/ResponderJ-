@@ -21,7 +21,9 @@ export default function RedesSociais() {
   const api = useApi();
   const [ideia, setIdeia] = useState('');
   const [tom, setTom] = useState('warm');
-  const [lingua, setLingua] = useState(linguaPorOmissao(linguaAtual()));
+  // Enquanto a pessoa não escolher, os textos seguem a língua da app.
+  const [linguaDoPost, setLingua] = useState<string | null>(null);
+  const lingua = linguaDoPost ?? linguaPorOmissao(linguaAtual());
   const [maisTons, setMaisTons] = useState(false);
   const [maisLinguas, setMaisLinguas] = useState(false);
   const [uso, setUso] = useState<Uso | null>(null);

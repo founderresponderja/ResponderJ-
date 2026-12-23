@@ -50,7 +50,10 @@ test("demonstração: o cabeçalho vai nos pedidos de cliente, nunca no backoffi
   mudarDemo({ userId: 7, label: "Essencial" });
   assert.deepEqual(cabecalhoDemo("/inbox?page=1"), { "X-View-As": "7" });
   for (const p of ["/backoffice/sandboxes", "backoffice/x", "/push/token"]) assert.deepEqual(cabecalhoDemo(p), {}, p);
-  assert.match(ler("lib/api.ts"), /\.\.\.cabecalhoDemo\(path\)/);
+  // Decidido antes de esperar pela sessão: um pedido começado na demonstração nunca corre como a conta de administração.
+  assert.match(ler("lib/api.ts"), /const demo = cabecalhoDemo\(path\);[^\n]*\n\s*const token = await getToken\(\);[\s\S]*\.\.\.demo,/);
+  assert.match(ler("lib/papel.ts"), /if \(certo \|\| demoAtual\(\)\) return;/);
+  assert.match(ler("components/administracao.tsx"), /if \(desde !== epocaAtual\(\)\) return;[^\n]*\n\s*mudarDemo\(/);
 });
 
 test("entrar e sair da demonstração não mistura avaliações; sair da conta termina-a", () => {
@@ -73,6 +76,11 @@ test("a administração não vê os separadores de cliente; o Google mostra a es
   assert.match(ler("app/(app)/_layout.tsx"), /if \(papel === 'administracao' && !demo\) return <Administracao \/>;/);
   assert.match(ler("app/(auth)/sign-in.tsx"), /oidcPrompt: 'select_account'/);
   assert.match(ler("app/(app)/settings.tsx"), /\{demo \? null : \(<>/);
+});
+
+test("rede pendurada: o cliente não fica preso a carregar; a língua dos posts segue a da app", () => {
+  assert.match(ler("lib/papel.ts"), /setTimeout\(provisorio, ESPERA_MS\)/);
+  assert.match(ler("app/(app)/social.tsx"), /const lingua = linguaDoPost \?\? linguaPorOmissao\(linguaAtual\(\)\);/);
 });
 
 test("iniciais da conta", () => {
