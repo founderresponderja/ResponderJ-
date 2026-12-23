@@ -1,6 +1,6 @@
 // Saúde da app: o que o separador «Saúde» mostra e os avisos à administração (problemas novos e bugs reportados).
 import { pool } from "../db.js";
-import { giveBack, spendDaily } from "./daily-limits.js";
+import { giveBack, limitKeyFor, spendDaily } from "./daily-limits.js";
 import { LATE_HOURS, bugNotice, connectionFailing, groupErrors, healthNotice, lastSyncOf, noticeMessages, problemsOf, runHealth, stillRunning, type ConnectionRow, type ErrorRow } from "./health-logic.js";
 import { alertOperators } from "./operator-alert.js";
 import { pushLang } from "./push-logic.js";
@@ -51,7 +51,7 @@ async function tellOperators(notice: ReturnType<typeof bugNotice>, emailKey: str
     return { sent: 0 };
   });
   if (sent) return { sent, told: true };
-  return { sent: 0, told: await alertOperators(emailKey, notice.title.pt, `${notice.body.pt}\n\nVeja em https://www.responderja.pt/admin ou na app, com a conta de administração.`) };
+  return { sent: 0, told: await alertOperators(emailKey, notice.title.pt, `${notice.body.pt}\n\nVeja em https://www.responderja.pt/admin ou na app, com a conta de administração.`, { retry: true }) };
 }
 
 /**
@@ -74,7 +74,7 @@ export async function notifyHealth(opts: { onlyIfHourlyStopped?: boolean; onlyEr
   let result = { sent: 0, told: false };
   try {
     if ((await spendDaily(limit)).ok) {
-      result = await tellOperators(healthNotice(fresh), `saude:${fresh[0].key}`);
+      result = await tellOperators(healthNotice(fresh), `saude:${limitKeyFor(fresh.map((p) => p.key).join())}`);
       if (!result.told) await giveBack(limit);
     }
   } finally {

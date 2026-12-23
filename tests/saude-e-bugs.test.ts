@@ -65,6 +65,10 @@ test("sem telemóvel que receba, cada problema novo vai por email, mesmo dois no
   await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (6, 2, 'google', 'expired')"); await notifyHealth();
   await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (7, 2, 'facebook', 'expired')"); await notifyHealth();
   assert.deepEqual(emails.map((e) => String(e.to)), ["chefe@exemplo.pt", "chefe@exemplo.pt"]);
+  // Um que passou e voltou, junto com um novo: o novo não se perde por o primeiro já ter ido por email hoje.
+  await pg.exec("UPDATE social_platform_connections SET status = 'connected'"); await notifyHealth();
+  await pg.exec("UPDATE social_platform_connections SET status = 'expired' WHERE id = 6"); await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (8, 2, 'facebook', 'expired')"); await notifyHealth();
+  assert.equal(emails.length, 3); emails.length = 2;
   // Falta a chave do Firebase: a Expo recusa, e o aviso segue por email.
   await pg.exec("INSERT INTO push_tokens VALUES (1, 'ExponentPushToken[chefe]', 'pt', NULL)"); expo = "error";
   await notifyBug({ id: 12, severity: "high", category: "publishing" });
