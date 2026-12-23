@@ -51,14 +51,30 @@ test("o que já lá estava em claro continua a ler-se e passa a cifrado, sem se 
   await pg.query("INSERT INTO incident_attachments (id, incident_id, content_type, size_bytes, data_base64) VALUES (2, 1, 'image/png', 3, 'QUJD')");
   const antiga = async () => (await db.select().from(complaints).where(eq(complaints.id, 2)))[0];
   assert.equal((await antiga()).body, DADOS.body);
-  assert.deepEqual(await sealOldData({ deadline: Date.now() - 1 }), { sealed: 0 }, "sem tempo, não começa");
-  assert.deepEqual(await sealOldData(longe()), { sealed: 4 });
+  assert.deepEqual(await sealOldData({ deadline: Date.now() - 1 }), { sealed: 0, pending: 4, failed: [] }, "sem tempo, não começa e diz quantos faltam");
+  assert.deepEqual(await sealOldData(longe()), { sealed: 4, pending: 0, failed: [] });
   const { rows: [crua] } = await pg.query<any>("SELECT body, consumer_name, subject, from_email FROM complaints WHERE id = 2");
   assert.ok([crua.body, crua.consumer_name, crua.subject].every((v) => v.startsWith(SEALED_PREFIX)));
   assert.equal(crua.from_email, null);
   assert.deepEqual([(await antiga()).body, (await antiga()).consumerName, (await antiga()).subject], [DADOS.body, "Eva Inventada", ""]);
   assert.equal((await db.select().from(incidentAttachments).where(eq(incidentAttachments.id, 2)))[0].dataBase64, "QUJD");
-  assert.deepEqual(await sealOldData(longe()), { sealed: 0 }, "à segunda não há nada a fazer");
+  assert.deepEqual(await sealOldData(longe()), { sealed: 0, pending: 0, failed: [] }, "à segunda não há nada a fazer");
+});
+
+test("se uma coluna falhar: as outras seguem, a administração fica a saber e o texto não vai para os registos", async () => {
+  await pg.exec(`CREATE TABLE app_errors (fingerprint text UNIQUE, source text, kind text, message text, path text, sample jsonb, last_user_id int, count int DEFAULT 1, last_seen timestamptz, resolved_at timestamptz);
+    CREATE FUNCTION falha() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END $$ LANGUAGE plpgsql;
+    INSERT INTO complaints (id, establishment_id, user_id, source, consumer_email) VALUES (3, 1, 1, 'livro_reclamacoes', 'zita@exemplo.pt');
+    INSERT INTO incident_attachments (id, incident_id, content_type, size_bytes, data_base64) VALUES (3, 1, 'image/png', 3, 'REVG');
+    CREATE TRIGGER t BEFORE UPDATE ON complaints FOR EACH ROW EXECUTE FUNCTION falha();`);
+  const resultado = await sealOldData(longe());
+  assert.deepEqual(resultado, { sealed: 1, pending: 0, failed: ["complaints.consumer_email"] });
+  const { rows } = await pg.query<any>("SELECT * FROM app_errors");
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].message, /complaints\.consumer_email: falha de teste/);
+  assert.doesNotMatch(JSON.stringify([rows, resultado]), /zita/);
+  await pg.exec("DROP TRIGGER t ON complaints");
+  assert.equal((await sealOldData(longe())).sealed, 1);
 });
 
 test("chave errada, valor mexido ou trocado de coluna: erro, nunca um texto vazio", () => {
@@ -95,7 +111,8 @@ test("a conversão cobre todas as colunas cifradas do schema e nenhum SQL à mã
   const ficheiros = (pasta: string): string[] => readdirSync(pasta).flatMap((f) => statSync(`${pasta}/${f}`).isDirectory() ? ficheiros(`${pasta}/${f}`) : [`${pasta}/${f}`]);
   for (const f of [...ficheiros("server"), ...ficheiros("api")].filter((x) => x.endsWith(".ts") && !x.endsWith("seal-old-data.ts"))) {
     const codigo = readFileSync(f, "utf8");
-    assert.doesNotMatch(codigo, /data_base64|(FROM|JOIN|UPDATE|INTO)\s+complaints\b/, f);
+    assert.doesNotMatch(codigo, /data_base64|(FROM|JOIN|UPDATE|INTO)\s+(complaints\b|\$\{(complaints|incidentAttachments)\})/, f);
+    assert.doesNotMatch(codigo, /(eq|ne|like|ilike|inArray|asc|desc)\((complaints\.(fromEmail|subject|body|responseText|consumer\w+|replyTo)|incidentAttachments\.dataBase64)\b/, f);
     assert.doesNotMatch(codigo, /\$\{(complaints\.(fromEmail|subject|body|responseText|consumer\w+|replyTo)|incidentAttachments\.dataBase64)\}/, f);
   }
   // O navegador e a app nunca importam o schema nem a cifra.
