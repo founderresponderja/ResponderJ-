@@ -11,7 +11,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
   const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={ShieldCheck} titleLang="pt-PT" title="Política de Privacidade" subtitle={t('Última atualização: 22 de dezembro de 2026 (versão 2026-12-22)', 'Last updated: 22 December 2026 (version 2026-12-22). This document is in Portuguese.', 'Última actualización: 22 de diciembre de 2026 (versión 2026-12-22). Este documento está en portugués.')} />
+      <PageHero onBack={onBack} icon={ShieldCheck} titleLang="pt-PT" title="Política de Privacidade" subtitle={t('Última atualização: 23 de dezembro de 2026 (versão 2026-12-23)', 'Last updated: 23 December 2026 (version 2026-12-23). This document is in Portuguese.', 'Última actualización: 23 de diciembre de 2026 (versión 2026-12-23). Este documento está en portugués.')} />
 
       <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
@@ -101,7 +101,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
               <li><strong>Clerk Inc.:</strong> autenticação e gestão de sessões (Estados Unidos).</li>
               <li><strong>Stripe Payments Europe Ltd.:</strong> pagamentos e faturação (Irlanda).</li>
               <li><strong>Resend:</strong> envio de emails (Estados Unidos).</li>
-              <li><strong>Expo (650 Industries Inc.):</strong> notificações nas apps para telemóvel (Estados Unidos), só se o cliente as ligar.</li>
+              <li><strong>Expo (650 Industries Inc.):</strong> notificações nas apps para telemóvel (Estados Unidos), só se o cliente as ligar. A entrega ao aparelho é feita pela Google (Firebase Cloud Messaging, no Android) e pela Apple (no iPhone). Recebem o identificador do aparelho e o texto da notificação, que pode ter o nome de quem escreveu a avaliação.</li>
               <li><strong>Unsplash Inc.:</strong> imagens do blog e da assistente Sofia, servidas pelos servidores da Unsplash (Estados Unidos). Ao ver essas imagens, o seu navegador envia à Unsplash o endereço IP e dados técnicos do pedido; o Responder Já não lhe envia mais nenhum dado.</li>
             </ul>
             <p>As ligações à Google (Perfil da Empresa no Google) e à Meta (Facebook) só são feitas quando o cliente as autoriza, para ler avaliações e publicar as respostas aprovadas.</p>

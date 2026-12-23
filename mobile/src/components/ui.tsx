@@ -178,10 +178,10 @@ export function Cartao({ children, style }: { children: ReactNode; style?: ViewS
 }
 
 /** Opção em forma de pílula (tons, línguas): uma escolhida de cada vez. */
-export function Pilula({ rotulo, ativa, onPress, acao = false }: { rotulo: string; ativa: boolean; onPress: () => void; /** «Mais…»: é uma ação, não uma opção. */ acao?: boolean }) {
+export function Pilula({ rotulo, ativa, onPress, acao = false, varias = false }: { rotulo: string; ativa: boolean; onPress: () => void; /** «Mais…»: é uma ação, não uma opção. */ acao?: boolean; /** Podem escolher-se várias. */ varias?: boolean }) {
   return (
     <Pressable
-      accessibilityRole={acao ? 'button' : 'radio'}
+      accessibilityRole={acao ? 'button' : varias ? 'checkbox' : 'radio'}
       accessibilityState={acao ? undefined : { checked: ativa }}
       onPress={onPress}
       style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: ativa ? colors.bordaMarca : colors.linha, backgroundColor: ativa ? colors.fundoMarca : colors.cartao }}>
@@ -231,6 +231,30 @@ export function FaixaSemRede({ children, style }: { children: string; style?: Vi
       style={[{ flexDirection: 'row', gap: 8, backgroundColor: colors.faixa, borderWidth: 1, borderColor: colors.faixaLinha, borderRadius: raio.controlo, padding: 12 }, style]}>
       <Text style={{ color: colors.faixaTexto, fontSize: 13 }} accessibilityElementsHidden importantForAccessibility="no">⚠</Text>
       <Text style={{ color: colors.faixaTexto, fontSize: 13, flexShrink: 1 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Duas ou três vistas do mesmo ecrã (maquetas 3 e 4). */
+export function Segmentos<V extends string>({ opcoes, atual, onMudar }: { opcoes: readonly (readonly [V, string])[]; atual: V; onMudar: (v: V) => void }) {
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: colors.linha, borderRadius: raio.controlo, padding: 3 }}>
+      {opcoes.map(([v, nome]) => (
+        <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: atual === v }} onPress={() => onMudar(v)}
+          style={{ minHeight: 44, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: atual === v ? colors.cartao : 'transparent' }}>
+          <Text style={{ fontSize: 15, color: atual === v ? colors.marca : colors.texto }}>{nome}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Aviso para ler antes de publicar (fundo ouro claro). */
+export function Nota({ children }: { children: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: espaco.md, backgroundColor: colors.faixa, borderWidth: 1, borderColor: colors.faixaLinha, borderRadius: raio.controlo, padding: 12 }}>
+      <Icone nome={{ ios: 'exclamationmark.triangle.fill', android: 'warning' }} cor={colors.faixaTexto} tamanho={20} />
+      <Text style={{ flex: 1, color: colors.faixaTexto, fontSize: 13, lineHeight: 18 }}>{children}</Text>
     </View>
   );
 }

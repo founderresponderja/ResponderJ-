@@ -224,7 +224,20 @@ describe("imagens", () => {
   test("a IA não devolve imagem: erro e nenhuma geração gasta", async () => {
     s.ai.responder = () => ({ candidates: [{ content: { parts: [{ text: "não posso" }] } }] });
     assert.equal((await s.pedir(PRO, "POST", "/image", { prompt: "mesa de Natal" })).corpo.code, "ai_no_image");
+    assert.equal(s.ai.pedidos.length, 2, "pediu duas vezes antes de desistir");
     assert.equal((await geracoes(PRO)).used, 0);
+  });
+
+  test("a IA responde sem imagem à primeira: repete sozinha e gasta uma só geração; se recusou por segurança, não repete", async () => {
+    const bem = s.ai.responder;
+    let n = 0;
+    s.ai.responder = (p) => (++n === 1 ? { candidates: [{ content: { parts: [{ text: "hum" }] } }] } : bem(p));
+    assert.equal((await s.pedir(PRO, "POST", "/image", { prompt: "mesa de Natal" })).status, 200);
+    assert.deepEqual([n, (await geracoes(PRO)).used], [2, 1]);
+    n = 0;
+    s.ai.responder = () => { n++; return { candidates: [{ finishReason: "IMAGE_SAFETY", content: { parts: [] } }] }; };
+    assert.equal((await s.pedir(PRO, "POST", "/image", { prompt: "mesa de Natal" })).corpo.code, "ai_no_image");
+    assert.equal(n, 1);
   });
 
   test("a imagem não fica guardada: erro e nenhuma geração gasta", async () => {
@@ -311,6 +324,19 @@ describe("vídeo com IA", () => {
       assert.match(r.message, /Não gastou gerações/);
     }
     assert.equal((await geracoes(PRO)).used, 0);
+  });
+
+  test("a resposta perdeu-se e a pessoa voltou a pedir: recebe o mesmo vídeo e não gasta outras 5 gerações", async () => {
+    const { id: draftsId } = (await s.pedir(PRO, "POST", "/generate", { idea: "Menu de Natal" })).corpo;
+    const pedir = (network: string) => s.pedir(PRO, "POST", "/video", { idea: "Menu de Natal", network, draftsId });
+    const dois = await Promise.all([pedir("instagram"), pedir("instagram")]);
+    const outra = await pedir("instagram");
+    assert.deepEqual([...dois, outra].map((r) => [r.status, r.corpo.id]), Array(3).fill([200, dois[0].corpo.id]));
+    assert.equal(s.ai.videos.length, 1);
+    assert.equal((await geracoes(PRO)).used, 6, "os textos (1) e um só vídeo (5)");
+    assert.notEqual((await pedir("tiktok")).corpo.id, outra.corpo.id, "outra rede é outro vídeo");
+    await s.sql("UPDATE social_generations SET result = result || '{\"status\":\"done\"}' WHERE id = $1", [outra.corpo.id]);
+    assert.notEqual((await pedir("instagram")).corpo.id, outra.corpo.id, "refazer um que já acabou é um vídeo novo");
   });
 
   test("4 vídeos por mês no Profissional: o 4.º passa, o 5.º não; ao mesmo tempo, só um fica com a última vaga", async () => {

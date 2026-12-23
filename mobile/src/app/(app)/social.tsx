@@ -3,14 +3,16 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
+import { useFotosVideos, ZonaFotosVideos } from '@/components/fotos-videos';
+import { EscolherNegocio, useNegocios } from '@/components/negocios';
 import { BotaoSofia } from '@/components/sofia';
 import { Botao, Cabecalho, Cartao, Icone, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import { linguaAtual, localeAtual, t } from '@/lib/i18n';
 import {
-  foraDoPlano, guardarGeracao, IDEIA_MAX, limiteAtingido, linguaPorOmissao, linguas, ordenar, proximoMes, textoUso, tons,
-  type Geracao, type Rascunho, type Uso,
+  foraDoPlano, guardarGeracao, IDEIA_MAX, limiteAtingido, linguaPorOmissao, linguas, ordenar, proximoMes, quantasRedes, REDES, textoUso, tons,
+  type FicheiroDoPost, type Geracao, type Rascunho, type Rede, type Uso,
 } from '@/lib/social';
 import { colors, espaco, fonte, raio } from '@/theme';
 import { useAparencia } from '@/lib/preferencias';
@@ -51,7 +53,7 @@ function ForaDoPlano() {
   );
 }
 
-// Maqueta A (aprovada a 30/11/2026): ideia, tom, língua, criar textos para as 5 redes e gerações anteriores.
+// Maquetas A (30/11/2026) e 3A (23/12/2026): fotografias ou vídeo, ideia, redes, tom, língua e publicações anteriores.
 export default function RedesSociais() {
   useAparencia();
   const api = useApi();
@@ -66,6 +68,12 @@ export default function RedesSociais() {
   const [anteriores, setAnteriores] = useState<Geracao[]>([]);
   const [aAtualizar, setAAtualizar] = useState(false);
   const [aGerar, setAGerar] = useState(false);
+  const fotos = useFotosVideos();
+  const { negocios } = useNegocios(); // agência: sem negócio escolhido, usa o perfil base da conta, como no site
+  const [negocio, setNegocio] = useState<number | null>(null);
+  const [escolher, setEscolher] = useState(false);
+  const [escolhidas, setEscolhidas] = useState<Rede[]>([]);
+  const redes = escolher ? REDES.map((r) => r.valor).filter((r) => escolhidas.includes(r)) : REDES.map((r) => r.valor);
   const [erro, setErro, vezErro] = useErro();
 
   const carregar = useCallback(async () => {
@@ -89,21 +97,23 @@ export default function RedesSociais() {
   const abrir = (g: Geracao, desde?: number) => { if (guardarGeracao(g, desde)) router.push(`/social/${g.id}`); };
 
   const gerar = async () => {
-    if (ideia.trim().length < 3) {
-      setErro(t('Escreva sobre o que é o post.', 'Write what the post is about.', 'Escriba de qué trata el post.'));
-      return;
-    }
+    if (fotos.aEnviar) return setErro(t('Espere que os ficheiros acabem de ser enviados.', 'Wait for the files to finish sending.', 'Espere a que los archivos terminen de enviarse.'));
+    if (fotos.comErro) return setErro(t('Retire o ficheiro que não foi enviado.', 'Remove the file that was not sent.', 'Quite el archivo que no se ha enviado.'));
+    const enviados = fotos.ficheiros;
+    if (ideia.trim().length < 3 && !enviados.length) return setErro(t('Escreva sobre o que é a publicação, ou junte uma fotografia.', 'Write what the post is about, or add a photo.', 'Escriba de qué trata la publicación, o añada una foto.'));
+    if (!redes.length) return setErro(t('Escolha pelo menos uma rede.', 'Choose at least one network.', 'Elija al menos una red.'));
     setAGerar(true); setErro(null);
-    AccessibilityInfo.announceForAccessibility(t('A preparar os textos. Costuma demorar 10 a 20 segundos.', 'Preparing the texts. It usually takes 10 to 20 seconds.', 'Preparando los textos. Suele tardar de 10 a 20 segundos.'));
+    AccessibilityInfo.announceForAccessibility(demora(enviados.length > 0));
     const desde = epocaAtual();
     try {
-      const r = await api<{ id: number; createdAt: string; drafts: Rascunho[] }>('/social/generate', {
-        method: 'POST', body: JSON.stringify({ idea: ideia.trim(), tone: tom, language: lingua }),
+      const r = await api<{ id: number; createdAt: string; drafts: Rascunho[]; media?: FicheiroDoPost[]; mediaDescription?: string }>('/social/generate', {
+        method: 'POST', body: JSON.stringify({ idea: ideia.trim(), tone: tom, language: lingua, platforms: redes, establishmentId: negocio ?? undefined, media: enviados.map(({ objectName, type, name }) => ({ objectName, type, name })) }),
       });
-      const g: Geracao = { id: r.id, createdAt: r.createdAt, idea: ideia.trim(), tone: tom, language: lingua, drafts: ordenar(r.drafts) };
+      const g: Geracao = { id: r.id, createdAt: r.createdAt, idea: ideia.trim(), tone: tom, language: lingua, drafts: ordenar(r.drafts), mediaDescription: r.mediaDescription,
+        media: r.media?.map((m) => ({ ...m, local: enviados.find((x) => x.objectName === m.objectName)?.local })) };
       setAnteriores((a) => [g, ...a]);
       setUso((u) => (u ? { ...u, used: u.used + 1, remaining: u.remaining === -1 ? -1 : Math.max(0, u.remaining - 1) } : u));
-      setIdeia('');
+      setIdeia(''); fotos.limpar();
       abrir(g, desde);
     } catch (e) {
       const msg = textoDoErro(e, t('Não foi possível gerar agora.', 'Could not generate right now.', 'No se pudo generar ahora.'));
@@ -123,10 +133,11 @@ export default function RedesSociais() {
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xxl }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={aAtualizar} onRefresh={carregar} tintColor={colors.marca} />}>
+        {uso?.mediaEnabled ? <ZonaFotosVideos fotos={fotos} desativada={aGerar || esgotado} /> : null}
         <View style={{ gap: espaco.xs }}>
-          <Text nativeID="rotulo-ideia" style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Sobre o que é o post?', 'What is the post about?', '¿De qué trata el post?')}</Text>
+          <Text nativeID="rotulo-ideia" style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Sobre o que é a publicação?', 'What is the post about?', '¿De qué trata la publicación?')}</Text>
           <TextInput
-            accessibilityLabel={t('Sobre o que é o post?', 'What is the post about?', '¿De qué trata el post?')}
+            accessibilityLabel={t('Sobre o que é a publicação?', 'What is the post about?', '¿De qué trata la publicación?')}
             accessibilityLabelledBy="rotulo-ideia"
             value={ideia}
             onChangeText={setIdeia}
@@ -137,6 +148,19 @@ export default function RedesSociais() {
             style={{ minHeight: 96, textAlignVertical: 'top', backgroundColor: colors.cartao, borderRadius: raio.controlo, borderWidth: 1, borderColor: colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
           />
         </View>
+
+        <EscolherNegocio negocios={negocios} escolhido={negocio} onEscolher={(id) => setNegocio((n) => (n === id ? null : id))} />
+
+        <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Para que redes', 'For which networks', 'Para qué redes')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+          <Pilula rotulo={t('As 5 redes', 'All 5 networks', 'Las 5 redes')} ativa={!escolher} onPress={() => setEscolher(false)} />
+          <Pilula rotulo={t('Escolher…', 'Choose…', 'Elegir…')} ativa={escolher} onPress={() => setEscolher(true)} />
+        </View>
+        {escolher ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+            {REDES.map((r) => <Pilula key={r.valor} varias rotulo={r.nome} ativa={escolhidas.includes(r.valor)} onPress={() => setEscolhidas((l) => (l.includes(r.valor) ? l.filter((x) => x !== r.valor) : [...l, r.valor]))} />)}
+          </View>
+        ) : null}
 
         <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Tom', 'Tone', 'Tono')}</Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
@@ -157,9 +181,9 @@ export default function RedesSociais() {
               `Ha usado las ${uso.limit} generaciones de su plan este mes. Vuelve a tener ${uso.limit} el ${proximoMes(uso.periodStart)}.`)}
           </Text>
         ) : (
-          <Botao titulo={t('Criar textos para as 5 redes · 1 geração', 'Create texts for the 5 networks · 1 generation', 'Crear textos para las 5 redes · 1 generación')} onPress={gerar} aCarregar={aGerar} />
+          <Botao titulo={t('Criar publicações · 1 geração', 'Create posts · 1 generation', 'Crear publicaciones · 1 generación')} onPress={gerar} aCarregar={aGerar} />
         )}
-        {aGerar ? <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Costuma demorar 10 a 20 segundos.', 'It usually takes 10 to 20 seconds.', 'Suele tardar de 10 a 20 segundos.')}</Text> : null}
+        {aGerar ? <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{demora(fotos.itens.length > 0)}</Text> : null}
         {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
 
         {anteriores.length ? <Text accessibilityRole="header" style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.md }}>{t('Anteriores', 'Previous', 'Anteriores')}</Text> : null}
@@ -167,12 +191,12 @@ export default function RedesSociais() {
           <Pressable
             key={g.id}
             accessibilityRole="button"
-            accessibilityHint={t('Abre os 5 textos deste post', 'Opens the 5 texts of this post', 'Abre los 5 textos de este post')}
+            accessibilityHint={t('Abre os textos desta publicação', 'Opens the texts of this post', 'Abre los textos de esta publicación')}
             onPress={() => abrir({ ...g, drafts: ordenar(g.drafts) })}
             style={({ pressed }) => ({ backgroundColor: colors.cartao, borderRadius: raio.cartao, borderWidth: 1, borderColor: colors.linha, padding: 14, gap: 4, opacity: pressed ? 0.85 : 1 })}>
-            <Text numberOfLines={2}>{g.idea}</Text>
+            <Text numberOfLines={2}>{g.idea || g.mediaDescription || t('Fotografias', 'Photos', 'Fotos')}</Text>
             <Text style={{ fontSize: 12, color: colors.textoSecundario }}>
-              {new Date(g.createdAt).toLocaleDateString(localeAtual(), { day: '2-digit', month: '2-digit' })} · {nomeTom(g.tone)} · {t('5 redes', '5 networks', '5 redes')}
+              {new Date(g.createdAt).toLocaleDateString(localeAtual(), { day: '2-digit', month: '2-digit' })} · {nomeTom(g.tone)} · {quantasRedes(g.drafts.length)}
             </Text>
           </Pressable>
         ))}
@@ -181,4 +205,6 @@ export default function RedesSociais() {
   );
 }
 
-
+const demora = (comFicheiros: boolean) => (comFicheiros
+  ? t('A IA está a ver os ficheiros. Pode demorar até 1 minuto.', 'The AI is looking at the files. It can take up to 1 minute.', 'La IA está viendo los archivos. Puede tardar hasta 1 minuto.')
+  : t('A preparar os textos. Costuma demorar 10 a 20 segundos.', 'Preparing the texts. It usually takes 10 to 20 seconds.', 'Preparando los textos. Suele tardar de 10 a 20 segundos.'));

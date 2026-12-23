@@ -8,8 +8,12 @@ export type Rede = 'linkedin' | 'twitter' | 'instagram' | 'facebook' | 'tiktok' 
 export type Rascunho = { platform: Rede; label: string; content: string; imagePrompt: string; imageDescription?: string; aspectRatio: string; truncated: boolean };
 /** Cartão da avaliação (RJ-16.1): estrelas, frase e assinatura; desenhado na app, sem custo de IA. */
 export type Cartao = { rating: number; quote: string; signature: string; logo?: string | null };
-export type Geracao = { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Rascunho[]; cartao?: Cartao };
-export type Uso = { used: number; limit: number; remaining: number; periodStart: string };
+export type Geracao = { id: number; idea: string; tone: string; language: string; createdAt: string; drafts: Rascunho[]; cartao?: Cartao;
+  /** Fotografias ou vídeo que a pessoa enviou; os ficheiros ficam 30 dias no servidor. */ media?: FicheiroDoPost[]; mediaDescription?: string; carouselId?: number | null };
+/** `local`: a cópia no telemóvel, enquanto a app estiver aberta. */
+export type FicheiroDoPost = { objectName: string; type: string; name: string; local?: string };
+export type Uso = { used: number; limit: number; remaining: number; periodStart: string;
+  mediaEnabled?: boolean; carousel?: boolean; video?: { enabled: boolean; allowed: boolean; cap: number; remaining: number; cost: number } };
 export type ImagemGerada = { id: number; imageUrl: string; altText: string };
 
 /** Limites de caracteres de cada rede (iguais ao site). */
@@ -80,3 +84,38 @@ export const guardarGeracao = (g: Geracao, desde: number = epocaAtual()): boolea
 export const geracaoEmCache = (id: number) => geracoes.get(id);
 /** Apaga as gerações em memória (ao mudar de conta: ver lib/conta.ts). */
 export const limparGeracoes = () => geracoes.clear();
+
+/** As cinco redes por onde se cria (o Perfil da Empresa no Google só vem das avaliações). */
+export const REDES: { valor: Rede; nome: string }[] = [
+  { valor: 'instagram', nome: 'Instagram' }, { valor: 'facebook', nome: 'Facebook' }, { valor: 'linkedin', nome: 'LinkedIn' }, { valor: 'twitter', nome: 'X' }, { valor: 'tiktok', nome: 'TikTok' },
+];
+export const quantasRedes = (n: number) => (n === 1 ? t('1 rede', '1 network', '1 red') : t(`${n} redes`, `${n} networks`, `${n} redes`));
+
+/** Redes com vídeo de IA (shared/social-video.ts). */
+const REDES_COM_VIDEO: Rede[] = ['instagram', 'tiktok', 'facebook'];
+export type Modo = 'imagem' | 'carrossel' | 'video';
+/** O que se pode criar em cada rede: as regras do site (components/SocialPage.tsx). Com ficheiros enviados, usam-se esses. */
+export function modosDe(g: Geracao, rede: Rede, uso: Uso | null): Modo[] {
+  const rascunho = g.drafts.find((d) => d.platform === rede);
+  if (!rascunho?.imagePrompt || g.cartao || g.media?.length) return ['imagem'];
+  const comIdeia = !!uso && g.idea.trim().length >= 3;
+  return ['imagem', ...(comIdeia && rede === 'instagram' ? ['carrossel' as const] : []), ...(comIdeia && uso?.video?.enabled && REDES_COM_VIDEO.includes(rede) ? ['video' as const] : [])];
+}
+
+/** «Deslize para ver mais ➜» antes das hashtags, uma só vez (igual a shared/social-carousel.ts). */
+export function comAvisoDeDeslizar(texto: string, lingua: string): string {
+  if (texto.includes('➜')) return texto;
+  const aviso = lingua.startsWith('pt') ? 'Deslize para ver mais ➜' : ({ es: 'Deslice para ver más ➜', fr: 'Faites défiler pour voir plus ➜', de: 'Wischen für mehr ➜', it: 'Scorri per vedere di più ➜' } as Record<string, string>)[lingua] ?? 'Swipe to see more ➜';
+  const linhas = texto.split('\n');
+  const marcas = linhas.findIndex((l) => /^\s*#\w/.test(l));
+  if (marcas === -1) return `${texto.trimEnd()}\n\n${aviso}`.trimStart();
+  return `${linhas.slice(0, marcas).join('\n').trimEnd()}\n\n${aviso}\n\n${linhas.slice(marcas).join('\n')}`.trimStart();
+}
+
+/** Uma imagem ou vídeo pronto a guardar e a partilhar. `cortar`: proporção da rede. `renovar`: os endereços do armazenamento duram 15 minutos. */
+export type Peca = { chave: string; url: string; video?: boolean; cortar?: string; renovar?: () => Promise<string> };
+/** O que está à vista: guarda-se tudo pela ordem, partilha-se a que se vê (`atual`: -1 quando a que se vê ainda não existe). */
+export type Pecas = { lista: Peca[]; atual: number };
+export const SEM_PECAS: Pecas = { lista: [], atual: 0 };
+/** Um endereço acabado de renovar que falha não é um prazo que passou: o ficheiro já não está lá, ou não há rede. */
+export const falhouLogo = (renovadoEm: number, agora = Date.now()) => agora - renovadoEm < 60_000;

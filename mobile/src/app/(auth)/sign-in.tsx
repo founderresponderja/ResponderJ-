@@ -94,6 +94,7 @@ export default function SignIn() {
       if (error) throw error;
     }
     setPorEmail(falta === 'codigoEmail');
+    setDescansa(false);
     setCodigo('');
     setPasso('segundoPasso');
   };
@@ -177,7 +178,26 @@ export default function SignIn() {
       }
     });
 
+  // Reenviar o código do passo atual. O Clerk recusa pedidos seguidos: o botão descansa 30 segundos.
+  const comReenvio = passo === 'codigo' || passo === 'codigoRegisto' || (passo === 'segundoPasso' && porEmail);
+  const [descansa, setDescansa] = useState(false);
+  useEffect(() => {
+    if (!descansa) return;
+    const fim = setTimeout(() => setDescansa(false), 30_000);
+    return () => clearTimeout(fim);
+  }, [descansa]);
+  const reenviar = () =>
+    correr(async () => {
+      const { error } = passo === 'codigo' ? await signIn.emailCode.sendCode({ emailAddress: email.trim() })
+        : passo === 'codigoRegisto' ? await signUp.verifications.sendEmailCode() : await signIn.mfa.sendEmailCode();
+      if (error) throw error;
+      setCodigo('');
+      setDescansa(true);
+      AccessibilityInfo.announceForAccessibility(codigoEnviado());
+    });
+
   const irPara = (novo: Passo) => {
+    setDescansa(false);
     setErro(null);
     setPalavraPasse('');
     setPasso(novo);
@@ -345,6 +365,12 @@ export default function SignIn() {
             <TextoErro vez={vezErro} style={{ color: '#F7B7A8', fontSize: 14 }}>{erro}</TextoErro>
           ) : null}
 
+          {comReenvio ? (descansa ? <Text style={{ color: '#C9D6D7', textAlign: 'center', fontSize: 14 }}>{codigoEnviado()}</Text> : (
+            <Pressable accessibilityRole="button" disabled={aCarregar} onPress={reenviar} style={{ minHeight: alturaControlo, justifyContent: 'center' }}>
+              <Text style={{ color: '#C9D6D7', textAlign: 'center', fontSize: 14, textDecorationLine: 'underline' }}>{t('Enviar novo código', 'Send a new code', 'Enviar un código nuevo')}</Text>
+            </Pressable>
+          )) : null}
+
           {/* Área de toque com a altura dos outros controlos (48): com só texto + 8 pt ficava em ~34 pt. */}
           {passo === 'email' ? (
             <Pressable accessibilityRole="button" disabled={aCarregar} onPress={() => irPara('palavraPasse')} style={{ minHeight: alturaControlo, justifyContent: 'center' }}>
@@ -370,3 +396,5 @@ export default function SignIn() {
     </KeyboardAvoidingView>
   );
 }
+
+const codigoEnviado = () => t('Enviámos um código novo. Use o do email mais recente.', 'We sent a new code. Use the one in the latest email.', 'Hemos enviado un código nuevo. Use el del email más reciente.');

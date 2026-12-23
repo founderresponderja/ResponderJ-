@@ -150,6 +150,10 @@ test("fotos e vídeos: só nos planos com redes sociais e com um teto de espaço
     : url.startsWith("https://oauth2.googleapis.com/") ? Response.json({ access_token: "x", expires_in: 3600 }) : null);
   const enviar = (conta: number) => app.pedir(conta, "POST", "/api/social/media/upload-url", pedido, { Origin: "https://www.responderja.pt" });
   assert.equal((await enviar(GRATIS)).status, 402);
+  const semOrigem = { name: "foto.jpg", type: "image/jpeg", size: 1000 };
+  assert.equal((await app.pedir(ESSENCIAL, "POST", "/api/social/media/upload-url", semOrigem)).status, 200, "a app do telemóvel não envia Origin");
+  assert.equal((await app.pedir(ESSENCIAL, "POST", "/api/social/media/upload-url", semOrigem, { Origin: "https://outro.exemplo" })).status, 403);
+  await app.sql("DELETE FROM daily_usage");
   const estados = [];
   for (let i = 0; i < 8; i++) estados.push((await enviar(ESSENCIAL)).status);
   assert.deepEqual(estados, [200, 200, 200, 200, 200, 200, 200, 429], "7 × 400 MB cabem em 3 GB; o oitavo não");

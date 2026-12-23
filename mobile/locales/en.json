@@ -1,5 +1,7 @@
 {
   "ios": {
-    "NSPhotoLibraryAddUsageDescription": "Responder Já saves the images you create for social media to your photo library."
+    "NSPhotoLibraryAddUsageDescription": "Responder Já saves the images you create for social media to your photo library.",
+    "NSCameraUsageDescription": "Responder Já opens the camera to take the photo or record the video for your post.",
+    "NSMicrophoneUsageDescription": "Responder Já records the sound of the videos you make for your posts."
   }
 }

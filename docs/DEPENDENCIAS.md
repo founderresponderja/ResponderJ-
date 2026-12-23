@@ -21,3 +21,4 @@
 
 ## Acrescentadas
 - `mediabunny` (07/12/2026, Social PR 1): reduzir e cortar vídeos no browser com WebCodecs (a placa gráfica do dispositivo), sem serviço pago de vídeo. Sem dependências, carregado só quando é preciso (ficheiro à parte). Licença MPL-2.0: usar sem alterar o código da biblioteca não obriga a abrir o código da app.
+- `expo-image-picker`, `expo-image-manipulator` e `expo-video` (23/12/2026, só na app): galeria e câmara do sistema, cortar fotografias e mostrar vídeo. São da própria Expo, na versão do SDK, e trazem só mais um pacote (`expo-image-loader`).
