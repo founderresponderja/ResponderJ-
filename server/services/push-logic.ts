@@ -4,6 +4,7 @@
  */
 
 export const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+export const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 export const EXPO_BATCH = 100; // máximo de mensagens por pedido ao Expo
 
 /** Formato de um token do Expo: ExponentPushToken[...] ou ExpoPushToken[...]. */
@@ -95,3 +96,21 @@ export const CLAIM_NEW_REVIEWS_SQL = `
          CASE WHEN COUNT(DISTINCT establishment_id) = 1 THEN MIN(name) END AS establishment
     FROM claimed
    GROUP BY user_id`;
+
+export type Ticket = { id: string; token: string };
+/** Só os aceites têm número: é com ele que depois se pergunta se a notificação foi entregue. */
+export function acceptedTickets(messages: PushMessage[], tickets: any[]): Ticket[] {
+  return tickets.flatMap((t, i) => (t?.status === "ok" && typeof t.id === "string" && messages[i] ? [{ id: t.id, token: messages[i].to }] : []));
+}
+
+export type Receipts = { delivered: string[]; gone: string[]; refused: { id: string; code: string }[] };
+/** `gone`: a app foi desinstalada. `refused`: a Google ou a Apple recusou (ex.: MismatchSenderId, a chave é de outro projeto Firebase). */
+export function readReceipts(data: any): Receipts {
+  const out: Receipts = { delivered: [], gone: [], refused: [] };
+  for (const [id, r] of Object.entries<any>(data && typeof data === "object" ? data : {})) {
+    if (r?.status === "ok") out.delivered.push(id);
+    else if (r?.details?.error === "DeviceNotRegistered") out.gone.push(id);
+    else out.refused.push({ id, code: String(r?.details?.error || r?.message || "sem motivo").slice(0, 120) });
+  }
+  return out;
+}
