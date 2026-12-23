@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { adminAuditLog, establishments, responses, reviews, socialPlatformConnections, users } from "../shared/schema.ts";
 
-const FUNCOES = ["runRetention", "processInactiveFreeAccounts", "notifyNewReviews", "sendComplaintDeadlineAlerts", "renewFreePlans",
+const FUNCOES = ["runRetention", "sealOldData", "processInactiveFreeAccounts", "notifyNewReviews", "sendComplaintDeadlineAlerts", "renewFreePlans",
   "sendScheduleReminders", "sendMonthlyConnectionTests", "sendLifecycleEmails", "runDueVisibilityTests", "sendWeeklyReports"];
 const falsos = "data:text/javascript," + encodeURIComponent(`
 const passo = (nome) => async (opts) => globalThis.passoFalso(nome, opts?.deadline);

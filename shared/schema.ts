@@ -3,6 +3,7 @@ import { pgTable, text, serial, integer, boolean, timestamp, jsonb, decimal, dat
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { encryptedText } from "./encrypted-text.js";
 
 // Foreign keys live in SQL migrations (migrations/20261117_01_foreign_keys_not_valid.sql, RJ-1.4),
 // not in this file. Any new column that points to another table needs its FK in a new migration.
@@ -735,6 +736,7 @@ export const socialScheduledPosts = pgTable("social_scheduled_posts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Os textos e os dados do consumidor ficam cifrados (shared/encrypted-text.ts); o número fica em claro, para detetar repetidas.
 // RJ-13.1 / RJ-13.2: reclamações recebidas por email reencaminhado (Livro de Reclamações, Portal da Queixa).
 export const complaints = pgTable("complaints", {
   id: serial("id").primaryKey(),
@@ -742,25 +744,25 @@ export const complaints = pgTable("complaints", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   source: text("source").notNull(),
   inboundEmailId: text("inbound_email_id").unique(),
-  fromEmail: text("from_email"),
-  subject: text("subject"),
-  body: text("body"),
+  fromEmail: encryptedText("from_email", "complaints.from_email"),
+  subject: encryptedText("subject", "complaints.subject"),
+  body: encryptedText("body", "complaints.body"),
   reference: text("reference"),
   receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
   dueAt: date("due_at", { mode: "date" }),
   status: text("status").notNull().default("nova"),
-  responseText: text("response_text"),
+  responseText: encryptedText("response_text", "complaints.response_text"),
   respondedAt: timestamp("responded_at", { withTimezone: true }),
   // Maqueta de 08/12/2026 (migrations/20261208_01): tipo, origem, dados do consumidor e prova de resposta.
   kind: text("kind").notNull().default("reclamacao"),
   originVerified: boolean("origin_verified").notNull().default(false),
-  consumerName: text("consumer_name"),
-  consumerEmail: text("consumer_email"),
-  consumerAddress: text("consumer_address"),
+  consumerName: encryptedText("consumer_name", "complaints.consumer_name"),
+  consumerEmail: encryptedText("consumer_email", "complaints.consumer_email"),
+  consumerAddress: encryptedText("consumer_address", "complaints.consumer_address"),
   complaintDate: date("complaint_date", { mode: "date" }),
   extractedAt: timestamp("extracted_at", { withTimezone: true }),
   replyChannel: text("reply_channel"),
-  replyTo: text("reply_to"),
+  replyTo: encryptedText("reply_to", "complaints.reply_to"),
   replySentAt: timestamp("reply_sent_at", { withTimezone: true }),
   replyEmailId: text("reply_email_id"),
   letterSentAt: timestamp("letter_sent_at", { withTimezone: true }),
@@ -804,7 +806,7 @@ export const incidentAttachments = pgTable("incident_attachments", {
   filename: text("filename"),
   contentType: text("content_type").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
-  dataBase64: text("data_base64").notNull(),
+  dataBase64: encryptedText("data_base64", "incident_attachments.data_base64").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

@@ -56,6 +56,10 @@ export default async function handler(req: Request, res: Response) {
   const inactiveAccounts = await step("inactive accounts", async () =>
     (await import("../../server/services/inactive-accounts.js")).processInactiveFreeAccounts({ now, deadline: at(75) }));
 
+  // Cifrar o que ainda está em claro (só há trabalho na primeira noite depois de uma coluna passar a cifrada).
+  const sealedOldData = await step("seal old data", async () =>
+    (await import("../../server/services/seal-old-data.js")).sealOldData({ deadline: at(85) }));
+
   // 3) Sincronização e, logo a seguir, o que depende dela.
   const sync = await step("sync-reviews", () => reviewSyncService.syncAllConnectedPlatforms({ deadline: at(140 + extra) }));
   const error: string | null = sync.error ?? null;
@@ -91,7 +95,7 @@ export default async function handler(req: Request, res: Response) {
     ok: !error, error, imported: sync.total ?? 0,
     // null = não se sabe (a sincronização falhou).
     pendingConnections: sync.pending ?? null, failedConnections: sync.failed ?? null,
-    automation, push, lifecycle, retention, inactiveAccounts, complaintDeadlines, complaintTests,
+    automation, push, lifecycle, retention, inactiveAccounts, sealedOldData, complaintDeadlines, complaintTests,
     socialSchedule, socialScheduleLate, freePlans, aiVisibility, weeklyReports, durationMs: Date.now() - started,
   });
 
