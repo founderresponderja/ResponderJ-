@@ -93,7 +93,10 @@ export default function Plataformas() {
           <Seccao titulo={t('Publicar direto, sem sair da app', 'Post directly, without leaving the app', 'Publicar directo, sin salir de la app')} />
           {redes().map((r) => <Plataforma key={r.nome} nome={r.nome} estado={aindaNao()} detalhe={r.detalhe} />)}
           <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textoSecundario }}>{t('Cada rede tem de aprovar o Responder Já antes de deixar publicar em nome dos clientes. Avisamos aqui quando abrir.', 'Each network has to approve Responder Já before it allows posting on behalf of customers. We will let you know here when it opens.', 'Cada red tiene que aprobar Responder Já antes de dejar publicar en nombre de los clientes. Avisaremos aquí cuando se abra.')}</Text>
-        </>) : falhou ? <NegociosFalharam tentar={tentar} vez={vezNegocios} /> : !pronto ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar', 'Loading', 'Cargando')} /> : (<>
+        </>) : null}
+        {/* Escondido, e não desmontado: uma sincronização a meio continua e mostra o resultado ao voltar. */}
+        <View style={{ gap: espaco.md, display: vista === 'redes' ? 'none' : 'flex' }}>
+        {falhou ? <NegociosFalharam tentar={tentar} vez={vezNegocios} /> : !pronto ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar', 'Loading', 'Cargando')} /> : (<>
           <EscolherNegocio negocios={negocios} escolhido={negocio} onEscolher={setEscolhido} />
           {/* Um bloco por negócio: mensagens, botões ocupados e respostas atrasadas de um nunca aparecem noutro. */}
           <Ligacoes key={`${epocaAtual()}:${negocio}`} negocio={negocio} onBilhete={concluir} onEscolher={abrirEscolha} onPuxar={setPuxar} />
@@ -105,6 +108,7 @@ export default function Plataformas() {
             ))}
           </Cartao>
         </>)}
+        </View>
       </ScrollView>
     </>
   );

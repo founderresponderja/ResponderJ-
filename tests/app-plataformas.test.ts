@@ -51,6 +51,7 @@ test("numa agência, tudo vai com o negócio escolhido; desligar pede confirmaç
   assert.deepEqual([doNegocio(7), doNegocio(null)], ["?establishmentId=7", ""]);
   for (const pedido of ["/platforms/connect/", "/platforms/disconnect/"]) assert.match(ecra.slice(ecra.indexOf(pedido)), /^[^\n]*establishmentId: negocio/, pedido);
   assert.match(ecra, /<Ligacoes key=\{`\$\{epocaAtual\(\)\}:\$\{negocio\}`\}/, "o estado de um negócio não passa para outro");
+  assert.match(ecra, /display: vista === 'redes' \? 'none' : 'flex'/, "abrir «Redes sociais» não perde o que está a meio");
   assert.match(ecra, /style: 'destructive', onPress: \(\) => desligar\(/);
   assert.match(escolha, /establishmentId: negocio/);
 });
