@@ -52,7 +52,7 @@ test("estrelas lidas por extenso no cartão da avaliação; títulos como cabeç
   assert.match(ui, /accessibilityLabel=\{`\$\{estrelas\(n\)\.falado\}\./);
   assert.doesNotMatch(ui, /accessibilityLabel=\{`\$\{'★'\.repeat/);
   assert.match(block("export function Cabecalho("), /<Text accessibilityRole="header"/);
-  assert.match(block("export function Pilula("), /accessibilityRole=\{acao \? 'button' : 'radio'\}/);
+  assert.match(block("export function Pilula("), /accessibilityRole=\{acao \? 'button' : varias \? 'checkbox' : 'radio'\}/);
   const social = readFileSync(join(root, "app/(app)/social.tsx"), "utf8");
   assert.equal((social.match(/<Pilula acao rotulo=\{t\('Mais…'/g) || []).length, 2);
 });

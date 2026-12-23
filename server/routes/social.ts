@@ -46,7 +46,7 @@ import { randomUUID } from "node:crypto";
 import { MEDIA_LIMITS, isOwnedObject, objectNameFor, validateMediaFile } from "../../shared/social-media.js";
 import { allowedOrigins, createUploadSession, gsUri, isMediaStoreConfigured, objectMeta, readUrlFor } from "../services/social-media-store.js";
 import {
-  IMAGE_LINK_TTL_S, MEDIA_AI_BUDGET_MS, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
+  IMAGE_LINK_TTL_S, MEDIA_AI_BUDGET_MS, NO_IMAGE, refusedImage, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
   signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
 import {
@@ -259,7 +259,8 @@ router.post("/media/upload-url", async (req: any, res) => {
     durationSec: req.body?.durationSec === undefined ? undefined : Number(req.body.durationSec),
   });
   if (check.ok === false) return res.status(400).json({ message: check.error, code: "media_invalid" });
-  const origin = String(req.get("origin") || "");
+  // A app do telemóvel não envia Origin (um browser envia-o sempre num POST): a sessão da conta já foi confirmada em cima.
+  const origin = String(req.get("origin") || allowedOrigins()[0]);
   if (!allowedOrigins().includes(origin)) return res.status(403).json({ message: "Envio só a partir da app.", code: "media_origin" });
   const megabytes = Math.ceil(Number(req.body.size) / (1024 * 1024));
   const room = await spendDaily([{ key: `ficheiros-mb:${req.user.id}`, max: isAgencyUser(req.user) ? 10_000 : 3_000, amount: megabytes }]);
@@ -446,6 +447,31 @@ function getImageClient(): GoogleGenAI {
   return imageClient;
 }
 
+/**
+ * Pede uma imagem à IA. Às vezes responde sem imagem nenhuma (23/12/2026: 1 em cada poucas): repete-se logo, uma vez e se
+ * houver tempo, sem gastar outra geração. Quando recusa por segurança não se repete: a resposta seria a mesma.
+ */
+async function askImage(model: string, contents: string, aspectRatio: string) {
+  let last: { parts: any[]; image: ReturnType<typeof decodeImagePart>; usage: AiUsage } | null = null;
+  const usage = { ...NO_USAGE };
+  try {
+    const { attempts } = await withAiRetry(async (ms) => {
+      const response: any = await withTimeout(getImageClient().models.generateContent({
+        model, contents, config: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio } } as any,
+      }), ms);
+      const u = usageFromResponse(response);
+      for (const k of Object.keys(usage) as (keyof AiUsage)[]) usage[k] += u[k];
+      const parts = response?.candidates?.[0]?.content?.parts || [];
+      last = { parts, image: decodeImagePart(parts.find((p: any) => p?.inlineData?.data)), usage };
+      if (last.image.ok === false && !refusedImage(response)) throw Object.assign(new Error("ai_no_image"), { code: NO_IMAGE });
+    });
+    return { ...last!, attempts };
+  } catch (error: any) {
+    if (error?.code === NO_IMAGE) return { ...last!, attempts: Number(error.aiAttempts) || 1 };
+    throw error;
+  }
+}
+
 router.post("/image", async (req: any, res) => {
   const input = validateImageInput(req.body);
   if (input.ok === false) return res.status(400).json({ message: input.error });
@@ -457,16 +483,9 @@ router.post("/image", async (req: any, res) => {
   const started = Date.now();
   let attempts = 1;
   try {
-    const run = await withAiRetry((ms) => withTimeout(getImageClient().models.generateContent({
-      model,
-      contents: buildImagePromptWithAlt(buildImagePrompt(input.value.prompt), language),
-      config: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: input.value.aspectRatio } } as any,
-    }), ms));
+    const run = await askImage(model, buildImagePromptWithAlt(buildImagePrompt(input.value.prompt), language), input.value.aspectRatio);
     attempts = run.attempts;
-    const response: any = run.value;
-    const usage = usageFromResponse(response);
-    const parts = response?.candidates?.[0]?.content?.parts || [];
-    const image = decodeImagePart(parts.find((p: any) => p?.inlineData?.data));
+    const { parts, image, usage } = run;
     logGeneration({ kind: "image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: image.ok, error: image.ok === false ? image.error : undefined });
     if (image.ok === false) {
       await release(req.user.id, slot);
@@ -688,16 +707,9 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
   let attempts = 1;
   try {
     const prompt = buildCarouselImagePrompt({ style: result.style || "" }, slides[index], index, slides.length, language);
-    const run = await withAiRetry((ms) => withTimeout(getImageClient().models.generateContent({
-      model,
-      contents: buildImagePromptWithAlt(prompt, language),
-      config: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: CAROUSEL_LIMITS.aspectRatio } } as any,
-    }), ms));
+    const run = await askImage(model, buildImagePromptWithAlt(prompt, language), CAROUSEL_LIMITS.aspectRatio);
     attempts = run.attempts;
-    const response: any = run.value;
-    const usage = usageFromResponse(response);
-    const parts = response?.candidates?.[0]?.content?.parts || [];
-    const image = decodeImagePart(parts.find((p: any) => p?.inlineData?.data));
+    const { parts, image, usage } = run;
     logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts, usage, ok: image.ok, error: image.ok === false ? image.error : undefined });
     if (image.ok === false) {
       await giveBack();

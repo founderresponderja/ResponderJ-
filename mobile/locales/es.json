@@ -1,5 +1,7 @@
 {
   "ios": {
-    "NSPhotoLibraryAddUsageDescription": "Responder Já guarda en su galería las imágenes que cree para las redes sociales."
+    "NSPhotoLibraryAddUsageDescription": "Responder Já guarda en su galería las imágenes que cree para las redes sociales.",
+    "NSCameraUsageDescription": "Responder Já abre la cámara para hacer la foto o grabar el vídeo de su publicación.",
+    "NSMicrophoneUsageDescription": "Responder Já graba el sonido de los vídeos que haga para sus publicaciones."
   }
 }

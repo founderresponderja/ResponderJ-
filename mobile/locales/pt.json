@@ -1,5 +1,7 @@
 {
   "ios": {
-    "NSPhotoLibraryAddUsageDescription": "O Responder Já guarda na sua galeria as imagens que criar para as redes sociais."
+    "NSPhotoLibraryAddUsageDescription": "O Responder Já guarda na sua galeria as imagens que criar para as redes sociais.",
+    "NSCameraUsageDescription": "O Responder Já abre a câmara para tirar a fotografia ou gravar o vídeo da sua publicação.",
+    "NSMicrophoneUsageDescription": "O Responder Já grava o som dos vídeos que fizer para as suas publicações."
   }
 }

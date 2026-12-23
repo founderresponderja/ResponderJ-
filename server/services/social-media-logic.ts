@@ -16,10 +16,17 @@ export const MEDIA_AI_BUDGET_MS = 100_000;
 /** Uma nova tentativa só se ainda houver este tempo. */
 export const SOCIAL_RETRY_MIN_MS = 20_000;
 
+/** A IA respondeu, mas sem imagem: costuma resolver-se pedindo outra vez. */
+export const NO_IMAGE = "ai_no_image";
+/** Recusa por regras de conteúdo da Google: repetir o mesmo pedido dá o mesmo. */
+export const refusedImage = (response: any): boolean => !!response?.promptFeedback?.blockReason
+  || /SAFETY|PROHIBITED|RECITATION|BLOCKLIST|SPII/i.test(String(response?.candidates?.[0]?.finishReason || ""));
+
 /** Erros passageiros da IA (sobrecarga, limite de pedidos, rede) em que vale a pena repetir. */
 export function isTransientAiError(error: any): boolean {
   if (!error) return false;
   if (error?.message === "timeout" || error?.name === "TimeoutError") return false; // já gastou o tempo
+  if (error?.code === NO_IMAGE) return true;
   const status = Number(error?.status ?? error?.code ?? error?.response?.status);
   if ([429, 500, 502, 503, 504].includes(status)) return true;
   const text = String(error?.message || error).toLowerCase();
