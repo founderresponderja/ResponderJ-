@@ -9,7 +9,7 @@ import { epocaAtual } from '@/lib/epoca-conta';
 import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { nomePlataforma } from '@/lib/inbox';
-import { dataDoCampo, dataParaCampo, PLATAFORMAS_A_MAO } from '@/lib/passos';
+import { dataDoCampo, dataParaCampo, PLATAFORMAS_A_MAO, posicaoAMao } from '@/lib/passos';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
@@ -21,7 +21,7 @@ export default function Escrever() {
   const { negocios, pronto, falhou, vez: vezNegocios, tentar } = useNegocios();
   // Vindo de «Plataformas», já traz a plataforma (e o negócio, numa agência).
   const params = useLocalSearchParams<{ plataforma?: string; negocio?: string }>();
-  const pedida = (PLATAFORMAS_A_MAO as readonly string[]).indexOf(params.plataforma ?? '');
+  const pedida = posicaoAMao(params.plataforma);
   const [negocio, setNegocio] = useState<number | null>(Number(params.negocio) || null);
   const [plataforma, setPlataforma] = useState<string>(PLATAFORMAS_A_MAO[Math.max(0, pedida)]);
   const [mais, setMais] = useState(pedida > 3);

@@ -16,6 +16,7 @@ export const perfilFeito = (p: PerfilNegocio) => !!(p && (p.type || p.responseGu
 export const SEM_LIGACAO = ['tripadvisor', 'booking', 'thefork', 'airbnb', 'yelp', 'uber_eats', 'expedia'] as const;
 /** Onde se escrevem avaliações à mão; a partir da quinta ficam em «Mais…». O Facebook só abre a ligação direta conta a conta. */
 export const PLATAFORMAS_A_MAO = [...SEM_LIGACAO, 'facebook'] as const;
+export const posicaoAMao = (p?: string) => (PLATAFORMAS_A_MAO as readonly string[]).indexOf(p ?? '');
 
 const dois = (n: number) => String(n).padStart(2, '0');
 export const dataParaCampo = (d: Date) => `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
