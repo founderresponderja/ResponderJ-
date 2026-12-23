@@ -1,9 +1,9 @@
 import { epocaAtual } from '@/lib/epoca-conta';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
-import { Botao, Cabecalho, Pilula, Text, TextoErro } from '@/components/ui';
+import { Botao, Cabecalho, Cartao, Icone, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import { linguaAtual, localeAtual, t } from '@/lib/i18n';
@@ -14,6 +14,41 @@ import {
 import { colors, espaco, fonte, raio } from '@/theme';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
+
+// Maqueta 6A (aprovada a 23/12/2026): no Gratuito o separador fica, fechado e com a explicação.
+function ForaDoPlano() {
+  useAparencia();
+  const inclui = [
+    t('Textos para 5 redes', 'Texts for 5 networks', 'Textos para 5 redes'),
+    t('Imagens criadas com IA', 'Images created with AI', 'Imágenes creadas con IA'),
+    t('Fotografias e vídeos seus', 'Your own photos and videos', 'Sus propias fotos y vídeos'),
+    t('Carrossel e vídeo com IA no Profissional', 'Carousel and AI video in Profissional', 'Carrusel y vídeo con IA en Profissional'),
+  ];
+  return (
+    <>
+      <Cabecalho titulo={t('Redes sociais', 'Social media', 'Redes sociales')} />
+      <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ padding: espaco.lg }}>
+        <Cartao style={{ alignItems: 'center', gap: espaco.md, paddingVertical: espaco.xl }}>
+          <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: colors.iniciais, alignItems: 'center', justifyContent: 'center' }}>
+            <Icone nome={{ ios: 'lock.fill', android: 'lock' }} cor={colors.iniciaisTexto} tamanho={28} />
+          </View>
+          <Text accessibilityRole="header" style={{ fontSize: 19, textAlign: 'center' }}>{t('Não está no plano Gratuito', 'Not in the Gratuito plan', 'No está en el plan Gratuito')}</Text>
+          <Text style={{ textAlign: 'center', lineHeight: 23 }}>{t('As redes sociais estão disponíveis a partir do plano Essencial:', 'Social media is available from the Essencial plan:', 'Las redes sociales están disponibles a partir del plan Essencial:')}</Text>
+          <View style={{ alignSelf: 'stretch', gap: espaco.md }}>
+            {inclui.map((x) => (
+              <View key={x} style={{ flexDirection: 'row', gap: espaco.md, alignItems: 'center' }}>
+                <Icone nome={{ ios: 'checkmark', android: 'check' }} cor={colors.sucesso} />
+                <Text style={{ flex: 1 }}>{x}</Text>
+              </View>
+            ))}
+          </View>
+          {/* A Apple não deixa mandar comprar fora da app (regra 3.1.1). */}
+          {Platform.OS === 'ios' ? null : <Text style={{ fontSize: 13, textAlign: 'center', color: colors.textoSecundario }}>{t('Os planos mudam-se no site responderja.pt, no computador.', 'Plans are changed on responderja.pt, on a computer.', 'Los planes se cambian en responderja.pt, en el ordenador.')}</Text>}
+        </Cartao>
+      </ScrollView>
+    </>
+  );
+}
 
 // Maqueta A (aprovada a 30/11/2026): ideia, tom, língua, criar textos para as 5 redes e gerações anteriores.
 export default function RedesSociais() {
@@ -75,6 +110,8 @@ export default function RedesSociais() {
     } finally { setAGerar(false); }
   };
 
+  if (foraDoPlano(uso)) return <ForaDoPlano />;
+
   const nomeTom = (v: string) => listaTons.find((x) => x.valor === v)?.rotulo || v;
 
   return (
@@ -114,10 +151,7 @@ export default function RedesSociais() {
 
         {esgotado && uso ? (
           <Text accessibilityRole="alert" style={{ color: colors.aviso }}>
-            {foraDoPlano(uso) ? t('As redes sociais não estão no plano Gratuito. Estão disponíveis a partir do plano Essencial.',
-              'Social media is not in the Free plan. It is available from the Essencial plan.',
-              'Las redes sociales no están en el plan Gratis. Están disponibles a partir del plan Essencial.')
-            : t(`Chegou às ${uso.limit} gerações do seu plano este mês. Volta a ter ${uso.limit} a ${proximoMes(uso.periodStart)}.`,
+            {t(`Chegou às ${uso.limit} gerações do seu plano este mês. Volta a ter ${uso.limit} a ${proximoMes(uso.periodStart)}.`,
               `You have used your plan's ${uso.limit} generations this month. You get ${uso.limit} again on ${proximoMes(uso.periodStart)}.`,
               `Ha usado las ${uso.limit} generaciones de su plan este mes. Vuelve a tener ${uso.limit} el ${proximoMes(uso.periodStart)}.`)}
           </Text>

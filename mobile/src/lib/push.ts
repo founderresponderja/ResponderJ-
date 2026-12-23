@@ -22,11 +22,12 @@ Notifications.setNotificationHandler({
 export const tokenGuardado = () => SecureStore.getItemAsync(CHAVE);
 
 /** Liga as notificações neste telemóvel. Devolve uma mensagem de erro para mostrar, ou null. */
-export async function ligarNotificacoes(api: Api): Promise<string | null> {
+export type Canal = 'avaliacoes' | 'administracao';
+export async function ligarNotificacoes(api: Api, canal: Canal = 'avaliacoes'): Promise<string | null> {
   if (!Device.isDevice) return t('As notificações só funcionam num telemóvel real.', 'Notifications only work on a real phone.', 'Las notificaciones solo funcionan en un móvil real.');
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('avaliacoes', {
-      name: t('Novas avaliações', 'New reviews', 'Nuevas reseñas'),
+    await Notifications.setNotificationChannelAsync(canal, {
+      name: canal === 'administracao' ? t('Bugs e problemas na app', 'Bugs and app problems', 'Errores y problemas de la app') : t('Novas avaliações', 'New reviews', 'Nuevas reseñas'),
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }

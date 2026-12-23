@@ -2,11 +2,12 @@
 // admin_audit_log, visível no backoffice → Sincronizações.
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
+import { INTERRUPTED_MESSAGE } from "../../shared/scheduled-messages.js";
 import { adminAuditLog } from "../../shared/schema.js";
 
 export type ScheduledAction = "cron_sync" | "hourly_sync";
 /** O que fica no registo se a Vercel cortar a função a meio. */
-export const INTERRUPTED = { ok: false, error: "A execução foi interrompida antes do fim." };
+export const INTERRUPTED = { ok: false, error: INTERRUPTED_MESSAGE };
 
 /** Corre um passo. Se falhar, o erro fica registado e os seguintes continuam. */
 export async function step(name: string, run: () => Promise<any>): Promise<any> {

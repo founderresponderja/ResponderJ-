@@ -38,8 +38,14 @@ export function recordAppError(input: {
       sample = EXCLUDED.sample,
       last_user_id = coalesce(EXCLUDED.last_user_id, app_errors.last_user_id),
       -- Voltou a acontecer depois de marcado como visto: reabre.
-      resolved_at = NULL`)
-    .then(() => undefined)
+      resolved_at = NULL
+    RETURNING (xmax = 0) AS nova`)
+    .then((r: any) => {
+      // Erro do servidor que nunca tinha acontecido: avisa já a administração, sem atrasar a resposta de quem espera por esta escrita.
+      if (input.source === "server" && r?.rows?.[0]?.nova) {
+        keepAlive(import("./health-service.js").then((h) => h.notifyHealth()).catch((e: any) => console.error("[saude] aviso não saiu:", e?.message)));
+      }
+    })
     .catch((e: any) => console.warn("[error-tracking] record failed:", e?.cause?.message || e?.message));
   keepAlive(write);
   return write;

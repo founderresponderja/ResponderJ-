@@ -26,7 +26,7 @@ const detalhe = (c: Conta) => c.key === 'membro'
   ? t('Trabalha na conta da agência', "Works in the agency's account", 'Trabaja en la cuenta de la agencia')
   : `${c.business || `${c.establishments} ${t('clientes', 'clients', 'clientes')}`} · ${c.reviews} ${t('avaliações', 'reviews', 'reseñas')}`;
 
-// Maqueta 6B (aprovada a 23/12/2026): quem gere a plataforma não vê os separadores de cliente.
+// Maqueta 6B (aprovada a 23/12/2026), separador «Demonstração» da conta de administração.
 export function Administracao() {
   useAparencia();
   const api = useApi();

@@ -73,7 +73,7 @@ test("entrar e sair da demonstração não mistura avaliações; sair da conta t
 
 test("a administração não vê os separadores de cliente; o Google mostra a escolha de conta", () => {
   assert.deepEqual([papelDe("super_admin"), papelDe("operator"), papelDe("customer"), papelDe(undefined)], ["administracao", "administracao", "cliente", "cliente"]);
-  assert.match(ler("app/(app)/_layout.tsx"), /if \(papel === 'administracao' && !demo\) return <Administracao \/>;/);
+  assert.match(ler("app/(app)/_layout.tsx"), /if \(admin\) \{[\s\S]*name="index"[\s\S]*name="bugs"[\s\S]*name="demonstracao"[\s\S]*name="social"/);
   assert.match(ler("app/(auth)/sign-in.tsx"), /oidcPrompt: 'select_account'/);
   assert.match(ler("app/(app)/settings.tsx"), /\{demo \? null : \(<>/);
 });

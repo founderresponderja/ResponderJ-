@@ -16,6 +16,12 @@ router.use(requireAuth, requireOperator);
 import operatorsRouter from "./backoffice-operators.js";
 router.use("/operators", operatorsRouter);
 
+// Separador «Saúde» da app móvel (folha 11A).
+router.get("/health", async (_req, res) => {
+  const { readHealth } = await import("../services/health-service.js");
+  res.json((await readHealth()).view);
+});
+
 // RJ-8.2: erros técnicos agrupados (servidor e navegador).
 router.get("/app-errors", async (req: any, res) => {
   const showResolved = req.query.resolved === "1";
