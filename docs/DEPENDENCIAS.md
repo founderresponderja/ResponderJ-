@@ -14,6 +14,7 @@
 - Pacotes que ninguém usava: 676 → 643 instalados, sem versões mudadas.
 - Ações do GitHub presas ao código exato (SHA), com a versão em comentário. Para atualizar: trocar os dois.
 - 27 ficheiros e 32 endereços da API sem nenhum ecrã que os usasse.
+- `es-toolkit` 1.45.1 → 1.54.0, a biblioteca que o `recharts` usa: aviso GHSA-mc5p-3gj7-h877. A função afetada (`compat/template`) não é usada aqui.
 
 ## O que fica
 - `drizzle-kit` (só desenvolvimento, para gerar migrações) tem 4 avisos moderados no servidor de desenvolvimento do `esbuild` antigo que usa. Não vai para produção. A correção exige mudar de versão principal; rever quando o `drizzle-kit` atualizar.
