@@ -20,6 +20,6 @@ test("app: uma conta de administração não aparece como «Gratuito, 0 de 15 re
 
 test("app: ao ligar o Google importa logo as avaliações, como no site", () => {
   const ecra = ler("platforms.tsx");
-  assert.match(ecra, /platform === 'google' && status === 'connected'\) \{ await carregar\(\); await importar\(establishmentId\); \}/);
-  assert.match(ecra, /\/platforms\/sync\/google\?establishmentId=\$\{negocio\}/);
+  assert.match(ecra, /platform === 'google' && status === 'connected'\) return await importar\(establishmentId, true\)/);
+  assert.match(ecra, /\/platforms\/sync\/google\$\{doNegocio\(qual\)\}/);
 });

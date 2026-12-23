@@ -12,8 +12,10 @@ export function tomDe(guardado?: string | null): string {
 /** O nome e o tom «profissional» vêm do registo: só conta como «dito» o que a pessoa escolheu ou escreveu neste ecrã ou no site. */
 export const perfilFeito = (p: PerfilNegocio) => !!(p && (p.type || p.responseGuidelines || TONS.includes(String(p.brandTone))));
 
-/** Plataformas onde se escrevem avaliações à mão; as três últimas ficam em «Mais…». */
-export const PLATAFORMAS_A_MAO = ['tripadvisor', 'booking', 'thefork', 'airbnb', 'yelp', 'uber_eats', 'expedia'] as const;
+/** Plataformas sem ligação direta, pela ordem do site. */
+export const SEM_LIGACAO = ['tripadvisor', 'booking', 'thefork', 'airbnb', 'yelp', 'uber_eats', 'expedia'] as const;
+/** Onde se escrevem avaliações à mão; a partir da quinta ficam em «Mais…». O Facebook só abre a ligação direta conta a conta. */
+export const PLATAFORMAS_A_MAO = [...SEM_LIGACAO, 'facebook'] as const;
 
 const dois = (n: number) => String(n).padStart(2, '0');
 export const dataParaCampo = (d: Date) => `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;

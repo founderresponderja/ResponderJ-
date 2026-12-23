@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 
@@ -19,9 +19,12 @@ export default function Escrever() {
   useAparencia();
   const api = useApi();
   const { negocios, pronto, falhou, vez: vezNegocios, tentar } = useNegocios();
-  const [negocio, setNegocio] = useState<number | null>(null);
-  const [plataforma, setPlataforma] = useState<string>('tripadvisor');
-  const [mais, setMais] = useState(false);
+  // Vindo de «Plataformas», já traz a plataforma (e o negócio, numa agência).
+  const params = useLocalSearchParams<{ plataforma?: string; negocio?: string }>();
+  const pedida = (PLATAFORMAS_A_MAO as readonly string[]).indexOf(params.plataforma ?? '');
+  const [negocio, setNegocio] = useState<number | null>(Number(params.negocio) || null);
+  const [plataforma, setPlataforma] = useState<string>(PLATAFORMAS_A_MAO[Math.max(0, pedida)]);
+  const [mais, setMais] = useState(pedida > 3);
   const [nome, setNome] = useState('');
   const [estrelas, setEstrelas] = useState(0);
   const [texto, setTexto] = useState('');
