@@ -7,7 +7,7 @@ import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { especieDe, FOTO_NA_REDE, LIMITES, proporcao } from '@/lib/social-media';
-import type { FicheiroDoPost, Pecas, Rede } from '@/lib/social';
+import { falhouLogo, type FicheiroDoPost, type Pecas, type Rede } from '@/lib/social';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco } from '@/theme';
 
@@ -25,10 +25,10 @@ export function FicheirosDoPost({ ficheiros, rede, descricao, onPecas }: { fiche
     catch (e) { setErro(textoDoErro(e, t('Não foi possível abrir os ficheiros.', 'Could not open the files.', 'No se pudieron abrir los archivos.'))); }
   }, [ficheiros, lerUrl, setErro]);
   useEffect(() => { ler(); }, [ler]);
-  // O endereço dura 15 minutos: se um ficheiro deixar de abrir, pedem-se outros, uma vez. Depois disso, já foi apagado.
-  const renovado = useRef(false);
+  // O endereço dura 15 minutos: se um ficheiro deixar de abrir, pedem-se outros. Se os novos falharem logo, já foi apagado.
+  const renovadoEm = useRef(0);
   const naoAbriu = () => {
-    if (!renovado.current) { renovado.current = true; ler(true); return; }
+    if (!falhouLogo(renovadoEm.current)) { renovadoEm.current = Date.now(); ler(true); return; }
     setErro(t(`Estes ficheiros já não estão disponíveis: são apagados ao fim de ${LIMITES.dias} dias.`, `These files are no longer available: they are deleted after ${LIMITES.dias} days.`, `Estos archivos ya no están disponibles: se borran a los ${LIMITES.dias} días.`));
   };
 

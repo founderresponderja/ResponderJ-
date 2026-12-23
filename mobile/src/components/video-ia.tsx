@@ -6,7 +6,7 @@ import { Botao, Campo, Nota, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { ApiError, textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
-import { SEM_PECAS, type Geracao, type Pecas, type Rede, type Uso } from '@/lib/social';
+import { falhouLogo, SEM_PECAS, type Geracao, type Pecas, type Rede, type Uso } from '@/lib/social';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco } from '@/theme';
 
@@ -31,12 +31,14 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
 
   /** Há um vídeo desta publicação? Sem resposta não se mostra o formulário: um vídeo já feito podia ser pago outra vez. */
   const [semResposta, setSemResposta] = useState(false);
-  const procurar = useCallback(async () => {
+  const procurar = useCallback(async (): Promise<number | null> => {
     setAProcurar(true); setSemResposta(false);
     try {
       const { video } = await api<{ video: Trabalho | null }>(`/social/video?draftsId=${geracao.id}&network=${rede}`);
-      if (aberto.current && video && !video.failed) setTrabalho(video);
-    } catch { if (aberto.current) setSemResposta(true); }
+      if (!aberto.current || !video || video.failed) return null;
+      setTrabalho(video);
+      return video.id;
+    } catch { if (aberto.current) setSemResposta(true); return null; }
     finally { if (aberto.current) setAProcurar(false); }
   }, [api, geracao.id, rede]);
   useEffect(() => { if (v.allowed) procurar(); }, [procurar, v.allowed]);
@@ -57,15 +59,16 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
   }, [api, trabalho, onGastou]);
 
   const renovar = useCallback(async (id: number, antes: string) => (await api<Trabalho>(`/social/video/${id}`)).url ?? antes, [api]);
-  // O endereço dura 15 minutos: se deixar de abrir, pede-se outro, uma vez.
-  const renovado = useRef(0);
-  const [perdido, setPerdido] = useState(false);
-  const naoAbriu = async () => {
+  // O endereço dura 15 minutos: se deixar de abrir, pede-se outro. Só se desiste se o novo também falhar logo.
+  const renovadoEm = useRef(0);
+  const [perdido, setPerdido] = useState<number | null>(null);
+  const novoEndereco = async () => {
     if (!trabalho?.url) return;
-    if (renovado.current === trabalho.id) return setPerdido(true);
-    renovado.current = trabalho.id;
-    try { const url = await renovar(trabalho.id, trabalho.url); if (aberto.current) setTrabalho((j) => (j ? { ...j, url } : j)); } catch { setPerdido(true); }
+    renovadoEm.current = Date.now(); setPerdido(null);
+    try { const url = await renovar(trabalho.id, trabalho.url); if (aberto.current) setTrabalho((j) => (j?.id === trabalho.id ? { ...j, url } : j)); }
+    catch { if (aberto.current) setPerdido(trabalho.id); }
   };
+  const naoAbriu = () => { if (!trabalho) return; if (falhouLogo(renovadoEm.current)) setPerdido(trabalho.id); else novoEndereco(); };
   const pronto = trabalho?.done && trabalho.url ? trabalho : null;
   useEffect(() => {
     if (!visivel) return;
@@ -91,7 +94,9 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
       if (!aberto.current) return;
       setErro(textoDoErro(e, t('Não foi possível pedir o vídeo.', 'Could not request the video.', 'No se pudo pedir el vídeo.')));
       // A resposta pode ter-se perdido com o vídeo já a ser feito.
-      if (!(e instanceof ApiError)) await procurar();
+      if (e instanceof ApiError) return;
+      const achado = await procurar();
+      if (achado && achado !== trabalho?.id) { setErro(null); onGastou(); }
     }
     finally { if (aberto.current) setAPedir(false); }
   };
@@ -108,7 +113,10 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
 
   if (trabalho?.done) return (
     <View style={{ gap: espaco.md }}>
-      {perdido ? <TextoErro vez={0}>{t('Não foi possível abrir o vídeo. Os vídeos ficam guardados 30 dias.', 'Could not open the video. Videos are kept for 30 days.', 'No se pudo abrir el vídeo. Los vídeos se guardan 30 días.')}</TextoErro> : trabalho.url ? <Video key={trabalho.url} visivel={visivel} onErro={naoAbriu} url={trabalho.url} proporcao={trabalho.aspectRatio === '16:9' ? 16 / 9 : 9 / 16} rotulo={t('Vídeo criado por IA para esta publicação', 'AI-made video for this post', 'Vídeo creado por IA para esta publicación')} /> : null}
+      {perdido === trabalho.id ? (<>
+        <TextoErro vez={trabalho.id}>{t('Não foi possível abrir o vídeo. Os vídeos ficam guardados 30 dias.', 'Could not open the video. Videos are kept for 30 days.', 'No se pudo abrir el vídeo. Los vídeos se guardan 30 días.')}</TextoErro>
+        <Botao titulo={t('Tentar de novo', 'Try again', 'Volver a intentarlo')} variante="contorno" onPress={novoEndereco} />
+      </>) : trabalho.url ? <Video key={trabalho.url} visivel={visivel} onErro={naoAbriu} url={trabalho.url} proporcao={trabalho.aspectRatio === '16:9' ? 16 / 9 : 9 / 16} rotulo={t('Vídeo criado por IA para esta publicação', 'AI-made video for this post', 'Vídeo creado por IA para esta publicación')} /> : null}
       <Text style={{ fontSize: 13, textAlign: 'center', color: colors.textoSecundario }}>{t('Vídeo pronto: cerca de 15 segundos, com som ambiente.', 'Video ready: about 15 seconds, with ambient sound.', 'Vídeo listo: unos 15 segundos, con sonido ambiente.')}</Text>
       <Nota>{t('Feito por IA: ao publicar, marque «Conteúdo gerado por IA» na rede.', 'Made by AI: when posting, tick “AI-generated content” on the network.', 'Hecho por IA: al publicar, marque «Contenido generado por IA» en la red.')}</Nota>
       <Botao titulo={t(`Refazer · ${v.cost} gerações`, `Redo · ${v.cost} generations`, `Rehacer · ${v.cost} generaciones`)} variante="contorno" onPress={pedir} aCarregar={aPedir} desativado={bloqueado} />

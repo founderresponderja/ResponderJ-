@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { definirLingua } from "../mobile/src/lib/i18n-core.ts";
-import { comAvisoDeDeslizar, modosDe, REDES, type Geracao, type Uso } from "../mobile/src/lib/social.ts";
+import { comAvisoDeDeslizar, falhouLogo, modosDe, REDES, type Geracao, type Uso } from "../mobile/src/lib/social.ts";
 import { corteAoCentro, erroDoConjunto, erroDoFicheiro, FOTO_NA_REDE, LIMITES, minutos, tipoDe } from "../mobile/src/lib/social-media.ts";
 import { withSwipeHint } from "../shared/social-carousel.ts";
 import { centeredCrop, MEDIA_LIMITS, NETWORK_MEDIA, normalizeMediaType, validateMediaSet, type MediaPlatform } from "../shared/social-media.ts";
@@ -64,8 +64,10 @@ test("privacidade: a fotografia é refeita antes de sair (perde o sítio onde fo
 test("vídeo e partilha: sem resposta não se oferece pagar outra vez; escondido, cala-se; só segue a imagem que se vê", () => {
   const video = ler("src/components/video-ia.tsx");
   assert.ok(video.indexOf("if (semResposta) return") < video.indexOf("Criar vídeo ·"));
-  assert.match(video, /catch \{ if \(aberto\.current\) setSemResposta\(true\); \}/);
+  assert.match(video, /catch \{ if \(aberto\.current\) setSemResposta\(true\); return null; \}/);
   assert.match(ler("src/components/pecas.tsx"), /if \(!visivel\) leitor\.pause\(\)/);
   assert.match(ler("src/components/carrossel.tsx"), /atual: indice \}/);
   assert.match(ler("src/app/social/[id].tsx"), /desativado=\{semImagem\}/);
+  assert.deepEqual([falhouLogo(1000, 3000), falhouLogo(1000, 16 * 60_000)], [true, false], "à segunda expiração volta a renovar");
+  assert.match(video, /perdido === trabalho\.id/, "o erro de um vídeo não tapa o seguinte");
 });

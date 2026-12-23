@@ -117,3 +117,5 @@ export type Peca = { chave: string; url: string; video?: boolean; cortar?: strin
 /** O que está à vista: guarda-se tudo pela ordem, partilha-se a que se vê (`atual`: -1 quando a que se vê ainda não existe). */
 export type Pecas = { lista: Peca[]; atual: number };
 export const SEM_PECAS: Pecas = { lista: [], atual: 0 };
+/** Um endereço acabado de renovar que falha não é um prazo que passou: o ficheiro já não está lá, ou não há rede. */
+export const falhouLogo = (renovadoEm: number, agora = Date.now()) => agora - renovadoEm < 60_000;

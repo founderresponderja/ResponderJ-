@@ -53,6 +53,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Local em falta.": ["Location missing.", "Falta la ubicación."],
   "Não há nenhuma ligação do Google à espera de local.": ["There is no Google connection waiting for a location.", "No hay ninguna conexión de Google esperando una ubicación."],
   "Esse local não está nesta conta do Google. Volte a ligar o Google.": ["That location is not in this Google account. Please connect Google again.", "Esa ubicación no está en esta cuenta de Google. Vuelva a conectar Google."],
+  "O vídeo acabou de ficar pronto. Abra outra vez a publicação.": ["The video has just finished. Open the post again.", "El vídeo acaba de terminar. Abra otra vez la publicación."],
   "Esta conta do Google tem vários locais. Escolha o deste negócio em Plataformas.": ["This Google account has several locations. Choose the one for this business in Platforms.", "Esta cuenta de Google tiene varias ubicaciones. Elija la de este negocio en Plataformas."],
   "Não há nenhuma ligação do Facebook à espera de página.": ["There is no Facebook connection waiting for a page.", "No hay ninguna conexión de Facebook esperando una página."],
   "Essa página já não está disponível nesta conta do Facebook.": ["That page is no longer available in this Facebook account.", "Esa página ya no está disponible en esta cuenta de Facebook."],
