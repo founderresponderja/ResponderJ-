@@ -45,9 +45,12 @@ export const linguas = () => [
 /** Língua dos textos por omissão: a da app (pt-PT, en ou es). */
 export const linguaPorOmissao = (lingua: 'pt' | 'en' | 'es') => (lingua === 'pt' ? 'pt-PT' : lingua);
 
-/** «14 de 20 gerações este mês»; sem limite, nada. */
+/** O plano Gratuito não tem redes sociais (RJ-13.7). */
+export const foraDoPlano = (u: Uso | null) => u?.limit === 0;
+
+/** «14 de 20 gerações este mês»; sem limite ou fora do plano, nada. */
 export function textoUso(u: Uso | null): string | undefined {
-  if (!u || u.limit === -1) return undefined;
+  if (!u || u.limit <= 0) return undefined;
   return t(`${u.used} de ${u.limit} gerações este mês`, `${u.used} of ${u.limit} generations this month`, `${u.used} de ${u.limit} generaciones este mes`);
 }
 

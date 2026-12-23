@@ -1,9 +1,9 @@
 // App móvel (RJ-11.3): as regras da caixa de entrada são as mesmas do site.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { modoPublicacao, estadoDe, estrelas, nomePlataforma } from "../mobile/src/lib/inbox.ts";
+import { modoPublicacao, estadoDe, estrelas, nomePlataforma, urlAssistido } from "../mobile/src/lib/inbox.ts";
 import { nomePlano } from "../mobile/src/lib/plans.ts";
-import { publishModeFor } from "../shared/publish-modes.ts";
+import { assistedUrlFor, MANUAL_PLATFORMS, PLATFORM_LABELS, publishModeFor } from "../shared/publish-modes.ts";
 import { PLANS, PLAN_KEYS } from "../shared/plans.ts";
 
 test("modo de publicação igual ao do site", () => {
@@ -12,6 +12,10 @@ test("modo de publicação igual ao do site", () => {
     ["booking", "x"], ["google", "manual:9"], ["google", null], ["instagram", "z"],
   ];
   for (const [p, ext] of casos) assert.equal(modoPublicacao(p, ext), publishModeFor(p, ext), `${p} ${ext}`);
+});
+
+test("nomes e páginas das plataformas iguais aos do site", () => {
+  for (const p of MANUAL_PLATFORMS) assert.deepEqual([nomePlataforma(p), urlAssistido(p)], [PLATFORM_LABELS[p], assistedUrlFor(p)], p);
 });
 
 test("nomes dos planos iguais aos do site (a app mostrava «Pro»)", () => {

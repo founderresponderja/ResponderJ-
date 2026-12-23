@@ -44,6 +44,34 @@ export function googleOwnerReply(review?: GoogleReview | null): { text: string; 
 export const sameReply = (a?: string | null, b?: string | null) => tidy(a) === tidy(b);
 const tidy = (s?: string | null) => String(s || "").replace(/\s+/g, " ").trim();
 
+/** Local do Perfil da Empresa. `name`: o nome completo que a API das avaliações pede (accounts/…/locations/…). */
+export interface GoogleLocation { name: string; label: string }
+
+export interface RawGoogleLocation {
+  account: string;
+  name: string;
+  title?: string;
+  storefrontAddress?: { sublocality?: string; locality?: string; addressLines?: string[] };
+}
+
+/** O mesmo local pode aparecer por duas contas (a da pessoa e a de um grupo): compara-se só pelo código dele. */
+export const locationId = (name?: string | null) => String(name || "").split("locations/")[1] || "";
+
+/** Nome à vista de cada local: «O Pátio · Cais do Sodré». Se dois ficarem iguais, levam também a morada. */
+export function toGoogleLocations(raw: RawGoogleLocation[]): GoogleLocation[] {
+  const seen = new Set<string>();
+  const unique = raw.filter(({ name }) => {
+    const id = locationId(name);
+    return !!id && !seen.has(id) && !!seen.add(id);
+  });
+  const short = unique.map((l) => [l.title?.trim() || locationId(l.name), l.storefrontAddress?.sublocality || l.storefrontAddress?.locality].filter(Boolean).join(" · "));
+  return unique.map((l, i) => {
+    const street = l.storefrontAddress?.addressLines?.[0];
+    const repeated = short.indexOf(short[i]) !== short.lastIndexOf(short[i]);
+    return { name: l.name.startsWith("accounts/") ? l.name : `${l.account}/${l.name}`, label: repeated && street ? `${short[i]}, ${street}` : short[i] };
+  });
+}
+
 /** Avaliação do Google já guardada. `ours`: a resposta desta app que a Caixa de entrada mostra (a mais recente). */
 export interface StoredGoogleReview {
   id: number;

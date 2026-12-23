@@ -176,6 +176,8 @@ export const reviews = pgTable("reviews", {
   keywords: jsonb("keywords").$type<string[]>(),
   // RJ-3.4: quando as regras de automação já viram esta review.
   automationCheckedAt: timestamp("automation_checked_at", { withTimezone: true }),
+  // Quando saiu o aviso no telemóvel (cada avaliação avisa uma só vez).
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
   reviewDate: timestamp("review_date"),
   externalResponseText: text("external_response_text"),
   externalResponseAt: timestamp("external_response_at"),

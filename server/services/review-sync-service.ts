@@ -1,27 +1,32 @@
 import { db } from "../db.js";
 import { responses, reviews, socialPlatformConnections } from "../../shared/schema.js";
 import { and, eq, sql } from "drizzle-orm";
+import { locationOf } from "./google-locations.js";
 import { GoogleReviewsService } from "./google-reviews-service.js";
 import { planGoogleSync } from "./google-reviews-logic.js";
 
 type PlatformName = "google" | "tripadvisor" | "booking" | "facebook";
+/** `deadline`: hora a partir da qual não se começa mais nada. `recent`: lê só as avaliações mais recentes (hora a hora); a noite lê todas. */
+type SyncOptions = { deadline?: number; recent?: boolean };
 
 export const reviewSyncService = {
   /**
-   * Começa pelas ligações há mais tempo sem sincronizar. `pending`: as que não couberam no prazo e ficam para a noite
+   * Começa pelas ligações há mais tempo sem sincronizar. `pending`: as que não couberam no prazo e ficam para a passagem
    * seguinte. `failed`: as que deram um erro inesperado (uma não pára as outras).
    */
-  async syncAllConnectedPlatforms(opts: { deadline?: number } = {}): Promise<{ total: number; pending: number; failed: number }> {
-    const rows = await db.select().from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
+  async syncAllConnectedPlatforms(opts: SyncOptions = {}): Promise<{ total: number; pending: number; failed: number }> {
+    const rows = await db.select({ id: socialPlatformConnections.id }).from(socialPlatformConnections).where(eq(socialPlatformConnections.status, "connected"))
       .orderBy(sql`${socialPlatformConnections.lastSyncAt} ASC NULLS FIRST`);
     let total = 0, failed = 0;
-    for (const [i, row] of rows.entries()) {
+    for (const [i, { id }] of rows.entries()) {
       if (opts.deadline && Date.now() > opts.deadline) return { total, pending: rows.length - i, failed };
       try {
-        total += (await this.syncConnections([row], opts)).total;
+        // Lida só na sua vez: entretanto a pessoa pode ter desligado, ou trocado o local do negócio.
+        const now = await db.select().from(socialPlatformConnections).where(and(eq(socialPlatformConnections.id, id), eq(socialPlatformConnections.status, "connected")));
+        total += (await this.syncConnections(now, opts)).total;
       } catch (err: any) {
         failed++;
-        console.error(`[sync] connection ${row.id} failed:`, err?.message);
+        console.error(`[sync] connection ${id} failed:`, err?.message);
       }
     }
     return { total, pending: 0, failed };
@@ -36,7 +41,7 @@ export const reviewSyncService = {
     return this.syncConnections(rows);
   },
 
-  async syncConnections(rows: any[], opts: { deadline?: number } = {}): Promise<{ total: number }> {
+  async syncConnections(rows: any[], opts: SyncOptions = {}): Promise<{ total: number }> {
     const grouped: Record<PlatformName, typeof rows> = {
       google: [],
       tripadvisor: [],
@@ -54,33 +59,40 @@ export const reviewSyncService = {
     const { imported: googleCount } = await this.syncGoogle(grouped.google, opts);
     await this.syncTripAdvisor(grouped.tripadvisor);
     await this.syncBooking(grouped.booking);
-    const facebookCount = await this.syncFacebook(grouped.facebook);
+    const facebookCount = await this.syncFacebook(grouped.facebook, opts);
     return { total: googleCount + facebookCount };
   },
 
-  /** `failed`: ligações que o Google recusou (o motivo fica em meta.lastSync). */
-  async syncGoogle(connections: any[], opts: { deadline?: number } = {}): Promise<{ imported: number; failed: number }> {
-    let imported = 0, failed = 0;
+  /**
+   * `failed`: ligações que o Google recusou (o motivo fica em meta.lastSync). `waiting`: a conta tem vários locais e
+   * falta escolher o deste negócio.
+   */
+  async syncGoogle(connections: any[], opts: SyncOptions = {}): Promise<{ imported: number; failed: number; waiting: number }> {
+    let imported = 0, failed = 0, waiting = 0;
     for (const connection of connections) {
       if (!connection.establishmentId) {
         // Without an establishment the reviews would never reach the inbox (RJ-1.1).
         console.warn(`[sync] connection ${connection.id} has no establishment_id; skipped`);
         continue;
       }
-      const startAt = (connection.meta as any)?.lastSync?.next;
+      if (connection.status === "pending_location") { waiting++; continue; }
       try {
-        const { reviews: found, next } = await GoogleReviewsService.fetchReviewsForConnection(connection.id, { ...opts, startAt });
-        const inserted = await this.saveGoogleReviews(connection.establishmentId, found);
+        // Sem acesso válido não há nada a fazer; o erro fica registado em meta.lastSync.
+        const accessToken = await GoogleReviewsService.getValidAccessToken(connection.id);
+        const location = await locationOf(connection, accessToken);
+        if (!location) { waiting++; continue; }
+        const { items, cut } = await GoogleReviewsService.fetchReviews(location, accessToken, opts);
+        const inserted = await this.saveGoogleReviews(connection.establishmentId, items.map((review) => ({ ...review, locationName: location.name })));
         // Leitura cortada pelo prazo: guarda o que leu e marca a ligação à mesma. Sem a marca, uma ligação enorme
         // voltava a ser a primeira todas as noites e mais ninguém sincronizava (revisão do #207).
-        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted, ...(next ? { partial: true, next } : {}) });
+        await this.markSynced(connection.id, { provider: "google", ok: true, imported: inserted, ...(cut ? { partial: true } : {}) });
         imported += inserted;
       } catch (error: any) {
         failed++;
-        await this.markSynced(connection.id, { provider: "google", ok: false, error: error?.message || "sync_failed", ...(startAt ? { next: startAt } : {}) });
+        await this.markSynced(connection.id, { provider: "google", ok: false, error: error?.message || "sync_failed" });
       }
     }
-    return { imported, failed };
+    return { imported, failed, waiting };
   },
 
   /** Lê tudo o que já está guardado numa só consulta e grava só o que é novo ou mudou. Devolve quantas são novas. */
@@ -122,7 +134,8 @@ export const reviewSyncService = {
   },
 
   // RJ-4.7: recomendações da página de Facebook (GET /{page-id}/ratings).
-  async syncFacebook(connections: any[]): Promise<number> {
+  // `recent` (hora a hora): só as 100 mais recentes. Os comentários pedem uma leitura por publicação: ficam para a noite.
+  async syncFacebook(connections: any[], { recent }: SyncOptions = {}): Promise<number> {
     let total = 0;
     for (const connection of connections) {
       const meta = (connection.meta || {}) as any;
@@ -135,7 +148,7 @@ export const reviewSyncService = {
         const { decryptSensitiveData } = await import("../encryption.js");
         const { FacebookReviewsService } = await import("./facebook-reviews-service.js");
         const pageToken = await decryptSensitiveData(connection.accessToken);
-        const items = await FacebookReviewsService.fetchReviews(meta.pageId, pageToken);
+        const items = await FacebookReviewsService.fetchReviews(meta.pageId, pageToken, recent ? 1 : undefined);
         for (const item of items) {
           const rows = await db.insert(reviews).values({
             establishmentId: connection.establishmentId,
@@ -154,7 +167,7 @@ export const reviewSyncService = {
         // parte (ex.: ligação antiga sem as permissões do Instagram) sem estragar as recomendações.
         const comments: import("./facebook-logic.js").CommentReview[] = [];
         let commentErrors: string[] = [];
-        for (const [name, fetcher] of [
+        for (const [name, fetcher] of recent ? [] : [
           ["facebook", () => FacebookReviewsService.fetchPageComments(meta.pageId, pageToken)],
           ["instagram", () => FacebookReviewsService.fetchInstagramComments(meta.pageId, pageToken)],
         ] as const) {

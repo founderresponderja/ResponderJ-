@@ -5,9 +5,10 @@ import { AccessibilityInfo, Pressable, RefreshControl, ScrollView, TextInput, Vi
 
 import { Botao, Cabecalho, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
+import { textoDoErro } from '@/lib/errors';
 import { linguaAtual, localeAtual, t } from '@/lib/i18n';
 import {
-  guardarGeracao, IDEIA_MAX, limiteAtingido, linguaPorOmissao, linguas, ordenar, proximoMes, textoUso, tons,
+  foraDoPlano, guardarGeracao, IDEIA_MAX, limiteAtingido, linguaPorOmissao, linguas, ordenar, proximoMes, textoUso, tons,
   type Geracao, type Rascunho, type Uso,
 } from '@/lib/social';
 import { colors, espaco, fonte, ouro, raio } from '@/theme';
@@ -33,7 +34,7 @@ export default function RedesSociais() {
       const [u, h] = await Promise.all([api<Uso>('/social/usage'), api<Geracao[]>('/social/history?limit=10')]);
       setUso(u); setAnteriores(h || []);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'));
+      setErro(textoDoErro(e, t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.')));
     } finally { setAAtualizar(false); }
   }, [api]);
 
@@ -65,7 +66,7 @@ export default function RedesSociais() {
       setIdeia('');
       abrir(g, desde);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : t('Não foi possível gerar agora.', 'Could not generate right now.', 'No se pudo generar ahora.');
+      const msg = textoDoErro(e, t('Não foi possível gerar agora.', 'Could not generate right now.', 'No se pudo generar ahora.'));
       setErro(`${msg} ${t('Não foi descontada nenhuma geração.', 'No generation was charged.', 'No se ha descontado ninguna generación.')}`);
     } finally { setAGerar(false); }
   };
@@ -109,7 +110,10 @@ export default function RedesSociais() {
 
         {esgotado && uso ? (
           <Text accessibilityRole="alert" style={{ color: ouro[800] }}>
-            {t(`Chegou às ${uso.limit} gerações do seu plano este mês. Volta a ter ${uso.limit} a ${proximoMes(uso.periodStart)}.`,
+            {foraDoPlano(uso) ? t('As redes sociais não estão no plano Gratuito. Estão disponíveis a partir do plano Essencial.',
+              'Social media is not in the Free plan. It is available from the Essencial plan.',
+              'Las redes sociales no están en el plan Gratis. Están disponibles a partir del plan Essencial.')
+            : t(`Chegou às ${uso.limit} gerações do seu plano este mês. Volta a ter ${uso.limit} a ${proximoMes(uso.periodStart)}.`,
               `You have used your plan's ${uso.limit} generations this month. You get ${uso.limit} again on ${proximoMes(uso.periodStart)}.`,
               `Ha usado las ${uso.limit} generaciones de su plan este mes. Vuelve a tener ${uso.limit} el ${proximoMes(uso.periodStart)}.`)}
           </Text>

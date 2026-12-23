@@ -1,9 +1,9 @@
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "../db.js";
 import { socialPlatformConnections } from "../../shared/schema.js";
 import { decryptSensitiveData, encryptSensitiveData } from "../encryption.js";
-import { isGoogleReviewName, type GoogleReview } from "./google-reviews-logic.js";
+import { isGoogleReviewName, toGoogleLocations, type GoogleLocation, type GoogleReview, type RawGoogleLocation } from "./google-reviews-logic.js";
 
 // RJ-8.3: cada chamada à Google tem no máximo 15 s (a função da Vercel tem 30 s no total).
 const EXTERNAL_TIMEOUT_MS = 15000;
@@ -84,7 +84,7 @@ export class GoogleReviewsService {
         await db
           .update(socialPlatformConnections)
           .set({ status: "expired", updatedAt: new Date() })
-          .where(eq(socialPlatformConnections.id, connectionId));
+          .where(and(eq(socialPlatformConnections.id, connectionId), ne(socialPlatformConnections.status, "disconnected")));
         throw new Error(
           `Connection ${connectionId} refresh_token expired or revoked — user must reconnect`
         );
@@ -115,35 +115,23 @@ export class GoogleReviewsService {
         tokenExpiresAt: newExpiresAt,
         updatedAt: new Date(),
       })
-      .where(eq(socialPlatformConnections.id, connectionId));
+      // Se a pessoa desligou entretanto, a chave nova não se guarda: desligar apaga-as.
+      .where(and(eq(socialPlatformConnections.id, connectionId), ne(socialPlatformConnections.status, "disconnected")));
 
     console.log(`[F8] Connection ${connectionId} refreshed, expires at ${newExpiresAt.toISOString()}`);
     return newAccessToken;
   }
 
   /**
-   * Obtém reviews de uma ligação Google concreta (pelo id da linha em social_platform_connections).
-   * Depois de `deadline` não pede mais páginas e devolve o que já leu (as mais recentes vêm primeiro). A primeira
-   * página lê-se sempre: renovar o acesso e listar os locais também gasta tempo, e uma ligação sem nada lido contava
-   * como sincronizada. `next`: ficou leitura por fazer, e é por este local que se começa na vez seguinte (`startAt`);
-   * sem isto, numa conta com muitos locais os últimos nunca eram lidos.
+   * Avaliações de um local, 50 por página, as mais recentes primeiro. Depois de `deadline` não pede mais páginas e
+   * devolve o que já leu (`cut`). A primeira lê-se sempre: renovar o acesso também gasta tempo, e uma ligação sem nada
+   * lido contava como sincronizada. `recent`: só a primeira página, para as passagens de hora a hora.
    */
-  static async fetchReviewsForConnection(connectionId: number, opts: { deadline?: number; startAt?: string } = {}): Promise<{ reviews: any[]; next?: string }> {
-    // Sem token válido não há nada a fazer; o erro sobe para a sincronização o registar (meta.lastSync).
-    const accessToken = await this.getValidAccessToken(connectionId);
-
-    const all = await this.fetchLocations(accessToken);
-    const start = Math.max(0, all.findIndex((l) => l.reviewsParent === opts.startAt));
-    const locations = [...all.slice(start), ...all.slice(0, start)];
-    const found: any[] = [];
-    for (const [i, { reviewsParent, title }] of locations.entries()) {
-      if (i > 0 && opts.deadline && Date.now() > opts.deadline) return { reviews: found, next: reviewsParent };
-      const { items, cut } = await this.fetchReviewsByLocation(reviewsParent, accessToken, opts.deadline);
-      found.push(...items.map((review: any) => ({ ...review, locationName: reviewsParent, locationTitle: title })));
-      // Cortado a meio: recomeça-se por ele. Se já era o primeiro, nem sozinho cabe: passa a vez ao seguinte.
-      if (cut) return { reviews: found, next: locations[i === 0 ? 1 % locations.length : i].reviewsParent };
-    }
-    return { reviews: found };
+  static async fetchReviews(location: GoogleLocation, accessToken: string, { deadline, recent }: { deadline?: number; recent?: boolean } = {}) {
+    return this.fetchAllPages<GoogleReview>(
+      `https://mybusiness.googleapis.com/v4/${location.name}/reviews?pageSize=50&orderBy=updateTime%20desc`,
+      "reviews", accessToken, `reviews of ${location.name}`, recent ? 1 : 20, deadline,
+    );
   }
 
   /**
@@ -217,39 +205,36 @@ export class GoogleReviewsService {
       pageToken = payload.nextPageToken || "";
       if (!pageToken) return { items, cut: false };
     }
-    console.warn(`[google] ${label}: stopped after ${maxPages} pages`);
+    if (maxPages > 1) console.warn(`[google] ${label}: stopped after ${maxPages} pages`);
     return { items, cut: false };
   }
 
   /**
-   * Contas e locais do utilizador.
+   * Locais que a pessoa gere no Perfil da Empresa.
    * RJ-4.1: a Business Information API devolve "locations/{id}", mas a API de reviews (v4)
-   * precisa de "accounts/{a}/locations/{l}". Antes juntava-se só "locations/{id}/reviews",
-   * que nunca devolvia nada; e faltava o readMask, obrigatório na listagem de locais.
+   * precisa de "accounts/{a}/locations/{l}"; o readMask é obrigatório.
+   * `partial`: um grupo de locais não respondeu e podem faltar locais.
    */
-  private static async fetchLocations(accessToken: string) {
+  static async listLocations(accessToken: string): Promise<{ locations: GoogleLocation[]; partial: boolean }> {
     const { items: accounts } = await this.fetchAllPages<{ name: string }>(
       `${this.accountManagementUrl}/accounts?pageSize=20`, "accounts", accessToken, "accounts", 10,
     );
-    const locations: Array<{ name: string; title: string; reviewsParent: string }> = [];
+    const raw: RawGoogleLocation[] = [];
+    let refused: unknown;
     for (const account of accounts) {
-      const { items: accountLocations } = await this.fetchAllPages<{ name: string; title?: string }>(
-        `${this.businessInfoUrl}/${account.name}/locations?readMask=name,title&pageSize=100`,
-        "locations", accessToken, `locations of ${account.name}`, 10,
-      );
-      for (const loc of accountLocations) {
-        const reviewsParent = loc.name.startsWith("accounts/") ? loc.name : `${account.name}/${loc.name}`;
-        locations.push({ name: loc.name, title: loc.title || "", reviewsParent });
+      try {
+        const { items } = await this.fetchAllPages<Omit<RawGoogleLocation, "account">>(
+          `${this.businessInfoUrl}/${account.name}/locations?readMask=name,title,storefrontAddress&pageSize=100`,
+          "locations", accessToken, `locations of ${account.name}`, 10,
+        );
+        raw.push(...items.map((l) => ({ ...l, account: account.name })));
+      } catch (error: any) {
+        // Um grupo de locais sem acesso não esconde os outros.
+        console.warn("[google]", error?.message);
+        refused = error;
       }
     }
-    return locations;
-  }
-
-  /** Todas as reviews de um local (50 por página, mais recentes primeiro). */
-  private static async fetchReviewsByLocation(reviewsParent: string, accessToken: string, deadline?: number) {
-    return this.fetchAllPages<any>(
-      `https://mybusiness.googleapis.com/v4/${reviewsParent}/reviews?pageSize=50&orderBy=updateTime%20desc`,
-      "reviews", accessToken, `reviews of ${reviewsParent}`, 20, deadline,
-    );
+    if (raw.length === 0 && refused) throw refused;
+    return { locations: toGoogleLocations(raw), partial: !!refused };
   }
 }

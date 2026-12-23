@@ -12,12 +12,20 @@ const ASSISTED_URLS: Record<string, string> = {
   google: "https://business.google.com/reviews",
   facebook: "https://www.facebook.com/",
   instagram: "https://www.instagram.com/",
+  thefork: "https://www.theforkmanager.com/",
+  airbnb: "https://www.airbnb.com/hosting",
+  yelp: "https://biz.yelp.com/",
+  uber_eats: "https://merchants.ubereats.com/",
+  expedia: "https://apps.expediapartnercentral.com/",
 };
 
 export const PLATFORM_LABELS: Record<string, string> = {
   google: "Google", facebook: "Facebook", tripadvisor: "TripAdvisor", booking: "Booking", instagram: "Instagram",
   thefork: "TheFork", airbnb: "Airbnb", yelp: "Yelp", uber_eats: "Uber Eats", expedia: "Expedia",
 };
+
+/** Plataformas em que se pode escrever uma avaliação à mão (site e servidor), pela ordem do formulário. */
+export const MANUAL_PLATFORMS = ["google", "tripadvisor", "booking", "thefork", "airbnb", "facebook", "instagram", "yelp", "uber_eats", "expedia"] as const;
 
 export function isManualExternalId(externalId?: string | null): boolean {
   return !externalId || String(externalId).startsWith("manual:");

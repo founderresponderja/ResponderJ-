@@ -12,11 +12,15 @@ type PlatformConnection = {
   connected: boolean;
   status: string;
   lastSyncAt?: string;
-  // RJ-4.7 (Facebook): disponível para esta conta, página ligada, páginas por escolher.
+  // RJ-4.7 (Facebook): disponível para esta conta.
   available?: boolean;
+  /** Página do Facebook ou local do Google ligado a este negócio, ou os que há para escolher. */
   pageName?: string | null;
-  pages?: { id: string; name: string }[];
+  pages?: { id: string; name: string; usedBy?: string }[];
 };
+
+/** Última opção da lista de páginas ou locais: autorizar outra conta (a pessoa entrou com a conta errada). */
+const OTHER_ACCOUNT = 'outra-conta';
 
 interface PlatformListProps {
   lang: Language;
@@ -99,6 +103,9 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
   const announceConnection = (platform: string, status: string | null, id: number | null | undefined) => {
     if (platform === 'google') {
       if (status === 'connected') { notifySuccess(tr('Google ligado. A importar as avaliações…', 'Google connected. Importing the reviews…', 'Google conectado. Importando las reseñas…')); syncGoogle(id); }
+      else if (status === 'choose_location') notifySuccess(tr('Esta conta do Google tem vários locais. Escolha o deste negócio.', 'This Google account has several locations. Choose the one for this business.', 'Esta cuenta de Google tiene varias ubicaciones. Elija la de este negocio.'));
+      else if (status === 'no_locations') notifyError(tr('Esta conta do Google não gere nenhum Perfil da Empresa.', 'This Google account does not manage any Business Profile.', 'Esta cuenta de Google no gestiona ningún Perfil de Empresa.'));
+      else if (status === 'location_in_use') notifyError(tr('Os locais desta conta do Google já estão ligados a outros negócios seus.', 'The locations in this Google account are already connected to other businesses of yours.', 'Las ubicaciones de esta cuenta de Google ya están conectadas a otros negocios suyos.'));
       else if (status) notifyError(tr('Não foi possível ligar o Google. Tente novamente.', 'Could not connect Google. Please try again.', 'No se pudo conectar Google. Inténtelo de nuevo.'));
     }
     else if (status === 'connected') notifySuccess(tr('Página de Facebook ligada.', 'Facebook page connected.', 'Página de Facebook conectada.'));
@@ -107,17 +114,20 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     else if (status) notifyError(tr('Não foi possível ligar o Facebook. Tente novamente.', 'Could not connect Facebook. Please try again.', 'No se pudo conectar Facebook. Inténtelo de nuevo.'));
   };
 
-  const handleSelectFacebookPage = async (pageId: string) => {
-    setLoadingPlatform('facebook');
+  /** Página do Facebook ou local do Google, quando a conta gere vários. */
+  const handleChoose = async (platform: string, id: string) => {
+    const google = platform === 'google';
+    setLoadingPlatform(platform);
     try {
       const headers = await buildAuthHeaders({ getToken });
-      const response = await fetch('/api/platforms/facebook/select-page', {
+      const response = await fetch(google ? '/api/platforms/google/select-location' : '/api/platforms/facebook/select-page', {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pageId, establishmentId }),
+        body: JSON.stringify({ [google ? 'locationId' : 'pageId']: id, establishmentId }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) notifyError(data?.error || tr('Não foi possível ligar a página.', 'Could not connect the page.', 'No se pudo conectar la página.'));
+      if (!response.ok) notifyError(data?.error || tr('Não foi possível ligar esta plataforma.', 'Could not connect this platform.', 'No se pudo conectar esta plataforma.'));
+      else if (google) announceConnection('google', 'connected', establishmentId);
       else notifySuccess(tr(`Página ${data.pageName} ligada.`, `Page ${data.pageName} connected.`, `Página ${data.pageName} conectada.`));
       await loadStatusNow.current();
     } finally {
@@ -211,10 +221,13 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     }
   };
 
+  const googleMissing = connections.google?.status === 'pending_location'
+    ? tr('Escolha o local do Google deste negócio para sincronizar as avaliações.', "Choose this business's Google location to sync the reviews.", 'Elija la ubicación de Google de este negocio para sincronizar las reseñas.')
+    : tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.');
   const handleSyncGoogle = async () => {
     if (!clerkUserId) return;
     if (!connections.google?.connected) {
-      notifyError(tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.'));
+      notifyError(googleMissing);
       return;
     }
     await syncGoogle(establishmentId);
@@ -228,6 +241,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
       if (!response.ok) {
         const errorPayload = await response.json().catch(() => ({}));
         notifyError(errorPayload?.error || tr('Falha ao sincronizar o Google.', 'Google sync failed.', 'Error al sincronizar Google.'));
+        await loadStatusNow.current(); // a ligação pode ter caducado ou ficado à espera de local
         return;
       }
       await loadPendingNow.current();
@@ -239,12 +253,16 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
     }
   };
 
+  /** Autorizado, mas falta escolher a página ou o local. */
+  const choosing = (key: string) => ['pending_page', 'pending_location'].includes(connections[key]?.status);
+  const chooseLabel = (key: string) => (key === 'google' ? tr('Escolha o local', 'Choose the location', 'Elija la ubicación') : tr('Escolha a página', 'Choose the page', 'Elija la página'));
+
   // Ideally descriptions should be in translations too, but for brevity keeping some static here
   const platformInfo = [
     {
       name: Platform.GOOGLE,
       key: 'google',
-      description: tr('Avaliações do Google Maps e da Pesquisa, sincronizadas todos os dias.', 'Reviews from Google Maps and Search, synced every day.', 'Reseñas de Google Maps y de la Búsqueda, sincronizadas a diario.'),
+      description: tr('Avaliações do Google Maps e da Pesquisa, sincronizadas de hora a hora, das 8h às 22h.', 'Reviews from Google Maps and Search, synced every hour from 8 am to 10 pm.', 'Reseñas de Google Maps y de la Búsqueda, sincronizadas cada hora, de 8 a 22 h.'),
       url: "https://www.google.com/business/",
       color: "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900"
     },
@@ -353,19 +371,23 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
                     {(p as any).assisted ? tr('Adicione a avaliação na Caixa de entrada; a resposta é copiada e esta plataforma abre para a colar.', 'Add the review in the Inbox; the reply is copied and this platform opens so you can paste it.', 'Añada la reseña en la Bandeja de entrada; la respuesta se copia y esta plataforma se abre para pegarla.')
                       : p.comingSoon ? tr('Adicione as avaliações à mão na Caixa de entrada', 'Add reviews manually in the Inbox', 'Añada las reseñas a mano en la Bandeja de entrada')
                       : connections[p.key]?.connected ? (connections[p.key]?.pageName ? `${tr('Ligado', 'Connected', 'Conectado')}: ${connections[p.key]?.pageName}` : tr('Ligado', 'Connected', 'Conectado'))
-                      : connections[p.key]?.status === 'pending_page' ? tr('Escolha a página', 'Choose the page', 'Elija la página') : tr('Não ligado', 'Not connected', 'No conectado')}
+                      : choosing(p.key) ? chooseLabel(p.key) : tr('Não ligado', 'Not connected', 'No conectado')}
                   </span>
-                  {!p.comingSoon && connections[p.key]?.status === 'pending_page' && connections[p.key]?.pages?.length ? (
+                  {!p.comingSoon && choosing(p.key) ? (
                     <select
-                      defaultValue=""
+                      value=""
+                      aria-label={chooseLabel(p.key)}
                       disabled={loadingPlatform === p.key}
-                      onChange={(e) => e.target.value && handleSelectFacebookPage(e.target.value)}
+                      onChange={(e) => (e.target.value === OTHER_ACCOUNT ? handleConnect(p.key) : handleChoose(p.key, e.target.value))}
                       className="max-w-[10rem] rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
                     >
-                      <option value="" disabled>{tr('Página…', 'Page…', 'Página…')}</option>
-                      {connections[p.key]!.pages!.map((page) => (
-                        <option key={page.id} value={page.id}>{page.name}</option>
+                      <option value="" disabled>{p.key === 'google' ? tr('Local…', 'Location…', 'Ubicación…') : tr('Página…', 'Page…', 'Página…')}</option>
+                      {connections[p.key]?.pages?.map((page) => (
+                        <option key={page.id} value={page.id} disabled={!!page.usedBy}>
+                          {page.usedBy ? `${page.name} (${tr('já ligado a', 'already connected to', 'ya conectado a')} ${page.usedBy})` : page.name}
+                        </option>
                       ))}
+                      <option value={OTHER_ACCOUNT}>{tr('Usar outra conta…', 'Use another account…', 'Usar otra cuenta…')}</option>
                     </select>
                   ) : p.comingSoon && !(p as any).assisted ? (
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -401,7 +423,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
           <button
             onClick={handleSyncGoogle}
             disabled={syncingGoogle}
-            title={connections.google?.connected ? tr('Sincronizar avaliações do Google', 'Sync Google reviews', 'Sincronizar reseñas de Google') : tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.')}
+            title={connections.google?.connected ? tr('Sincronizar avaliações do Google', 'Sync Google reviews', 'Sincronizar reseñas de Google') : googleMissing}
             className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw size={14} className={syncingGoogle ? 'animate-spin' : ''} />
@@ -410,7 +432,7 @@ const PlatformList: React.FC<PlatformListProps> = ({ lang, establishmentId, plan
         </div>
         {!connections.google?.connected && (
           <p className="mb-3 text-xs text-amber-700 dark:text-amber-400">
-            {tr('Ligue o Perfil da Empresa no Google para sincronizar avaliações reais.', 'Connect your Google Business Profile to sync real reviews.', 'Conecte su Perfil de Empresa en Google para sincronizar reseñas reales.')}
+            {googleMissing}
           </p>
         )}
         {pendingItems.length === 0 ? (

@@ -196,6 +196,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
   }, [api, establishmentId]);
 
   const limitReached = !!usage && usage.limit !== -1 && usage.used >= usage.limit;
+  const notInPlan = usage?.limit === 0; // plano Gratuito (RJ-13.7)
 
   const patchItem = (id: string, patch: Partial<MediaItem>) => setMedia((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
 
@@ -426,7 +427,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
               : t('Envie fotos ou vídeos, ou escreva uma ideia, e a IA prepara o post para cada rede.', 'Upload photos or videos, or write an idea, and the AI prepares the post for each network.', 'Envíe fotos o vídeos, o escriba una idea, y la IA prepara el post para cada red.')}
           </p>
         </div>
-        {usage && usage.limit !== -1 && (
+        {usage && usage.limit > 0 && (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 min-w-[220px]" aria-live="polite">
             <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide text-slate-500">
               <span>{t('Gerações este mês', 'Generations this month', 'Generaciones este mes')}</span>
@@ -476,8 +477,13 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
 
       {section === 'create' && limitReached && usage && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-4 py-3 text-sm" role="status">
-          <p className="font-semibold">{t(`Chegou às ${usage.limit} gerações do seu plano este mês.`, `You have reached your plan's ${usage.limit} generations this month.`, `Ha llegado a las ${usage.limit} generaciones de su plan este mes.`)}</p>
-          <p>{t(`Volta a ter ${usage.limit} a ${nextMonthStart(usage.periodStart, locale)}. Os textos já gerados continuam em «Gerações anteriores».`, `You get ${usage.limit} again on ${nextMonthStart(usage.periodStart, locale)}. Texts already generated stay in «Previous generations».`, `Vuelve a tener ${usage.limit} el ${nextMonthStart(usage.periodStart, locale)}. Los textos ya generados siguen en «Generaciones anteriores».`)}</p>
+          {notInPlan ? (<>
+            <p className="font-semibold">{t('As redes sociais não estão no plano Gratuito.', 'Social media is not in the Free plan.', 'Las redes sociales no están en el plan Gratis.')}</p>
+            <p>{t('Estão disponíveis a partir do plano Essencial.', 'It is available from the Essencial plan.', 'Están disponibles a partir del plan Essencial.')}</p>
+          </>) : (<>
+            <p className="font-semibold">{t(`Chegou às ${usage.limit} gerações do seu plano este mês.`, `You have reached your plan's ${usage.limit} generations this month.`, `Ha llegado a las ${usage.limit} generaciones de su plan este mes.`)}</p>
+            <p>{t(`Volta a ter ${usage.limit} a ${nextMonthStart(usage.periodStart, locale)}. Os textos já gerados continuam em «Gerações anteriores».`, `You get ${usage.limit} again on ${nextMonthStart(usage.periodStart, locale)}. Texts already generated stay in «Previous generations».`, `Vuelve a tener ${usage.limit} el ${nextMonthStart(usage.periodStart, locale)}. Los textos ya generados siguen en «Generaciones anteriores».`)}</p>
+          </>)}
           {onGoToPlans && (
             <button type="button" onClick={onGoToPlans} className="mt-2 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700">{t('Ver planos', 'See plans', 'Ver planes')}</button>
           )}
@@ -487,7 +493,7 @@ const SocialPage: React.FC<{ onGoToPlans?: () => void; establishmentId?: number 
       {section === 'create' && (
       <div className="grid lg:grid-cols-[1fr_250px] gap-5">
         <div className="space-y-4 min-w-0">
-          {!current && (
+          {!current && !notInPlan && (
             <SocialTrendsPanel api={api} language={language} establishmentId={establishmentId} remaining={usage?.trends ? usage.trends.remaining : null}
               onUsed={refreshUsage} onGoToPlans={onGoToPlans}
               onUseIdea={(text) => { setIdea(text.slice(0, IDEA_MAX)); requestAnimationFrame(() => document.getElementById('social-idea')?.focus()); }} />

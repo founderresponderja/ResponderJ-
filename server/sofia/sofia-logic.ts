@@ -156,7 +156,8 @@ export function isAllowedProposalPath(path: string): boolean {
 export interface NudgeFacts {
   unansweredNegativeOld?: number;   // reviews 1-2 estrelas sem resposta há mais de 3 dias
   unansweredTotal?: number;
-  expiredConnections?: string[];    // plataformas com ligação expirada/desligada
+  expiredConnections?: string[];    // plataformas com a ligação expirada (as desligadas pela pessoa não dão aviso)
+  waitingConnections?: string[];    // autorizadas, mas falta escolher o local ou a página
   creditsRemaining?: number;
   creditsTotal?: number;            // -1 = sem limite
   incidentsOverdue?: number;
@@ -184,6 +185,10 @@ export function computeNudges(audience: SofiaAudience, f: NudgeFacts): Nudge[] {
   for (const p of f.expiredConnections || []) {
     out.push({ id: `conn-${p}`, level: "critical", destination: "platforms",
       text: `A ligação ao ${p === "google" ? "Google" : p} expirou: as reviews novas deixaram de chegar. Volte a ligar em Plataformas.` });
+  }
+  for (const p of f.waitingConnections || []) {
+    out.push({ id: `choose-${p}`, level: "warning", destination: "platforms",
+      text: `Falta escolher ${p === "google" ? "o local do Google" : "a página do Facebook"}: até lá não chegam avaliações novas. Escolha em Plataformas.` });
   }
   if (f.unansweredNegativeOld) out.push({ id: "negative-old", level: "warning", destination: "inbox",
     text: `${plural(f.unansweredNegativeOld, "review negativa espera", "reviews negativas esperam")} resposta há mais de 3 dias.` });

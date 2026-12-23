@@ -6,3 +6,6 @@ export const NOME_PLANO: Record<string, string> = {
   agency: 'Agência',
 };
 export const nomePlano = (id?: string | null) => NOME_PLANO[String(id || '')] || String(id || '');
+
+/** Contas de administração (operador e super administrador): não têm plano nem respostas do mês. */
+export const semPlano = (papel?: string | null) => !!papel && papel !== 'customer';

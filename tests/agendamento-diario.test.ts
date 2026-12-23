@@ -120,6 +120,16 @@ test("o registo abre-se no início (uma execução cortada fica à vista) e um p
   assert.equal(registo.pendingConnections, null, "sem saber quantas ficaram, não diz 0");
 });
 
+test("avisos no telemóvel: saem de dia; de noite só se a sincronização de hora a hora estiver parada", async () => {
+  marcarHora("2026-12-23T03:00:00Z");
+  await pg.exec("DELETE FROM admin_audit_log; INSERT INTO admin_audit_log (id, action, details, created_at) VALUES (900, 'hourly_sync', '{\"push\":{\"sent\":0}}', now() - interval '5 hours')");
+  assert.ok(!(await correr()).ordem.includes("notifyNewReviews"));
+  assert.deepEqual((await registos()).find((d) => d?.push).push, { waiting: "8h" });
+  await pg.exec("UPDATE admin_audit_log SET created_at = now() - interval '2 days' WHERE id = 900");
+  assert.ok((await correr()).ordem.includes("notifyNewReviews"));
+  await pg.exec("DELETE FROM admin_audit_log");
+});
+
 test("sincronização: começa pela ligação há mais tempo à espera, pára no prazo e uma que falha não pára as outras", async () => {
   marcarHora("2026-12-23T03:00:00Z");
   await pg.exec(`INSERT INTO social_platform_connections (id, user_external_id, establishment_id, platform, status, last_sync_at) VALUES

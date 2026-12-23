@@ -3,7 +3,7 @@
  * Substitui, aos poucos, os painéis antigos com dados inventados (RJ-5.2).
  */
 import { Router } from "express";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { adminAuditLog, creditTransactions, establishments, responses, socialPlatformConnections, users } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
@@ -99,6 +99,7 @@ router.get("/audit", async (_req, res) => {
     })
     .from(adminAuditLog)
     .leftJoin(users, eq(users.id, adminAuditLog.actorUserId))
+    .where(ne(adminAuditLog.action, "hourly_sync")) // 15 por dia: estão em Sincronizações
     .orderBy(desc(adminAuditLog.createdAt))
     .limit(100);
   res.json(rows);
@@ -300,10 +301,11 @@ router.get("/ai-usage", async (_req, res) => {
 // ---------------------------------------------------------------------------
 // Sincronizações
 // ---------------------------------------------------------------------------
+/** A última execução de cada agendamento: a da noite (cron_sync) e a de hora a hora (hourly_sync). */
 router.get("/cron-runs", async (_req, res) => {
-  const rows = await db.select({ createdAt: adminAuditLog.createdAt, details: adminAuditLog.details })
-    .from(adminAuditLog).where(eq(adminAuditLog.action, "cron_sync"))
-    .orderBy(desc(adminAuditLog.createdAt)).limit(14);
+  const rows = await db.selectDistinctOn([adminAuditLog.action], { action: adminAuditLog.action, createdAt: adminAuditLog.createdAt, details: adminAuditLog.details })
+    .from(adminAuditLog).where(inArray(adminAuditLog.action, ["cron_sync", "hourly_sync"]))
+    .orderBy(adminAuditLog.action, desc(adminAuditLog.createdAt));
   res.json(rows);
 });
 

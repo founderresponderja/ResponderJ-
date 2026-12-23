@@ -10,7 +10,7 @@ import { useResponseActions } from '../hooks/useResponseActions';
 import { buildAuthHeaders } from '../utils/api';
 import { notifyError, notifySuccess, toast } from '../utils/notify';
 import { publishAfterDelay, waitingPublishes } from '../utils/publish-delay';
-import { publishModeFor, assistedUrlFor } from '../shared/publish-modes';
+import { publishModeFor, assistedUrlFor, MANUAL_PLATFORMS, PLATFORM_LABELS as NOMES } from '../shared/publish-modes';
 import { useGenerateResponse } from '../services/geminiService';
 import ReviewToPostModal from './ReviewToPostModal';
 import { canTurnIntoPost } from '../shared/review-post';
@@ -92,13 +92,7 @@ function Estrelas({ n, lang }: { n: number | null; lang: Language }) {
   );
 }
 
-const PLATFORM_LABELS: Record<string, string> = {
-  google: 'Google',
-  tripadvisor: 'TripAdvisor',
-  booking: 'Booking.com',
-  facebook: 'Facebook',
-  instagram: 'Instagram',
-};
+const PLATFORM_LABELS: Record<string, string> = { ...NOMES, booking: 'Booking.com' };
 
 // Etiqueta «Comentário · Instagram/Facebook» (maqueta RJ-16.2). Cores fixas: o tema troca o azul pelo petróleo.
 const COMENTARIO_COR: Record<string, string> = {
@@ -280,8 +274,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
   }, [isSubmittingManual, closeManualDrawer]);
 
   const validateManualForm = useCallback((): string | null => {
-    const allowed = ['google', 'booking', 'tripadvisor', 'facebook', 'instagram'];
-    if (!manualPlatform || !allowed.includes(manualPlatform)) {
+    if (!(MANUAL_PLATFORMS as readonly string[]).includes(manualPlatform)) {
       return t.errPlatform;
     }
     if (!manualReviewText.trim()) {
@@ -422,17 +415,6 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
     },
     [getToken, clerkUserId, establishmentId],
   );
-
-  const platformLabel = (p: string): string => {
-    const labels: Record<string, string> = {
-      google: 'Google',
-      booking: 'Booking.com',
-      tripadvisor: 'TripAdvisor',
-      facebook: 'Facebook',
-      instagram: 'Instagram',
-    };
-    return labels[p] ?? p;
-  };
 
   const selectedItem = items.find((it) => it.id === selectedReviewId) ?? null;
 
@@ -742,11 +724,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
               className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
             >
               <option value="">{t.filterAllPlatforms}</option>
-              <option value="google">Google</option>
-              <option value="tripadvisor">TripAdvisor</option>
-              <option value="booking">Booking.com</option>
-              <option value="facebook">Facebook</option>
-              <option value="instagram">Instagram</option>
+              {MANUAL_PLATFORMS.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}
             </select>
 
             <select
@@ -1124,11 +1102,7 @@ const Inbox: React.FC<InboxProps> = ({ lang, establishmentId, openReviewId = nul
                   required
                 >
                   <option value="">{t.manualPlatformPick}</option>
-                  <option value="google">Google</option>
-                  <option value="booking">Booking.com</option>
-                  <option value="tripadvisor">TripAdvisor</option>
-                  <option value="facebook">Facebook</option>
-                  <option value="instagram">Instagram</option>
+                  {MANUAL_PLATFORMS.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}
                 </select>
               </div>
 

@@ -27,7 +27,7 @@ export function plansKnowledge(): string {
 const CORE = `
 O QUE É O RESPONDER JÁ
 - Ajuda negócios a responder às reviews online com IA. A IA propõe respostas; a pessoa revê, aceita e publica.
-- Plataformas com ligação direta: o Google (Perfil da Empresa) importa as avaliações sozinho e publica a resposta pela app. O Facebook está pronto mas só abre conta a conta até a Meta aprovar a app; quem não o tiver ativo vê «Sem ligação direta».
+- Plataformas com ligação direta: o Google (Perfil da Empresa) importa as avaliações sozinho e publica a resposta pela app. Cada negócio tem um só local do Google: se a conta gerir vários, escolhe-se o local em Plataformas ao ligar; para mudar de local, desligar e voltar a ligar. O Facebook está pronto mas só abre conta a conta até a Meta aprovar a app; quem não o tiver ativo vê «Sem ligação direta».
 - Booking e TripAdvisor funcionam em «Modo assistido»: adiciona-se a avaliação na Caixa de entrada, a app prepara a resposta, copia-a e abre a página da plataforma para a colar; depois marca-se como publicada.
 - As restantes (TheFork, Airbnb, Yelp, Uber Eats, Expedia) não têm ligação direta: adiciona-se a avaliação à mão na Caixa de entrada e publica-se a resposta na própria plataforma. Não prometer datas para novas ligações.
 
@@ -40,7 +40,7 @@ RESPOSTAS E CRÉDITOS
 
 LIGAÇÃO AO GOOGLE
 - Liga-se em Plataformas → Ligar Google, com a conta Google que gere o perfil do negócio.
-- As reviews são sincronizadas quando se liga a conta e todas as noites.
+- As reviews são sincronizadas quando se liga a conta, de hora a hora das 8h às 22h (hora de Lisboa) e uma vez durante a noite. Em Plataformas, «Sincronizar Google» vai buscá-las na hora.
 - Se a ligação expirar, as reviews novas deixam de chegar: é preciso voltar a ligar em Plataformas.
 
 PAGAMENTOS

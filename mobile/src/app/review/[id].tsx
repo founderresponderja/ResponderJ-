@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Botao, Cartao, CartaoAvaliacao, FaixaSemRede, Pilula, Text } from '@/components/ui';
 import { PARAM_SEM_REDE, eSemRede } from '@/lib/sem-rede';
-import { ApiError, useApi } from '@/lib/api';
+import { useApi } from '@/lib/api';
+import { ApiError, textoDoErro } from '@/lib/errors';
 import {
   atualizarItem, dataCurta, estadoDe, estrelas, guardarItens, plataformaParaRetirar, itemEmCache, modoPublicacao, nomePlataforma, rotuloEstado, urlAssistido,
   type InboxItem,
@@ -97,7 +98,7 @@ export default function Avaliacao() {
   const anunciar = (msg: string) => { setAviso(msg); AccessibilityInfo.announceForAccessibility(msg); };
   const falhou = (e: unknown, msg: string) => {
     if (eSemRede(e)) { setSemRede(true); return; }
-    anunciar(e instanceof Error && e.message ? e.message : msg);
+    anunciar(textoDoErro(e, msg));
     if (e instanceof ApiError && e.status === 409) void tentarDeNovo(); // mudou na plataforma: mostra o que lá está
   };
   const tentarDeNovo = async () => {

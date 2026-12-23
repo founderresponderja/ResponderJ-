@@ -6,6 +6,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 're
 
 import { Cabecalho, FaixaSemRede, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
+import { textoDoErro } from '@/lib/errors';
 import {
   dataCurta, estadoDe, estrelas, guardarItens, nomePlataforma, rotuloEstado,
   type Filtro, type InboxItem, type InboxPage,
@@ -72,7 +73,7 @@ export default function CaixaDeEntrada() {
       }
       // Sem lista guardada para mostrar (ou erro do servidor): a faixa sai e aparece o erro verdadeiro (revisão do #190).
       setGuardadaAs(null);
-      setErro(e instanceof Error ? e.message : t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.'));
+      setErro(textoDoErro(e, t('Sem ligação ao servidor.', 'No connection to the server.', 'Sin conexión con el servidor.')));
     } finally {
       if (meu === pedido.current) { setAAtualizar(false); setACarregarMais(false); }
     }

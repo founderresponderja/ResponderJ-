@@ -8,6 +8,7 @@ export async function requireAuth(req: any, res: any, next: () => void) {
   const [user] = id ? await db.select().from(users).where(eq(users.id, id)) : [];
   if (!user) return res.status(401).json({ message: "Não autorizado" });
   req.user = user;
+  req.clerkUserId = "user_teste";
   next();
 }
 export const requireFeature = () => (_req: any, _res: any, next: () => void) => next();

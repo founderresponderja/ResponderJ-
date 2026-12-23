@@ -72,11 +72,11 @@ Quem revê a app não recebe emails nossos. Antes de enviar para a App Store ou 
 ## Estado a 30/11/2026 (RJ-11.3, 11.5 e 11.6)
 - **Caixa de entrada:** avaliações de todos os negócios da conta, filtros (Por responder, Todas, Respondidas), puxar para atualizar, mais avaliações ao chegar ao fim.
 - **Avaliação** (`src/app/review/[id].tsx`): gerar com IA, editar, refazer, aprovar (gasta 1 resposta, com confirmação) e publicar no Google/Facebook; TripAdvisor, Booking e manuais em modo assistido (copiar, abrir a plataforma, «Já publiquei»). Mesmas regras do site (`mobile/src/lib/inbox.ts`, testadas contra `shared/publish-modes.ts`).
-- **Plataformas:** estado de cada ligação; ligar o Google e o Facebook numa janela do navegador do sistema; o estado atualiza ao voltar à app.
-- **Definições:** plano e respostas do mês (só consulta, sem pagamentos), terminar sessão e **apagar a conta** dentro da app (`POST /api/account/delete`, com o email como confirmação).
+- **Plataformas:** estado de cada ligação; ligar o Google e o Facebook numa janela do navegador do sistema; o estado atualiza ao voltar à app. Se a conta Google tiver vários locais, a app diz para escolher o local no site. Com o Google ligado, importa logo as avaliações, como no site.
+- **Definições:** plano e respostas do mês (só consulta, sem pagamentos; uma conta de administração não tem plano), terminar sessão e **apagar a conta** dentro da app (`POST /api/account/delete`, com o email como confirmação).
 - **Acessibilidade:** rótulos para o leitor de ecrã (estrelas ditas «4 de 5 estrelas»), papéis de botão/separador/cabeçalho, avisos anunciados, alvos de toque de 44–48 pt, texto que acompanha o tamanho de letra do sistema.
 - Nova dependência: `expo-clipboard` (copiar a resposta no modo assistido). Precisa de nova compilação de teste (EAS).
-- **Notificações (RJ-11.4):** interruptor em Definições → Notificações. O servidor envia uma notificação por conta depois da sincronização diária (03:00 UTC) quando chegam avaliações por responder (as respondidas pelas regras automáticas não contam). Tocar abre a Caixa de entrada. Tabela `push_tokens`; envio pelo serviço Expo Push (`server/services/push-service.ts`).
+- **Notificações (RJ-11.4):** interruptor em Definições → Notificações. O servidor envia uma notificação por conta depois da sincronização de hora a hora (8h às 22h de Lisboa) quando chegam avaliações por responder. Cada avaliação avisa uma só vez (`reviews.notified_at`); as antigas, da primeira importação, e as escritas à mão não avisam. As que chegam de noite avisam às 8h. Tocar abre a Caixa de entrada. Tabela `push_tokens`; envio pelo serviço Expo Push (`server/services/push-service.ts`).
   - Para funcionar no telemóvel: Android precisa das credenciais FCM (Firebase) carregadas no EAS; iPhone precisa da chave APNs, que o EAS cria com a conta Apple Developer (RJ-10.2).
 - **Falta:** guardar avaliações no telemóvel para abrir sem rede.
 

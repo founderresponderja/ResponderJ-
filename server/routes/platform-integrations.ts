@@ -7,6 +7,9 @@ import { establishments, socialPlatformConnections } from "../../shared/schema.j
 import { encryptSensitiveData, decryptSensitiveData } from "../encryption.js";
 import { FacebookReviewsService } from "../services/facebook-reviews-service.js";
 import { FACEBOOK_SCOPES, facebookAppCredentials, facebookAvailableFor, parseSignedRequest } from "../services/facebook-logic.js";
+import { connectLocation, locationsInUse } from "../services/google-locations.js";
+import { locationId } from "../services/google-reviews-logic.js";
+import { GoogleReviewsService } from "../services/google-reviews-service.js";
 import { reviewSyncService } from "../services/review-sync-service.js";
 import { storage } from "../storage.js";
 import { requireAuth } from "../auth.js";
@@ -48,7 +51,8 @@ async function countConnectedPlatforms(userId: number, establishmentId: number) 
   const rows = await db.select().from(socialPlatformConnections).where(and(
     eq(socialPlatformConnections.userId, userId),
     eq(socialPlatformConnections.establishmentId, establishmentId),
-    eq(socialPlatformConnections.status, "connected"),
+    // As que esperam pela escolha da página ou do local também ocupam o lugar: senão, ligava-se outra pelo meio.
+    inArray(socialPlatformConnections.status, ["connected", "pending_page", "pending_location"]),
   ));
   return rows.length;
 }
@@ -147,7 +151,7 @@ async function upsertConnection(input: {
   tokenExpiresAt?: Date | null;
   status?: string;
   meta?: Record<string, any>;
-}) {
+}): Promise<number> {
   const [existing] = await db.select().from(socialPlatformConnections).where(and(
     eq(socialPlatformConnections.userId, input.userId),
     eq(socialPlatformConnections.platform, input.platform),
@@ -166,10 +170,10 @@ async function upsertConnection(input: {
       meta: input.meta ?? existing.meta,
       updatedAt: new Date(),
     }).where(eq(socialPlatformConnections.id, existing.id));
-    return;
+    return existing.id;
   }
 
-  await db.insert(socialPlatformConnections).values({
+  const [created] = await db.insert(socialPlatformConnections).values({
     userId: input.userId,
     userExternalId: input.clerkUserId,
     establishmentId: input.establishmentId,
@@ -179,7 +183,8 @@ async function upsertConnection(input: {
     refreshToken: encryptedRefreshToken,
     tokenExpiresAt: input.tokenExpiresAt ?? null,
     meta: input.meta ?? {},
-  });
+  }).returning({ id: socialPlatformConnections.id });
+  return created.id;
 }
 
 router.get("/status", requireAuth, async (req, res) => {
@@ -205,6 +210,9 @@ router.get("/status", requireAuth, async (req, res) => {
       eq(socialPlatformConnections.establishmentId, establishmentId),
     ));
 
+  // Local por escolher: os que já são de outros negócios da conta vêm marcados.
+  const inUse = rows.some((r) => r.status === "pending_location") ? await locationsInUse({ userId, establishmentId }) : new Map<string, string>();
+
   const map: Record<string, any> = {};
   for (const row of rows) {
     if (row.platform !== "google" && row.platform !== "facebook") {
@@ -217,11 +225,16 @@ router.get("/status", requireAuth, async (req, res) => {
       connected: row.status === "connected",
       status: row.status,
       lastSyncAt: row.lastSyncAt,
-      // RJ-4.7: página do Facebook ligada, ou páginas por escolher.
+      // Página do Facebook ou local do Google ligado, ou a lista por escolher.
       ...(row.platform === "facebook" ? {
         pageName: meta.pageName || null,
         pages: row.status === "pending_page" ? (meta.pages || []) : undefined,
-      } : {}),
+      } : {
+        pageName: meta.location?.label || null,
+        pages: row.status === "pending_location"
+          ? (meta.locations || []).map((l: any) => ({ id: l.name, name: l.label, usedBy: inUse.get(locationId(l.name)) }))
+          : undefined,
+      }),
     };
   }
 
@@ -368,7 +381,7 @@ router.post("/finish", requireAuth, async (req, res) => {
   return res.json({ platform: entry.platform, status, establishmentId: entry.establishmentId });
 });
 
-type ConnectionResult = "connected" | "choose_page" | "no_pages" | "token_exchange_failed";
+type ConnectionResult = "connected" | "choose_page" | "no_pages" | "choose_location" | "no_locations" | "location_in_use" | "token_exchange_failed";
 
 async function finishConnection(input: { platform: string; code: string; userId: number; clerkUserId: string; establishmentId: number }): Promise<ConnectionResult> {
   const { platform, code, ...owner } = input;
@@ -377,12 +390,25 @@ async function finishConnection(input: { platform: string; code: string; userId:
     if (platform === "google") {
       const tokenData = await exchangeGoogleCodeForTokens(code);
       if (!tokenData.access_token) return "token_exchange_failed";
-      await upsertConnection({
-        ...owner, platform, accessToken: tokenData.access_token, refreshToken: tokenData.refresh_token || "", status: "connected",
+      const { locations, partial } = await GoogleReviewsService.listLocations(tokenData.access_token);
+      if (locations.length === 0) return "no_locations";
+      const inUse = await locationsInUse(owner);
+      if (locations.every((l) => inUse.has(locationId(l.name)))) return "location_in_use";
+      // Renovar a autorização mantém o local que este negócio já tinha; desligar esquece-o.
+      const [before] = await db.select({ meta: socialPlatformConnections.meta }).from(socialPlatformConnections).where(and(
+        eq(socialPlatformConnections.userId, owner.userId),
+        eq(socialPlatformConnections.platform, platform),
+        eq(socialPlatformConnections.establishmentId, owner.establishmentId),
+      ));
+      const current = locationId((before?.meta as any)?.location?.name);
+      // Com um só local fica logo esse, a não ser que a lista tenha vindo incompleta: aí escolhe a pessoa.
+      const location = locations.length === 1 && !partial ? locations[0] : locations.find((l) => locationId(l.name) === current);
+      const connectionId = await upsertConnection({
+        ...owner, platform, accessToken: tokenData.access_token, refreshToken: tokenData.refresh_token || "", status: "pending_location",
         tokenExpiresAt: new Date(Date.now() + (tokenData.expires_in || 3600) * 1000),
-        meta: { oauthConnectedAt, mode: "oauth_api", scope: tokenData.scope || "", tokenType: tokenData.token_type || "Bearer" },
+        meta: { oauthConnectedAt, mode: "oauth_api", scope: tokenData.scope || "", tokenType: tokenData.token_type || "Bearer", locations },
       });
-      return "connected";
+      return location && (await connectLocation(connectionId, owner, location)).connected ? "connected" : "choose_location";
     }
     // RJ-4.7 (Facebook): código -> token de utilizador longo -> páginas que a pessoa gere.
     const { userToken, expiresAt } = await FacebookReviewsService.exchangeCode(code, FACEBOOK_CALLBACK_URL);
@@ -446,6 +472,30 @@ router.post("/facebook/select-page", requireAuth, async (req, res) => {
   }
 });
 
+// Escolher o local do negócio quando a conta Google tem vários.
+router.post("/google/select-location", requireAuth, async (req, res) => {
+  const userId = resolveUserId(req);
+  if (!userId) return res.status(401).json({ error: "Inicie sessão para continuar." });
+  const establishmentId = await resolveEstablishmentId(req, userId);
+  if (establishmentId === null) return res.status(403).json({ error: "Negócio não encontrado." });
+  const id = locationId(String(req.body?.locationId || ""));
+  if (!id) return res.status(400).json({ error: "Local em falta." });
+
+  const [conn] = await db.select().from(socialPlatformConnections).where(and(
+    eq(socialPlatformConnections.userId, userId),
+    eq(socialPlatformConnections.establishmentId, establishmentId),
+    eq(socialPlatformConnections.platform, "google"),
+    eq(socialPlatformConnections.status, "pending_location"),
+  ));
+  if (!conn) return res.status(404).json({ error: "Não há nenhuma ligação do Google à espera de local." });
+  const location = ((conn.meta as any)?.locations || []).find((l: any) => locationId(l.name) === id);
+  if (!location) return res.status(404).json({ error: "Esse local não está nesta conta do Google. Volte a ligar o Google." });
+  const result = await connectLocation(conn.id, { userId, establishmentId }, location);
+  if (result.usedBy) return res.status(409).json({ error: `Esse local já está ligado a ${result.usedBy}.`, code: "location_in_use" });
+  if (result.gone) return res.status(404).json({ error: "Não há nenhuma ligação do Google à espera de local." });
+  return res.json({ connected: true, pageName: location.label });
+});
+
 // RJ-4.7: pedido de apagamento de dados da Meta (obrigatório para a aprovação da app).
 // A Meta envia signed_request quando alguém remove a app nas definições do Facebook.
 router.post("/facebook/data-deletion", async (req, res) => {
@@ -482,7 +532,7 @@ router.get("/sync/google", requireAuth, async (req, res) => {
   const rows = await db.select().from(socialPlatformConnections).where(and(
     eq(socialPlatformConnections.userId, userId),
     eq(socialPlatformConnections.platform, "google"),
-    eq(socialPlatformConnections.status, "connected"),
+    inArray(socialPlatformConnections.status, ["connected", "pending_location"]),
     eq(socialPlatformConnections.establishmentId, establishmentId),
   ));
 
@@ -490,7 +540,8 @@ router.get("/sync/google", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "Nenhuma ligação Google ativa encontrada." });
   }
 
-  const { imported, failed } = await reviewSyncService.syncGoogle(rows);
+  const { imported, failed, waiting } = await reviewSyncService.syncGoogle(rows);
+  if (waiting === rows.length) return res.status(409).json({ error: "Esta conta do Google tem vários locais. Escolha o deste negócio em Plataformas.", code: "choose_location" });
   // Antes dizia «concluída» mesmo quando o Google recusava.
   if (failed === rows.length) return res.status(502).json({ error: "Não foi possível sincronizar com o Google. Tente outra vez ou volte a ligar o Google." });
   return res.json({ ok: true, syncedConnections: rows.length, imported, syncedAt: new Date().toISOString() });
@@ -510,6 +561,8 @@ router.post("/disconnect/:platform", requireAuth, async (req, res) => {
     accessToken: null,
     refreshToken: null,
     tokenExpiresAt: null,
+    // O local do Google também: é assim que se muda de local (desligar e voltar a ligar).
+    meta: sql`coalesce(${socialPlatformConnections.meta}, '{}'::jsonb) - 'location' - 'locations'`,
     updatedAt: new Date(),
   }).where(and(
     eq(socialPlatformConnections.userId, userId),

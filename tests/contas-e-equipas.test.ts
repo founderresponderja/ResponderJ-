@@ -103,7 +103,9 @@ test("/api/auth/user não devolve campos internos", async () => {
 
 test("ligar o Google: só fica feito com a sessão da conta que começou", async () => {
   app.tratadores.push((url) => url === "https://oauth2.googleapis.com/token"
-    ? Response.json({ access_token: "acesso-inventado", refresh_token: "renovacao-inventada", expires_in: 3600 }) : null);
+    ? Response.json({ access_token: "acesso-inventado", refresh_token: "renovacao-inventada", expires_in: 3600 })
+    : url.startsWith("https://mybusinessaccountmanagement.googleapis.com/v1/accounts?") ? Response.json({ accounts: [{ name: "accounts/1" }] })
+    : url.startsWith("https://mybusinessbusinessinformation.googleapis.com/v1/accounts/1/locations?") ? Response.json({ locations: [{ name: "locations/2", title: "O Lagar" }] }) : null);
   const comecar = async (conta: number, corpo: object = {}) => {
     const { oauthUrl } = (await app.pedir(conta, "POST", "/api/platforms/connect/google", corpo)).corpo;
     return new URL(oauthUrl).searchParams.get("state")!;

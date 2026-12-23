@@ -1,5 +1,28 @@
-// Mensagens de erro do Clerk na língua da app (as do Clerk vêm sempre em inglês).
+// Mensagens de erro na língua da app.
 import { t } from './i18n-core';
+
+/** Resposta de erro do servidor: a mensagem foi escrita para a pessoa e já vem na língua dela. */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** A frase que o servidor escreveu para a pessoa, venha em «message» ou em «error». Um código («google_api_failed») não é uma frase. */
+export const fraseDoServidor = (corpo: unknown): string => {
+  const { message, error } = (corpo ?? {}) as { message?: unknown; error?: unknown };
+  return [message, error].find((m): m is string => typeof m === 'string' && m.includes(' ')) ?? '';
+};
+
+/**
+ * O que mostrar no ecrã quando algo falha. Os erros que não vêm do servidor (telemóvel, rede, bibliotecas) trazem texto
+ * técnico em inglês (22/12/2026: «Unable to get Firebase Messaging instance…» em Definições): mostra-se a alternativa.
+ */
+export const textoDoErro = (e: unknown, alternativa: string): string => (e instanceof ApiError && e.message ? e.message : alternativa);
+
+// As do Clerk vêm sempre em inglês.
 
 const mensagens = (): Record<string, string> => ({
   form_identifier_not_found: t('Não há nenhuma conta com este email.', 'There is no account with this email.', 'No hay ninguna cuenta con este email.'),

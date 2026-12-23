@@ -239,7 +239,7 @@ export async function nudgeFacts(ctx: SofiaContext): Promise<NudgeFacts> {
   const u = ctx.user;
   const c = creditsInfo(u);
   const { rows: conns } = await db.execute(sql`
-    SELECT DISTINCT platform FROM social_platform_connections WHERE user_id = ${u.id} AND status IS NOT NULL AND status <> 'connected'`);
+    SELECT DISTINCT platform, status FROM social_platform_connections WHERE user_id = ${u.id} AND status IN ('expired', 'pending_page', 'pending_location')`);
   const ids = await ownedEstablishmentIds(Number(u.id));
   let unansweredTotal = 0, unansweredNegativeOld = 0;
   if (ids.length) {
@@ -252,7 +252,8 @@ export async function nudgeFacts(ctx: SofiaContext): Promise<NudgeFacts> {
     unansweredNegativeOld = Number((rows[0] as any)?.neg_old || 0);
   }
   return {
-    expiredConnections: conns.map((r: any) => r.platform),
+    expiredConnections: conns.filter((r: any) => r.status === "expired").map((r: any) => r.platform),
+    waitingConnections: conns.filter((r: any) => r.status !== "expired").map((r: any) => r.platform),
     unansweredTotal, unansweredNegativeOld,
     creditsRemaining: c.remaining, creditsTotal: c.total,
   };

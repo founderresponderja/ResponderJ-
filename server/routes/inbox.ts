@@ -2,7 +2,7 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { publishModeFor } from "../../shared/publish-modes.js";
+import { MANUAL_PLATFORMS, publishModeFor } from "../../shared/publish-modes.js";
 import { db } from "../db.js";
 import { establishments, responses, reviews, socialPlatformConnections } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";
@@ -227,8 +227,7 @@ router.post("/manual", requireAuth, async (req: any, res) => {
       establishmentId: requestedEstablishmentId,
     } = req.body ?? {};
 
-    const allowedPlatforms = ["google", "booking", "tripadvisor", "facebook", "instagram"];
-    if (!platform || typeof platform !== "string" || !allowedPlatforms.includes(platform)) {
+    if (!platform || typeof platform !== "string" || !(MANUAL_PLATFORMS as readonly string[]).includes(platform)) {
       return res.status(400).json({ message: "Plataforma inválida." });
     }
 
