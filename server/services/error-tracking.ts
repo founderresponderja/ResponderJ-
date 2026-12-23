@@ -43,7 +43,7 @@ export function recordAppError(input: {
     .then((r: any) => {
       // Erro do servidor que nunca tinha acontecido: avisa já a administração, sem atrasar a resposta de quem espera por esta escrita.
       if (input.source === "server" && r?.rows?.[0]?.nova) {
-        keepAlive(import("./health-service.js").then((h) => h.notifyHealth()).catch((e: any) => console.error("[saude] aviso não saiu:", e?.message)));
+        keepAlive(import("./health-service.js").then((h) => h.notifyHealth({ onlyErrors: true })).catch((e: any) => console.error("[saude] aviso não saiu:", e?.message)));
       }
     })
     .catch((e: any) => console.warn("[error-tracking] record failed:", e?.cause?.message || e?.message));

@@ -1,7 +1,7 @@
 import { useAuth } from '@clerk/expo';
 import * as Notifications from 'expo-notifications';
 import { Redirect, router, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { NativeTabs } from 'expo-router/native-tabs';
 
@@ -26,7 +26,7 @@ export default function AppLayout() {
   const papel = usePapel(userId);
   const demo = demoAtual();
   const admin = papel === 'administracao' && !demo;
-  const { estado: termos, aceitar } = useTermos(papel === 'cliente' && !demo ? userId ?? null : null);
+  const { estado: termos, confirmado, aceitar } = useTermos(papel === 'cliente' && !demo ? userId ?? null : null);
 
   // As notificações chegam na língua da app: ao abrir, e quando a língua muda, volta a enviá-la.
   useEffect(() => {
@@ -34,6 +34,7 @@ export default function AppLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSignedIn, linguaAtual()]);
 
+  const [destino, setDestino] = useState<string | null>(null);
   // RJ-11.4: tocar numa notificação abre a avaliação (uma) ou a Caixa de entrada (várias),
   // também com a app fechada. A última resposta é limpa depois de usada: sem isso, voltar a
   // entrar na conta reabria a mesma avaliação.
@@ -43,13 +44,24 @@ export default function AppLayout() {
       Notifications.clearLastNotificationResponse();
       const dados = r.notification.request.content.data;
       if (avisoDaAdministracao(dados) && demoAtual()) mudarDemo(null); // os separadores «Saúde» e «Bugs» não existem na demonstração
-      router.navigate(destinoDaNotificacao(dados) as Href);
+      setDestino(destinoDaNotificacao(dados));
     };
     const ultima = Notifications.getLastNotificationResponse();
     if (ultima) abrir(ultima);
     const sub = Notifications.addNotificationResponseReceivedListener(abrir);
     return () => sub.remove();
   }, [isSignedIn]);
+
+  // Só depois de saber quem entrou e de os Termos estarem aceites: a avaliação abre-se por cima deste ecrã e passava à frente.
+  const pronto = !!isSignedIn && !!papel && confirmado && termos.a === 'aceites';
+  useEffect(() => {
+    if (!destino || !pronto) return;
+    setDestino(null);
+    router.navigate(destino as Href);
+  }, [destino, pronto]);
+  // Os Termos mudaram com uma avaliação ou um post aberto: fecha-os, para se ver o pedido.
+  const pedir = termos.a === 'pedir';
+  useEffect(() => { if (pedir && router.canDismiss()) router.dismissAll(); }, [pedir]);
 
   // Quantos bugs faltam, para o número no separador: ao abrir e ao voltar à app.
   useEffect(() => {

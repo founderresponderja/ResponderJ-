@@ -17,7 +17,7 @@ type Passagem = { at: string | null; ok: boolean; reason: 'ok' | 'failed' | 'lat
 export type Saude = {
   at: string; problems: number; hourly: Passagem; nightly: Passagem;
   errors: { key: string; source: string; message: string; paths: number; path: string | null; count: number; lastSeen: string }[];
-  connections: { ok: number; platforms: string[]; failing: { id: number; platform: string; email: string | null; expired: boolean; lastSyncAt: string | null; error: string | null }[] };
+  connections: { ok: number; pending: number; platforms: string[]; failing: { id: number; platform: string; email: string | null; expired: boolean; lastSyncAt: string | null; error: string | null }[] };
 };
 
 /** Bugs por resolver: o número que o separador mostra. */
@@ -65,7 +65,8 @@ export function estadoDoBug(b: { status: string; assignedEmail?: string | null }
   const meu = !!eu && b.assignedEmail.toLowerCase() === eu.toLowerCase();
   return `${rotuloEstado(b.status)} · ${meu ? t('consigo', 'with you', 'con usted') : b.assignedEmail}`;
 }
-export const tituloDoBug = (b: { aiSummary: string | null; subject: string | null; id: number }) => b.aiSummary || b.subject || `Bug n.º ${b.id}`;
+export const numeroDoBug = (id: number) => t(`Bug n.º ${id}`, `Bug no. ${id}`, `Error n.º ${id}`);
+export const tituloDoBug = (b: { aiSummary: string | null; subject: string | null; id: number }) => b.aiSummary || b.subject || numeroDoBug(b.id);
 export const imagens = (n: number) => (n === 1 ? t('1 imagem', '1 image', '1 imagen') : t(`${n} imagens`, `${n} images`, `${n} imágenes`));
 export const vezes = (n: number) => (n === 1 ? t('1 vez', 'once', '1 vez') : t(`${n} vezes`, `${n} times`, `${n} veces`));
 

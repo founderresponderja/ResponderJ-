@@ -1,14 +1,20 @@
 // Aviso por email aos operadores (super administradores), no máximo um por dia e por assunto.
 import { pool } from "../db.js";
-import { spendDaily } from "./daily-limits.js";
+import { giveBack, spendDaily } from "./daily-limits.js";
 import { sendMail } from "./mailer.js";
 
-export async function alertOperators(key: string, subject: string, text: string): Promise<void> {
+/** Devolve false se não saiu para ninguém: o aviso do dia não fica gasto e quem chamou pode tentar mais tarde. */
+export async function alertOperators(key: string, subject: string, text: string): Promise<boolean> {
+  const limit = [{ key: `aviso:${key}`, max: 1 }];
   try {
-    if (!(await spendDaily([{ key: `aviso:${key}`, max: 1 }])).ok) return;
+    if (!(await spendDaily(limit)).ok) return true; // já saiu hoje
     const { rows } = await pool.query("SELECT email FROM users WHERE is_super_admin = true AND is_active = true AND is_sandbox = false");
-    for (const { email } of rows) await sendMail({ to: email, subject: `[Responder Já] ${subject}`, text: `${text}\n\nEste aviso sai no máximo uma vez por dia.` });
+    let sent = 0;
+    for (const { email } of rows) if ((await sendMail({ to: email, subject: `[Responder Já] ${subject}`, text: `${text}\n\nEste aviso sai no máximo uma vez por dia.` })).ok) sent++;
+    if (sent) return true;
+    await giveBack(limit);
   } catch (error: any) {
     console.error(`[aviso] ${key}: não saiu:`, error?.message);
   }
+  return false;
 }

@@ -15,7 +15,7 @@ const jaAceitou = (userId: string) => { try { return SecureStore.getItem(CHAVE) 
 const ESPERA_MS = 4000;
 
 /** `userId` nulo: não perguntar (administração e contas de demonstração). */
-export function useTermos(userId: string | null): { estado: Termos; aceitar: () => Promise<void> } {
+export function useTermos(userId: string | null): { estado: Termos; /** Já houve resposta do servidor (ou não há rede): `aceites` não é só o que ficou guardado da última vez. */ confirmado: boolean; aceitar: () => Promise<void> } {
   const api = useApi();
   const [resposta, setResposta] = useState<{ de: string; estado: Termos } | null>(null);
   const guardar = useCallback((de: string, r: Estado) => {
@@ -44,5 +44,5 @@ export function useTermos(userId: string | null): { estado: Termos; aceitar: () 
     if (!userId || !pendentes) return;
     guardar(userId, { versions: {}, ...(await api<{ pending: string[] }>('/consents/accept', { method: 'POST', body: JSON.stringify({ kinds: pendentes }) })) });
   }, [api, userId, pendentes, guardar]);
-  return { estado, aceitar };
+  return { estado, confirmado: !userId || resposta?.de === userId, aceitar };
 }

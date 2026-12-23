@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, T
 
 import { Linha, Seccao } from '@/components/lista';
 import { Botao, CabecalhoVoltar, Cartao, Text, TextoErro } from '@/components/ui';
-import { bugsPorResolver, definirBugsPorResolver, estadoDoBug, imagens, prazo, quando, responsavel, rotuloGravidade, textoDoEvento, tituloDoBug, type BugAberto } from '@/lib/administracao';
+import { bugsPorResolver, definirBugsPorResolver, estadoDoBug, imagens, numeroDoBug, prazo, quando, responsavel, rotuloGravidade, textoDoEvento, tituloDoBug, type BugAberto } from '@/lib/administracao';
 import { API_URL, useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
@@ -66,7 +66,7 @@ export default function BugEcra() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.fundo }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <CabecalhoVoltar titulo={`Bug n.º ${n}`} subtitulo={bug ? `${rotuloGravidade(bug.severity)} · ${prazo(bug).texto}` : undefined} rotuloVoltar={t('Voltar aos bugs', 'Back to bugs', 'Volver a los errores')} onVoltar={voltar} />
+      <CabecalhoVoltar titulo={numeroDoBug(n)} subtitulo={bug ? `${rotuloGravidade(bug.severity)} · ${prazo(bug).texto}` : undefined} rotuloVoltar={t('Voltar aos bugs', 'Back to bugs', 'Volver a los errores')} onVoltar={voltar} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xxl }} keyboardShouldPersistTaps="handled">
         {!bug && !erro ? <ActivityIndicator color={colors.marca} accessibilityLabel={t('A abrir o bug', 'Opening the bug', 'Abriendo el error')} /> : null}
         {bug ? (<>

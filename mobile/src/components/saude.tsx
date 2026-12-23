@@ -96,8 +96,11 @@ export function Saude() {
             {dados.connections.failing.map((c) => (
               <Linha key={c.id} ponto={colors.destaque} titulo={c.expired ? t('Ligação expirada', 'Connection expired', 'Conexión caducada') : t('Ligação a falhar', 'Connection failing', 'Conexión con fallos')}
                 detalhe={[nomeDaPlataforma(c.platform), c.email].filter(Boolean).join(' · ')}
-                valor={c.lastSyncAt ? t(`Desde ${diaMes(c.lastSyncAt)}`, `Since ${diaMes(c.lastSyncAt)}`, `Desde ${diaMes(c.lastSyncAt)}`) : undefined} />
+                valor={!c.lastSyncAt ? undefined : c.expired ? t(`Desde ${diaMes(c.lastSyncAt)}`, `Since ${diaMes(c.lastSyncAt)}`, `Desde ${diaMes(c.lastSyncAt)}`)
+                  : t(`Tentou ${quando(c.lastSyncAt)}`, `Tried ${quando(c.lastSyncAt)}`, `Intentó ${quando(c.lastSyncAt)}`)} />
             ))}
+            {dados.connections.pending ? <Linha ponto={colors.textoSecundario} titulo={dados.connections.pending === 1 ? t('1 ligação por acabar', '1 unfinished connection', '1 conexión sin terminar') : t(`${dados.connections.pending} ligações por acabar`, `${dados.connections.pending} unfinished connections`, `${dados.connections.pending} conexiones sin terminar`)}
+              detalhe={t('O cliente ainda não escolheu o local ou a página', 'The customer has not chosen the location or page yet', 'El cliente aún no ha elegido el local o la página')} /> : null}
             <Linha ultima ponto={dados.connections.ok ? colors.sucesso : colors.textoSecundario}
               titulo={dados.connections.ok === 1 ? t('1 ligação a funcionar', '1 connection working', '1 conexión funciona') : t(`${dados.connections.ok} ligações a funcionar`, `${dados.connections.ok} connections working`, `${dados.connections.ok} conexiones funcionan`)}
               detalhe={dados.connections.platforms.map(nomeDaPlataforma).join(', ') || undefined} />

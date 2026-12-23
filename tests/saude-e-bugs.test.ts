@@ -15,7 +15,7 @@ const app = await import("../mobile/src/lib/administracao.ts");
 const { avisoDaAdministracao, destinoDaNotificacao } = await import("../mobile/src/lib/push-destino.ts");
 
 const avisos: any[] = [], emails: any[] = [];
-let expo: "ok" | "error" = "ok";
+let expo: "ok" | "error" = "ok", resend = 200;
 const rede = globalThis.fetch;
 const migracao = (f: string) => pg.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
 before(async () => {
@@ -27,14 +27,14 @@ before(async () => {
   globalThis.fetch = (async (url: any, init: any) => {
     const corpo = JSON.parse(init.body);
     if (String(url).startsWith("https://exp.host/")) { avisos.push(...corpo); return Response.json({ data: corpo.map(() => ({ status: expo, message: "falta a chave" })) }); }
-    if (String(url).startsWith("https://api.resend.com/")) { emails.push(corpo); return Response.json({ id: "x" }); }
+    if (String(url).startsWith("https://api.resend.com/")) { if (resend !== 200) return Response.json({ message: "em baixo" }, { status: resend }); emails.push(corpo); return Response.json({ id: "x" }); }
     throw new Error(`pedido inesperado: ${url}`);
   }) as typeof fetch;
 });
 after(() => { globalThis.fetch = rede; });
 const passagem = (acao: string, horas: number, details: object) => pg.query("INSERT INTO admin_audit_log (id, action, created_at, details) VALUES ((SELECT coalesce(max(id),0)+1 FROM admin_audit_log), $1, now() - make_interval(mins => $2::int), $3)", [acao, Math.round(horas * 60), JSON.stringify(details)]);
 beforeEach(async () => {
-  expo = "ok"; avisos.length = 0; emails.length = 0;
+  expo = "ok"; resend = 200; avisos.length = 0; emails.length = 0;
   await pg.exec("TRUNCATE admin_audit_log, social_platform_connections, app_errors, daily_usage, operator_alerts, push_tokens");
   await pg.exec("INSERT INTO push_tokens VALUES (1, 'ExponentPushToken[chefe]', 'pt', NULL), (2, 'ExponentPushToken[cliente]', 'pt', NULL), (3, 'ExponentPushToken[saiu]', 'pt', NULL)");
   await passagem("hourly_sync", 1, { ok: true }); await passagem("cron_sync", 6, { ok: true });
@@ -69,6 +69,42 @@ test("sem telemóvel que receba, cada problema novo vai por email, mesmo dois no
   await pg.exec("INSERT INTO push_tokens VALUES (1, 'ExponentPushToken[chefe]', 'pt', NULL)"); expo = "error";
   await notifyBug({ id: 12, severity: "high", category: "publishing" });
   assert.equal(emails.length, 3);
+});
+
+test("se o aviso não chegar a ninguém, a passagem seguinte tenta outra vez", async () => {
+  await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (6, 2, 'google', 'expired')");
+  expo = "error"; resend = 500;
+  assert.equal((await notifyHealth()).told, false);
+  resend = 200; await notifyHealth();
+  assert.equal(emails.length, 1, "o limite de um email por dia não ficou gasto com o que falhou");
+  // Teto do dia gasto: fica por avisar.
+  await pg.exec("TRUNCATE operator_alerts"); await pg.exec("UPDATE daily_usage SET used = 20 WHERE key = 'dia:avisos-saude'"); expo = "ok";
+  assert.equal((await notifyHealth()).told, false); await pg.exec("DELETE FROM daily_usage"); await notifyHealth();
+  assert.equal(avisos.filter((a) => a.title === "Problema na app").length, 3, "as duas recusadas pela Expo e a de agora");
+});
+
+test("duas verificações cruzadas: a que leu antes não apaga o aviso da outra", async () => {
+  const { pool } = await import("./setup/fakes/db.ts");
+  const verdadeira = pool.query; let espera: Promise<unknown> | null = null;
+  pool.query = (async (texto: string, p?: unknown[]) => {
+    if (texto.startsWith("DELETE FROM operator_alerts WHERE key <>") && !espera) {
+      espera = (async () => { await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (6, 2, 'google', 'expired')"); await notifyHealth(); })();
+      await espera;
+    }
+    return verdadeira(texto, p);
+  }) as typeof pool.query;
+  try { await notifyHealth(); } finally { pool.query = verdadeira; }
+  await notifyHealth();
+  assert.equal(avisos.length, 1);
+});
+
+test("ligação por acabar não conta como a funcionar; erro novo de madrugada não arrasta outros problemas", async () => {
+  await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (1, 2, 'google', 'pending_location'), (6, 2, 'facebook', 'expired')");
+  const { connections } = (await readHealth()).view;
+  assert.deepEqual([connections.ok, connections.pending, connections.failing.length], [0, 1, 1]);
+  await recordAppError({ source: "server", kind: "x", message: "novo", path: "/x" }); await new Promise((r) => setTimeout(r, 150));
+  assert.deepEqual(avisos.map((a) => a.body), ["Erro técnico novo no servidor."]);
+  await notifyHealth(); assert.match(avisos[1].body, /Facebook expirou/);
 });
 
 test("bug novo: gravidade e categoria, sem o texto do cliente; o toque abre esse bug", async () => {
@@ -133,6 +169,8 @@ test("app: separadores da administração, termos só para clientes, sem compras
   assert.match(l, /const admin = papel === 'administracao' && !demo;/);
   assert.match(l, /useTermos\(papel === 'cliente' && !demo \? userId \?\? null : null\)/);
   assert.match(l, /if \(avisoDaAdministracao\(dados\) && demoAtual\(\)\) mudarDemo\(null\);/);
+  assert.match(l, /const pronto = !!isSignedIn && !!papel && confirmado && termos\.a === 'aceites';/, "a notificação não passa à frente dos Termos");
+  assert.match(l, /if \(pedir && router\.canDismiss\(\)\) router\.dismissAll\(\)/);
   assert.ok(l.indexOf("if (admin)") < l.indexOf('name="social"'));
   assert.match(ler("app/(app)/social.tsx"), /if \(foraDoPlano\(uso\)\) return <ForaDoPlano \/>;/);
   for (const f of ["app/(app)/social.tsx", "app/(app)/settings.tsx"]) assert.match(ler(f), /\{Platform\.OS === 'ios' \? null : \(?[\s\S]{0,140}responderja\.pt|\{Platform\.OS === 'ios' \? null : \(\s+<Text[\s\S]{0,200}responderja\.pt/, f);

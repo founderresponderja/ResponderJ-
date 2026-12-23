@@ -35,7 +35,7 @@ describe("destinoDaNotificacao", () => {
 describe("ligações na app", () => {
   test("o toque na notificação usa o destino e limpa a última resposta", () => {
     const layout = src("mobile/src/app/(app)/_layout.tsx");
-    assert.match(layout, /router\.navigate\(destinoDaNotificacao\(dados\)/);
+    assert.match(layout, /setDestino\(destinoDaNotificacao\(dados\)\)[\s\S]*if \(!destino \|\| !pronto\) return;[\s\S]*router\.navigate\(destino as Href\)/);
     assert.match(layout, /Notifications\.clearLastNotificationResponse\(\)/);
     assert.doesNotMatch(layout, /const abrir = \(\) => router\.navigate\('\/'\)/);
   });
