@@ -11,15 +11,19 @@ import {
   foraDoPlano, guardarGeracao, IDEIA_MAX, limiteAtingido, linguaPorOmissao, linguas, ordenar, proximoMes, textoUso, tons,
   type Geracao, type Rascunho, type Uso,
 } from '@/lib/social';
-import { colors, espaco, fonte, ouro, raio } from '@/theme';
+import { colors, espaco, fonte, raio } from '@/theme';
+import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 
 // Maqueta A (aprovada a 30/11/2026): ideia, tom, língua, criar textos para as 5 redes e gerações anteriores.
 export default function RedesSociais() {
+  useAparencia();
   const api = useApi();
   const [ideia, setIdeia] = useState('');
   const [tom, setTom] = useState('warm');
-  const [lingua, setLingua] = useState(linguaPorOmissao(linguaAtual()));
+  // Enquanto a pessoa não escolher, os textos seguem a língua da app.
+  const [linguaDoPost, setLingua] = useState<string | null>(null);
+  const lingua = linguaDoPost ?? linguaPorOmissao(linguaAtual());
   const [maisTons, setMaisTons] = useState(false);
   const [maisLinguas, setMaisLinguas] = useState(false);
   const [uso, setUso] = useState<Uso | null>(null);
@@ -92,7 +96,7 @@ export default function RedesSociais() {
             multiline
             placeholder={t('Ex.: Menu especial de Natal, reservas até dia 20', 'E.g.: Christmas special menu, book by the 20th', 'Ej.: Menú especial de Navidad, reservas hasta el día 20')}
             placeholderTextColor={colors.textoSecundario}
-            style={{ minHeight: 96, textAlignVertical: 'top', backgroundColor: '#FFFFFF', borderRadius: raio.controlo, borderWidth: 1, borderColor: colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
+            style={{ minHeight: 96, textAlignVertical: 'top', backgroundColor: colors.cartao, borderRadius: raio.controlo, borderWidth: 1, borderColor: colors.linha, padding: 14, fontFamily: fonte, fontSize: 16, color: colors.texto }}
           />
         </View>
 
@@ -109,7 +113,7 @@ export default function RedesSociais() {
         </View>
 
         {esgotado && uso ? (
-          <Text accessibilityRole="alert" style={{ color: ouro[800] }}>
+          <Text accessibilityRole="alert" style={{ color: colors.aviso }}>
             {foraDoPlano(uso) ? t('As redes sociais não estão no plano Gratuito. Estão disponíveis a partir do plano Essencial.',
               'Social media is not in the Free plan. It is available from the Essencial plan.',
               'Las redes sociales no están en el plan Gratis. Están disponibles a partir del plan Essencial.')

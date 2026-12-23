@@ -3,24 +3,27 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 
-import { Botao, Cabecalho, Campo, Cartao, Text, TextoErro } from '@/components/ui';
+import { Botao, Cabecalho, Campo, Cartao, Icone, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import { nomePlano, semPlano } from '@/lib/plans';
 import { desligarNotificacoes, ligarNotificacoes, tokenGuardado } from '@/lib/push';
-import { colors, espaco } from '@/theme';
-import { t } from '@/lib/i18n';
+import { colors, espaco, fundoPerigo } from '@/theme';
+import { demoAtual } from '@/lib/demo';
+import { aspetoEscolhido, escolherAspeto, escolherLingua, linguaEscolhida, useAparencia } from '@/lib/preferencias';
+import { NOME_LINGUA } from '@/lib/preferencias-core';
+import { iniciais, t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 
 type Conta = { role?: string; planId: string; status: string; creditsRemaining: number; creditsTotal: number };
 
-function Linha({ titulo, valor, perigo, onPress }: { titulo: string; valor?: string; perigo?: boolean; onPress?: () => void }) {
+function Linha({ titulo, valor, perigo, ultima, onPress }: { titulo: string; valor?: string; perigo?: boolean; ultima?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={valor ? `${titulo}: ${valor}` : titulo}
       onPress={onPress}
-      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: espaco.md, minHeight: 48, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.linha }}>
+      style={{ flexDirection: 'row', justifyContent: 'space-between', gap: espaco.md, minHeight: 48, alignItems: 'center', paddingVertical: 12, borderBottomWidth: ultima ? 0 : 1, borderColor: colors.linha }}>
       <Text style={perigo ? { color: colors.perigo } : undefined}>{titulo}</Text>
       {valor ? <Text style={{ color: colors.textoSecundario, flexShrink: 1, textAlign: 'right' }}>{valor}</Text> : null}
     </Pressable>
@@ -38,12 +41,26 @@ function Item({ children }: { children: string }) {
 }
 
 function Seccao({ titulo }: { titulo: string }) {
-  return <Text accessibilityRole="header" style={{ fontSize: 12, color: colors.textoSecundario, marginTop: espaco.lg }}>{titulo}</Text>;
+  return <Text accessibilityRole="header" style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.xs }}>{titulo}</Text>;
+}
+
+/** Uma escolha de cada vez, em pílulas. */
+function Opcoes<V extends string>({ titulo, opcoes, escolhida, onEscolher }: { titulo: string; opcoes: [V, string][]; escolhida: V; onEscolher: (v: V) => void }) {
+  return (
+    <View style={{ gap: espaco.md }}>
+      <Seccao titulo={titulo} />
+      <View accessibilityRole="radiogroup" accessibilityLabel={titulo} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
+        {opcoes.map(([v, rotulo]) => <Pilula key={v} rotulo={rotulo} ativa={v === escolhida} onPress={() => onEscolher(v)} />)}
+      </View>
+    </View>
+  );
 }
 
 // Maqueta 5 (aprovada a 25/11/2026) + RJ-11.5: plano só para consulta (sem compras na app)
 // e apagar a conta dentro da app (exigência da Apple e do Google).
 export default function Definicoes() {
+  useAparencia();
+  const demo = demoAtual();
   const { signOut } = useClerk();
   const { user } = useUser();
   const api = useApi();
@@ -104,40 +121,59 @@ export default function Definicoes() {
 
   return (
     <>
-      <Cabecalho titulo={t('Definições', 'Settings', 'Ajustes')} subtitulo={email} />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ paddingHorizontal: espaco.lg, paddingBottom: espaco.xl }} keyboardShouldPersistTaps="handled">
+      <Cabecalho titulo={t('Definições', 'Settings', 'Ajustes')} />
+      <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xl }} keyboardShouldPersistTaps="handled">
+        <Cartao style={{ gap: espaco.md }}>
+          <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.iniciais, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: colors.iniciaisTexto }}>{iniciais(user?.fullName, email)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              {user?.fullName ? <Text style={{ fontSize: 17 }}>{user.fullName}</Text> : null}
+              <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{email}</Text>
+            </View>
+          </View>
+          <Botao titulo={t('Terminar sessão', 'Sign out', 'Cerrar sesión')} variante="contorno" icone={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }} onPress={sair} />
+        </Cartao>
+
+        <Opcoes titulo={t('Aspeto', 'Appearance', 'Aspecto')} escolhida={aspetoEscolhido()} onEscolher={escolherAspeto}
+          opcoes={[['telemovel', t('Como o telemóvel', 'Same as phone', 'Como el móvil')], ['claro', t('Claro', 'Light', 'Claro')], ['escuro', t('Escuro', 'Dark', 'Oscuro')]]} />
+        <Opcoes titulo={t('Língua', 'Language', 'Idioma')} escolhida={linguaEscolhida()} onEscolher={escolherLingua}
+          opcoes={[['telemovel', t('Como o telemóvel', 'Same as phone', 'Como el móvil')], ['pt', NOME_LINGUA.pt], ['en', NOME_LINGUA.en], ['es', NOME_LINGUA.es]]} />
+
         <Seccao titulo={t('Plano', 'Plan', 'Plan')} />
-        <Linha titulo={t('Plano atual', 'Current plan', 'Plan actual')} valor={!conta ? '—' : semPlano(conta.role) ? t('Conta de administração', 'Administration account', 'Cuenta de administración') : nomePlano(conta.planId)} />
-        {semPlano(conta?.role) ? null : <Linha titulo={t('Respostas restantes este mês', 'Replies left this month', 'Respuestas restantes este mes')} valor={respostas} />}
-        <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
+        <Cartao style={{ paddingVertical: 2 }}>
+          <Linha titulo={t('Plano atual', 'Current plan', 'Plan actual')} ultima={semPlano(conta?.role)} valor={!conta ? '—' : semPlano(conta.role) ? t('Conta de administração', 'Administration account', 'Cuenta de administración') : nomePlano(conta.planId)} />
+          {semPlano(conta?.role) ? null : <Linha ultima titulo={t('Respostas restantes', 'Replies left', 'Respuestas restantes')} valor={respostas} />}
+        </Cartao>
+        <Text style={{ fontSize: 13, color: colors.textoSecundario }}>
           {t('Os planos escolhem-se e mudam-se no site responderja.pt, no computador. A app não faz pagamentos.', 'Plans are chosen and changed on responderja.pt, on a computer. The app does not take payments.', 'Los planes se eligen y cambian en responderja.pt, en el ordenador. La app no hace pagos.')}
         </Text>
 
+        {/* Numa conta de demonstração, os avisos e apagar a conta seriam os da conta de administração. */}
+        {demo ? null : (<>
         <Seccao titulo={t('Notificações', 'Notifications', 'Notificaciones')} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderBottomWidth: 1, borderColor: colors.linha }}>
-          <Text style={{ flex: 1 }}>{t('Novas avaliações', 'New reviews', 'Nuevas reseñas')}</Text>
+        <Cartao style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
+          <Icone nome={{ ios: 'bell.fill', android: 'notifications' }} cor={colors.marca} />
+          <View style={{ flex: 1 }}>
+            <Text>{t('Avaliações novas', 'New reviews', 'Reseñas nuevas')}</Text>
+            <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{t('Das 8h às 22h', 'From 8 am to 10 pm', 'De 8 a 22 h')}</Text>
+          </View>
           <Switch
-            accessibilityLabel={t('Notificações de novas avaliações', 'New review notifications', 'Notificaciones de nuevas reseñas')}
+            accessibilityLabel={t('Notificações de avaliações novas, das 8h às 22h', 'New review notifications, from 8 am to 10 pm', 'Notificaciones de reseñas nuevas, de 8 a 22 h')}
             value={notificacoes}
             disabled={aMudarNotif}
             onValueChange={mudarNotificacoes}
-            trackColor={{ true: colors.marca, false: colors.linha }}
+            trackColor={{ true: colors.bordaMarca, false: colors.linha }}
           />
-        </View>
-        <Text style={{ fontSize: 13, color: colors.textoSecundario, marginTop: espaco.sm }}>
-          {t('Uma notificação quando chegam avaliações por responder, das 8h às 22h.', 'A notification when reviews awaiting a reply arrive, from 8 am to 10 pm.', 'Una notificación cuando llegan reseñas por responder, de 8 a 22 h.')}
-        </Text>
-        {erroNotif ? <TextoErro vez={vezErroNotif} style={{ marginTop: espaco.sm }}>{erroNotif}</TextoErro> : null}
-
-        <Seccao titulo={t('Conta', 'Account', 'Cuenta')} />
-        <Linha titulo="Email" valor={email} />
-        <Linha titulo={t('Terminar sessão', 'Sign out', 'Cerrar sesión')} onPress={sair} />
+        </Cartao>
+        {erroNotif ? <TextoErro vez={vezErroNotif}>{erroNotif}</TextoErro> : null}
 
         <Seccao titulo={t('Privacidade e dados', 'Privacy and data', 'Privacidad y datos')} />
         {!apagar ? (
           <Linha titulo={t('Apagar a minha conta', 'Delete my account', 'Eliminar mi cuenta')} perigo onPress={() => setApagar(true)} />
         ) : (
-          <Cartao style={{ gap: espaco.md, marginTop: espaco.sm }}>
+          <Cartao style={{ gap: espaco.md }}>
             {/* RJ-11.5 (maqueta aprovada a 15/12/2026): o que acontece ao apagar, com os mesmos textos da
                 web (components/PrivacyDataPage.tsx, #148). tests/app-apagar-conta-avisos.test.ts compara-os. */}
             <View style={{ gap: espaco.sm }}>
@@ -151,11 +187,12 @@ export default function Definicoes() {
             <Campo rotulo={t('Email da conta', 'Account email', 'Email de la cuenta')} value={confirmacao} onChangeText={setConfirmacao} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder={email} />
             {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
             <View style={{ gap: espaco.sm }}>
-              <Botao titulo={t('Apagar a conta', 'Delete account', 'Eliminar la cuenta')} onPress={confirmarApagar} aCarregar={aApagar} style={{ backgroundColor: colors.perigo }} />
+              <Botao titulo={t('Apagar a conta', 'Delete account', 'Eliminar la cuenta')} onPress={confirmarApagar} aCarregar={aApagar} style={{ backgroundColor: fundoPerigo }} />
               <Botao titulo={t('Cancelar', 'Cancel', 'Cancelar')} variante="contorno" onPress={() => { setApagar(false); setConfirmacao(''); setErro(null); }} />
             </View>
           </Cartao>
         )}
+        </>)}
       </ScrollView>
     </>
   );

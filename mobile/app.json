@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "responderja",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "pt.responderja.app",
       "buildNumber": "1",
@@ -50,7 +50,11 @@
         {
           "backgroundColor": "#F4F1EC",
           "image": "./assets/images/adaptive-icon.png",
-          "imageWidth": 200
+          "imageWidth": 200,
+          "dark": {
+            "backgroundColor": "#141312",
+            "image": "./assets/images/adaptive-icon.png"
+          }
         }
       ],
       [

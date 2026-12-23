@@ -8,6 +8,7 @@ import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
 import { dataCurta } from '@/lib/inbox';
 import { colors, espaco } from '@/theme';
+import { useAparencia } from '@/lib/preferencias';
 import { t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 
@@ -17,6 +18,7 @@ type Estado = { google: Ligacao; facebook: Ligacao; tripadvisor: Ligacao; bookin
 // Maqueta 4 + decisão de 26/11 (nível 1): ligar o Google e o Facebook dentro da app, numa janela
 // do navegador do sistema (regra do Google e da Meta); TripAdvisor e Booking em modo assistido.
 export default function Plataformas() {
+  useAparencia();
   const api = useApi();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [aAtualizar, setAAtualizar] = useState(false);

@@ -1,5 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { useCallback } from 'react';
+import { cabecalhoDemo } from './demo';
 import { ApiError, fraseDoServidor } from './errors';
 import { linguaAtual } from './i18n-core';
 
@@ -16,6 +17,7 @@ export function useApi() {
 
   return useCallback(
     async <T = unknown>(path: string, init: RequestInit = {}): Promise<T> => {
+      const demo = cabecalhoDemo(path); // antes de esperar: se a pessoa sair da demonstração entretanto, o pedido não passa a correr como a conta dela
       const token = await getToken();
       const res = await fetch(`${API_URL}${path.startsWith('/') ? path : `/${path}`}`, {
         ...init,
@@ -23,6 +25,7 @@ export function useApi() {
           Accept: 'application/json',
           // O servidor escreve as mensagens de erro na língua do telemóvel (server/i18n).
           'X-RJ-Lang': linguaAtual(),
+          ...demo,
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...init.headers,

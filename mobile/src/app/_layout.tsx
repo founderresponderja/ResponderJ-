@@ -1,4 +1,4 @@
-import '@/lib/i18n'; // primeiro: aplica a língua do telemóvel antes de tudo
+import { eEscuro, useAparencia } from '@/lib/preferencias'; // primeiro: aplica a língua e o aspeto antes de tudo
 import { ClerkProvider, useAuth } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { useFonts } from 'expo-font';
@@ -8,7 +8,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
+import { FaixaDemo } from '@/components/faixa-demo';
 import { Text } from '@/components/ui';
+import { demoAtual } from '@/lib/demo';
 import { colors, espaco } from '@/theme';
 import { contaMudou, limparDadosDaConta } from '@/lib/conta';
 import '@/lib/sem-rede-disco'; // regista a limpeza do disco ao sair da conta (lib/sem-rede.ts)
@@ -31,6 +33,7 @@ function LimparAoMudarDeConta() {
 }
 
 export default function RootLayout() {
+  useAparencia();
   // O plugin expo-font embute a letra nas compilações; useFonts cobre o Expo Go.
   const [fontesProntas, erroFontes] = useFonts({ 'Max-Regular': require('../../assets/fonts/Max-Regular.otf') });
 
@@ -51,9 +54,12 @@ export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <LimparAoMudarDeConta />
-      <StatusBar style="light" />
+      <StatusBar style={demoAtual() && !eEscuro() ? 'dark' : 'light'} />
+      <View style={{ flex: 1, backgroundColor: colors.fundo }}>
+      <FaixaDemo />
       {/* Pilha: separadores, entrada e o ecrã de cada avaliação por cima (RJ-11.3). */}
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.fundo } }} />
+      </View>
     </ClerkProvider>
   );
 }

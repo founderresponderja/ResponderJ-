@@ -29,3 +29,10 @@ export function nomeSaudacao(firstName?: string | null, fullName?: string | null
   const local = String(email || '').split('@')[0].replace(/[._+-]+/g, ' ').trim();
   return local ? local.charAt(0).toUpperCase() + local.slice(1) : '';
 }
+
+/** Iniciais para o círculo da conta: primeiro e último nome, ou a primeira letra do email. */
+export function iniciais(fullName?: string | null, email?: string | null): string {
+  const nomes = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  const letras = nomes.length > 1 ? [nomes[0], nomes[nomes.length - 1]] : [nomes[0] || String(email || '')];
+  return letras.map((n) => n.charAt(0).toUpperCase()).join('');
+}
