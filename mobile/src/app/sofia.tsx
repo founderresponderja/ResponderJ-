@@ -12,7 +12,7 @@ import { epocaAtual } from '@/lib/epoca-conta';
 import { textoDoErro } from '@/lib/errors';
 import { linguaAtual, t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
-import { avisosAtuais, conversaAtual, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala, perguntas, rotuloDestino, type Destino, type Fala, type Proposta } from '@/lib/sofia';
+import { aPensarAgora, avisosAtuais, conversaAtual, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala, perguntas, rotuloDestino, type Destino, type Fala, type Proposta } from '@/lib/sofia';
 import { colors, espaco, fonte, raio } from '@/theme';
 
 // Maqueta 2C (aprovada a 23/12/2026): a mesma Sofia do site. Vê os dados da conta, avisa e propõe; nada muda sem um toque.
@@ -22,21 +22,20 @@ export default function Sofia() {
   const api = useApi();
   const topo = useTopo();
   const { bottom } = useSafeAreaInsets();
-  const [falas, setFalas] = useState<Fala[]>(conversaAtual);
+  const falas = conversaAtual();
+  const aPensar = aPensarAgora();
   const [texto, setTexto] = useState('');
-  const [aPensar, setAPensar] = useState(false);
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
   const avisos = avisosAtuais();
   useEffect(() => { marcarAvisosLidos(); }, [avisos.length]);
 
-  const mostrar = (f: Fala[]) => { definirConversa(f); setFalas(f); };
   const perguntar = async (pergunta: string) => {
     const p = pergunta.trim();
-    if (!p || aPensar) return;
+    if (!p || aPensarAgora()) return;
     const antes = conversaAtual();
     const desde = epocaAtual();
-    mostrar([...antes, novaFala({ de: 'pessoa', texto: p })]);
-    setTexto(''); setAPensar(true);
+    definirConversa([...antes, novaFala({ de: 'pessoa', texto: p })], true);
+    setTexto('');
     let resposta: Omit<Fala, 'id'>;
     try {
       const r = await api<{ response?: string; proposals?: Proposta[] }>('/sofia/chat', { method: 'POST', body: JSON.stringify({ message: p, history: historico(antes), language: linguaAtual(), client: `app-${Platform.OS}` }) });
@@ -44,9 +43,8 @@ export default function Sofia() {
     } catch (e) {
       resposta = { de: 'sofia', erro: true, texto: textoDoErro(e, t('Não consegui ligar-me agora. Tente outra vez daqui a pouco.', 'I could not connect right now. Try again in a moment.', 'No he podido conectarme ahora. Inténtelo de nuevo en un momento.')) };
     }
-    setAPensar(false);
     if (desde !== epocaAtual()) return; // a conta mudou durante a resposta
-    mostrar([...conversaAtual(), novaFala(resposta)]);
+    definirConversa([...conversaAtual(), novaFala(resposta)]);
     AccessibilityInfo.announceForAccessibility(`Sofia: ${resposta.texto}`);
   };
   const abrir = (d: Destino) => {

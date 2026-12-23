@@ -1,8 +1,16 @@
 // Primeiros passos (maqueta 1C) e avaliação escrita à mão (2B). Sem dependências nativas, para os testes em Node.
 export type PerfilNegocio = { id?: number; name?: string | null; type?: string | null; brandTone?: string | null; responseGuidelines?: string | null; keywords?: string[] | null; website?: string | null } | null;
 
-/** O nome vem preenchido do registo: só conta como «dito» quando a pessoa escolheu o tipo ou escreveu instruções. */
-export const perfilFeito = (p: PerfilNegocio) => !!(p && (p.type || p.responseGuidelines));
+const TONS = ['professional', 'friendly', 'casual', 'grateful', 'witty'];
+/** Nomes antigos, em português (server/services/agency-client-logic.ts); o do registo é «profissional». */
+const TONS_ANTIGOS: Record<string, string> = { amigavel: 'friendly', 'amigável': 'friendly', informal: 'casual' };
+export function tomDe(guardado?: string | null): string {
+  const v = String(guardado || '').trim().toLowerCase();
+  return TONS.includes(v) ? v : TONS_ANTIGOS[v] ?? 'professional';
+}
+
+/** O nome e o tom «profissional» vêm do registo: só conta como «dito» o que a pessoa escolheu ou escreveu neste ecrã ou no site. */
+export const perfilFeito = (p: PerfilNegocio) => !!(p && (p.type || p.responseGuidelines || TONS.includes(String(p.brandTone))));
 
 /** Plataformas onde se escrevem avaliações à mão; as três últimas ficam em «Mais…». */
 export const PLATAFORMAS_A_MAO = ['tripadvisor', 'booking', 'thefork', 'airbnb', 'yelp', 'uber_eats', 'expedia'] as const;

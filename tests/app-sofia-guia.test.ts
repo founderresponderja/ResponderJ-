@@ -7,8 +7,9 @@ import { appKnowledge } from "../server/sofia/knowledge.ts";
 import { MANUAL_PLATFORMS } from "../shared/publish-modes.ts";
 import { NOMES_PLATAFORMA } from "../mobile/src/lib/inbox.ts";
 import { limparDadosDaConta } from "../mobile/src/lib/conta.ts";
-import { dataDoCampo, dataParaCampo, perfilFeito, PLATAFORMAS_A_MAO } from "../mobile/src/lib/passos.ts";
-import { avisosPorLer, conversaAtual, definirAvisos, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala } from "../mobile/src/lib/sofia.ts";
+import { ouvirEcras } from "../mobile/src/lib/ecras.ts";
+import { tomDe, dataDoCampo, dataParaCampo, perfilFeito, PLATAFORMAS_A_MAO } from "../mobile/src/lib/passos.ts";
+import { aPensarAgora, avisosPorLer, conversaAtual, definirAvisos, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala } from "../mobile/src/lib/sofia.ts";
 
 const raiz = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url));
 const ler = (f: string) => raiz(`mobile/src/${f}`).toString("utf8");
@@ -62,14 +63,42 @@ test("avaliação à mão: plataformas que o servidor aceita e datas verdadeiras
 });
 
 test("primeiros passos: o nome do registo não chega; o ecrã do perfil não apaga o site do negócio", () => {
-  assert.deepEqual([perfilFeito(null), perfilFeito({ name: "O Pátio" }), perfilFeito({ type: "restaurant" }), perfilFeito({ responseGuidelines: "x" })], [false, false, true, true]);
+  assert.deepEqual([perfilFeito(null), perfilFeito({ name: "O Pátio", brandTone: "profissional" }), perfilFeito({ brandTone: "professional" }), perfilFeito({ type: "restaurant" }), perfilFeito({ responseGuidelines: "x" })], [false, false, true, true, true]);
   assert.doesNotMatch(ler("app/negocio.tsx"), /website:/);
   assert.match(ler("app/(app)/index.tsx"), /semNenhuma && !erro && !guardadaAs \? <PrimeirosPassos \/>/);
 });
 
 test("o guia abre-se uma vez, só a clientes e depois dos Termos", () => {
   const l = ler("app/(app)/_layout.tsx");
-  assert.match(l, /const cliente = pronto && papel === 'cliente' && !demo;/);
+  assert.match(l, /const cliente = pronto && respondeu && papel === 'cliente' && !demo && !!userId && papelGuardado\(userId\) === 'cliente';/);
   assert.match(l, /if \(!cliente \|\| !userId \|\| destino \|\| router\.canDismiss\(\) \|\| guiaVisto\(userId\)\) return;/);
   assert.match(ler("app/(app)/settings.tsx"), /router\.push\('\/guia'\)/);
+});
+
+test("sair da conversa a meio: a pergunta fica à espera e a resposta aparece em quem estiver aberto", () => {
+  let desenhos = 0; const parar = ouvirEcras(() => { desenhos += 1; });
+  definirConversa([novaFala({ de: "pessoa", texto: "Olá" })], true); assert.equal(aPensarAgora(), true);
+  definirConversa([...conversaAtual(), novaFala({ de: "sofia", texto: "Olá!" })]);
+  assert.deepEqual([aPensarAgora(), desenhos], [false, 2]);
+  definirConversa(conversaAtual(), true); limparDadosDaConta(); assert.equal(aPensarAgora(), false);
+  parar();
+});
+
+test("tom antigo do registo aparece escolhido", () => {
+  assert.deepEqual(["profissional", "amigável", "witty", "simpático e profissional", null].map(tomDe), ["professional", "friendly", "witty", "professional", "professional"]);
+});
+
+test("avisos da Sofia na língua da app", () => {
+  const f = { expiredConnections: ["google"], waitingConnections: ["facebook"], unansweredNegativeOld: 2, creditsRemaining: 1, creditsTotal: 15 } as any;
+  const [pt, en, es] = (["pt", "en", "es"] as const).map((l) => computeNudges("customer", f, l).map((n) => n.text));
+  assert.equal(pt.length, 4);
+  pt.forEach((x, i) => { assert.notEqual(x, en[i]); assert.notEqual(x, es[i]); assert.doesNotMatch(en[i], /ç|ã|õ/); });
+  assert.match(raiz("server/routes/sofia.ts").toString("utf8"), /computeNudges\(ctx\.audience, facts, requestLang\(req\.headers\)\)/);
+});
+
+test("agência: sem a lista de clientes não se guarda; voltar atrás a meio não troca os separadores", () => {
+  assert.match(ler("components/negocios.tsx"), /pronto: e instanceof ApiError && e\.status === 403/);
+  for (const f of ["escrever", "negocio"]) assert.match(ler(`app/${f}.tsx`), /falhou \? <NegociosFalharam/, f);
+  assert.match(ler("app/escrever.tsx"), /if \(aberto\.current && desde === epocaAtual\(\)\) router\.replace/);
+  assert.doesNotMatch(ler("app/review/[id].tsx"), /onPress=\{\(\) => router\.back\(\)\}/);
 });

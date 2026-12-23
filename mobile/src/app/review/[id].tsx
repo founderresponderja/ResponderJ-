@@ -22,6 +22,9 @@ import { guardarGeracao, linguaPorOmissao, ordenar, type Geracao } from '@/lib/s
 
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
 
+/** Sem nada por baixo (ecrã aberto no lugar dos separadores), volta à Caixa de entrada. */
+const voltar = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
 // Maqueta 3 (aprovada a 25/11/2026): gerar a resposta com IA, editar, aprovar e publicar;
 // TripAdvisor, Booking e avaliações manuais em modo assistido (copiar, abrir a plataforma, «Já publiquei»).
 export default function Avaliacao() {
@@ -126,7 +129,7 @@ export default function Avaliacao() {
             ? t('A abrir a avaliação…', 'Opening the review…', 'Abriendo la reseña…')
             : t('Não foi possível abrir esta avaliação. Abra-a a partir da Caixa de entrada.', "This review couldn't be opened. Open it from the Inbox.", 'No se pudo abrir esta reseña. Ábrala desde la Bandeja de entrada.')}
         </Text>
-        <Botao titulo={t('Voltar', 'Back', 'Volver')} variante="contorno" onPress={() => router.back()} />
+        <Botao titulo={t('Voltar', 'Back', 'Volver')} variante="contorno" onPress={voltar} />
       </Ecra>
     );
   }
@@ -349,7 +352,7 @@ function Ecra({ topo, titulo, subtitulo, children }: { topo: number; titulo: str
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.fundo }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ backgroundColor: colors.cabecalho, paddingTop: topo + espaco.sm, paddingBottom: 14, paddingHorizontal: espaco.lg, flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Voltar', 'Back', 'Volver')} onPress={() => router.back()} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Voltar', 'Back', 'Volver')} onPress={voltar} hitSlop={12} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: '#FFFFFF', fontSize: 24 }}>‹</Text>
         </Pressable>
         <View style={{ flex: 1 }}>

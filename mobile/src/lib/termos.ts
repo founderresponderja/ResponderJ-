@@ -15,12 +15,12 @@ const jaAceitou = (userId: string) => { try { return SecureStore.getItem(CHAVE) 
 const ESPERA_MS = 4000;
 
 /** `userId` nulo: não perguntar (administração e contas de demonstração). */
-export function useTermos(userId: string | null): { estado: Termos; /** Já houve resposta do servidor (ou não há rede): `aceites` não é só o que ficou guardado da última vez. */ confirmado: boolean; aceitar: () => Promise<void> } {
+export function useTermos(userId: string | null): { estado: Termos; /** Já houve resposta do servidor (ou não há rede): `aceites` não é só o que ficou guardado da última vez. */ confirmado: boolean; /** Respondeu mesmo o servidor. */ respondeu: boolean; aceitar: () => Promise<void> } {
   const api = useApi();
-  const [resposta, setResposta] = useState<{ de: string; estado: Termos } | null>(null);
+  const [resposta, setResposta] = useState<{ de: string; estado: Termos; servidor?: boolean } | null>(null);
   const guardar = useCallback((de: string, r: Estado) => {
     if (!r.unavailable && !r.pending.length) SecureStore.setItemAsync(CHAVE, de).catch(() => undefined);
-    setResposta({ de, estado: r.pending.length ? { a: 'pedir', pendentes: r.pending, versoes: r.versions } : { a: 'aceites' } });
+    setResposta({ de, estado: r.pending.length ? { a: 'pedir', pendentes: r.pending, versoes: r.versions } : { a: 'aceites' }, servidor: !r.unavailable });
   }, []);
 
   useEffect(() => {
@@ -44,5 +44,5 @@ export function useTermos(userId: string | null): { estado: Termos; /** Já houv
     if (!userId || !pendentes) return;
     guardar(userId, { versions: {}, ...(await api<{ pending: string[] }>('/consents/accept', { method: 'POST', body: JSON.stringify({ kinds: pendentes }) })) });
   }, [api, userId, pendentes, guardar]);
-  return { estado, confirmado: !userId || resposta?.de === userId, aceitar };
+  return { estado, confirmado: !userId || resposta?.de === userId, respondeu: resposta?.de === userId && !!resposta?.servidor, aceitar };
 }

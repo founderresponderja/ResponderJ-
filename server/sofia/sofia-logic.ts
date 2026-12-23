@@ -168,7 +168,9 @@ export interface NudgeFacts {
 
 export interface Nudge { id: string; level: "info" | "warning" | "critical"; text: string; destination: string }
 
-export function computeNudges(audience: SofiaAudience, f: NudgeFacts): Nudge[] {
+/** Os avisos do backoffice são só para a equipa: ficam em português. */
+export function computeNudges(audience: SofiaAudience, f: NudgeFacts, lang: "pt" | "en" | "es" = "pt"): Nudge[] {
+  const t = (pt: string, en: string, es: string) => (lang === "en" ? en : lang === "es" ? es : pt);
   const out: Nudge[] = [];
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (isBackofficeAudience(audience)) {
@@ -182,22 +184,33 @@ export function computeNudges(audience: SofiaAudience, f: NudgeFacts): Nudge[] {
       text: `${plural(f.technicalErrorsNew, "erro técnico novo", "erros técnicos novos")} na Saúde técnica.` });
     return out;
   }
+  const nome = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
   for (const p of f.expiredConnections || []) {
-    out.push({ id: `conn-${p}`, level: "critical", destination: "platforms",
-      text: `A ligação ao ${p === "google" ? "Google" : p} expirou: as avaliações novas deixaram de chegar. Volte a ligar em Plataformas.` });
+    out.push({ id: `conn-${p}`, level: "critical", destination: "platforms", text: t(
+      `A ligação ao ${nome(p)} expirou: as avaliações novas deixaram de chegar. Volte a ligar em Plataformas.`,
+      `The ${nome(p)} connection has expired: new reviews have stopped arriving. Connect again in Platforms.`,
+      `La conexión con ${nome(p)} ha caducado: las reseñas nuevas han dejado de llegar. Vuelva a conectar en Plataformas.`) });
   }
   for (const p of f.waitingConnections || []) {
-    out.push({ id: `choose-${p}`, level: "warning", destination: "platforms",
-      text: `Falta escolher ${p === "google" ? "o local do Google" : "a página do Facebook"}: até lá não chegam avaliações novas. Escolha em Plataformas.` });
+    const g = p === "google";
+    out.push({ id: `choose-${p}`, level: "warning", destination: "platforms", text: t(
+      `Falta escolher ${g ? "o local do Google" : "a página do Facebook"}: até lá não chegam avaliações novas. Escolha em Plataformas.`,
+      `You still need to choose the ${g ? "Google location" : "Facebook page"}: until then, no new reviews arrive. Choose it in Platforms.`,
+      `Falta elegir ${g ? "la ubicación de Google" : "la página de Facebook"}: hasta entonces no llegan reseñas nuevas. Elíjala en Plataformas.`) });
   }
-  if (f.unansweredNegativeOld) out.push({ id: "negative-old", level: "warning", destination: "inbox",
-    text: `${plural(f.unansweredNegativeOld, "avaliação negativa espera", "avaliações negativas esperam")} resposta há mais de 3 dias.` });
-  else if (f.unansweredTotal && f.unansweredTotal >= 5) out.push({ id: "unanswered", level: "info", destination: "inbox",
-    text: `Tem ${f.unansweredTotal} avaliações por responder.` });
+  const neg = f.unansweredNegativeOld;
+  if (neg) out.push({ id: "negative-old", level: "warning", destination: "inbox", text: t(
+    `${plural(neg, "avaliação negativa espera", "avaliações negativas esperam")} resposta há mais de 3 dias.`,
+    `${plural(neg, "negative review has", "negative reviews have")} been waiting for a reply for more than 3 days.`,
+    `${plural(neg, "reseña negativa espera", "reseñas negativas esperan")} respuesta desde hace más de 3 días.`) });
+  else if (f.unansweredTotal && f.unansweredTotal >= 5) out.push({ id: "unanswered", level: "info", destination: "inbox", text: t(
+    `Tem ${f.unansweredTotal} avaliações por responder.`, `You have ${f.unansweredTotal} reviews to reply to.`, `Tiene ${f.unansweredTotal} reseñas por responder.`) });
   if (audience !== "agency_member" && f.creditsTotal !== undefined && f.creditsTotal > 0 && f.creditsRemaining !== undefined
     && f.creditsRemaining <= Math.max(1, Math.floor(f.creditsTotal * 0.2))) {
-    out.push({ id: "credits-low", level: "warning", destination: "pricing",
-      text: f.creditsRemaining <= 0 ? "Os créditos de respostas acabaram." : `Restam ${plural(f.creditsRemaining, "crédito", "créditos")} de respostas.` });
+    const c = f.creditsRemaining;
+    out.push({ id: "credits-low", level: "warning", destination: "pricing", text: c <= 0
+      ? t("Os créditos de respostas acabaram.", "You have no reply credits left.", "Se han acabado los créditos de respuestas.")
+      : t(`Restam ${plural(c, "crédito", "créditos")} de respostas.`, `${plural(c, "reply credit", "reply credits")} left.`, `Quedan ${plural(c, "crédito", "créditos")} de respuestas.`) });
   }
   // RJ-13.7: o plano Gratuito não acaba, por isso deixou de haver o aviso de fim do teste.
   return out;

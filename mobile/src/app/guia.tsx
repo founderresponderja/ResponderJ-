@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FotoSofia } from '@/components/sofia';
@@ -43,6 +43,12 @@ export default function Guia() {
   ];
   const c = cartoes[n];
   const ultimo = n === cartoes.length - 1;
+  // O VoiceOver não lê sozinho o cartão novo (no Android, a accessibilityLiveRegion lê).
+  const seguinte = () => {
+    const p = cartoes[n + 1];
+    setN(n + 1);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${p.titulo}. ${p.texto}`);
+  };
   const fechar = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
@@ -64,7 +70,7 @@ export default function Guia() {
         <View accessible accessibilityLabel={t(`Cartão ${n + 1} de ${cartoes.length}`, `Card ${n + 1} of ${cartoes.length}`, `Tarjeta ${n + 1} de ${cartoes.length}`)} style={{ flexDirection: 'row', justifyContent: 'center', gap: espaco.sm }}>
           {cartoes.map((x, i) => <View key={x.titulo} style={{ width: i === n ? 24 : 8, height: 8, borderRadius: 4, backgroundColor: i === n ? colors.bordaMarca : colors.linha }} />)}
         </View>
-        <Botao titulo={ultimo ? t('Começar', 'Start', 'Empezar') : t('Seguinte', 'Next', 'Siguiente')} onPress={() => (ultimo ? fechar() : setN(n + 1))} />
+        <Botao titulo={ultimo ? t('Começar', 'Start', 'Empezar') : t('Seguinte', 'Next', 'Siguiente')} onPress={() => (ultimo ? fechar() : seguinte())} />
       </View>
     </View>
   );

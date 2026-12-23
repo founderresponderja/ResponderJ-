@@ -9,13 +9,16 @@ export type Fala = { id: number; de: 'pessoa' | 'sofia'; texto: string; proposta
 
 /** Conversa e avisos ficam só na memória: desaparecem ao fechar a app ou ao mudar de conta (lib/conta.ts). */
 let conversa: Fala[] = [];
+let aPensar = false;
 let avisos: Aviso[] = [];
 let lidos: string[] = [];
 let proxima = 1;
 
 export const conversaAtual = () => conversa;
 export const novaFala = (f: Omit<Fala, 'id'>): Fala => ({ ...f, id: proxima++ });
-export function definirConversa(c: Fala[]): void { conversa = c; }
+export const aPensarAgora = () => aPensar;
+/** A resposta pode chegar com o ecrã fechado, ou já noutra abertura: quem estiver aberto volta a desenhar-se. */
+export function definirConversa(c: Fala[], pensar = false): void { conversa = c; aPensar = pensar; redesenharEcras(); }
 export const avisosAtuais = () => avisos;
 export const avisosPorLer = () => avisos.filter((a) => !lidos.includes(a.id)).length;
 export function definirAvisos(a: Aviso[]): void {
@@ -30,7 +33,7 @@ export function marcarAvisosLidos(): void {
   lidos = avisos.map((a) => a.id);
   redesenharEcras();
 }
-export function limparSofia(): void { conversa = []; avisos = []; lidos = []; }
+export function limparSofia(): void { conversa = []; aPensar = false; avisos = []; lidos = []; }
 
 /** O que segue com a pergunta: as últimas falas, sem as que falharam. */
 export const historico = (c: Fala[]) => c.filter((f) => !f.erro).slice(-8).map((f) => ({ role: f.de === 'pessoa' ? 'user' : 'assistant', content: f.texto }));

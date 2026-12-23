@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { EscolherNegocio, useNegocios } from '@/components/negocios';
+import { EscolherNegocio, NegociosFalharam, useNegocios } from '@/components/negocios';
 import { Botao, CabecalhoVoltar, Campo, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
+import { epocaAtual } from '@/lib/epoca-conta';
 import { textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { nomePlataforma } from '@/lib/inbox';
@@ -17,7 +18,7 @@ import { colors, espaco, fonte, raio } from '@/theme';
 export default function Escrever() {
   useAparencia();
   const api = useApi();
-  const { negocios, pronto } = useNegocios();
+  const { negocios, pronto, falhou, vez: vezNegocios, tentar } = useNegocios();
   const [negocio, setNegocio] = useState<number | null>(null);
   const [plataforma, setPlataforma] = useState<string>('tripadvisor');
   const [mais, setMais] = useState(false);
@@ -30,7 +31,11 @@ export default function Escrever() {
   const rotulo = (r: string) => <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{r}</Text>;
   const rotuloTexto = t('Texto da avaliação', 'Review text', 'Texto de la reseña');
 
+  const aberto = useRef(true);
+  useEffect(() => { aberto.current = true; return () => { aberto.current = false; }; }, []);
+
   const guardar = async () => {
+    const desde = epocaAtual();
     if (negocios.length > 1 && !negocio) return setErro(t('Escolha o negócio.', 'Choose the business.', 'Elija el negocio.'));
     if (!estrelas) return setErro(t('Escolha a classificação, de 1 a 5 estrelas.', 'Choose the rating, from 1 to 5 stars.', 'Elija la puntuación, de 1 a 5 estrellas.'));
     if (!texto.trim()) return setErro(t('Falta o texto da avaliação.', 'The review text is missing.', 'Falta el texto de la reseña.'));
@@ -39,7 +44,8 @@ export default function Escrever() {
     setAGuardar(true); setErro(null);
     try {
       const { review } = await api<{ review: { id: number } }>('/inbox/manual', { method: 'POST', body: JSON.stringify({ platform: plataforma, authorName: nome.trim() || undefined, rating: estrelas, reviewText: texto.trim(), reviewDate: dia, establishmentId: negocio ?? undefined }) });
-      router.replace(`/review/${review.id}`);
+      // Voltou atrás ou mudou de conta enquanto guardava: a avaliação já está na Caixa de entrada, e trocar de ecrã agora tapava os separadores.
+      if (aberto.current && desde === epocaAtual()) router.replace(`/review/${review.id}`);
     } catch (e) {
       setErro(textoDoErro(e, t('Não foi possível guardar a avaliação. Tente outra vez.', 'Could not save the review. Try again.', 'No se pudo guardar la reseña. Inténtelo de nuevo.')));
       setAGuardar(false);
@@ -50,6 +56,7 @@ export default function Escrever() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.fundo }} behavior="padding">
       <CabecalhoVoltar titulo={t('Escrever uma avaliação', 'Add a review', 'Escribir una reseña')} subtitulo={t('Para as plataformas sem ligação direta', 'For platforms without a direct connection', 'Para las plataformas sin conexión directa')} rotuloVoltar={t('Voltar', 'Back', 'Volver')} onVoltar={() => router.back()} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xxl }} keyboardShouldPersistTaps="handled">
+        {falhou ? <NegociosFalharam tentar={tentar} vez={vezNegocios} /> : (<>
         <EscolherNegocio negocios={negocios} escolhido={negocio} onEscolher={setNegocio} />
         {rotulo(t('Plataforma', 'Platform', 'Plataforma'))}
         <View accessibilityRole="radiogroup" accessibilityLabel={t('Plataforma', 'Platform', 'Plataforma')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
@@ -72,6 +79,7 @@ export default function Escrever() {
         {erro ? <TextoErro vez={vezErro}>{erro}</TextoErro> : null}
         <Botao titulo={t('Guardar e responder', 'Save and reply', 'Guardar y responder')} onPress={guardar} aCarregar={aGuardar || !pronto} />
         <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textoSecundario }}>{t('A IA prepara a resposta. Depois, a app copia-a e abre a plataforma para a colar.', 'AI prepares the reply. Then the app copies it and opens the platform so you can paste it.', 'La IA prepara la respuesta. Después, la app la copia y abre la plataforma para pegarla.')}</Text>
+        </>)}
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -12,7 +12,7 @@ import { bugsPorResolver, definirBugsPorResolver } from '@/lib/administracao';
 import { mudarDemo } from '@/lib/conta';
 import { demoAtual } from '@/lib/demo';
 import { linguaAtual, t } from '@/lib/i18n';
-import { usePapel } from '@/lib/papel';
+import { papelGuardado, usePapel } from '@/lib/papel';
 import { useAparencia } from '@/lib/preferencias';
 import { useApi } from '@/lib/api';
 import { atualizarLinguaNotificacoes } from '@/lib/push';
@@ -29,7 +29,7 @@ export default function AppLayout() {
   const papel = usePapel(userId);
   const demo = demoAtual();
   const admin = papel === 'administracao' && !demo;
-  const { estado: termos, confirmado, aceitar } = useTermos(papel === 'cliente' && !demo ? userId ?? null : null);
+  const { estado: termos, confirmado, respondeu, aceitar } = useTermos(papel === 'cliente' && !demo ? userId ?? null : null);
 
   // As notificações chegam na língua da app: ao abrir, e quando a língua muda, volta a enviá-la.
   useEffect(() => {
@@ -63,7 +63,8 @@ export default function AppLayout() {
     router.navigate(destino as Href);
   }, [destino, pronto]);
   // O guia abre-se sozinho uma vez por conta, só a clientes e só depois dos Termos. Quem veio por uma notificação vê-o na vez seguinte.
-  const cliente = pronto && papel === 'cliente' && !demo;
+  // Só com respostas verdadeiras do servidor: por falta de tempo, «cliente» e «Termos aceites» podem ser suposições.
+  const cliente = pronto && respondeu && papel === 'cliente' && !demo && !!userId && papelGuardado(userId) === 'cliente';
   useEffect(() => {
     if (!cliente || !userId || destino || router.canDismiss() || guiaVisto(userId)) return;
     marcarGuiaVisto(userId);
