@@ -80,6 +80,7 @@ export async function sendPushMessages(messages: PushMessage[]): Promise<{ sent:
   return { sent, removed: dead.length, tickets: accepted };
 }
 
+const RECEIPT_TIMEOUT = 5000;
 /**
  * Pergunta à Expo se as notificações foram entregues. Uma recusa da Google ou da Apple só se sabe aqui: o envio dá sempre «ok»
  * (23/12/2026: a primeira notificação verdadeira não chegou e nada o dizia). As recusas ficam em Erros técnicos.
@@ -89,7 +90,7 @@ async function askReceipts(ids: string[]): Promise<Receipts> {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ ids }),
-  }), 10_000, "Expo receipts");
+  }), RECEIPT_TIMEOUT, "Expo receipts");
   const json: any = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Expo receipts ${res.status}`);
   const r = readReceipts(json?.data);
@@ -100,24 +101,21 @@ async function askReceipts(ids: string[]): Promise<Receipts> {
   return r;
 }
 
-/** Recibos por ler, de todas as contas (passagem de hora a hora). */
+/** Recibos por ler, de todas as contas (passagem de hora a hora): um pedido por passagem, para caber no tempo da função. */
 export async function checkPushReceipts(): Promise<{ delivered: number; gone: number; refused: number }> {
   await pool.query("DELETE FROM push_receipts WHERE created_at < now() - interval '1 day'");
-  const { rows } = await pool.query("SELECT ticket_id FROM push_receipts ORDER BY created_at LIMIT 1000");
-  const total = { delivered: 0, gone: 0, refused: 0 };
-  for (const ids of chunk(rows.map((x: any) => x.ticket_id as string), 300)) {
-    const r = await askReceipts(ids);
-    total.delivered += r.delivered.length; total.gone += r.gone.length; total.refused += r.refused.length;
-  }
-  return total;
+  const { rows } = await pool.query("SELECT ticket_id FROM push_receipts ORDER BY created_at LIMIT 300");
+  if (!rows.length) return { delivered: 0, gone: 0, refused: 0 };
+  const r = await askReceipts(rows.map((x: any) => x.ticket_id as string));
+  return { delivered: r.delivered.length, gone: r.gone.length, refused: r.refused.length };
 }
 
 /** Quanto se espera por cada pergunta. O recibo costuma estar pronto em segundos. */
 export const receiptWaits = [2000, 4000, 6000];
-/** Algum telemóvel recebeu? Só diz que não quando todos os recibos chegaram e nenhum é de entrega; na dúvida, diz que sim. */
+/** Algum telemóvel recebeu? Só diz que sim com um recibo de entrega. Na dúvida diz que não: antes um email a mais do que um aviso perdido. */
 export async function anyDelivered(tickets: Ticket[]): Promise<boolean> {
   let waiting = tickets.map((x) => x.id);
-  if (!waiting.length) return true;
+  if (!waiting.length) return false;
   for (const ms of receiptWaits) {
     await new Promise((r) => setTimeout(r, ms));
     try {
@@ -128,8 +126,7 @@ export async function anyDelivered(tickets: Ticket[]): Promise<boolean> {
       if (!waiting.length) return false;
     } catch (e: any) {
       console.error("[push] receipts:", e?.message);
-      return true;
     }
   }
-  return true;
+  return false;
 }

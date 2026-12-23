@@ -9,6 +9,7 @@ const { criarTabela, db } = await import("./setup/fakes/db.ts");
 const { adminAuditLog, agencies, agencyMembers } = await import("../shared/schema.ts");
 const { POST } = await import("../api/schedules/hourly-reviews.ts");
 const { HOURLY_DEADLINE } = await import("../server/services/hourly-sync.ts");
+const { receiptWaits } = await import("../server/services/push-service.ts");
 const { reviewSyncService } = await import("../server/services/review-sync-service.ts");
 const { hourlySyncAlive } = await import("../server/utils/scheduled-run.ts");
 
@@ -59,8 +60,10 @@ test("vercel.json: de hora a hora, das 8h às 22h de Lisboa, numa função que s
   assert.deepEqual(v.schedules["hourly-reviews"], { schedule: "0 8-22 * * *", timezone: "Europe/Lisbon", function: "api/schedules/hourly-reviews" });
   const f = v.functions["api/schedules/hourly-reviews.ts"];
   assert.deepEqual(f.experimentalTriggers, [{ type: "schedule/v1beta" }], "sem isto a função ficava com endereço público");
-  // A última ligação começa em cima do prazo (renovar o acesso e ler: 15 s cada); depois ainda saem os avisos (10 s por lote).
-  assert.ok(HOURLY_DEADLINE + 30 + 20 <= f.maxDuration);
+  // A última ligação começa em cima do prazo (renovar o acesso e ler: 15 s cada). Depois: recibos (5 s), avisos de avaliações (10 s),
+  // aviso à administração (10 s), confirmar que chegou (esperas + 5 s por pergunta) e, se não, email (10 s).
+  const confirmar = receiptWaits.reduce((s, ms) => s + ms / 1000 + 5, 0);
+  assert.ok(HOURLY_DEADLINE + 30 + 5 + 10 + 10 + confirmar + 10 <= f.maxDuration);
   assert.equal(v.crons.length, 1, "a passagem da noite continua");
 });
 

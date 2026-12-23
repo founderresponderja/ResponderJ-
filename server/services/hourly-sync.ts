@@ -25,7 +25,7 @@ async function reserveRun(): Promise<number | null> {
 }
 
 /** Segundos, a contar do início, para começar a ler ligações; cabe no `maxDuration` da função (vercel.json, tests/hora-a-hora.test.ts). */
-export const HOURLY_DEADLINE = 120;
+export const HOURLY_DEADLINE = 80;
 
 export async function runHourlySync(): Promise<{ ok: boolean; skipped?: true; error?: string | null; imported?: number }> {
   const started = Date.now();

@@ -43,7 +43,7 @@ export async function readHealth(now = Date.now()) {
 const OPERATOR_TOKENS_SQL = `SELECT t.token, t.lang FROM push_tokens t JOIN users u ON u.id = t.user_id
   WHERE (u.is_admin = true OR u.is_super_admin = true) AND u.is_active = true AND NOT coalesce(u.is_sandbox, false) AND t.member_id IS NULL`;
 
-/** Para os telemóveis da administração. Se nenhum receber (recusado no envio ou no recibo), vai por email. `told: false`: não chegou a ninguém. */
+/** Para os telemóveis da administração. Se nenhum receber (recusado, ou sem recibo de entrega), vai por email. `told: false`: não chegou a ninguém. */
 async function tellOperators(notice: ReturnType<typeof bugNotice>, emailKey: string): Promise<{ sent: number; told: boolean }> {
   const devices = (await pool.query(OPERATOR_TOKENS_SQL)).rows.map((r: any) => ({ token: r.token, lang: pushLang(r.lang) }));
   const { sent, tickets } = await sendPushMessages(noticeMessages(notice, devices)).catch((e: any) => {

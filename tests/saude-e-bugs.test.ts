@@ -16,7 +16,7 @@ const { avisoDaAdministracao, destinoDaNotificacao } = await import("../mobile/s
 
 const avisos: any[] = [], emails: any[] = [];
 let expo: "ok" | "error" = "ok", resend = 200, bilhete = 0;
-let recibo: any = { status: "ok" };
+let recibo: any = { status: "ok" }, falhasRecibo = 0;
 const { receiptWaits, checkPushReceipts } = await import("../server/services/push-service.ts");
 receiptWaits.splice(0, 3, 1, 1, 1);
 const rede = globalThis.fetch;
@@ -29,6 +29,7 @@ before(async () => {
     (1, 'chefe@exemplo.pt', true, true, true, false), (2, 'cliente@exemplo.pt', false, false, true, false), (3, 'saiu@exemplo.pt', true, false, false, false), (4, 'demo@exemplo.pt', false, false, true, true)`);
   globalThis.fetch = (async (url: any, init: any) => {
     const corpo = JSON.parse(init.body);
+    if (String(url).endsWith("/getReceipts") && falhasRecibo-- > 0) return new Response("em baixo", { status: 503 });
     if (String(url).endsWith("/getReceipts")) return Response.json({ data: Object.fromEntries((corpo.ids as string[]).map((id) => [id, recibo])) });
     if (String(url).startsWith("https://exp.host/")) { avisos.push(...corpo); return Response.json({ data: corpo.map(() => ({ status: expo, message: "falta a chave", ...(expo === "ok" ? { id: `t${++bilhete}` } : {}) })) }); }
     if (String(url).startsWith("https://api.resend.com/")) { if (resend !== 200) return Response.json({ message: "em baixo" }, { status: resend }); emails.push(corpo); return Response.json({ id: "x" }); }
@@ -38,7 +39,7 @@ before(async () => {
 after(() => { globalThis.fetch = rede; });
 const passagem = (acao: string, horas: number, details: object) => pg.query("INSERT INTO admin_audit_log (id, action, created_at, details) VALUES ((SELECT coalesce(max(id),0)+1 FROM admin_audit_log), $1, now() - make_interval(mins => $2::int), $3)", [acao, Math.round(horas * 60), JSON.stringify(details)]);
 beforeEach(async () => {
-  expo = "ok"; resend = 200; recibo = { status: "ok" }; avisos.length = 0; emails.length = 0;
+  expo = "ok"; resend = 200; recibo = { status: "ok" }; falhasRecibo = 0; avisos.length = 0; emails.length = 0;
   await pg.exec("TRUNCATE admin_audit_log, social_platform_connections, app_errors, daily_usage, operator_alerts, push_tokens, push_receipts");
   await pg.exec("INSERT INTO push_tokens VALUES (1, 'ExponentPushToken[chefe]', 'pt', NULL), (2, 'ExponentPushToken[cliente]', 'pt', NULL), (3, 'ExponentPushToken[saiu]', 'pt', NULL)");
   await passagem("hourly_sync", 1, { ok: true }); await passagem("cron_sync", 6, { ok: true });
@@ -99,6 +100,15 @@ test("a Expo aceita e a Google recusa: o recibo diz porquê, e o aviso segue por
   const { rows } = await pg.query<any>("SELECT kind, message, count FROM app_errors");
   assert.deepEqual(rows.map((r) => [r.kind, r.message]), [["push", "Notificações recusadas: MismatchSenderId"]], "e fica à vista em Saúde");
   assert.equal((await pg.query<any>("SELECT count(*)::int AS n FROM push_receipts")).rows[0].n, 0);
+});
+
+test("uma falha ao pedir o recibo não perde o aviso: volta a perguntar e, sem resposta, manda email", async () => {
+  falhasRecibo = 1;
+  await notifyBug({ id: 13, severity: "high", category: "publishing" });
+  assert.equal(emails.length, 0, "à segunda pergunta soube que chegou");
+  recibo = undefined;
+  await notifyBug({ id: 14, severity: "high", category: "publishing" });
+  assert.equal(emails.length, 1, "sem recibo, segue por email");
 });
 
 test("recibos por ler: app desinstalada sai da lista; sem recibo, fica para a passagem seguinte", async () => {
