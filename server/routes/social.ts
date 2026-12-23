@@ -787,6 +787,16 @@ async function readOperation(name: string) {
   return viewOperation(await withTimeout(getVideoClient().operations.getVideosOperation({ operation: op }), 20_000));
 }
 
+/** Vídeo desta publicação e rede ainda a ser feito, se houver. Os parados há mais tempo do que o prazo não contam. */
+async function runningVideo(userId: number, draftsId: number, network: string, on: On = db): Promise<number | null> {
+  const { rows } = await on.execute(withParams(
+    `SELECT id FROM social_generations WHERE user_id = $1 AND kind = 'video' AND result->>'draftsId' = $2 AND result->>'network' = $3
+       AND result->>'status' IN ('part1', 'extending', 'part2') AND created_at > now() - ($4::int * interval '1 minute') ORDER BY id DESC LIMIT 1`,
+    [userId, String(draftsId), network, VIDEO_LIMITS.staleMinutes],
+  )) as any;
+  return rows[0] ? Number(rows[0].id) : null;
+}
+
 const videoNotInPlan = (res: any) => res.status(403).json({ message: "O vídeo com IA está nos planos Profissional e Agência.", code: "social_video_plan" });
 
 router.post("/video", async (req: any, res) => {
@@ -804,11 +814,17 @@ router.post("/video", async (req: any, res) => {
   const reserved = await reserve(req.user.id, {
     kind: "video", idea: input.value.idea, language: input.value.language,
     result: { status: "part1", pending: true, network: input.value.network, aspectRatio: input.value.aspectRatio, hint: input.value.hint, draftsId: input.value.draftsId, folder, model: videoModel(), startedAt: new Date().toISOString() },
-  }, (u) => {
+  }, (u: Awaited<ReturnType<typeof usage>> & { running: number | null }) => {
+    if (u.running) return "running";
     const quota = videoQuota({ cap: videoMonthlyCap(req.user), videosThisMonth: u.videosThisMonth, generationLimit: socialMonthlyLimit(req.user), generationsUsed: u.usedThisMonth });
     return quota.allowed === false ? quota.reason : u.usedLastMinute >= BURST_PER_MINUTE ? "burst" : null;
-  });
+  }, async (userId, on) => ({ ...(await usage(userId, on)), running: input.value.draftsId ? await runningVideo(userId, input.value.draftsId, input.value.network, on) : null }));
   if ("refused" in reserved) {
+    // Já se está a fazer um para esta publicação e rede (a resposta perdeu-se e a pessoa voltou a pedir): devolve esse, sem gastar outra vez.
+    if (reserved.refused === "running") {
+      const row = await runningVideo(req.user.id, input.value.draftsId!, input.value.network).then((id) => (id ? loadVideo(req.user.id, id) : null));
+      return row ? res.json({ ...publicVideo(row), pollSeconds: VIDEO_LIMITS.pollSeconds }) : res.status(409).json({ message: "O vídeo acabou de ficar pronto. Abra outra vez a publicação.", code: "video_just_finished" });
+    }
     if (reserved.refused === "plan") return videoNotInPlan(res);
     if (reserved.refused === "videos") return res.status(429).json({ message: "Chegou ao limite de vídeos do seu plano este mês.", code: "social_video_limit" });
     if (reserved.refused === "generations") return res.status(429).json({ message: `Não tem gerações suficientes este mês (um vídeo gasta ${VIDEO_LIMITS.cost}).`, code: "social_monthly_limit" });

@@ -60,3 +60,12 @@ test("privacidade: a fotografia é refeita antes de sair (perde o sítio onde fo
     assert.ok(ios.NSCameraUsageDescription && ios.NSMicrophoneUsageDescription, l);
   }
 });
+
+test("vídeo e partilha: sem resposta não se oferece pagar outra vez; escondido, cala-se; só segue a imagem que se vê", () => {
+  const video = ler("src/components/video-ia.tsx");
+  assert.ok(video.indexOf("if (semResposta) return") < video.indexOf("Criar vídeo ·"));
+  assert.match(video, /catch \{ if \(aberto\.current\) setSemResposta\(true\); \}/);
+  assert.match(ler("src/components/pecas.tsx"), /if \(!visivel\) leitor\.pause\(\)/);
+  assert.match(ler("src/components/carrossel.tsx"), /atual: indice \}/);
+  assert.match(ler("src/app/social/[id].tsx"), /desativado=\{semImagem\}/);
+});

@@ -4,7 +4,7 @@ import { AccessibilityInfo, ActivityIndicator, View } from 'react-native';
 import { Video } from '@/components/pecas';
 import { Botao, Campo, Nota, Pilula, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
-import { textoDoErro } from '@/lib/errors';
+import { ApiError, textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
 import { SEM_PECAS, type Geracao, type Pecas, type Rede, type Uso } from '@/lib/social';
 import { useErro } from '@/lib/use-erro';
@@ -29,13 +29,17 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
   const aberto = useRef(true);
   useEffect(() => { aberto.current = true; return () => { aberto.current = false; }; }, []);
 
-  useEffect(() => {
-    if (!v.allowed) return;
-    api<{ video: Trabalho | null }>(`/social/video?draftsId=${geracao.id}&network=${rede}`)
-      .then((r) => { if (aberto.current && r.video && !r.video.failed) setTrabalho((j) => j ?? r.video); })
-      .catch(() => { /* sem vídeo anterior: começa vazio */ })
-      .finally(() => { if (aberto.current) setAProcurar(false); });
-  }, [api, geracao.id, rede, v.allowed]);
+  /** Há um vídeo desta publicação? Sem resposta não se mostra o formulário: um vídeo já feito podia ser pago outra vez. */
+  const [semResposta, setSemResposta] = useState(false);
+  const procurar = useCallback(async () => {
+    setAProcurar(true); setSemResposta(false);
+    try {
+      const { video } = await api<{ video: Trabalho | null }>(`/social/video?draftsId=${geracao.id}&network=${rede}`);
+      if (aberto.current && video && !video.failed) setTrabalho(video);
+    } catch { if (aberto.current) setSemResposta(true); }
+    finally { if (aberto.current) setAProcurar(false); }
+  }, [api, geracao.id, rede]);
+  useEffect(() => { if (v.allowed) procurar(); }, [procurar, v.allowed]);
 
   // Enquanto não está pronto, pergunta ao servidor; é a pergunta que faz avançar as partes do vídeo.
   useEffect(() => {
@@ -53,6 +57,15 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
   }, [api, trabalho, onGastou]);
 
   const renovar = useCallback(async (id: number, antes: string) => (await api<Trabalho>(`/social/video/${id}`)).url ?? antes, [api]);
+  // O endereço dura 15 minutos: se deixar de abrir, pede-se outro, uma vez.
+  const renovado = useRef(0);
+  const [perdido, setPerdido] = useState(false);
+  const naoAbriu = async () => {
+    if (!trabalho?.url) return;
+    if (renovado.current === trabalho.id) return setPerdido(true);
+    renovado.current = trabalho.id;
+    try { const url = await renovar(trabalho.id, trabalho.url); if (aberto.current) setTrabalho((j) => (j ? { ...j, url } : j)); } catch { setPerdido(true); }
+  };
   const pronto = trabalho?.done && trabalho.url ? trabalho : null;
   useEffect(() => {
     if (!visivel) return;
@@ -60,6 +73,12 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
   }, [visivel, pronto, renovar, onPecas]);
 
   if (!v.allowed) return <Text style={{ color: colors.textoSecundario }}>{t('O vídeo com IA está nos planos Profissional e Agência.', 'AI video is in the Profissional and Agência plans.', 'El vídeo con IA está en los planes Profissional y Agência.')}</Text>;
+  if (semResposta) return (
+    <View style={{ gap: espaco.md }}>
+      <TextoErro vez={0}>{t('Não foi possível saber se já há um vídeo desta publicação. Confirme a ligação à internet.', 'Could not check whether this post already has a video. Check your internet connection.', 'No se pudo saber si ya hay un vídeo de esta publicación. Compruebe la conexión a internet.')}</TextoErro>
+      <Botao titulo={t('Tentar de novo', 'Try again', 'Volver a intentarlo')} variante="contorno" onPress={procurar} />
+    </View>
+  );
   if (aProcurar) return <ActivityIndicator color={colors.marca} accessibilityLabel={t('A carregar', 'Loading', 'Cargando')} />;
 
   const pedir = async () => {
@@ -68,7 +87,12 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
       const novo = await api<Trabalho>('/social/video', { method: 'POST', body: JSON.stringify({ draftsId: geracao.id, network: rede, idea: geracao.idea, caption: legenda, hint: pista.trim(), aspectRatio: formato, language: geracao.language }) });
       onGastou();
       if (aberto.current) setTrabalho({ ...novo, aspectRatio: formato, url: null, message: null });
-    } catch (e) { if (aberto.current) setErro(textoDoErro(e, t('Não foi possível pedir o vídeo.', 'Could not request the video.', 'No se pudo pedir el vídeo.'))); }
+    } catch (e) {
+      if (!aberto.current) return;
+      setErro(textoDoErro(e, t('Não foi possível pedir o vídeo.', 'Could not request the video.', 'No se pudo pedir el vídeo.')));
+      // A resposta pode ter-se perdido com o vídeo já a ser feito.
+      if (!(e instanceof ApiError)) await procurar();
+    }
     finally { if (aberto.current) setAPedir(false); }
   };
   const semVideos = v.cap !== -1 && v.remaining <= 0;
@@ -84,7 +108,7 @@ export function VideoIA({ geracao, rede, legenda, uso, visivel, onGastou, onPeca
 
   if (trabalho?.done) return (
     <View style={{ gap: espaco.md }}>
-      {trabalho.url ? <Video key={trabalho.id} url={trabalho.url} proporcao={trabalho.aspectRatio === '16:9' ? 16 / 9 : 9 / 16} rotulo={t('Vídeo criado por IA para esta publicação', 'AI-made video for this post', 'Vídeo creado por IA para esta publicación')} /> : null}
+      {perdido ? <TextoErro vez={0}>{t('Não foi possível abrir o vídeo. Os vídeos ficam guardados 30 dias.', 'Could not open the video. Videos are kept for 30 days.', 'No se pudo abrir el vídeo. Los vídeos se guardan 30 días.')}</TextoErro> : trabalho.url ? <Video key={trabalho.url} visivel={visivel} onErro={naoAbriu} url={trabalho.url} proporcao={trabalho.aspectRatio === '16:9' ? 16 / 9 : 9 / 16} rotulo={t('Vídeo criado por IA para esta publicação', 'AI-made video for this post', 'Vídeo creado por IA para esta publicación')} /> : null}
       <Text style={{ fontSize: 13, textAlign: 'center', color: colors.textoSecundario }}>{t('Vídeo pronto: cerca de 15 segundos, com som ambiente.', 'Video ready: about 15 seconds, with ambient sound.', 'Vídeo listo: unos 15 segundos, con sonido ambiente.')}</Text>
       <Nota>{t('Feito por IA: ao publicar, marque «Conteúdo gerado por IA» na rede.', 'Made by AI: when posting, tick “AI-generated content” on the network.', 'Hecho por IA: al publicar, marque «Contenido generado por IA» en la red.')}</Nota>
       <Botao titulo={t(`Refazer · ${v.cost} gerações`, `Redo · ${v.cost} generations`, `Rehacer · ${v.cost} generaciones`)} variante="contorno" onPress={pedir} aCarregar={aPedir} desativado={bloqueado} />

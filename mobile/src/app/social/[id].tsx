@@ -100,6 +100,7 @@ export default function Post() {
   const ficheiroCartao = () => captureRef(cartaoRef, { format: 'png', quality: 1, width: 1080, height: 1080 });
   const aVista = pecas.lista[pecas.atual];
   const quantas = geracao.cartao ? 1 : pecas.lista.length;
+  const semImagem = pecas.lista.length > 0 && !aVista;
 
   const partilhar = async () => {
     setOcupado('partilhar'); setAviso(null);
@@ -144,7 +145,7 @@ export default function Post() {
       if (!perm.granted) return anunciar(t('Sem autorização para guardar na galeria. Pode dá-la nas definições do telemóvel.', 'No permission to save to the gallery. You can allow it in the phone settings.', 'Sin permiso para guardar en la galería. Puede darlo en los ajustes del móvil.'));
       if (geracao.cartao) { await Asset.create(await ficheiroCartao()); guardadas = 1; }
       else for (const p of pecas.lista) { await Asset.create(await ficheiroDe(p)); guardadas++; } // uma a uma, para ficarem pela ordem
-      anunciar(aVista?.video ? t('Vídeo guardado na galeria.', 'Video saved to the gallery.', 'Vídeo guardado en la galería.')
+      anunciar(pecas.lista[0]?.video ? t('Vídeo guardado na galeria.', 'Video saved to the gallery.', 'Vídeo guardado en la galería.')
         : guardadas > 1 ? t(`${guardadas} imagens guardadas na galeria, pela ordem.`, `${guardadas} images saved to the gallery, in order.`, `${guardadas} imágenes guardadas en la galería, por orden.`)
         : t('Imagem guardada na galeria.', 'Image saved to the gallery.', 'Imagen guardada en la galería.'));
     } catch (e) {
@@ -216,7 +217,7 @@ export default function Post() {
 
         <View style={{ flexDirection: 'row', gap: espaco.sm }}>
           <Botao titulo={t('Copiar texto', 'Copy text', 'Copiar texto')} icone={{ ios: 'doc.on.doc', android: 'content_copy' }} onPress={copiar} style={{ flex: 1 }} />
-          <Botao titulo={t('Partilhar…', 'Share…', 'Compartir…')} variante="contorno" icone={{ ios: 'square.and.arrow.up', android: 'share' }} onPress={partilhar} aCarregar={ocupado === 'partilhar'} style={{ flex: 1 }} />
+          <Botao titulo={t('Partilhar…', 'Share…', 'Compartir…')} variante="contorno" icone={{ ios: 'square.and.arrow.up', android: 'share' }} onPress={partilhar} aCarregar={ocupado === 'partilhar'} desativado={semImagem} style={{ flex: 1 }} />
         </View>
 
         {quantas ? (

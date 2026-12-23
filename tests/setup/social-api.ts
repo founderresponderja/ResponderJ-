@@ -70,7 +70,7 @@ export async function arrancar() {
   const sql = async (texto: string, valores: unknown[] = []) => (await pg.query<any>(texto, valores)).rows;
   /** Cada teste começa sem gerações nem publicações, e com a IA a responder bem. */
   const limpar = async () => {
-    await pg.exec("DELETE FROM social_scheduled_posts; DELETE FROM social_images; DELETE FROM social_generations; DELETE FROM social_profiles;");
+    await pg.exec("DELETE FROM social_scheduled_posts; DELETE FROM social_images; DELETE FROM social_generations; DELETE FROM social_profiles; DELETE FROM daily_usage;");
     ai.repor();
   };
   const fechar = async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await pg.close(); };

@@ -87,7 +87,7 @@ export function Carrossel({ geracao, legenda, uso, visivel, onCriado, onGastou, 
   const indice = aVista?.imagem ? prontas.indexOf(aVista) : -1;
   useEffect(() => {
     if (!visivel) return;
-    onPecas(prontas.length ? { lista: prontas.map((x) => ({ chave: `imagem-${x.imagem!.id}`, url: urlAbsoluta(x.imagem!.imageUrl, API_URL) })), atual: Math.max(0, indice) } : SEM_PECAS);
+    onPecas(prontas.length ? { lista: prontas.map((x) => ({ chave: `imagem-${x.imagem!.id}`, url: urlAbsoluta(x.imagem!.imageUrl, API_URL) })), atual: indice } : SEM_PECAS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visivel, chaves, indice, onPecas]);
 
@@ -108,6 +108,7 @@ export function Carrossel({ geracao, legenda, uso, visivel, onCriado, onGastou, 
         </View>
         <Campo rotulo={t('O que deve mostrar? (opcional)', 'What should it show? (optional)', '¿Qué debe mostrar? (opcional)')} value={pista} onChangeText={setPista} maxLength={300} />
         <Botao titulo={t('Criar carrossel · 1 geração', 'Create carousel · 1 generation', 'Crear carrusel · 1 generación')} onPress={criar} aCarregar={aCriar} desativado={esgotado} />
+        {esgotado ? <Text style={{ color: colors.aviso }}>{t('Já usou todas as gerações deste mês.', 'You have used all of this month\'s generations.', 'Ya ha usado todas las generaciones de este mes.')}</Text> : null}
         <Text style={{ fontSize: 13, lineHeight: 18, color: colors.textoSecundario }}>{t('O carrossel inteiro gasta 1 geração. As imagens aparecem uma a uma: deixe este ecrã aberto até ao fim.', 'The whole carousel uses 1 generation. Images appear one by one: keep this screen open until the end.', 'El carrusel entero gasta 1 generación. Las imágenes aparecen una a una: deje esta pantalla abierta hasta el final.')}</Text>
         {erro ? <TextoErro vez={vez}>{erro}</TextoErro> : null}
       </View>

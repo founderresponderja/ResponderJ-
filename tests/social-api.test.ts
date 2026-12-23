@@ -326,6 +326,19 @@ describe("vídeo com IA", () => {
     assert.equal((await geracoes(PRO)).used, 0);
   });
 
+  test("a resposta perdeu-se e a pessoa voltou a pedir: recebe o mesmo vídeo e não gasta outras 5 gerações", async () => {
+    const { id: draftsId } = (await s.pedir(PRO, "POST", "/generate", { idea: "Menu de Natal" })).corpo;
+    const pedir = (network: string) => s.pedir(PRO, "POST", "/video", { idea: "Menu de Natal", network, draftsId });
+    const dois = await Promise.all([pedir("instagram"), pedir("instagram")]);
+    const outra = await pedir("instagram");
+    assert.deepEqual([...dois, outra].map((r) => [r.status, r.corpo.id]), Array(3).fill([200, dois[0].corpo.id]));
+    assert.equal(s.ai.videos.length, 1);
+    assert.equal((await geracoes(PRO)).used, 6, "os textos (1) e um só vídeo (5)");
+    assert.notEqual((await pedir("tiktok")).corpo.id, outra.corpo.id, "outra rede é outro vídeo");
+    await s.sql("UPDATE social_generations SET result = result || '{\"status\":\"done\"}' WHERE id = $1", [outra.corpo.id]);
+    assert.notEqual((await pedir("instagram")).corpo.id, outra.corpo.id, "refazer um que já acabou é um vídeo novo");
+  });
+
   test("4 vídeos por mês no Profissional: o 4.º passa, o 5.º não; ao mesmo tempo, só um fica com a última vaga", async () => {
     const jaTem = (n: number) => s.sql("INSERT INTO social_generations (user_id, kind, result) SELECT 1, 'video', '{\"status\":\"done\"}' FROM generate_series(1, $1::int)", [n]);
     const video = () => s.pedir(PRO, "POST", "/video", { idea: "Menu de Natal", network: "instagram" });

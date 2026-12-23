@@ -1,5 +1,7 @@
+import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { Icone, Text } from '@/components/ui';
@@ -7,15 +9,17 @@ import { t } from '@/lib/i18n';
 import { colors, espaco, raio } from '@/theme';
 
 /** Vídeo com os comandos do sistema (tocar, parar, ecrã inteiro). */
-export function Video({ url, proporcao, rotulo }: { url: string; proporcao: number; rotulo: string }) {
+export function Video({ url, proporcao, rotulo, visivel = true, onErro }: { url: string; proporcao: number; rotulo: string; /** Escondido, para: senão o som continuava. */ visivel?: boolean; onErro: () => void }) {
   const leitor = useVideoPlayer(url);
+  useEffect(() => { if (!visivel) leitor.pause(); }, [visivel, leitor]);
+  useEventListener(leitor, 'statusChange', ({ status }) => { if (status === 'error') onErro(); });
   return <VideoView player={leitor} accessibilityLabel={rotulo} contentFit="contain" style={{ alignSelf: 'center', width: proporcao < 1 ? 220 : '100%', aspectRatio: proporcao, borderRadius: raio.cartao, backgroundColor: '#000000' }} />;
 }
 
 export type Folha = { url: string | null; alt: string; estado?: 'pronta' | 'a-fazer' | 'erro' };
 
 /** Uma ou várias imagens: a grande e, em baixo, as miniaturas pela ordem (maqueta 3B). */
-export function Folhas({ folhas, atual, onMudar, proporcao }: { folhas: Folha[]; atual: number; onMudar: (i: number) => void; proporcao: number }) {
+export function Folhas({ folhas, atual, onMudar, proporcao, onErro }: { folhas: Folha[]; atual: number; onMudar: (i: number) => void; proporcao: number; onErro?: () => void }) {
   const f = folhas[atual];
   const n = folhas.length;
   if (!f) return null;
@@ -24,7 +28,7 @@ export function Folhas({ folhas, atual, onMudar, proporcao }: { folhas: Folha[];
     <View style={{ gap: espaco.md }}>
       <View accessible accessibilityRole="image" accessibilityLabel={[n > 1 ? t(`Imagem ${atual + 1} de ${n}`, `Image ${atual + 1} of ${n}`, `Imagen ${atual + 1} de ${n}`) : '', dizer(f)].filter(Boolean).join('. ')}
         style={{ alignSelf: 'center', width: proporcao < 1 ? 240 : '100%', aspectRatio: proporcao, borderRadius: raio.cartao, overflow: 'hidden', backgroundColor: colors.linha, alignItems: 'center', justifyContent: 'center', gap: espaco.sm }}>
-        {f.url ? <Image source={{ uri: f.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : (<>
+        {f.url ? <Image source={{ uri: f.url }} onError={onErro} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : (<>
           {f.estado === 'erro' ? <Icone nome={{ ios: 'exclamationmark.triangle', android: 'warning' }} cor={colors.textoSecundario} /> : <ActivityIndicator color={colors.marca} />}
           <Text style={{ fontSize: 13, color: colors.textoSecundario, textAlign: 'center', paddingHorizontal: espaco.md }}>{dizer(f)}</Text>
         </>)}

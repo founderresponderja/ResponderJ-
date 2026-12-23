@@ -114,6 +114,6 @@ export function comAvisoDeDeslizar(texto: string, lingua: string): string {
 
 /** Uma imagem ou vídeo pronto a guardar e a partilhar. `cortar`: proporção da rede. `renovar`: os endereços do armazenamento duram 15 minutos. */
 export type Peca = { chave: string; url: string; video?: boolean; cortar?: string; renovar?: () => Promise<string> };
-/** O que está à vista: guarda-se tudo pela ordem, partilha-se a que se vê. */
+/** O que está à vista: guarda-se tudo pela ordem, partilha-se a que se vê (`atual`: -1 quando a que se vê ainda não existe). */
 export type Pecas = { lista: Peca[]; atual: number };
 export const SEM_PECAS: Pecas = { lista: [], atual: 0 };
