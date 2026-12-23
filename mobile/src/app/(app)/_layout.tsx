@@ -17,6 +17,9 @@ import { useAparencia } from '@/lib/preferencias';
 import { useApi } from '@/lib/api';
 import { atualizarLinguaNotificacoes } from '@/lib/push';
 import { avisoDaAdministracao, destinoDaNotificacao } from '@/lib/push-destino';
+import { epocaAtual } from '@/lib/epoca-conta';
+import { guiaVisto, marcarGuiaVisto } from '@/lib/guia-visto';
+import { definirAvisos, type Aviso } from '@/lib/sofia';
 import { useTermos } from '@/lib/termos';
 
 export default function AppLayout() {
@@ -59,6 +62,14 @@ export default function AppLayout() {
     setDestino(null);
     router.navigate(destino as Href);
   }, [destino, pronto]);
+  // O guia abre-se sozinho uma vez por conta, só a clientes e só depois dos Termos. Quem veio por uma notificação vê-o na vez seguinte.
+  const cliente = pronto && papel === 'cliente' && !demo;
+  useEffect(() => {
+    if (!cliente || !userId || destino || router.canDismiss() || guiaVisto(userId)) return;
+    marcarGuiaVisto(userId);
+    router.push('/guia');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cliente, userId]);
   // Os Termos mudaram com uma avaliação ou um post aberto: fecha-os, para se ver o pedido.
   const pedir = termos.a === 'pedir';
   useEffect(() => { if (pedir && router.canDismiss()) router.dismissAll(); }, [pedir]);
@@ -71,6 +82,20 @@ export default function AppLayout() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') contar(); });
     return () => sub.remove();
   }, [admin, api]);
+
+  // Avisos da Sofia (o número na fotografia dela): ao abrir e ao voltar à app.
+  const comSofia = pronto && !admin;
+  const quem = demo?.userId ?? userId;
+  useEffect(() => {
+    if (!comSofia) return;
+    const pedir = () => {
+      const desde = epocaAtual();
+      api<{ nudges?: Aviso[] }>('/sofia/nudges').then((r) => { if (desde === epocaAtual()) definirAvisos(r.nudges ?? []); }).catch(() => undefined);
+    };
+    pedir();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') pedir(); });
+    return () => sub.remove();
+  }, [comSofia, quem, api]);
 
   if (!isLoaded) return null;
   if (!isSignedIn) return <Redirect href="/sign-in" />;

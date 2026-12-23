@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, View } from 'react-native';
 
+import { BotaoSofia } from '@/components/sofia';
 import { Botao, Cabecalho, Cartao, Text, TextoErro } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
@@ -96,7 +97,7 @@ export default function Plataformas() {
 
   return (
     <>
-      <Cabecalho titulo={t('Plataformas', 'Platforms', 'Plataformas')} />
+      <Cabecalho titulo={t('Plataformas', 'Platforms', 'Plataformas')} acao={<BotaoSofia />} />
       <ScrollView
         style={{ flex: 1, backgroundColor: colors.fundo }}
         contentContainerStyle={{ padding: espaco.lg, gap: espaco.md }}

@@ -10,7 +10,7 @@ import { AiLimitError } from "../services/ai-budget.js";
 import { withTimeout, remainingMs } from "../utils/timeout.js";
 import { recordAppError } from "../services/error-tracking.js";
 import { AUDIENCE_LABEL, audienceFor, buildProposal, computeNudges, firstNameOf, isAllowedProposalPath, type SofiaProposal } from "../sofia/sofia-logic.js";
-import { knowledgeFor } from "../sofia/knowledge.js";
+import { appKnowledge, knowledgeFor } from "../sofia/knowledge.js";
 import { toPlainText } from "../services/sofia-public.js";
 import { isReadTool, nudgeFacts, runReadTool, toolsFor, type SofiaContext } from "../sofia/tools.js";
 
@@ -51,7 +51,7 @@ REGRAS
 7. Trata a pessoa por «você» em português (por exemplo «carregue», «pode», «o seu negócio»), nunca por «tu»; em espanhol, por «usted».
 
 CONHECIMENTO
-${knowledgeFor(ctx.audience)}`;
+${knowledgeFor(ctx.audience)}${appKnowledge(req.body?.client)}`;
 }
 
 router.post("/chat", requireAuth, async (req: any, res) => {

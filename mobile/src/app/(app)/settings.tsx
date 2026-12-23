@@ -7,6 +7,7 @@ import { Alert, Image, Linking, Platform, ScrollView, View } from 'react-native'
 
 import { Linha, Seccao } from '@/components/lista';
 import { Notificacoes } from '@/components/notificacoes';
+import { BotaoSofia } from '@/components/sofia';
 import { Botao, Cabecalho, Campo, Cartao, Pilula, Text, TextoErro } from '@/components/ui';
 import { SITE_URL, useApi } from '@/lib/api';
 import { textoDoErro } from '@/lib/errors';
@@ -104,7 +105,7 @@ export default function Definicoes() {
 
   return (
     <>
-      <Cabecalho titulo={t('Definições', 'Settings', 'Ajustes')} />
+      <Cabecalho titulo={t('Definições', 'Settings', 'Ajustes')} acao={<BotaoSofia />} />
       <ScrollView style={{ flex: 1, backgroundColor: colors.fundo }} contentContainerStyle={{ padding: espaco.lg, gap: espaco.md, paddingBottom: espaco.xl }} keyboardShouldPersistTaps="handled">
         <Cartao style={{ gap: espaco.md }}>
           <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
@@ -137,6 +138,11 @@ export default function Definicoes() {
         </Text>
         )}
 
+        <Seccao titulo={t('Negócio', 'Business', 'Negocio')} />
+        <Cartao style={{ paddingVertical: 2 }}>
+          <Linha ultima icone={{ ios: 'building.2.fill', android: 'storefront' }} titulo={t('Perfil do negócio', 'Business profile', 'Perfil del negocio')} detalhe={t('Nome, tom e instruções para a IA', 'Name, tone and instructions for the AI', 'Nombre, tono e instrucciones para la IA')} onPress={() => router.push('/negocio')} />
+        </Cartao>
+
         {/* Numa conta de demonstração, os avisos e apagar a conta seriam os da conta de administração. */}
         {demo ? null : (<>
         <Notificacoes canal="avaliacoes" titulo={t('Avaliações novas', 'New reviews', 'Reseñas nuevas')} detalhe={t('Das 8h às 22h', 'From 8 am to 10 pm', 'De 8 a 22 h')} />
@@ -144,6 +150,8 @@ export default function Definicoes() {
 
         <Seccao titulo={t('Ajuda', 'Help', 'Ayuda')} />
         <Cartao style={{ paddingVertical: 2 }}>
+          <Linha icone={{ ios: 'sparkles', android: 'auto_awesome' }} titulo={t('Falar com a Sofia', 'Talk to Sofia', 'Hablar con Sofia')} onPress={() => router.push('/sofia')} />
+          <Linha icone={{ ios: 'graduationcap.fill', android: 'school' }} titulo={t('Ver o guia outra vez', 'See the guide again', 'Ver la guía otra vez')} onPress={() => router.push('/guia')} />
           <Linha icone={{ ios: 'envelope.fill', android: 'mail' }} titulo={t('Escrever à equipa', 'Write to the team', 'Escribir al equipo')} detalhe={`${EMAIL_EQUIPA} · ${t('1 dia útil', '1 working day', '1 día laborable')}`} ultima={!!demo} onPress={() => abrirFora(`mailto:${EMAIL_EQUIPA}`)} />
           {demo ? null : <Linha icone={{ ios: 'ladybug.fill', android: 'bug_report' }} titulo={t('Reportar um erro', 'Report a problem', 'Informar de un error')} ultima onPress={() => router.push('/reportar')} />}
         </Cartao>

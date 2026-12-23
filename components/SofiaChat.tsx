@@ -262,7 +262,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
   sendRef.current = (preset: string) => { void handleSendMessage(undefined, preset); };
 
 
-  const avatarUrl = "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80";
+  const avatarUrl = "/sofia.jpg"; // a mesma da app (mobile/assets/images/sofia.jpg)
 
   if (!isOpen) {
     const top = visibleNudges[0];

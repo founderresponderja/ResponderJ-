@@ -184,16 +184,16 @@ export function computeNudges(audience: SofiaAudience, f: NudgeFacts): Nudge[] {
   }
   for (const p of f.expiredConnections || []) {
     out.push({ id: `conn-${p}`, level: "critical", destination: "platforms",
-      text: `A ligação ao ${p === "google" ? "Google" : p} expirou: as reviews novas deixaram de chegar. Volte a ligar em Plataformas.` });
+      text: `A ligação ao ${p === "google" ? "Google" : p} expirou: as avaliações novas deixaram de chegar. Volte a ligar em Plataformas.` });
   }
   for (const p of f.waitingConnections || []) {
     out.push({ id: `choose-${p}`, level: "warning", destination: "platforms",
       text: `Falta escolher ${p === "google" ? "o local do Google" : "a página do Facebook"}: até lá não chegam avaliações novas. Escolha em Plataformas.` });
   }
   if (f.unansweredNegativeOld) out.push({ id: "negative-old", level: "warning", destination: "inbox",
-    text: `${plural(f.unansweredNegativeOld, "review negativa espera", "reviews negativas esperam")} resposta há mais de 3 dias.` });
+    text: `${plural(f.unansweredNegativeOld, "avaliação negativa espera", "avaliações negativas esperam")} resposta há mais de 3 dias.` });
   else if (f.unansweredTotal && f.unansweredTotal >= 5) out.push({ id: "unanswered", level: "info", destination: "inbox",
-    text: `Tem ${f.unansweredTotal} reviews por responder.` });
+    text: `Tem ${f.unansweredTotal} avaliações por responder.` });
   if (audience !== "agency_member" && f.creditsTotal !== undefined && f.creditsTotal > 0 && f.creditsRemaining !== undefined
     && f.creditsRemaining <= Math.max(1, Math.floor(f.creditsTotal * 0.2))) {
     out.push({ id: "credits-low", level: "warning", destination: "pricing",

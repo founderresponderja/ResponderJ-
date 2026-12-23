@@ -99,3 +99,12 @@ export function knowledgeFor(audience: SofiaAudience): string {
   if (isBackofficeAudience(audience)) parts.push(BACKOFFICE);
   return parts.join("\n").trim();
 }
+
+/** Quem pergunta pela app do telemóvel não vê os ecrãs do site. */
+export function appKnowledge(client: unknown): string {
+  if (client !== "app-ios" && client !== "app-android") return "";
+  return `\n\nONDE ESTÁ A PESSOA
+Está na app do telemóvel, não no site. Separadores da app: Caixa de entrada (o «+» no cimo escreve uma avaliação à mão), Redes sociais, Plataformas e Definições (perfil do negócio, língua, aspeto, notificações, documentos, reportar um erro, apagar a conta).
+Só existem no site: Reclamações, Equipa, Clientes da agência, Análises, escolher o local do Google, desligar uma plataforma e mudar de plano. Diz isso quando for o caso.${client === "app-ios"
+    ? "\nEstá num iPhone: por regra da Apple, não dês preços, não expliques como comprar ou mudar de plano e não mandes a pessoa ao site para isso. Diz só o que o plano dela inclui; para o resto, sugere escrever para geral@responderja.pt." : ""}`;
+}
