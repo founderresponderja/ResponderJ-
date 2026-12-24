@@ -774,18 +774,19 @@ export const complaints = pgTable("complaints", {
   establishmentIdx: index("complaints_establishment_idx").on(table.establishmentId, table.receivedAt),
 }));
 
+// O texto dos reportes fica cifrado; o email fica em claro (procura-se por ele ao apagar uma conta).
 export const incidents = pgTable("incidents", {
   id: serial("id").primaryKey(),
   userId: integer("user_id"),
   reporterEmail: text("reporter_email").notNull(),
   source: text("source").notNull().default("app"),
-  subject: text("subject"),
-  description: text("description").notNull(),
+  subject: encryptedText("subject", "incidents.subject"),
+  description: encryptedText("description", "incidents.description").notNull(),
   pageUrl: text("page_url"),
   category: text("category").notNull().default("other"),
   severity: text("severity").notNull().default("medium"),
-  aiSummary: text("ai_summary"),
-  aiReason: text("ai_reason"),
+  aiSummary: encryptedText("ai_summary", "incidents.ai_summary"),
+  aiReason: encryptedText("ai_reason", "incidents.ai_reason"),
   aiClassified: boolean("ai_classified").notNull().default(false),
   slaBusinessDays: integer("sla_business_days").notNull(),
   dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
@@ -803,7 +804,7 @@ export type Incident = typeof incidents.$inferSelect;
 export const incidentAttachments = pgTable("incident_attachments", {
   id: serial("id").primaryKey(),
   incidentId: integer("incident_id").notNull(),
-  filename: text("filename"),
+  filename: encryptedText("filename", "incident_attachments.filename"),
   contentType: text("content_type").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
   dataBase64: encryptedText("data_base64", "incident_attachments.data_base64").notNull(),

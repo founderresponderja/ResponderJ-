@@ -38,6 +38,14 @@ export function installClientErrorReporting() {
     if (reloadIfStale(r)) return;
     report('unhandledrejection', (r && (r.message || String(r))) || 'promessa rejeitada', r && r.stack);
   });
+  // CSP em observação (vercel.json): o que a regra completa bloquearia fica em Saúde técnica, sem bloquear nada. Só a origem
+  // do endereço, nunca o resto (pode trazer códigos). O que vem de extensões do navegador não é nosso.
+  document.addEventListener('securitypolicyviolation', (e) => {
+    if (/-extension:/.test(`${e.blockedURI} ${e.sourceFile}`)) return;
+    let blocked = e.blockedURI || 'inline';
+    try { const u = new URL(blocked); blocked = u.origin === 'null' ? u.protocol : u.origin; } catch { /* «inline», «eval»… */ }
+    report('csp', `CSP: ${e.effectiveDirective} bloquearia ${blocked}`);
+  });
 }
 
 export const reportReactError = (message: string, stack?: string) => report('react', message, stack);
