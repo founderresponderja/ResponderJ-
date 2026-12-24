@@ -53,6 +53,14 @@ test("tudo bem: nenhum aviso; as contas de demonstração não contam", async ()
   assert.equal(avisos.length + emails.length, 0);
 });
 
+test("CSP em observação: fica registada, mas não é uma avaria e não avisa ninguém", async () => {
+  await recordAppError({ source: "client", kind: "csp", message: "CSP: frame-src bloquearia https://extensao.exemplo", path: "/" });
+  assert.equal((await pg.query("SELECT 1 FROM app_errors")).rows.length, 1);
+  assert.deepEqual(await notifyHealth(), { problems: 0, new: 0 });
+  await recordAppError({ source: "client", kind: "error", message: "partiu", path: "/" });
+  assert.equal((await notifyHealth() as any).new, 1);
+});
+
 test("ligação expirada: avisa uma vez, só a administração ativa; se passar e voltar, avisa outra vez", async () => {
   await pg.exec("INSERT INTO social_platform_connections (id, user_id, platform, status) VALUES (6, 2, 'google', 'expired')");
   await notifyHealth(); await notifyHealth();

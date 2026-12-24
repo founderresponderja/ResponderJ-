@@ -13,7 +13,8 @@ export async function readHealth(now = Date.now()) {
     pool.query(`SELECT c.id, c.platform, c.status, c.last_sync_at AS "lastSyncAt", c.meta, u.email
                   FROM social_platform_connections c JOIN users u ON u.id = c.user_id
                  WHERE c.status <> 'disconnected' AND coalesce(c.meta->>'mode', '') <> 'sandbox' AND NOT coalesce(u.is_sandbox, false) ORDER BY c.last_sync_at`),
-    pool.query("SELECT source, message, path, count, last_seen FROM app_errors WHERE resolved_at IS NULL ORDER BY last_seen DESC LIMIT 500"),
+    // A CSP em observação não é uma avaria: vê-se na lista de erros técnicos, mas não avisa ninguém.
+    pool.query("SELECT source, message, path, count, last_seen FROM app_errors WHERE resolved_at IS NULL AND kind <> 'csp' ORDER BY last_seen DESC LIMIT 500"),
   ]);
   const last = (action: string) => runs.rows.find((r: any) => r.action === action && !stillRunning(r, now));
   const all = connections.rows as ConnectionRow[];

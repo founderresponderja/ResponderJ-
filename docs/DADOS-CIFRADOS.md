@@ -20,6 +20,6 @@ O NIF não é pedido nem guardado pela app. Se um dia for, a coluna passa primei
 Protege contra quem obtenha uma cópia da base de dados ou o acesso a ela. Não protege contra quem entre na aplicação com uma conta válida, nem contra quem tenha também as variáveis de ambiente.
 
 Limites conhecidos:
-- O email de quem reporta, as notas internas dos reportes e os dados das contas continuam em claro.
+- O email de quem reporta, as notas internas, a mensagem de resolução enviada ao cliente e os dados das contas continuam em claro.
 - As cópias de recuperação anteriores à conversão mantêm o texto em claro até expirarem (hoje, 6 horas).
 - A assinatura inclui a coluna, não a linha: quem consiga escrever na base de dados pode copiar um valor cifrado para outra linha.

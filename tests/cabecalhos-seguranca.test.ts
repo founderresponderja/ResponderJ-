@@ -29,3 +29,30 @@ test("CSP completa, só em observação: autoriza o código embutido da página 
   assert.ok(!regra("script-src").some((o) => ["'unsafe-inline'", "'unsafe-eval'", "https:", "*"].includes(o)));
   assert.ok(!regra("connect-src").some((o) => ["https:", "*"].includes(o)), "é por aqui que dados roubados sairiam");
 });
+
+test("violações da CSP: as das extensões ignoram-se, as outras só levam a origem", async () => {
+  const { cspMessage } = await import("../utils/csp.ts");
+  const diz = (blockedURI: string, sourceFile = "") => cspMessage({ effectiveDirective: "script-src-elem", blockedURI, sourceFile });
+  for (const [bloqueado, ficheiro] of [["chrome-extension", ""], ["inline", "moz-extension"], ["chrome-extension://abc/x.js", ""], ["eval", "safari-web-extension://abc"]]) assert.equal(diz(bloqueado, ficheiro), null);
+  assert.equal(diz("https://mau.exemplo/x.js?codigo=segredo", "https://www.responderja.pt/"), "CSP: script-src-elem bloquearia https://mau.exemplo");
+  assert.equal(diz("inline"), "CSP: script-src-elem bloquearia inline");
+  assert.equal(diz(""), "CSP: script-src-elem bloquearia inline");
+});
+
+test("violações da CSP têm contador próprio: não calam os erros a sério", async () => {
+  const ouvintes: Record<string, (e: any) => void> = {}, enviados: any[] = [];
+  const antes = { window: (globalThis as any).window, document: (globalThis as any).document, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"), Blob: globalThis.Blob };
+  const alvo = { addEventListener: (nome: string, f: any) => { ouvintes[nome] = f; } };
+  Object.assign(globalThis, { window: { ...alvo, location: { pathname: "/" } }, document: alvo, Blob: class { constructor([texto]: string[]) { enviados.push(JSON.parse(texto)); } } });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: "teste", sendBeacon: () => true } });
+  try {
+    const { installClientErrorReporting, reportReactError } = await import("../utils/clientErrors.ts");
+    installClientErrorReporting();
+    for (let i = 0; i < 12; i++) ouvintes.securitypolicyviolation({ effectiveDirective: "img-src", blockedURI: `https://h${i}.exemplo/x`, sourceFile: "" });
+    reportReactError("ecrã partido");
+    assert.deepEqual(enviados.map((e) => e.kind), ["csp", "csp", "csp", "react"]);
+  } finally {
+    Object.assign(globalThis, { window: antes.window, document: antes.document, Blob: antes.Blob });
+    if (antes.navigator) Object.defineProperty(globalThis, "navigator", antes.navigator);
+  }
+});

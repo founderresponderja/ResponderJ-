@@ -231,7 +231,7 @@ export async function nudgeFacts(ctx: SofiaContext): Promise<NudgeFacts> {
         COUNT(*) FILTER (WHERE status <> 'resolved' AND severity = 'critical')::int AS critical
       FROM incidents`);
     const { rows: te } = await db.execute(sql`
-      SELECT COUNT(*)::int AS n FROM app_errors WHERE resolved_at IS NULL AND last_seen > now() - interval '24 hours'`);
+      SELECT COUNT(*)::int AS n FROM app_errors WHERE resolved_at IS NULL AND kind <> 'csp' AND last_seen > now() - interval '24 hours'`);
     const r: any = rows[0] || {};
     return { incidentsOverdue: r.overdue || 0, incidentsDueSoon: r.due_soon || 0, criticalOpen: r.critical || 0, technicalErrorsNew: Number((te[0] as any)?.n || 0) };
   }
