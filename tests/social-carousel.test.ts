@@ -136,10 +136,29 @@ test("tentativas restantes: o menor entre a imagem e o carrossel inteiro", async
   const src = read("server/routes/social.ts");
   const image = src.slice(src.indexOf('router.post("/carousel/:id/slides/:index/image"'), src.indexOf("// ---- Vídeo com IA (Veo)"));
   assert.match(image, /attemptsLeft: Math\.max\(0, CAROUSEL_LIMITS\.attemptsPerSlide - used\), callsLeft \}/);
-  assert.match(image, /aiError\(res, "carousel image", error, \{ callsLeft \}\)/);
+  assert.match(image, /aiError\(res, "carousel image", error, \{ callsLeft: busy \? callsLeft \+ 1 : callsLeft \}\)/);
   assert.match(image, /const now = \(await loadCarousel\(req\.user\.id, row\.id\)\)/, "recusa decidida com dados lidos de novo");
   assert.match(src, /callsLeft: carouselCallsLeft\(\(result\.slides \|\| \[\]\)\.length, result\.calls\)/);
   const panel = read("components/SocialCarouselPanel.tsx");
   assert.match(panel, /Math\.min\(s\.attemptsLeft, callsLeft \?\? s\.attemptsLeft\)/);
   assert.match(panel, /left\(current\) <= 0/);
+});
+
+test("IA sobrecarregada: insiste na mesma imagem 3 vezes; outro erro ou quem saiu, não", async () => {
+  const { insistWhileBusy } = await import("../shared/social-carousel.ts");
+  const corre = async (erros: string[], vivo = () => true) => {
+    let n = 0;
+    const r = await insistWhileBusy(async () => { const e = erros[n++]; if (e) throw new Error(e); return "ok"; }, (e: any) => e.message === "cheia", vivo).catch((e) => e.message);
+    return [r, n];
+  };
+  assert.deepEqual(await corre(["cheia", "cheia"]), ["ok", 3]);
+  assert.deepEqual(await corre(["cheia", "cheia", "cheia"]), ["cheia", 3]);
+  assert.deepEqual(await corre(["outro"]), ["outro", 1]);
+  assert.deepEqual(await corre(["cheia"], () => false), ["cheia", 1]);
+});
+
+test("a app insiste da mesma maneira (cópia igual à do site)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ler = (f: string) => { const c = readFileSync(new URL(`../${f}`, import.meta.url), "utf8"); return c.slice(c.indexOf("/** Vezes que o ecrã pede")); };
+  assert.equal(ler("mobile/src/lib/social.ts"), ler("shared/social-carousel.ts"));
 });

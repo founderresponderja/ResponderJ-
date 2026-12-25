@@ -22,6 +22,9 @@ export const fraseDoServidor = (corpo: unknown): string => {
  */
 export const textoDoErro = (e: unknown, alternativa: string): string => (e instanceof ApiError && e.message ? e.message : alternativa);
 
+/** A IA da Google está sem capacidade (o servidor responde 503): vale a pena pedir outra vez a mesma coisa. */
+export const iaOcupada = (e: unknown): boolean => e instanceof ApiError && e.status === 503;
+
 // As do Clerk vêm sempre em inglês.
 
 const mensagens = (): Record<string, string> => ({

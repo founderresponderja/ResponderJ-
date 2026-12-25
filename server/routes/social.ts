@@ -47,10 +47,10 @@ import { MEDIA_LIMITS, isOwnedObject, objectNameFor, validateMediaFile } from ".
 import { allowedOrigins, createUploadSession, gsUri, isMediaStoreConfigured, objectMeta, readUrlFor } from "../services/social-media-store.js";
 import {
   IMAGE_LINK_TTL_S, MEDIA_AI_BUDGET_MS, NO_IMAGE, refusedImage, networkLabel, altTextFromParts, buildImagePromptWithAlt, decodeImagePart, generationLogLine,
-  signImageLink, usageFromResponse, verifyImageLink, withAiRetry, type AiUsage,
+  signImageLink, usageFromResponse, verifyImageLink, isAiBusy, withAiRetry, type AiUsage,
 } from "../services/social-media-logic.js";
 import {
-  CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, carouselCallsLeft, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
+  CAROUSEL_LIMITS, GIVE_BACK_ATTEMPT_SQL, GIVE_BACK_CALL_SQL, RESERVE_IMAGE_SQL, SET_IMAGE_SQL, carouselCallCap, carouselCallsLeft, buildCarouselImagePrompt, buildCarouselPlanPrompt, carouselAllowed, carouselPlanSchema, parseCarouselPlan,
   validateCarouselInput, type CarouselPlan,
 } from "../services/social-carousel-logic.js";
 import { GenerateVideosOperation } from "@google/genai";
@@ -216,11 +216,11 @@ async function guard(req: any, res: any): Promise<number | null> {
 }
 
 const aiError = (res: any, where: string, error: any, extra: Record<string, unknown> = {}) => {
-  const timeout = error?.message === "timeout";
+  const timeout = error?.message === "timeout", busy = isAiBusy(error);
   console.error(`[social] ${where} falhou:`, error?.message || error);
-  return res.status(timeout ? 504 : 502).json({
-    message: timeout ? "A IA demorou demasiado. Tente outra vez." : "Não foi possível gerar agora. Tente outra vez.",
-    code: timeout ? "ai_timeout" : "ai_error",
+  return res.status(timeout ? 504 : busy ? 503 : 502).json({
+    message: busy ? "A IA está com demasiados pedidos neste momento. Espere um minuto e tente outra vez." : timeout ? "A IA demorou demasiado. Tente outra vez." : "Não foi possível gerar agora. Tente outra vez.",
+    code: timeout ? "ai_timeout" : busy ? "ai_busy" : "ai_error",
     attempts: Number(error?.aiAttempts) || 1,
     ...extra,
   });
@@ -700,7 +700,7 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
   }
   const used = Number(reserved.rows[0].used);
   const callsLeft = carouselCallsLeft(slides.length, reserved.rows[0].calls);
-  const giveBack = () => pool.query(GIVE_BACK_ATTEMPT_SQL, [row.id, req.user.id, index]).catch(() => undefined);
+  const giveBack = (busy = false) => pool.query(busy ? GIVE_BACK_CALL_SQL : GIVE_BACK_ATTEMPT_SQL, [row.id, req.user.id, index]).catch(() => undefined);
   const language = row.language || "pt-PT";
   const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
   const started = Date.now();
@@ -726,9 +726,10 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
     res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used), callsLeft });
   } catch (error: any) {
-    await giveBack();
+    const busy = isAiBusy(error);
+    await giveBack(busy);
     logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
-    return aiError(res, "carousel image", error, { callsLeft });
+    return aiError(res, "carousel image", error, { callsLeft: busy ? callsLeft + 1 : callsLeft });
   }
 });
 

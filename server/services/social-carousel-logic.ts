@@ -52,6 +52,13 @@ export const GIVE_BACK_ATTEMPT_SQL = `UPDATE social_generations
     SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0)))
   WHERE id = $1 AND user_id = $2 AND kind = 'carousel'`;
 
+/** A Google recusou por falta de capacidade: não fez nem cobrou nada, por isso volta também a chamada do carrossel. */
+export const GIVE_BACK_CALL_SQL = `UPDATE social_generations
+    SET result = jsonb_set(
+      jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0))),
+      '{calls}', to_jsonb(GREATEST(COALESCE((result->>'calls')::int, 1) - 1, 0)))
+  WHERE id = $1 AND user_id = $2 AND kind = 'carousel'`;
+
 /** Grava a imagem feita na posição ($4 id da imagem). */
 export const SET_IMAGE_SQL = `UPDATE social_generations
     SET result = jsonb_set(result, ARRAY['images', $3::text], to_jsonb($4::int))

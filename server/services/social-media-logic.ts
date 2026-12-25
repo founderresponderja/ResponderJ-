@@ -22,6 +22,14 @@ export const NO_IMAGE = "ai_no_image";
 export const refusedImage = (response: any): boolean => !!response?.promptFeedback?.blockReason
   || /SAFETY|PROHIBITED|RECITATION|BLOCKLIST|SPII/i.test(String(response?.candidates?.[0]?.finishReason || ""));
 
+/** A Google recusou por falta de capacidade (429): não fez nada nem cobrou. Passa em segundos ou num minuto. */
+export const isAiBusy = (error: any): boolean => !!error
+  && (Number(error?.status ?? error?.code) === 429 || /resource_exhausted/i.test(String(error?.message || "")));
+/** Esperas antes de cada nova tentativa quando a Google não tem capacidade: cada vez mais longas, como ela pede. */
+export const BUSY_WAITS_MS = [2_000, 6_000, 14_000];
+/** Tempo que tem de sobrar depois da espera: uma imagem demora 9 a 10 s. */
+const BUSY_RETRY_MIN_MS = 15_000;
+
 /** Erros passageiros da IA (sobrecarga, limite de pedidos, rede) em que vale a pena repetir. */
 export function isTransientAiError(error: any): boolean {
   if (!error) return false;
@@ -35,7 +43,8 @@ export function isTransientAiError(error: any): boolean {
 
 /**
  * Corre `attempt` com o tempo que resta; se falhar com um erro passageiro e ainda houver tempo,
- * espera um pouco e tenta uma segunda vez.
+ * espera um pouco e tenta uma segunda vez. Sem capacidade na Google (429), tenta até quatro vezes: a 24/12/2026, com uma só
+ * repetição ao fim de 1,5 s, um carrossel de 5 imagens parava à quarta.
  */
 export async function withAiRetry<T>(
   attempt: (timeoutMs: number) => Promise<T>,
@@ -46,16 +55,16 @@ export async function withAiRetry<T>(
   const deadline = now() + (opts.budgetMs ?? SOCIAL_AI_BUDGET_MS);
   /** O erro leva quantas tentativas foram feitas (`aiAttempts`), para o ecrã o dizer. */
   const tag = (error: any, n: number) => { if (error && typeof error === "object") error.aiAttempts = n; return error; };
-  try {
-    return { value: await attempt(deadline - now()), attempts: 1 };
-  } catch (error) {
-    const waitMs = opts.waitMs ?? 1500;
-    if (!isTransientAiError(error) || deadline - now() - waitMs < SOCIAL_RETRY_MIN_MS) throw tag(error, 1);
-    await sleep(waitMs);
+  for (let n = 1; ; n++) {
     try {
-      return { value: await attempt(deadline - now()), attempts: 2 };
-    } catch (again) {
-      throw tag(again, 2);
+      return { value: await attempt(deadline - now()), attempts: n };
+    } catch (error) {
+      const busy = isAiBusy(error);
+      // Até 20 % a mais, ao acaso: pedidos recusados ao mesmo tempo não voltam todos no mesmo segundo.
+      const waitMs = busy ? (BUSY_WAITS_MS[n - 1] ?? 0) * (1 + Math.random() / 5) : opts.waitMs ?? 1500;
+      const last = n > (busy ? BUSY_WAITS_MS.length : 1);
+      if (last || !isTransientAiError(error) || deadline - now() - waitMs < (busy ? BUSY_RETRY_MIN_MS : SOCIAL_RETRY_MIN_MS)) throw tag(error, n);
+      await sleep(waitMs);
     }
   }
 }

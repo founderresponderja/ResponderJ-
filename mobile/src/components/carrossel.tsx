@@ -4,9 +4,9 @@ import { ActivityIndicator, AccessibilityInfo, Pressable, View } from 'react-nat
 import { Folhas } from '@/components/pecas';
 import { Botao, Campo, Nota, Text, TextoErro } from '@/components/ui';
 import { API_URL, useApi } from '@/lib/api';
-import { textoDoErro } from '@/lib/errors';
+import { iaOcupada, textoDoErro } from '@/lib/errors';
 import { t } from '@/lib/i18n';
-import { SEM_PECAS, urlAbsoluta, type Geracao, type ImagemGerada, type Pecas, type Uso } from '@/lib/social';
+import { SEM_PECAS, insistWhileBusy, urlAbsoluta, type Geracao, type ImagemGerada, type Pecas, type Uso } from '@/lib/social';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, raio } from '@/theme';
 
@@ -50,7 +50,7 @@ export function Carrossel({ geracao, legenda, uso, visivel, onCriado, onGastou, 
   const fazer = async (carrossel: number, i: number): Promise<boolean> => {
     mudar(i, { estado: 'a-fazer' });
     try {
-      const r = await api<ImagemGerada & { attemptsLeft: number; callsLeft?: number }>(`/social/carousel/${carrossel}/slides/${i}/image`, { method: 'POST', body: '{}' });
+      const r = await insistWhileBusy(() => api<ImagemGerada & { attemptsLeft: number; callsLeft?: number }>(`/social/carousel/${carrossel}/slides/${i}/image`, { method: 'POST', body: '{}' }), iaOcupada, () => aberto.current);
       if (!aberto.current) return false;
       mudar(i, { estado: 'pronta', imagem: { id: r.id, imageUrl: r.imageUrl, altText: r.altText }, restam: r.attemptsLeft });
       if (typeof r.callsLeft === 'number') setTeto(r.callsLeft);
@@ -58,9 +58,11 @@ export function Carrossel({ geracao, legenda, uso, visivel, onCriado, onGastou, 
     } catch (e) {
       if (!aberto.current) return false;
       // Ao refazer, a imagem que já existia continua lá.
-      setImagens((l) => l?.map((x, k) => (k === i ? { ...x, estado: x.imagem ? 'pronta' : 'erro' } : x)) ?? l);
+      // Com a IA sobrecarregada não se pedem as seguintes: ficam todas com «Tentar outra vez».
+      const parar = iaOcupada(e);
+      setImagens((l) => l?.map((x, k) => (k === i || (parar && x.estado === 'a-fazer') ? { ...x, estado: x.imagem ? 'pronta' : 'erro' } : x)) ?? l);
       setErro(textoDoErro(e, t('Uma imagem não foi feita. Tente outra vez.', 'One image was not made. Try again.', 'Una imagen no se ha hecho. Inténtelo de nuevo.')));
-      return true;
+      return !parar;
     }
   };
 

@@ -61,6 +61,19 @@ test("IA: um dia de muitas imagens e vídeos de uma conta não cala as respostas
   assert.deepEqual(feitos, ["parte 1", "parte 1", "parte 1", "parte 1", "gemini", "parte 2"], "a segunda parte de um vídeo já pago nunca é recusada");
 });
 
+test("IA: um pedido que a Google recusa por falta de capacidade não gasta o dia; outro erro gasta", async () => {
+  const { aiAccountFor, runWithAiAccount, withAiBudget } = await import("../server/services/ai-budget.ts");
+  let erro: any = Object.assign(new Error("RESOURCE_EXHAUSTED"), { status: 429 });
+  const ia = withAiBudget({ models: { generateContent: async (_p: any) => { throw erro; } } });
+  const pede = () => assert.rejects(runWithAiAccount(aiAccountFor({ id: 50, subscriptionPlan: "agency" }), () => ia.models.generateContent({ model: "imagem-image" } as any)));
+  const gasto = async () => (await app.sql("SELECT coalesce(sum(used), 0)::int AS n FROM daily_usage"))[0].n;
+  await pede(); await pede();
+  assert.equal(await gasto(), 0);
+  erro = Object.assign(new Error("interno"), { status: 500 });
+  await pede();
+  assert.ok(await gasto() > 0);
+});
+
 test("IA: o agendamento da noite gasta no máximo metade do dia", async () => {
   const { withAiBudget } = await import("../server/services/ai-budget.ts");
   const ia = withAiBudget({ models: { generateContent: async () => ({}) } });

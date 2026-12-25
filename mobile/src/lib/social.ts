@@ -119,3 +119,19 @@ export type Pecas = { lista: Peca[]; atual: number };
 export const SEM_PECAS: Pecas = { lista: [], atual: 0 };
 /** Um endereço acabado de renovar que falha não é um prazo que passou: o ficheiro já não está lá, ou não há rede. */
 export const falhouLogo = (renovadoEm: number, agora = Date.now()) => agora - renovadoEm < 60_000;
+
+// Cópia de shared/social-carousel.ts (a app não importa a pasta shared; um teste compara as duas).
+/** Vezes que o ecrã pede a mesma imagem quando a IA não tem capacidade (o servidor já espera até meio minuto em cada uma). */
+export const BUSY_ROUNDS = 3;
+
+/**
+ * Pede uma imagem e, se a IA estiver sobrecarregada (503), volta a pedir a mesma em vez de passar à seguinte: a 24/12/2026 as
+ * que faltavam eram pedidas todas em poucos segundos e recusadas em cadeia. `alive` falso: a pessoa saiu, pára.
+ */
+export async function insistWhileBusy<T>(ask: () => Promise<T>, isBusy: (e: unknown) => boolean, alive: () => boolean): Promise<T> {
+  for (let round = 1; ; round++) {
+    try { return await ask(); } catch (e) {
+      if (!isBusy(e) || round >= BUSY_ROUNDS || !alive()) throw e;
+    }
+  }
+}

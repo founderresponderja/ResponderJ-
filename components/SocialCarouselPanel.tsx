@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Download, Images, Loader2, RefreshCw, Trash2
 import { notifyError } from '../utils/notify';
 import { downloadBlob, fetchBytes, makeZip, type ZipEntry } from '../utils/zip';
 import { extensionFor, safeName } from '../shared/social-export';
-import { carouselFileName, moveSlide, removeSlide, withSwipeHint } from '../shared/social-carousel';
+import { carouselFileName, insistWhileBusy, moveSlide, removeSlide, withSwipeHint } from '../shared/social-carousel';
 
 const MIN = 2;
 const MAX = 10;
@@ -81,19 +81,22 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
 
   const patch = (i: number, p: Partial<Slide>) => setSlides((list) => list.map((s, k) => (k === i ? { ...s, ...p } : s)));
 
-  const makeImage = async (carousel: number, i: number, token: number) => {
+  /** Falso: a IA continua sobrecarregada, não vale a pena pedir as seguintes. */
+  const makeImage = async (carousel: number, i: number, token: number): Promise<boolean> => {
     patch(i, { status: 'working' });
     try {
-      const data = await api(`/api/social/carousel/${carousel}/slides/${i}/image`, { method: 'POST', body: '{}' });
-      if (run.current !== token) return;
+      const data: any = await insistWhileBusy(() => api(`/api/social/carousel/${carousel}/slides/${i}/image`, { method: 'POST', body: '{}' }), (e: any) => e?.code === 'ai_busy', () => run.current === token);
+      if (run.current !== token) return false;
       patch(i, { status: 'done', image: { id: data.id, imageUrl: data.imageUrl, altText: data.altText }, attemptsLeft: data.attemptsLeft });
       if (typeof data.callsLeft === 'number') setCallsLeft(data.callsLeft);
+      return true;
     } catch (e: any) {
-      if (run.current !== token) return;
+      if (run.current !== token) return false;
       if (typeof e?.callsLeft === 'number') setCallsLeft(e.callsLeft);
       // Se a imagem já existia (Refazer), continua lá; só falhou a nova versão.
       patch(i, { status: slidesRef.current[i]?.image ? 'done' : 'error', ...(e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls' ? { attemptsLeft: 0 } : {}) });
-      if (e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls') notifyError(e.message);
+      if (e?.code === 'social_carousel_attempts' || e?.code === 'social_carousel_calls' || e?.code === 'ai_busy') notifyError(e.message);
+      return e?.code !== 'ai_busy';
     }
   };
 
@@ -119,7 +122,10 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
       // Uma de cada vez: cada pedido cabe no tempo da função e as imagens aparecem à medida que ficam prontas.
       for (let i = 0; i < list.length; i++) {
         if (run.current !== token) return;
-        await makeImage(data.id, i, token);
+        if (await makeImage(data.id, i, token)) continue;
+        // As que faltam ficam com «Tentar outra vez».
+        if (run.current === token) setSlides((all) => all.map((s) => (s.status === 'waiting' ? { ...s, status: 'error' } : s)));
+        return;
       }
     } catch (e: any) {
       if (e?.code === 'social_monthly_limit') onUsageChange();
