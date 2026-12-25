@@ -6,6 +6,7 @@ import { Router } from "express";
 import { and, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { adminAuditLog, creditTransactions, establishments, responses, socialPlatformConnections, users } from "../../shared/schema.js";
+import { PLANS as SHARED_PLANS, type PlanKey } from "../../shared/plans.js";
 import { requireAuth } from "../auth.js";
 import { isOperator, platformRole, recordAdminAction, recordBackofficeSession, requireOperator } from "../middleware/roles.js";
 
@@ -241,6 +242,7 @@ router.post("/customers/:id/credits", async (req: any, res) => {
 });
 
 // Mudar o plano. Sem subscrição Stripe, o plano vale até à data indicada (por omissão, 30 dias).
+// Começa um período novo: o cliente fica com as respostas do plano, como numa compra (25/12/2026: ficava com as 15 do Gratuito).
 router.post("/customers/:id/plan", async (req: any, res) => {
   const user = await loadCustomer(req, res);
   if (!user) return;
@@ -252,17 +254,19 @@ router.post("/customers/:id/plan", async (req: any, res) => {
   if (Number.isNaN(until.getTime()) || until.getTime() < Date.now()) {
     return res.status(400).json({ message: "Data de fim inválida." });
   }
-  const before = { plan: user.subscriptionPlan, currentPeriodEnd: user.currentPeriodEnd };
+  const before = { plan: user.subscriptionPlan, currentPeriodEnd: user.currentPeriodEnd, credits: user.credits };
+  const credits = SHARED_PLANS[plan as PlanKey].monthlyResponses;
   await db.update(users).set({
     subscriptionPlan: plan,
     selectedPlan: plan,
     currentPeriodStart: new Date(),
     currentPeriodEnd: until,
+    credits,
     creditsUsedThisPeriod: 0,
     updatedAt: new Date(),
   }).where(eq(users.id, user.id));
-  await recordAdminAction(req, "customer_plan", { targetUserId: user.id, details: { before, plan, until: until.toISOString(), reason, hasStripe: !!user.stripeSubscriptionId } });
-  res.json({ ok: true });
+  await recordAdminAction(req, "customer_plan", { targetUserId: user.id, details: { before, plan, credits, until: until.toISOString(), reason, hasStripe: !!user.stripeSubscriptionId } });
+  res.json({ ok: true, credits });
 });
 
 // Suspender ou reativar o acesso.

@@ -22,13 +22,18 @@ export function shouldReloadNow(lastReloadAt: number | null, now = Date.now()): 
   return !lastReloadAt || now - lastReloadAt > 60_000;
 }
 
+/** Já se mandou recarregar: o mesmo ficheiro dá dois avisos, e o segundo ficava registado como erro técnico. */
+let reloading = false;
+
 /** Recarrega se for o caso. Devolve true se recarregou (o erro não deve ser registado). */
 export function reloadIfStale(error: unknown): boolean {
   if (!isStaleVersionError(error)) return false;
+  if (reloading) return true;
   let last: number | null = null;
   try { last = Number(sessionStorage.getItem(KEY)) || null; } catch { /* sem armazenamento */ }
   if (!shouldReloadNow(last)) return false;
   try { sessionStorage.setItem(KEY, String(Date.now())); } catch { /* sem armazenamento */ }
+  reloading = true;
   window.location.reload();
   return true;
 }
