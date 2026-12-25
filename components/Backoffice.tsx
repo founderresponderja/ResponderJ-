@@ -295,7 +295,7 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
   const { data, error, reload } = useLoad(() => api<CustomerDetail>(`/customers/${id}`), [id]);
   const [delta, setDelta] = useState('');
   const [plan, setPlan] = useState('starter');
-  const [until, setUntil] = useState(() => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+  const [until, setUntil] = useState(() => new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -379,7 +379,7 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
                 <button disabled={busy} onClick={() => run(`/customers/${id}/plan`, { plan, until }, 'Plano gravado.')}
                   className={`${btn} bg-slate-800 text-white hover:bg-slate-900 dark:bg-slate-700`}>Mudar plano</button>
               </div>
-              <p className="text-xs text-slate-500">Sem subscrição Stripe, o plano vale até à data indicada. Com subscrição Stripe, muda-se o plano no painel do Stripe.</p>
+              <p className="text-xs text-slate-500">Sem subscrição Stripe, o plano vale até à data indicada e as respostas renovam-se todos os meses. Com subscrição Stripe, muda-se o plano no painel do Stripe.</p>
               <button disabled={busy} onClick={() => run(`/customers/${id}/active`, { active: !data.isActive }, data.isActive ? 'Cliente suspenso.' : 'Cliente reativado.')}
                 className={`${btn} ${data.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-700 hover:bg-emerald-800'} text-white`}>
                 {data.isActive ? 'Suspender acesso' : 'Reativar acesso'}

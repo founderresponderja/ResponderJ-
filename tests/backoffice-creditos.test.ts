@@ -40,6 +40,31 @@ test("o mesmo plano só muda a data: não apaga o que se deu à parte nem o que 
   assert.equal((await acao("plan", { plan: "agency" })).corpo.credits, 500);
 });
 
+test("piloto: um plano dado por vários meses renova as respostas todos os meses, no mesmo dia, até à data de fim", async () => {
+  const { renewFreePlans } = await import("../server/services/free-plan-renewal.ts");
+  await acao("plan", { plan: "trial" });
+  await acao("plan", { plan: "pro", until: new Date(Date.now() + 200 * 86400000).toISOString() });
+  const gasta = (inicio: string) => app.sql(`UPDATE users SET credits = 2, credits_used_this_period = 148, current_period_start = now() - interval '${inicio}' WHERE id = $1`, [CLIENTE]);
+  const inicio = async () => (await app.sql("SELECT (now()::date - current_period_start::date) AS dias FROM users WHERE id = $1", [CLIENTE]))[0].dias;
+  await gasta("20 days");
+  assert.equal((await renewFreePlans()).given, 0, "ainda dentro do mês");
+  await gasta("1 month 2 days");
+  assert.equal((await renewFreePlans()).given, 1);
+  assert.deepEqual(await naTabela(), ["pro", 150, 0]);
+  assert.ok(Math.abs(await inicio() - 2) <= 1, "conta do dia em que começou, não de hoje");
+  assert.equal((await renewFreePlans()).given, 0, "uma vez por mês");
+  // Quem paga renova pelo Stripe; administradores e demonstrações ficam como estão; passada a data, passa ao Gratuito.
+  await gasta("2 months");
+  for (const campo of ["stripe_subscription_id = 'sub_x'", "is_admin = true", "is_sandbox = true"]) {
+    await app.sql(`UPDATE users SET ${campo} WHERE id = $1`, [CLIENTE]);
+    assert.equal((await renewFreePlans()).given, 0, campo);
+    await app.sql("UPDATE users SET stripe_subscription_id = NULL, is_admin = false, is_sandbox = false WHERE id = $1", [CLIENTE]);
+  }
+  await app.sql("UPDATE users SET current_period_end = now() - interval '1 hour' WHERE id = $1", [CLIENTE]);
+  const fim = await renewFreePlans();
+  assert.deepEqual([fim.given, (await naTabela())[0]], [0, "trial"]);
+});
+
 test("com subscrição paga, o plano muda-se no Stripe", async () => {
   await app.sql("UPDATE users SET stripe_subscription_id = 'sub_teste' WHERE id = $1", [CLIENTE]);
   const antes = await naTabela();

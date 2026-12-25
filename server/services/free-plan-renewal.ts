@@ -7,11 +7,14 @@
 // A consulta fica em free-plan-renewal-sql.ts (sem ligação à base) para o teste a correr em Postgres.
 import { pool } from "../db.js";
 import { PLANS } from "../../shared/plans.js";
-import { FREE_PLAN_RENEWAL_SQL } from "./free-plan-renewal-sql.js";
+import { FREE_PLAN_RENEWAL_SQL, GIVEN_PLAN_RENEWAL_SQL } from "./free-plan-renewal-sql.js";
 
-export async function renewFreePlans(): Promise<{ renewed: number }> {
+// - plano pago dado no backoffice e ainda dentro da data: respostas novas todos os meses.
+export async function renewFreePlans(): Promise<{ renewed: number; given: number }> {
   const { rows } = await pool.query(FREE_PLAN_RENEWAL_SQL, [PLANS.trial.monthlyResponses, null]);
-  return { renewed: rows.length };
+  const monthly = Object.fromEntries(Object.values(PLANS).map((p) => [p.key, p.monthlyResponses]));
+  const given = await pool.query(GIVEN_PLAN_RENEWAL_SQL, [JSON.stringify(monthly)]);
+  return { renewed: rows.length, given: given.rows.length };
 }
 
 /** A mesma renovação para uma só conta, quando abre a app (não espera pelo agendamento das 03:00). */
