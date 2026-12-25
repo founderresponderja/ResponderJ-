@@ -2,6 +2,7 @@
 // Os outros ficheiros social-*.test.ts testam as regras uma a uma; aqui prova-se que a rota as aplica pela ordem certa.
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { BUSY_WAITS_MS } from "../server/services/social-media-logic.ts";
 import { readFileSync } from "node:fs";
 import { arrancar, ligarArmazenamento, BUCKET } from "./setup/social-api.ts";
 import { PNG } from "./setup/fakes/ai.ts";
@@ -263,6 +264,35 @@ describe("carrossel", () => {
     assert.deepEqual(lido.slides.map((x: any) => [!!x.image, x.attempts]), [[true, 3], [false, 0], [false, 0]]);
     assert.equal((await s.pedir(AGENCIA, "GET", `/carousel/${c.corpo.id}`)).status, 404);
     assert.equal((await geracoes(PRO)).used, 1);
+  });
+
+  test("Google sem capacidade: insiste sozinho; se não passar, 503 e nada fica gasto (24/12/2026)", async () => {
+    const esperas = BUSY_WAITS_MS.splice(0, 3, 1, 1, 1);
+    try {
+      const cheia = () => { throw Object.assign(new Error('{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'), { status: 429 }); };
+      const c = await s.pedir(PRO, "POST", "/carousel", { idea: "Menu de Natal", slides: 2 });
+      const imagem = (i: number) => s.pedir(PRO, "POST", `/carousel/${c.corpo.id}/slides/${i}/image`);
+      const bem = s.ai.responder;
+      let recusas = 2;
+      s.ai.responder = (p) => (recusas-- > 0 ? cheia() : bem(p));
+      assert.equal((await imagem(0)).status, 200, "passa à terceira");
+      s.ai.responder = cheia;
+      for (let k = 0; k < 8; k++) {
+        const r = await imagem(1);
+        assert.deepEqual([r.status, r.corpo.code, r.corpo.callsLeft], [503, "ai_busy", 5], `recusa ${k + 1}`);
+      }
+      // Uma resposta sem imagem antes da recusa foi feita: conta no teto, senão «Tentar outra vez» não tinha fim.
+      let primeira = true;
+      s.ai.responder = () => { if (primeira) { primeira = false; return { candidates: [{ content: { parts: [{ text: "só texto" }] } }] }; } return cheia(); };
+      const mista = await imagem(1);
+      assert.deepEqual([mista.status, mista.corpo.callsLeft], [503, 4]);
+      s.ai.responder = cheia;
+      const solta = await s.pedir(PRO, "POST", "/image", { prompt: "Uma mesa de Natal", aspectRatio: "1:1" });
+      assert.deepEqual([solta.status, solta.corpo.code], [503, "ai_busy"]);
+      s.ai.responder = bem;
+      const ultima = await imagem(1);
+      assert.deepEqual([ultima.status, ultima.corpo.attemptsLeft, ultima.corpo.callsLeft], [200, 2, 3]);
+    } finally { BUSY_WAITS_MS.splice(0, 3, ...esperas); }
   });
 
   test("rascunho de outra conta: 404, sem chamar a IA", async () => {

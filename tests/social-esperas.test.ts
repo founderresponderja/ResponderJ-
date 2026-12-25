@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { withAiRetry } from "../server/services/social-media-logic.ts";
+import { BUSY_WAITS_MS, isAiBusy, withAiRetry } from "../server/services/social-media-logic.ts";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const fake = () => { let t = 0; return { now: () => t, sleep: async (ms: number) => { t += ms; } }; };
@@ -16,6 +16,19 @@ test("o erro diz quantas tentativas o servidor fez (2 se repetiu, 1 se não)", a
   await assert.rejects(withAiRetry(async () => { throw bad; }, { budgetMs: 60_000, ...fake() }), (e: any) => e.aiAttempts === 1);
   const ok = await withAiRetry(async () => "texto", { budgetMs: 60_000, ...fake() });
   assert.deepEqual(ok, { value: "texto", attempts: 1 });
+});
+
+test("Google sem capacidade (429): espera cada vez mais e tenta 4 vezes, sem passar do tempo do pedido", async () => {
+  const cheia = Object.assign(new Error('{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'), { status: 429 });
+  let t = 0, n = 0; const esperas: number[] = [];
+  const relogio = { now: () => t, sleep: async (ms: number) => { esperas.push(ms); t += ms; } };
+  const r = await withAiRetry(async () => { t += 2000; if (++n < 4) throw cheia; return "imagem"; }, relogio);
+  assert.deepEqual([r.value, r.attempts], ["imagem", 4]);
+  esperas.forEach((ms, i) => assert.ok(ms >= BUSY_WAITS_MS[i] && ms <= BUSY_WAITS_MS[i] * 1.2, `espera ${i + 1}: ${ms}`));
+  t = 0; n = 0;
+  await assert.rejects(withAiRetry(async () => { n++; t += 2000; throw cheia; }, relogio), (e: any) => e.aiAttempts === 4);
+  assert.ok(n === 4 && t < 50_000);
+  assert.deepEqual([isAiBusy(cheia), isAiBusy(new Error("RESOURCE_EXHAUSTED")), isAiBusy({ status: 503 }), isAiBusy(null)], [true, true, false, false]);
 });
 
 test("a resposta de erro leva as tentativas e cada geração guarda quanto demorou", () => {

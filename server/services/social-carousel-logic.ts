@@ -21,7 +21,7 @@ export const CAROUSEL_LIMITS = {
   /** Primeira imagem + 2 refazeres por imagem: trava o custo de um carrossel (10 × 3 = 30 imagens no máximo). */
   attemptsPerSlide: 3,
   /**
-   * Teto de pedidos ao modelo de imagem por carrossel, que nunca se devolve (revisor de PR, #131):
+   * Teto de pedidos ao modelo de imagem por carrossel. Só se devolve quando a Google recusa por falta de capacidade (#131, #228):
    * a tentativa de uma imagem volta quando a IA falha, mas a chamada pode ter sido paga (o tempo
    * limite não cancela o pedido). Assim «Tentar outra vez» não fica sem fim.
    */
@@ -50,6 +50,13 @@ export const RESERVE_IMAGE_SQL = `UPDATE social_generations
 /** A IA falhou: devolve a tentativa da imagem (as chamadas do carrossel não voltam). */
 export const GIVE_BACK_ATTEMPT_SQL = `UPDATE social_generations
     SET result = jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0)))
+  WHERE id = $1 AND user_id = $2 AND kind = 'carousel'`;
+
+/** A Google recusou por falta de capacidade: não fez nem cobrou nada, por isso volta também a chamada do carrossel. */
+export const GIVE_BACK_CALL_SQL = `UPDATE social_generations
+    SET result = jsonb_set(
+      jsonb_set(result, ARRAY['attempts', $3::text], to_jsonb(GREATEST(COALESCE((result->'attempts'->>$3::int)::int, 1) - 1, 0))),
+      '{calls}', to_jsonb(GREATEST(COALESCE((result->>'calls')::int, 1) - 1, 0)))
   WHERE id = $1 AND user_id = $2 AND kind = 'carousel'`;
 
 /** Grava a imagem feita na posição ($4 id da imagem). */

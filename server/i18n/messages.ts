@@ -109,6 +109,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   // IA (respostas, Redes sociais, Visibilidade na IA)
   "Não foi possível gerar as respostas. Tente outra vez.": ["Could not generate the replies. Please try again.", "No se pudieron generar las respuestas. Inténtelo de nuevo."],
   "Não foi possível gerar agora. Tente outra vez.": ["Could not generate right now. Please try again.", "No se pudo generar ahora. Inténtelo de nuevo."],
+  "A IA está com demasiados pedidos neste momento. Espere um minuto e tente outra vez.": ["The AI has too many requests right now. Wait a minute and try again.", "La IA tiene demasiadas solicitudes en este momento. Espere un minuto e inténtelo de nuevo."],
   "A IA demorou demasiado. Tente outra vez.": ["The AI took too long. Please try again.", "La IA ha tardado demasiado. Inténtelo de nuevo."],
   "A IA não devolveu um resultado válido. Tente outra vez.": ["The AI didn't return a valid result. Please try again.", "La IA no ha devuelto un resultado válido. Inténtelo de nuevo."],
   "A IA não devolveu imagem. Tente outra descrição.": ["The AI didn't return an image. Try another description.", "La IA no ha devuelto ninguna imagen. Pruebe otra descripción."],

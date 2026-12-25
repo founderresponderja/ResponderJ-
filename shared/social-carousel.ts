@@ -43,3 +43,20 @@ export function removeSlide(order: number[], pos: number): number[] {
 export function carouselFileName(base: string, position: number, ext: string): string {
   return `${base}-${String(position + 1).padStart(2, "0")}.${ext}`;
 }
+
+// ---- Imagens quando a IA está sobrecarregada ----------------------------------------------------
+
+/** Vezes que o ecrã pede a mesma imagem quando a IA não tem capacidade (o servidor já espera até meio minuto em cada uma). */
+export const BUSY_ROUNDS = 3;
+
+/**
+ * Pede uma imagem e, se a IA estiver sobrecarregada (503), volta a pedir a mesma em vez de passar à seguinte: a 24/12/2026 as
+ * que faltavam eram pedidas todas em poucos segundos e recusadas em cadeia. `alive` falso: a pessoa saiu, pára.
+ */
+export async function insistWhileBusy<T>(ask: () => Promise<T>, isBusy: (e: unknown) => boolean, alive: () => boolean): Promise<T> {
+  for (let round = 1; ; round++) {
+    try { return await ask(); } catch (e) {
+      if (!isBusy(e) || round >= BUSY_ROUNDS || !alive()) throw e;
+    }
+  }
+}

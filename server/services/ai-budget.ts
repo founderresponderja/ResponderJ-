@@ -5,8 +5,9 @@
 // Todos os clientes do Gemini passam por aqui (withAiBudget), por isso nenhuma rota nova fica de fora.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
-import { spendDaily } from "./daily-limits.js";
+import { giveBack, spendDaily } from "./daily-limits.js";
 import { alertOperators } from "./operator-alert.js";
+import { isAiBusy } from "./social-media-logic.js";
 
 /**
  * Uma unidade é um texto. Os pesos seguem a ordem de grandeza do preço de cada pedido. Um vídeo são duas partes e
@@ -44,26 +45,28 @@ export const publicAiAccount = (): AiAccount => ({ key: "ia:sofia-publica", max:
 
 export class AiLimitError extends Error { name = "AiLimitError"; }
 
-async function spendAi(kind: AiKind): Promise<void> {
+/** Gasta e devolve o que gastou, para se poder repor se a Google recusar o pedido sem o fazer. */
+async function spendAi(kind: AiKind) {
   const account = current.getStore();
   const pot = kind === "imagem" || kind === "video" ? "media" : "texto";
   const { setting, max: standard, name, paused, account: accountMessage } = TOTALS[pot];
   const units = UNITS[kind];
   const max = Number(process.env[setting]) || standard;
   const total = `ia:total:${pot}`;
-  const spent = await spendDaily([
+  const limits = [
     ...(account ? [{ key: account.key, max: account.max }] : []),
     // Sem conta é o agendamento da noite (ou uma rota que se esqueceu de dizer quem gasta): no máximo metade.
     account ? { key: `${account.key}:${pot}`, max: Math.ceil(max / 3), amount: units } : { key: `ia:sem-conta:${pot}`, max: Math.ceil(max / 2), amount: units },
     { key: total, max, amount: units },
-  ]);
+  ];
+  const spent = await spendDaily(limits);
   const outOfTotal = !spent.ok && spent.key === total;
   if (spent.key === total && (outOfTotal || spent.used >= max * 0.8)) {
     await alertOperators(`${outOfTotal ? "ia-parada" : "ia-80"}:${pot}`, outOfTotal ? `${name} parou por hoje` : `${name} já gastou 80 % do teto de hoje`,
       `Unidades de hoje: ${spent.used} de ${max} (um texto vale 1, uma imagem 10, um vídeo 300).\n\n`
       + `Se for uso normal, suba ${setting} nas variáveis da Vercel. Se não for, veja no backoffice que conta está a gastar.`);
   }
-  if (spent.ok) return;
+  if (spent.ok) return limits;
   const message = outOfTotal ? paused : accountMessage;
   if (account) account.blocked = message;
   throw new AiLimitError(message);
@@ -78,11 +81,19 @@ const kindOf = (p: any): AiKind => {
 export function withAiBudget<T extends { models: any }>(client: T): T {
   const { models } = client;
   const content = models.generateContent.bind(models);
-  models.generateContent = async (p: any) => { await spendAi(kindOf(p)); return content(p); };
+  const spendAndAsk = async <R,>(kind: AiKind, ask: () => Promise<R>): Promise<R> => {
+    const limits = await spendAi(kind);
+    try { return await ask(); } catch (error) {
+      // Sem capacidade na Google: não fez nem cobrou nada, e as novas tentativas não podem gastar o dia do cliente.
+      if (isAiBusy(error)) await giveBack(limits).catch(() => undefined);
+      throw error;
+    }
+  };
+  models.generateContent = (p: any) => spendAndAsk(kindOf(p), () => content(p));
   if (models.generateVideos) {
     const videos = models.generateVideos.bind(models);
     // Com `video`, é a segunda parte de um vídeo já pago.
-    models.generateVideos = async (p: any) => { if (!p?.video) await spendAi("video"); return videos(p); };
+    models.generateVideos = async (p: any) => (p?.video ? videos(p) : spendAndAsk("video", () => videos(p)));
   }
   return client;
 }
