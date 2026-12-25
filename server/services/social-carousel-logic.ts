@@ -21,7 +21,7 @@ export const CAROUSEL_LIMITS = {
   /** Primeira imagem + 2 refazeres por imagem: trava o custo de um carrossel (10 × 3 = 30 imagens no máximo). */
   attemptsPerSlide: 3,
   /**
-   * Teto de pedidos ao modelo de imagem por carrossel, que nunca se devolve (revisor de PR, #131):
+   * Teto de pedidos ao modelo de imagem por carrossel. Só se devolve quando a Google recusa por falta de capacidade (#131, #228):
    * a tentativa de uma imagem volta quando a IA falha, mas a chamada pode ter sido paga (o tempo
    * limite não cancela o pedido). Assim «Tentar outra vez» não fica sem fim.
    */

@@ -468,6 +468,8 @@ async function askImage(model: string, contents: string, aspectRatio: string) {
     return { ...last!, attempts };
   } catch (error: any) {
     if (error?.code === NO_IMAGE) return { ...last!, attempts: Number(error.aiAttempts) || 1 };
+    // Uma das tentativas teve resposta (sem imagem) antes da recusa: essa foi feita, e conta no teto do carrossel.
+    if (last && error && typeof error === "object") error.aiAnswered = true;
     throw error;
   }
 }
@@ -700,7 +702,7 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
   }
   const used = Number(reserved.rows[0].used);
   const callsLeft = carouselCallsLeft(slides.length, reserved.rows[0].calls);
-  const giveBack = (busy = false) => pool.query(busy ? GIVE_BACK_CALL_SQL : GIVE_BACK_ATTEMPT_SQL, [row.id, req.user.id, index]).catch(() => undefined);
+  const giveBack = (free = false) => pool.query(free ? GIVE_BACK_CALL_SQL : GIVE_BACK_ATTEMPT_SQL, [row.id, req.user.id, index]).catch(() => undefined);
   const language = row.language || "pt-PT";
   const model = process.env.SOCIAL_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
   const started = Date.now();
@@ -726,10 +728,10 @@ router.post("/carousel/:id/slides/:index/image", async (req: any, res) => {
     const expiresAt = Math.floor(Date.now() / 1000) + IMAGE_LINK_TTL_S;
     res.json({ index, id: imageId, imageUrl: signImageLink(imageId, req.user.id, expiresAt, imageSecret()), altText, attemptsLeft: Math.max(0, CAROUSEL_LIMITS.attemptsPerSlide - used), callsLeft });
   } catch (error: any) {
-    const busy = isAiBusy(error);
-    await giveBack(busy);
+    const free = isAiBusy(error) && !error?.aiAnswered;
+    await giveBack(free);
     logGeneration({ kind: "carousel_image", model, userId: req.user.id, ms: Date.now() - started, attempts: Number(error?.aiAttempts) || attempts, usage: NO_USAGE, ok: false, error: String(error?.message || error) });
-    return aiError(res, "carousel image", error, { callsLeft: busy ? callsLeft + 1 : callsLeft });
+    return aiError(res, "carousel image", error, { callsLeft: free ? callsLeft + 1 : callsLeft });
   }
 });
 

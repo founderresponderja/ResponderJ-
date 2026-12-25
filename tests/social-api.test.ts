@@ -281,11 +281,17 @@ describe("carrossel", () => {
         const r = await imagem(1);
         assert.deepEqual([r.status, r.corpo.code, r.corpo.callsLeft], [503, "ai_busy", 5], `recusa ${k + 1}`);
       }
+      // Uma resposta sem imagem antes da recusa foi feita: conta no teto, senão «Tentar outra vez» não tinha fim.
+      let primeira = true;
+      s.ai.responder = () => { if (primeira) { primeira = false; return { candidates: [{ content: { parts: [{ text: "só texto" }] } }] }; } return cheia(); };
+      const mista = await imagem(1);
+      assert.deepEqual([mista.status, mista.corpo.callsLeft], [503, 4]);
+      s.ai.responder = cheia;
       const solta = await s.pedir(PRO, "POST", "/image", { prompt: "Uma mesa de Natal", aspectRatio: "1:1" });
       assert.deepEqual([solta.status, solta.corpo.code], [503, "ai_busy"]);
       s.ai.responder = bem;
       const ultima = await imagem(1);
-      assert.deepEqual([ultima.status, ultima.corpo.attemptsLeft, ultima.corpo.callsLeft], [200, 2, 4]);
+      assert.deepEqual([ultima.status, ultima.corpo.attemptsLeft, ultima.corpo.callsLeft], [200, 2, 3]);
     } finally { BUSY_WAITS_MS.splice(0, 3, ...esperas); }
   });
 

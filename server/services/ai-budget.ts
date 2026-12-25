@@ -81,18 +81,19 @@ const kindOf = (p: any): AiKind => {
 export function withAiBudget<T extends { models: any }>(client: T): T {
   const { models } = client;
   const content = models.generateContent.bind(models);
-  models.generateContent = async (p: any) => {
-    const limits = await spendAi(kindOf(p));
-    try { return await content(p); } catch (error) {
+  const spendAndAsk = async <R,>(kind: AiKind, ask: () => Promise<R>): Promise<R> => {
+    const limits = await spendAi(kind);
+    try { return await ask(); } catch (error) {
       // Sem capacidade na Google: não fez nem cobrou nada, e as novas tentativas não podem gastar o dia do cliente.
       if (isAiBusy(error)) await giveBack(limits).catch(() => undefined);
       throw error;
     }
   };
+  models.generateContent = (p: any) => spendAndAsk(kindOf(p), () => content(p));
   if (models.generateVideos) {
     const videos = models.generateVideos.bind(models);
     // Com `video`, é a segunda parte de um vídeo já pago.
-    models.generateVideos = async (p: any) => { if (!p?.video) await spendAi("video"); return videos(p); };
+    models.generateVideos = async (p: any) => (p?.video ? videos(p) : spendAndAsk("video", () => videos(p)));
   }
   return client;
 }

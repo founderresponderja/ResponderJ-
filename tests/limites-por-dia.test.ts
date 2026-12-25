@@ -64,10 +64,11 @@ test("IA: um dia de muitas imagens e vídeos de uma conta não cala as respostas
 test("IA: um pedido que a Google recusa por falta de capacidade não gasta o dia; outro erro gasta", async () => {
   const { aiAccountFor, runWithAiAccount, withAiBudget } = await import("../server/services/ai-budget.ts");
   let erro: any = Object.assign(new Error("RESOURCE_EXHAUSTED"), { status: 429 });
-  const ia = withAiBudget({ models: { generateContent: async (_p: any) => { throw erro; } } });
+  const ia = withAiBudget({ models: { generateContent: async (_p: any) => { throw erro; }, generateVideos: async (_p: any) => { throw erro; } } });
   const pede = () => assert.rejects(runWithAiAccount(aiAccountFor({ id: 50, subscriptionPlan: "agency" }), () => ia.models.generateContent({ model: "imagem-image" } as any)));
   const gasto = async () => (await app.sql("SELECT coalesce(sum(used), 0)::int AS n FROM daily_usage"))[0].n;
   await pede(); await pede();
+  await assert.rejects(runWithAiAccount(aiAccountFor({ id: 50, subscriptionPlan: "agency" }), () => ia.models.generateVideos({ model: "veo" } as any)));
   assert.equal(await gasto(), 0);
   erro = Object.assign(new Error("interno"), { status: 500 });
   await pede();

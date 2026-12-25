@@ -136,7 +136,7 @@ test("tentativas restantes: o menor entre a imagem e o carrossel inteiro", async
   const src = read("server/routes/social.ts");
   const image = src.slice(src.indexOf('router.post("/carousel/:id/slides/:index/image"'), src.indexOf("// ---- Vídeo com IA (Veo)"));
   assert.match(image, /attemptsLeft: Math\.max\(0, CAROUSEL_LIMITS\.attemptsPerSlide - used\), callsLeft \}/);
-  assert.match(image, /aiError\(res, "carousel image", error, \{ callsLeft: busy \? callsLeft \+ 1 : callsLeft \}\)/);
+  assert.match(image, /aiError\(res, "carousel image", error, \{ callsLeft: free \? callsLeft \+ 1 : callsLeft \}\)/);
   assert.match(image, /const now = \(await loadCarousel\(req\.user\.id, row\.id\)\)/, "recusa decidida com dados lidos de novo");
   assert.match(src, /callsLeft: carouselCallsLeft\(\(result\.slides \|\| \[\]\)\.length, result\.calls\)/);
   const panel = read("components/SocialCarouselPanel.tsx");

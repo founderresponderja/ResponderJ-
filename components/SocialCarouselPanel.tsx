@@ -44,7 +44,7 @@ const SocialCarouselPanel: React.FC<Props> = ({ api, allowed, draftsId, idea, la
   const [id, setId] = useState<number | null>(carouselId);
   const [planning, setPlanning] = useState(false);
   const [zipping, setZipping] = useState(false);
-  // Pedidos de imagem que restam ao carrossel inteiro (teto do servidor, que não volta quando a IA falha).
+  // Pedidos de imagem que restam ao carrossel inteiro (teto do servidor; só volta quando a Google recusa por falta de capacidade).
   const [callsLeft, setCallsLeft] = useState<number | null>(null);
   const run = useRef(0);
   const touchX = useRef<number | null>(null);
