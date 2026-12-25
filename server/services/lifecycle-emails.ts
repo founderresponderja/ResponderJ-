@@ -14,10 +14,13 @@ export async function sendLifecycleEmails(options: { deadline?: number } = {}) {
   const baseUrl = process.env.APP_BASE_URL || "https://www.responderja.pt";
 
   // Só quem pode precisar: período a acabar/acabado há pouco, ou com saldo baixo.
+  // Um plano dado no backoffice (sem Stripe) pode durar meses, mas as respostas renovam-se todos os meses: é essa a data que conta.
   const { rows } = await db.execute(sql`
-    SELECT id, email, first_name, is_active, is_admin, is_super_admin, is_sandbox,
-           subscription_plan, selected_plan, credits, current_period_end
-    FROM users
+    SELECT * FROM (
+      SELECT id, email, first_name, is_active, is_admin, is_super_admin, is_sandbox, subscription_plan, selected_plan, credits,
+             CASE WHEN stripe_subscription_id IS NULL AND current_period_end IS NOT NULL
+                  THEN least(current_period_end, current_period_start + interval '1 month') ELSE current_period_end END AS current_period_end
+      FROM users) u
     WHERE current_period_end BETWEEN now() - interval '2 days' AND now() + interval '45 days'
       AND coalesce(is_admin, false) = false AND coalesce(is_super_admin, false) = false AND is_sandbox = false
     LIMIT 2000`);
