@@ -303,9 +303,10 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
   const run = async (path: string, body: Record<string, unknown>, okText: string) => {
     setBusy(true); setMsg(null);
     try {
-      await api(path, { ...body, reason });
-      setMsg({ ok: true, text: okText });
-      setReason(''); setDelta('');
+      const r: any = await api(path, { ...body, reason });
+      setMsg({ ok: true, text: typeof r?.credits === 'number' ? `${okText} Tem ${r.credits} créditos.` : okText });
+      // «Mudar plano» não usa o campo dos créditos: apagá-lo dava a ideia de que tinham sido somados.
+      setReason(''); if ('delta' in body) setDelta('');
       reload(); onChanged();
     } catch (e: any) {
       setMsg({ ok: false, text: e.message });
@@ -375,10 +376,10 @@ const CustomerDrawer = ({ api, id, onClose, onChanged }: { api: Api; id: number;
                   {Object.entries(PLAN_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
                 <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
-                <button disabled={busy} onClick={() => run(`/customers/${id}/plan`, { plan, until }, 'Plano alterado.')}
+                <button disabled={busy} onClick={() => run(`/customers/${id}/plan`, { plan, until }, 'Plano gravado.')}
                   className={`${btn} bg-slate-800 text-white hover:bg-slate-900 dark:bg-slate-700`}>Mudar plano</button>
               </div>
-              <p className="text-xs text-slate-500">Sem subscrição Stripe, o plano vale até à data indicada. Com subscrição Stripe, a cobrança não muda: altera-a no painel do Stripe.</p>
+              <p className="text-xs text-slate-500">Sem subscrição Stripe, o plano vale até à data indicada. Com subscrição Stripe, muda-se o plano no painel do Stripe.</p>
               <button disabled={busy} onClick={() => run(`/customers/${id}/active`, { active: !data.isActive }, data.isActive ? 'Cliente suspenso.' : 'Cliente reativado.')}
                 className={`${btn} ${data.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-700 hover:bg-emerald-800'} text-white`}>
                 {data.isActive ? 'Suspender acesso' : 'Reativar acesso'}

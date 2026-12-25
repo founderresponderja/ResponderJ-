@@ -6,7 +6,9 @@ import { Router } from "express";
 import { and, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { adminAuditLog, creditTransactions, establishments, responses, socialPlatformConnections, users } from "../../shared/schema.js";
+import { PLANS as SHARED_PLANS, type PlanKey } from "../../shared/plans.js";
 import { requireAuth } from "../auth.js";
+import { storage } from "../storage.js";
 import { isOperator, platformRole, recordAdminAction, recordBackofficeSession, requireOperator } from "../middleware/roles.js";
 
 const router = Router();
@@ -241,9 +243,13 @@ router.post("/customers/:id/credits", async (req: any, res) => {
 });
 
 // Mudar o plano. Sem subscrição Stripe, o plano vale até à data indicada (por omissão, 30 dias).
+// Plano diferente: período novo, com as respostas do plano (25/12/2026: ficava com as 15 do Gratuito) e as dadas à parte.
+// O mesmo plano: só muda a data. As respostas só sobem se faltarem as do plano.
 router.post("/customers/:id/plan", async (req: any, res) => {
   const user = await loadCustomer(req, res);
   if (!user) return;
+  // O aviso seguinte do Stripe repunha o plano pago: a mudança não durava.
+  if (user.stripeSubscriptionId) return res.status(409).json({ message: "Este cliente tem uma subscrição paga: mude o plano no painel do Stripe." });
   const reason = requireReason(req, res);
   if (!reason) return;
   const plan = String(req.body?.plan || "");
@@ -252,17 +258,22 @@ router.post("/customers/:id/plan", async (req: any, res) => {
   if (Number.isNaN(until.getTime()) || until.getTime() < Date.now()) {
     return res.status(400).json({ message: "Data de fim inválida." });
   }
-  const before = { plan: user.subscriptionPlan, currentPeriodEnd: user.currentPeriodEnd };
+  const before = { plan: user.subscriptionPlan, currentPeriodEnd: user.currentPeriodEnd, credits: user.credits };
+  const samePlan = (user.subscriptionPlan || "trial") === plan;
+  const given = user.currentPeriodStart ? await storage.getCreditsGivenSince(user.id, new Date(user.currentPeriodStart)) : 0;
+  const allowance = Math.max(0, SHARED_PLANS[plan as PlanKey].monthlyResponses + given);
+  const used = Number(user.creditsUsedThisPeriod || 0);
+  const credits = samePlan ? Math.max(Number(user.credits ?? 0), allowance - used) : allowance;
   await db.update(users).set({
     subscriptionPlan: plan,
     selectedPlan: plan,
-    currentPeriodStart: new Date(),
+    ...(samePlan ? {} : { currentPeriodStart: new Date(), creditsUsedThisPeriod: 0 }),
     currentPeriodEnd: until,
-    creditsUsedThisPeriod: 0,
+    credits,
     updatedAt: new Date(),
   }).where(eq(users.id, user.id));
-  await recordAdminAction(req, "customer_plan", { targetUserId: user.id, details: { before, plan, until: until.toISOString(), reason, hasStripe: !!user.stripeSubscriptionId } });
-  res.json({ ok: true });
+  await recordAdminAction(req, "customer_plan", { targetUserId: user.id, details: { before, plan, credits, until: until.toISOString(), reason } });
+  res.json({ ok: true, credits });
 });
 
 // Suspender ou reativar o acesso.
