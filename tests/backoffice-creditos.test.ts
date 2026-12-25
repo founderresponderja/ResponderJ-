@@ -27,8 +27,29 @@ test("mudar o plano dá as respostas do plano, e a tabela mostra-as", async () =
   }
 });
 
+test("o mesmo plano só muda a data: não apaga o que se deu à parte nem o que se gastou, e completa o que faltar", async () => {
+  await acao("plan", { plan: "starter" }); await acao("plan", { plan: "pro" });
+  await acao("credits", { delta: 300 });
+  await app.sql("UPDATE users SET credits = credits - 20, credits_used_this_period = 20 WHERE id = $1", [CLIENTE]);
+  assert.equal((await acao("plan", { plan: "pro", until: new Date(Date.now() + 60 * 86400000).toISOString() })).corpo.credits, 430);
+  assert.deepEqual(await naTabela(), ["pro", 430, 20]);
+  assert.equal((await acao("plan", { plan: "agency" })).corpo.credits, 800, "plano novo mais o bónus deste período");
+  // As contas mudadas antes da correção: plano certo, 15 respostas.
+  await app.sql("DELETE FROM credit_transactions; ");
+  await app.sql("UPDATE users SET credits = 15, credits_used_this_period = 0 WHERE id = $1", [CLIENTE]);
+  assert.equal((await acao("plan", { plan: "agency" })).corpo.credits, 500);
+});
+
+test("com subscrição paga, o plano muda-se no Stripe", async () => {
+  await app.sql("UPDATE users SET stripe_subscription_id = 'sub_teste' WHERE id = $1", [CLIENTE]);
+  const antes = await naTabela();
+  assert.equal((await acao("plan", { plan: "starter" })).status, 409);
+  assert.deepEqual(await naTabela(), antes);
+  await app.sql("UPDATE users SET stripe_subscription_id = NULL WHERE id = $1", [CLIENTE]);
+});
+
 test("ajustar créditos soma ao que há, e vê-se logo", async () => {
-  await acao("plan", { plan: "pro" });
+  await acao("plan", { plan: "trial" }); await acao("plan", { plan: "pro" });
   assert.equal((await acao("credits", { delta: 10 })).corpo.credits, 160);
   assert.equal((await acao("credits", { delta: -60 })).corpo.credits, 100);
   assert.deepEqual(await naTabela(), ["pro", 100, 0]);
