@@ -19,6 +19,9 @@ NOW = datetime.now(timezone.utc).isoformat()
 # Cabeçalhos de segurança das páginas em produção (vercel.json): os fluxos correm com eles, para se ver se algum parte o ecrã.
 with open('vercel.json', encoding='utf-8') as f:
     CABECALHOS = [h for regra in json.load(f)['headers'] if 'has' not in regra for h in regra['headers']]
+# A CSP completa está só em observação em produção. Aqui bloqueia a sério: o que ela partir aparece neste teste primeiro.
+h_csp = next(h['value'] for h in CABECALHOS if h['key'] == 'Content-Security-Policy-Report-Only')
+CABECALHOS = [h for h in CABECALHOS if not h['key'].startswith('Content-Security-Policy')] + [{'key': 'Content-Security-Policy', 'value': h_csp}]
 
 
 def serve(directory, port):
@@ -223,6 +226,7 @@ def nova_pagina(browser, backend, url=URL, caixa=True, timezone=None, telemovel=
     pg = ctx.new_page()
     erros = []
     pg.on('pageerror', lambda e: erros.append(str(e)))
+    pg.on('console', lambda m: 'Content Security Policy' in m.text and erros.append(m.text))
     pg.clock.install()  # o «Publicar» espera 30 s (para dar tempo a anular): o relógio falso salta essa espera
     # Sem rede para fora: o resto (imagens, letras) fica vazio,
     # para os testes não dependerem de serviços externos nem falharem quando estão em baixo.

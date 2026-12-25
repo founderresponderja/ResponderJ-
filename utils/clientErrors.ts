@@ -1,15 +1,18 @@
 // RJ-8.2: envia os erros JavaScript do navegador para /api/client-errors
 // (backoffice → Saúde técnica). No máximo 10 por página e cada mensagem uma só vez.
+import { cspMessage } from './csp';
 import { reloadIfStale } from './staleVersion';
 
 const seen = new Set<string>();
-let sent = 0;
+// A CSP tem contador próprio: não pode gastar o lugar dos erros a sério.
+const left = { errors: 10, csp: 3 };
 
 function report(kind: string, message: string, stack?: string) {
   const key = `${kind}|${message}`;
-  if (sent >= 10 || seen.has(key)) return;
+  const counter = kind === 'csp' ? 'csp' : 'errors';
+  if (left[counter] <= 0 || seen.has(key)) return;
   seen.add(key);
-  sent++;
+  left[counter]--;
   const body = JSON.stringify({
     kind,
     message: String(message).slice(0, 500),
@@ -37,6 +40,10 @@ export function installClientErrorReporting() {
     const r: any = e.reason;
     if (reloadIfStale(r)) return;
     report('unhandledrejection', (r && (r.message || String(r))) || 'promessa rejeitada', r && r.stack);
+  });
+  document.addEventListener('securitypolicyviolation', (e) => {
+    const message = cspMessage(e);
+    if (message) report('csp', message);
   });
 }
 

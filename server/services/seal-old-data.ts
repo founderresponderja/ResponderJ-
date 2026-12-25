@@ -2,14 +2,15 @@
 // da noite; quando já está tudo cifrado, só faz uma procura por coluna.
 import { getTableName, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { complaints, incidentAttachments } from "../../shared/schema.js";
+import { complaints, incidentAttachments, incidents } from "../../shared/schema.js";
 import { recordAppError } from "./error-tracking.js";
 import { SEALED_PREFIX, seal, unseal } from "../../shared/encrypted-text.js";
 
 /** Colunas cifradas, por tabela. tests/dados-cifrados.test.ts confirma que são as mesmas do schema. */
 export const SEALED_COLUMNS = [
   { table: complaints, columns: ["from_email", "subject", "body", "response_text", "consumer_name", "consumer_email", "consumer_address", "reply_to"] },
-  { table: incidentAttachments, columns: ["data_base64"] },
+  { table: incidents, columns: ["subject", "description", "ai_summary", "ai_reason"] },
+  { table: incidentAttachments, columns: ["filename", "data_base64"] },
 ];
 
 async function sealColumn(table: any, column: string, id: string, deadline: number): Promise<number> {

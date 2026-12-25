@@ -20,7 +20,7 @@ export function errorFingerprint(input: { source: string; kind: string; message:
 export function sanitizeClientError(body: any) {
   const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n);
   return {
-    kind: ["error", "unhandledrejection", "react"].includes(body?.kind) ? String(body.kind) : "error",
+    kind: ["error", "unhandledrejection", "react", "csp"].includes(body?.kind) ? String(body.kind) : "error",
     message: clip(body?.message, 500) || "(sem mensagem)",
     stack: clip(body?.stack, 4000),
     path: clip(body?.path, 300),

@@ -9,7 +9,7 @@ import { pg, criarTabela } from "./setup/base-em-memoria.ts";
 
 process.env.ENCRYPTION_KEY = "chave-so-para-testes";
 const { SEALED_PREFIX, seal, unseal } = await import("../shared/encrypted-text.ts");
-const { complaints, incidentAttachments } = await import("../shared/schema.ts");
+const { complaints, incidentAttachments, incidentEvents, incidents, users } = await import("../shared/schema.ts");
 const { SEALED_COLUMNS, sealOldData } = await import("../server/services/seal-old-data.ts");
 const { db } = await import("./setup/fakes/db.ts");
 
@@ -20,7 +20,7 @@ const DADOS = {
 };
 const longe = () => ({ deadline: Date.now() + 60_000 });
 
-before(async () => { await criarTabela(complaints); await criarTabela(incidentAttachments); });
+before(async () => { for (const t of [complaints, incidents, incidentAttachments, incidentEvents, users]) await criarTabela(t); });
 after(() => pg.close());
 
 test("na base de dados não se lê nada; pela app lê-se tudo, sozinho ou numa lista", async () => {
@@ -44,6 +44,26 @@ test("a imagem de um reporte volta igual, byte a byte", async () => {
   assert.ok(crua.data_base64.startsWith(SEALED_PREFIX));
   const [lida] = await db.select().from(incidentAttachments);
   assert.equal(lida.dataBase64, imagem);
+});
+
+test("reportes: o texto fica cifrado e a Sofia da administração continua a lê-lo", async () => {
+  const venceu = new Date(Date.now() - 1000);
+  await db.insert(users).values({ id: 7, email: "op@exemplo.pt" } as any);
+  await db.insert(incidents).values([
+    { id: 1, reporterEmail: "rita@exemplo.pt", subject: "Botão partido", description: "O João Inventado não consegue entrar", aiSummary: "Entrada falha", aiReason: "Bloqueia",
+      category: "other", severity: "high", status: "open", slaBusinessDays: 1, dueAt: venceu, assignedTo: 7 },
+    { id: 2, reporterEmail: "rita@exemplo.pt", description: "Já tratado", category: "other", severity: "low", status: "resolved", slaBusinessDays: 1, dueAt: venceu },
+  ] as any);
+  const { rows } = await pg.query<any>("SELECT * FROM incidents WHERE id = 1");
+  assert.doesNotMatch(JSON.stringify(rows), /Botão|Inventado|Entrada falha|Bloqueia/);
+  const { runReadTool } = await import("../server/sofia/tools.ts");
+  const runTool = (nome: string, args: any) => runReadTool({ user: { id: 7, role: "super_admin" }, audience: "super_admin" } as any, nome, args);
+  const lista = await runTool("list_incidents", { filter: "overdue", severity: "high" });
+  assert.equal(lista.incidents.length, 1);
+  assert.deepEqual([lista.incidents[0].summary, lista.incidents[0].aiReason, lista.incidents[0].assignedTo, lista.incidents[0].overdue], ["Entrada falha", "Bloqueia", "op@exemplo.pt", true]);
+  assert.deepEqual((await runTool("list_incidents", { filter: "all" })).incidents.map((i: any) => i.id), [1, 2], "os resolvidos no fim");
+  const { incident } = await runTool("get_incident", { incident_id: 1 });
+  assert.deepEqual([incident.subject, incident.description, incident.attachments, incident.assigned_email], ["Botão partido", "O João Inventado não consegue entrar", 1, "op@exemplo.pt"]);
 });
 
 test("o que já lá estava em claro continua a ler-se e passa a cifrado, sem se perder nada", async () => {
@@ -113,6 +133,7 @@ test("a conversão cobre todas as colunas cifradas do schema e nenhum SQL à mã
     const codigo = readFileSync(f, "utf8");
     assert.doesNotMatch(codigo, /data_base64|(FROM|JOIN|UPDATE|INTO)\s+(complaints\b|\$\{(complaints|incidentAttachments)\})/, f);
     assert.doesNotMatch(codigo, /(eq|ne|like|ilike|inArray|asc|desc)\((complaints\.(fromEmail|subject|body|responseText|consumer\w+|replyTo)|incidentAttachments\.dataBase64)\b/, f);
+    assert.doesNotMatch(codigo, /\bi\.(subject|description|ai_summary|ai_reason)\b|(eq|ne|like|ilike|inArray|asc|desc)\(incidents\.(subject|description|aiSummary|aiReason)\b/, f);
     assert.doesNotMatch(codigo, /\$\{(complaints\.(fromEmail|subject|body|responseText|consumer\w+|replyTo)|incidentAttachments\.dataBase64)\}/, f);
   }
   // O navegador e a app nunca importam o schema nem a cifra.

@@ -1,8 +1,9 @@
 // RJ-5.7: ferramentas da Sofia. As de leitura correm aqui, SEMPRE limitadas à pessoa que fala com a
 // Sofia (cliente: só os próprios dados; membro de agência: os da agência; backoffice: só operadores).
 // As de alteração ("propose_*") e "navigate" não correm aqui: viram propostas (sofia-logic.buildProposal).
-import { sql } from "drizzle-orm";
+import { asc, eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "../db.js";
+import { incidents, users } from "../../shared/schema.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
 import { CATEGORIES, SEVERITIES } from "../services/incident-logic.js";
 import { destinationsFor, isBackofficeAudience, toolNamesFor, type NudgeFacts, type SofiaAudience } from "./sofia-logic.js";
@@ -109,22 +110,20 @@ async function unansweredReviews(ctx: SofiaContext, args: any) {
 async function listIncidents(_ctx: SofiaContext, args: any) {
   const filter = ["active", "overdue", "all"].includes(args?.filter) ? args.filter : "active";
   const cond = filter === "all" ? sql`true`
-    : filter === "overdue" ? sql`i.status <> 'resolved' AND i.due_at < now()`
-    : sql`i.status <> 'resolved'`;
-  const sev = (SEVERITIES as readonly string[]).includes(args?.severity) ? sql`AND i.severity = ${args.severity}` : sql``;
-  const { rows } = await db.execute(sql`
-    SELECT i.id, i.subject, i.ai_summary, i.ai_reason, i.description, i.category, i.severity, i.status, i.due_at, i.created_at,
-           i.reporter_email, u.email AS assigned_email
-    FROM incidents i LEFT JOIN users u ON u.id = i.assigned_to
-    WHERE ${cond} ${sev}
-    ORDER BY CASE WHEN i.status = 'resolved' THEN 1 ELSE 0 END, i.due_at ASC LIMIT 15`);
+    : filter === "overdue" ? sql`${incidents.status} <> 'resolved' AND ${incidents.dueAt} < now()`
+    : sql`${incidents.status} <> 'resolved'`;
+  const sev = (SEVERITIES as readonly string[]).includes(args?.severity) ? sql`AND ${incidents.severity} = ${args.severity}` : sql``;
+  // Pelo Drizzle e não por SQL à mão: o texto dos reportes está cifrado na base de dados.
+  const rows = await db.select({ ...getTableColumns(incidents), assignedEmail: users.email })
+    .from(incidents).leftJoin(users, eq(users.id, incidents.assignedTo)).where(sql`${cond} ${sev}`)
+    .orderBy(sql`CASE WHEN ${incidents.status} = 'resolved' THEN 1 ELSE 0 END`, asc(incidents.dueAt)).limit(15);
   return {
     warning: UNTRUSTED,
-    incidents: rows.map((r: any) => ({
-      id: r.id, summary: clip(r.ai_summary || r.subject, 200), description: clip(r.description, 400),
-      aiReason: clip(r.ai_reason, 200), category: r.category, severity: r.severity, status: r.status,
-      dueAt: r.due_at, overdue: r.status !== "resolved" && new Date(r.due_at).getTime() < Date.now(),
-      createdAt: r.created_at, reporter: r.reporter_email, assignedTo: r.assigned_email,
+    incidents: rows.map((r) => ({
+      id: r.id, summary: clip(r.aiSummary || r.subject, 200), description: clip(r.description, 400),
+      aiReason: clip(r.aiReason, 200), category: r.category, severity: r.severity, status: r.status,
+      dueAt: r.dueAt, overdue: r.status !== "resolved" && new Date(r.dueAt).getTime() < Date.now(),
+      createdAt: r.createdAt, reporter: r.reporterEmail, assignedTo: r.assignedEmail,
     })),
   };
 }
@@ -132,12 +131,12 @@ async function listIncidents(_ctx: SofiaContext, args: any) {
 async function getIncident(_ctx: SofiaContext, args: any) {
   const id = Number(args?.incident_id);
   if (!Number.isInteger(id) || id <= 0) return { error: "Número do erro inválido." };
-  const { rows } = await db.execute(sql`
-    SELECT i.id, i.subject, i.description, i.ai_summary, i.ai_reason, i.category, i.severity, i.status, i.due_at,
-           i.created_at, i.resolved_at, i.resolution_note, i.reporter_email, u.email AS assigned_email,
-           (SELECT COUNT(*)::int FROM incident_attachments a WHERE a.incident_id = i.id) AS attachments
-    FROM incidents i LEFT JOIN users u ON u.id = i.assigned_to WHERE i.id = ${id}`);
-  const inc: any = rows[0];
+  const [inc] = await db.select({
+    id: incidents.id, subject: incidents.subject, description: incidents.description, ai_summary: incidents.aiSummary, ai_reason: incidents.aiReason,
+    category: incidents.category, severity: incidents.severity, status: incidents.status, due_at: incidents.dueAt, created_at: incidents.createdAt,
+    resolved_at: incidents.resolvedAt, resolution_note: incidents.resolutionNote, reporter_email: incidents.reporterEmail, assigned_email: users.email,
+    attachments: sql<number>`(SELECT count(*)::int FROM incident_attachments a WHERE a.incident_id = ${incidents.id})`,
+  }).from(incidents).leftJoin(users, eq(users.id, incidents.assignedTo)).where(eq(incidents.id, id));
   if (!inc) return { error: `Não existe o erro n.º ${id}.` };
   const { rows: events } = await db.execute(sql`
     SELECT e.type, e.details, e.created_at, u.email AS actor FROM incident_events e LEFT JOIN users u ON u.id = e.actor_user_id
@@ -232,7 +231,7 @@ export async function nudgeFacts(ctx: SofiaContext): Promise<NudgeFacts> {
         COUNT(*) FILTER (WHERE status <> 'resolved' AND severity = 'critical')::int AS critical
       FROM incidents`);
     const { rows: te } = await db.execute(sql`
-      SELECT COUNT(*)::int AS n FROM app_errors WHERE resolved_at IS NULL AND last_seen > now() - interval '24 hours'`);
+      SELECT COUNT(*)::int AS n FROM app_errors WHERE resolved_at IS NULL AND kind <> 'csp' AND last_seen > now() - interval '24 hours'`);
     const r: any = rows[0] || {};
     return { incidentsOverdue: r.overdue || 0, incidentsDueSoon: r.due_soon || 0, criticalOpen: r.critical || 0, technicalErrorsNew: Number((te[0] as any)?.n || 0) };
   }
