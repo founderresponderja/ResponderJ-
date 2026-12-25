@@ -48,11 +48,17 @@ test("piloto: um plano dado por vários meses renova as respostas todos os meses
   const inicio = async () => (await app.sql("SELECT (now()::date - current_period_start::date) AS dias FROM users WHERE id = $1", [CLIENTE]))[0].dias;
   await gasta("20 days");
   assert.equal((await renewFreePlans()).given, 0, "ainda dentro do mês");
+  // Bónus dado já no mês novo, antes das 3 da manhã; o do mês anterior acabou com ele.
+  await app.sql("DELETE FROM credit_transactions");
+  await app.sql("INSERT INTO credit_transactions (user_id, type, amount, created_at) VALUES ($1, 'bonus', 30, now() - interval '1 day'), ($1, 'bonus', 70, now() - interval '10 days'), ($1, 'usage', -5, now())", [CLIENTE]);
   await gasta("1 month 2 days");
   assert.equal((await renewFreePlans()).given, 1);
-  assert.deepEqual(await naTabela(), ["pro", 150, 0]);
+  assert.deepEqual(await naTabela(), ["pro", 180, 0]);
   assert.ok(Math.abs(await inicio() - 2) <= 1, "conta do dia em que começou, não de hoje");
   assert.equal((await renewFreePlans()).given, 0, "uma vez por mês");
+  await gasta("3 months 5 days");
+  assert.deepEqual([(await renewFreePlans()).given, (await renewFreePlans()).given], [1, 0], "um início antigo renova uma só vez");
+  assert.ok(Math.abs(await inicio() - 5) <= 1);
   // Quem paga renova pelo Stripe; administradores e demonstrações ficam como estão; passada a data, passa ao Gratuito.
   await gasta("2 months");
   for (const campo of ["stripe_subscription_id = 'sub_x'", "is_admin = true", "is_sandbox = true"]) {
@@ -80,4 +86,23 @@ test("ajustar créditos soma ao que há, e vê-se logo", async () => {
   assert.deepEqual(await naTabela(), ["pro", 100, 0]);
   const [registo] = await app.sql("SELECT details FROM admin_audit_log WHERE action = 'customer_plan' ORDER BY id DESC LIMIT 1");
   assert.deepEqual([registo.details.credits, registo.details.before.credits], [150, 15]);
+});
+
+test("passar ao Gratuito: renova daqui a um mês, seja qual for a data do ecrã", async () => {
+  await acao("plan", { plan: "trial", until: new Date(Date.now() + 90 * 86400000).toISOString() });
+  const [{ dias }] = await app.sql("SELECT (current_period_end::date - now()::date) AS dias FROM users WHERE id = $1", [CLIENTE]);
+  assert.ok(dias >= 27 && dias <= 31, String(dias));
+});
+
+test("«poucas respostas» num plano dado por meses: um aviso por mês, com a data da renovação", async () => {
+  const { sendLifecycleEmails } = await import("../server/services/lifecycle-emails.ts");
+  await app.sql("UPDATE users SET subscription_plan = 'pro', credits = 3, current_period_start = now() - interval '10 days', current_period_end = now() + interval '80 days' WHERE id = $1", [CLIENTE]);
+  app.emails.length = 0;
+  await sendLifecycleEmails(); await sendLifecycleEmails();
+  assert.equal(app.emails.length, 1, "avisa no primeiro mês, e uma só vez");
+  const [{ d }] = await app.sql("SELECT (now() - interval '10 days' + interval '1 month') AS d");
+  assert.ok(app.emails[0].text.includes(new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", day: "numeric", month: "long" }).format(new Date(d))), app.emails[0].text);
+  await app.sql("UPDATE users SET current_period_start = now() - interval '2 days' WHERE id = $1", [CLIENTE]);
+  await sendLifecycleEmails();
+  assert.equal(app.emails.length, 2, "noutro período avisa outra vez");
 });

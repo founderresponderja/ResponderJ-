@@ -6,7 +6,7 @@ import { Router } from "express";
 import { and, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { adminAuditLog, creditTransactions, establishments, responses, socialPlatformConnections, users } from "../../shared/schema.js";
-import { PLANS as SHARED_PLANS, type PlanKey } from "../../shared/plans.js";
+import { PLANS as SHARED_PLANS, nextMonthlyRenewal, type PlanKey } from "../../shared/plans.js";
 import { requireAuth } from "../auth.js";
 import { storage } from "../storage.js";
 import { isOperator, platformRole, recordAdminAction, recordBackofficeSession, requireOperator } from "../middleware/roles.js";
@@ -254,7 +254,8 @@ router.post("/customers/:id/plan", async (req: any, res) => {
   if (!reason) return;
   const plan = String(req.body?.plan || "");
   if (!(PLANS as readonly string[]).includes(plan)) return res.status(400).json({ message: "Plano inválido." });
-  const until = req.body?.until ? new Date(req.body.until) : new Date(Date.now() + 30 * 86400000);
+  // O Gratuito não tem fim: a data é a da renovação, daqui a um mês. Com a data do ecrã, ficava meses sem respostas novas.
+  const until = plan === "trial" ? nextMonthlyRenewal(new Date()) : req.body?.until ? new Date(req.body.until) : new Date(Date.now() + 30 * 86400000);
   if (Number.isNaN(until.getTime()) || until.getTime() < Date.now()) {
     return res.status(400).json({ message: "Data de fim inválida." });
   }
