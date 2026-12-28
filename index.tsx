@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { clerkLocalizationFor } from './lib/clerk-localization';
 import { useAppLang } from './lib/ui-lang-store';
-import App from './App';
+import App, { carregarPagina } from './App';
 import { SubscriptionProvider } from './hooks/useSubscription';
 import './index.css';
 import { installViewAsFetch } from './utils/viewAs';
@@ -65,7 +65,7 @@ if (reviewPageMatch) {
     </React.StrictMode>
   );
 } else {
-  root.render(
+  const mostrar = () => root.render(
     <React.StrictMode>
       <LocalizedClerkProvider publishableKey={clerkPublishableKey}>
         <SubscriptionProvider>
@@ -74,4 +74,7 @@ if (reviewPageMatch) {
       </LocalizedClerkProvider>
     </React.StrictMode>
   );
+  // Se a página não chegar (rede), fica o HTML da compilação, com o texto e as ligações, em vez de um ecrã em branco.
+  // Se a causa for uma versão antiga, installStaleVersionReload já recarrega.
+  void carregarPagina(window.location.pathname).then(mostrar, () => {});
 }

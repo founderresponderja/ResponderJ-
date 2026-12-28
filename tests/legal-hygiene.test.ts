@@ -37,7 +37,7 @@ test("rodapé: identificação legal, acessibilidade e Livro de Reclamações", 
   assert.match(landing, /Identificação legal/);
   assert.match(landing, /href="\/acessibilidade"/);
   assert.match(landing, /https:\/\/www\.livroreclamacoes\.pt\//);
-  assert.match(read("App.tsx"), /path === '\/acessibilidade'/);
+  assert.match(read("App.tsx"), /'\/acessibilidade': 'accessibility'/);
 });
 
 test("Termos: identificação, IA com aprovação humana, uso laboral proibido, IVA e sem a plataforma ODR (fechada em 2025)", () => {
