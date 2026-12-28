@@ -15,6 +15,8 @@ import { colors, espaco } from '@/theme';
 import { contaMudou, limparDadosDaConta } from '@/lib/conta';
 import '@/lib/sem-rede-disco'; // regista a limpeza do disco ao sair da conta (lib/sem-rede.ts)
 
+export { ErroDaApp as ErrorBoundary } from '@/components/ecra-de-erro';
+
 SplashScreen.preventAutoHideAsync();
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;

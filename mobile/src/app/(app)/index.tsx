@@ -23,6 +23,8 @@ import { useErro } from '@/lib/use-erro';
 import { PARAM_SEM_REDE, eSemRede, horaGuardada } from '@/lib/sem-rede';
 import { guardarCaixa, lerCaixa, limparSeOutraConta } from '@/lib/sem-rede-disco';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 const POR_PAGINA = 25;
 const filtros = (): { valor: Filtro; rotulo: string }[] => [
   { valor: 'pending', rotulo: t('Por responder', 'Awaiting reply', 'Por responder') },

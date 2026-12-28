@@ -20,6 +20,8 @@ import { canTurnIntoPost, cardLogo, cardSignature, customerDisplayName, REVIEW_P
 import { epocaAtual } from '@/lib/epoca-conta';
 import { guardarGeracao, linguaPorOmissao, ordenar, type Geracao } from '@/lib/social';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
 
 /** Sem nada por baixo (ecrã aberto no lugar dos separadores), volta à Caixa de entrada. */

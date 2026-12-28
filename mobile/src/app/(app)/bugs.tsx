@@ -12,6 +12,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 type Filtro = 'active' | 'resolved';
 
 // Maqueta 11B (aprovada a 23/12/2026): os reportes dos clientes, primeiro os de prazo mais perto. Só a administração vê este separador.

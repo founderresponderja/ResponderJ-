@@ -12,6 +12,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 // Maqueta 4C (aprovada a 23/12/2026): a conta Google tem vários locais e cada negócio fica com um. Serve também para a página do Facebook.
 export default function EscolherLocal() {
   useAparencia();

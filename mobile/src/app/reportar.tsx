@@ -10,6 +10,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 /** O mesmo pedido do «Reportar um erro» do site: chega ao separador «Bugs» da administração, com prazo e email de confirmação. */
 export default function Reportar() {
   useAparencia();

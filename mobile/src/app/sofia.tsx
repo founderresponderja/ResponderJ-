@@ -15,6 +15,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { aPensarAgora, avisosAtuais, conversaAtual, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala, perguntas, rotuloDestino, type Destino, type Fala, type Proposta } from '@/lib/sofia';
 import { colors, espaco, fonte, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 const ESPERA_MS = 60_000;
 
 // Maqueta 2C (aprovada a 23/12/2026): a mesma Sofia do site. Vê os dados da conta, avisa e propõe; nada muda sem um toque.

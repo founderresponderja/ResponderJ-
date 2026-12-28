@@ -21,6 +21,8 @@ import { proporcao } from '@/lib/social-media';
 import { colors, espaco, fonte, raio } from '@/theme';
 import { useAparencia } from '@/lib/preferencias';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 // Maquetas B (30/11/2026), 3B e 3C (23/12/2026): os textos de cada rede com a imagem, o carrossel ou o vídeo; copiar, partilhar e guardar.
 export default function Post() {
   useAparencia();

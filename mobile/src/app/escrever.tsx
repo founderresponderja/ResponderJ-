@@ -14,6 +14,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 // Maqueta 2B (aprovada a 23/12/2026): avaliações das plataformas sem ligação direta.
 export default function Escrever() {
   useAparencia();

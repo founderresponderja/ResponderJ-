@@ -21,6 +21,8 @@ import { NOME_LINGUA } from '@/lib/preferencias-core';
 import { iniciais, t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 /** O contacto dos Termos e da Política de Privacidade. */
 const EMAIL_EQUIPA = 'geral@responderja.pt';
 

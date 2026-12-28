@@ -15,6 +15,8 @@ import { linguaAtual, t, type Lingua } from '@/lib/i18n';
 import { NOME_LINGUA } from '@/lib/preferencias-core';
 import { useErro } from '@/lib/use-erro';
 
+export { ErroDaApp as ErrorBoundary } from '@/components/ecra-de-erro';
+
 // Um só ecrã para entrar ou criar conta (como no site): email com código, ou com palavra-passe.
 // Se o email ainda não tem conta, pede uma palavra-passe (obrigatória nesta instância do Clerk) e
 // confirma o email com um código. No Android também com Google; no iPhone não, porque a Apple só

@@ -18,6 +18,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 type Vista = 'avaliacoes' | 'redes';
 
 // Maqueta 4 (aprovada a 23/12/2026): ligar, sincronizar e desligar na app. A autorização abre numa janela do navegador

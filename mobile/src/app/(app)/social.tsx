@@ -18,6 +18,8 @@ import { colors, espaco, fonte, raio } from '@/theme';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 // Maqueta 6A (aprovada a 23/12/2026): no Gratuito o separador fica, fechado e com a explicação.
 function ForaDoPlano() {
   useAparencia();

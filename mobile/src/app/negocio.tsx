@@ -12,6 +12,8 @@ import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 /** Os mesmos valores do site (components/BusinessProfilePage.tsx). */
 const tipos = (): [string, string][] => [['restaurant', t('Restaurante', 'Restaurant', 'Restaurante')], ['hotel', t('Hotelaria', 'Hospitality', 'Hostelería')], ['retail', t('Retalho', 'Retail', 'Comercio')], ['service', t('Serviços', 'Services', 'Servicios')],
   ['health', t('Saúde', 'Health', 'Salud')], ['beauty', t('Beleza e bem-estar', 'Beauty & wellness', 'Belleza y bienestar')], ['real-estate', t('Imobiliária', 'Real estate', 'Inmobiliaria')], ['other', t('Outro', 'Other', 'Otro')]];

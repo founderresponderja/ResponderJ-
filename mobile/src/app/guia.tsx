@@ -9,6 +9,8 @@ import { t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
 import { colors, espaco, raio } from '@/theme';
 
+export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+
 function Exemplo({ resposta }: { resposta?: boolean }) {
   return (
     <View style={{ alignSelf: 'stretch', gap: espaco.md }}>
