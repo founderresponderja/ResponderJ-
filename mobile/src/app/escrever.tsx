@@ -13,8 +13,9 @@ import { dataDoCampo, dataParaCampo, PLATAFORMAS_A_MAO, posicaoAMao } from '@/li
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
 
-export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+export const ErrorBoundary = ecraDeErro('escrever');
 
 // Maqueta 2B (aprovada a 23/12/2026): avaliações das plataformas sem ligação direta.
 export default function Escrever() {

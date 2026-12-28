@@ -22,8 +22,9 @@ import { nomeSaudacao, t } from '@/lib/i18n';
 import { useErro } from '@/lib/use-erro';
 import { PARAM_SEM_REDE, eSemRede, horaGuardada } from '@/lib/sem-rede';
 import { guardarCaixa, lerCaixa, limparSeOutraConta } from '@/lib/sem-rede-disco';
+import { ecraDeErro } from '@/components/ecra-de-erro';
 
-export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+export const ErrorBoundary = ecraDeErro('inicio');
 
 const POR_PAGINA = 25;
 const filtros = (): { valor: Filtro; rotulo: string }[] => [

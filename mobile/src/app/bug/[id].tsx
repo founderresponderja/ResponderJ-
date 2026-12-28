@@ -13,8 +13,9 @@ import { t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
 
-export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+export const ErrorBoundary = ecraDeErro('bug');
 
 // Maqueta 11C (aprovada a 23/12/2026): o que se faz com o telemóvel na mão. Mudar a gravidade e ver os indicadores fica no site.
 export default function BugEcra() {

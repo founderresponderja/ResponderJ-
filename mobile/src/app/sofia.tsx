@@ -14,8 +14,9 @@ import { linguaAtual, t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
 import { aPensarAgora, avisosAtuais, conversaAtual, definirConversa, destinoDaSofia, historico, marcarAvisosLidos, novaFala, perguntas, rotuloDestino, type Destino, type Fala, type Proposta } from '@/lib/sofia';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
 
-export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+export const ErrorBoundary = ecraDeErro('sofia');
 
 const ESPERA_MS = 60_000;
 

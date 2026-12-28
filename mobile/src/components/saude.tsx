@@ -110,7 +110,7 @@ export function Saude() {
           <Cartao style={{ paddingVertical: 2 }}>
             {dados.errors.length ? dados.errors.map((e, i) => (
               <Linha key={e.key} ultima={i === dados.errors.length - 1} ponto={colors.perigo} titulo={e.message}
-                detalhe={[e.source === 'server' ? t('Servidor', 'Server', 'Servidor') : t('Site', 'Website', 'Web'), e.paths > 1 ? t(`${e.paths} páginas`, `${e.paths} pages`, `${e.paths} páginas`) : e.path, vezes(e.count)].filter(Boolean).join(' · ')}
+                detalhe={[e.source === 'server' ? t('Servidor', 'Server', 'Servidor') : e.path?.startsWith('app ') ? 'App' : t('Site', 'Website', 'Web'), e.paths > 1 ? t(`${e.paths} páginas`, `${e.paths} pages`, `${e.paths} páginas`) : e.path, vezes(e.count)].filter(Boolean).join(' · ')}
                 valor={diaMes(e.lastSeen)} />
             )) : <Linha ultima ponto={colors.sucesso} titulo={t('Nenhum', 'None', 'Ninguno')} />}
           </Cartao>

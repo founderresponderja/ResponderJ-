@@ -8,8 +8,9 @@ import { Botao, CartaoAvaliacao, Text, useTopo } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
 import { colors, espaco, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
 
-export { EcraDeErro as ErrorBoundary } from '@/components/ecra-de-erro';
+export const ErrorBoundary = ecraDeErro('guia');
 
 function Exemplo({ resposta }: { resposta?: boolean }) {
   return (

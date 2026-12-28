@@ -1,16 +1,17 @@
-import { router, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import { router, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo, Linking, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Botao, Cartao, Icone, Text } from '@/components/ui';
+import { demoAtual } from '@/lib/demo';
 import { t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
 import { registarErro } from '@/lib/registar-erro';
 import { colors, espaco } from '@/theme';
 
 // Ecrã de erro (maqueta aprovada a 28/12/2026), como no site. Antes, um erro ao desenhar fechava a app.
-// Cada ecrã exporta-o como `ErrorBoundary`, o nome que o expo-router procura.
+// Cada ecrã exporta o seu como `ErrorBoundary`, o nome que o expo-router procura.
 
 const EMAIL_EQUIPA = 'geral@responderja.pt';
 
@@ -34,10 +35,14 @@ function CartaoDeErro({ titulo, texto, children }: { titulo: string; texto: Reac
   );
 }
 
-/** A. Falhou um ecrã: os separadores continuam a funcionar. */
-export function EcraDeErro({ error, retry }: ErrorBoundaryProps) {
-  const caminho = usePathname();
-  useEffect(() => { registarErro(error, caminho); }, [error, caminho]);
+const SEPARADORES = ['inicio', 'bugs', 'demonstracao', 'social', 'platforms', 'settings'];
+
+/**
+ * A. Falhou um ecrã: os separadores continuam a funcionar. Cada ecrã diz o seu nome, porque o usePathname dá o ecrã que está
+ * à vista e não o que falhou (o mesmo erro ia para «Saúde» outra vez a cada mudança de ecrã; revisão do #235).
+ */
+export const ecraDeErro = (ecra: string) => function EcraDeErro({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => { registarErro(error, ecra); }, [error]);
   return (
     <CartaoDeErro
       titulo={t('Não foi possível mostrar este ecrã', 'This screen could not be shown', 'No se pudo mostrar esta pantalla')}
@@ -47,12 +52,17 @@ export function EcraDeErro({ error, retry }: ErrorBoundaryProps) {
         'El fallo es nuestro y ya ha quedado registrado. Lo que estaba guardado no se ha perdido. El texto que aún no había guardado puede haberse perdido.',
       )}>
       <Botao titulo={t('Tentar novamente', 'Try again', 'Intentar de nuevo')} onPress={() => { void retry(); }} />
-      {caminho === '/reportar' ? null : <Botao titulo={t('Reportar o erro', 'Report the problem', 'Informar del error')} variante="contorno" onPress={() => router.push('/reportar')} />}
+      {/* Na demonstração não se reporta (como nas Definições): ficava em nome da conta de demonstração. */}
+      {ecra === 'reportar' || demoAtual() ? null : (
+        <Botao titulo={t('Reportar o erro', 'Report the problem', 'Informar del error')} variante="contorno" onPress={() => router.push({ pathname: '/reportar', params: { ecra } })} />
+      )}
       {/* Os ecrãs abertos por cima dos separadores não têm menu: sem isto, no iPhone, não havia saída. */}
-      {router.canDismiss() ? <Botao titulo={t('Voltar', 'Back', 'Volver')} variante="contorno" onPress={() => router.back()} /> : null}
+      {SEPARADORES.includes(ecra) ? null : (
+        <Botao titulo={t('Voltar', 'Back', 'Volver')} variante="contorno" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      )}
     </CartaoDeErro>
   );
-}
+};
 
 /** B. Falhou a app inteira, ou a entrada: não há sessão nem separadores com que contar. */
 export function ErroDaApp({ error, retry }: ErrorBoundaryProps) {
