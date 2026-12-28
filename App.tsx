@@ -20,6 +20,7 @@ import { notifyError } from './utils/notify';
 import { navegar } from './utils/navegar';
 import DialogPanel from './components/ui/DialogPanel';
 import BlogPage, { blogArticles } from './components/BlogPage';
+import { ErrorBoundary } from './components/ErrorScreen';
 import { PublicFooter } from './components/PublicChrome';
 import { pageMeta } from './utils/page-meta';
 import { lazyPage } from './utils/lazy-page';
@@ -564,7 +565,7 @@ function App() {
       {currentView === 'app' && isSignedIn && !getViewAs() && (
         <ConsentGate onOpenDocument={(doc) => navigateToLeaf(doc)} />
       )}
-      <aside aria-label={tr('Ajuda da Sofia', 'Sofia help', 'Ayuda de Sofía')}><SofiaChat lang={currentLang} /></aside>
+      <aside aria-label={tr('Ajuda da Sofia', 'Sofia help', 'Ayuda de Sofía')}>{/* Se a Sofia falhar, desaparece ela e fica o resto. */}<ErrorBoundary fallback={() => null}><SofiaChat lang={currentLang} /></ErrorBoundary></aside>
       {!getViewAs() && subscription.teamMember && (
         <div className="fixed inset-x-0 bottom-0 z-[10000] flex items-center justify-center gap-2 bg-brand-900 px-4 py-1.5 text-xs font-medium text-white shadow">
           <span>{tr('Equipa de', 'Team of', 'Equipo de')} <strong>{subscription.teamMember.agencyName || tr('agência', 'agency', 'agencia')}</strong>: {tr('está a trabalhar na conta da agência com os créditos do plano dela. Pagamentos ficam com o dono da agência.', 'you are working in the agency account with its plan credits. Payments stay with the agency owner.', 'está trabajando en la cuenta de la agencia con los créditos de su plan. Los pagos quedan a cargo del dueño de la agencia.')}</span>

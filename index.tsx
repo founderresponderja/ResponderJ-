@@ -2,7 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { clerkLocalizationFor } from './lib/clerk-localization';
-import { useAppLang } from './lib/ui-lang-store';
+import { setAppLang, useAppLang } from './lib/ui-lang-store';
+import { langFromLocales } from './utils/i18n-core';
+import { SiteErrorBoundary } from './components/ErrorScreen';
 import App, { carregarPagina } from './App';
 import { SubscriptionProvider } from './hooks/useSubscription';
 import './index.css';
@@ -47,12 +49,15 @@ const root = ReactDOM.createRoot(rootElement);
 const reviewPageMatch = window.location.pathname.match(/^\/avaliar\/([a-z0-9]{8,40})\/?$/i);
 
 if (reviewPageMatch) {
+  setAppLang(langFromLocales(navigator.languages)); // como a PublicReviewPage: o ecrã de erro sai na mesma língua
   const PublicReviewPage = React.lazy(() => import('./components/PublicReviewPage'));
   root.render(
     <React.StrictMode>
-      <React.Suspense fallback={null}>
-        <PublicReviewPage token={reviewPageMatch[1].toLowerCase()} />
-      </React.Suspense>
+      <SiteErrorBoundary>
+        <React.Suspense fallback={null}>
+          <PublicReviewPage token={reviewPageMatch[1].toLowerCase()} />
+        </React.Suspense>
+      </SiteErrorBoundary>
     </React.StrictMode>
   );
 } else if (!clerkPublishableKey) {
@@ -67,11 +72,13 @@ if (reviewPageMatch) {
 } else {
   const mostrar = () => root.render(
     <React.StrictMode>
-      <LocalizedClerkProvider publishableKey={clerkPublishableKey}>
-        <SubscriptionProvider>
-          <App />
-        </SubscriptionProvider>
-      </LocalizedClerkProvider>
+      <SiteErrorBoundary>
+        <LocalizedClerkProvider publishableKey={clerkPublishableKey}>
+          <SubscriptionProvider>
+            <App />
+          </SubscriptionProvider>
+        </LocalizedClerkProvider>
+      </SiteErrorBoundary>
     </React.StrictMode>
   );
   // Se a página não chegar (rede), fica o HTML da compilação, com o texto e as ligações, em vez de um ecrã em branco.

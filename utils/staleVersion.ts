@@ -24,12 +24,13 @@ export function shouldReloadNow(lastReloadAt: number | null, now = Date.now()): 
 
 /** Já se mandou recarregar: o mesmo ficheiro dá dois avisos, e o segundo ficava registado como erro técnico. */
 let reloadingSince = 0;
+export const reloadingNow = () => Date.now() - reloadingSince < 10_000;
 
 /** Recarrega se for o caso. Devolve true se recarregou (o erro não deve ser registado). */
 export function reloadIfStale(error: unknown): boolean {
   if (!isStaleVersionError(error)) return false;
   // Só uns segundos: se a página não chegar a recarregar, os avisos seguintes voltam a contar.
-  if (Date.now() - reloadingSince < 10_000) return true;
+  if (reloadingNow()) return true;
   let last: number | null = null;
   try { last = Number(sessionStorage.getItem(KEY)) || null; } catch { /* sem armazenamento */ }
   if (!shouldReloadNow(last)) return false;

@@ -699,6 +699,63 @@ def fluxo_voltar(browser):
     return erros, b.unknown
 
 
+def fluxo_ecra_de_erro(browser):
+    """Um erro ao desenhar: numa página, o menu continua a funcionar; no site inteiro, há sempre uma saída. Antes ficava tudo em branco."""
+    b = FakeBackend([review(5, 'google', 'Rui Alves', 'Muito bom.')])
+    normal, estragado = b.handle, [True]
+    def handle(method, path, body, query=''):
+        if path == '/api/analytics/dashboard':
+            return {'totalReviewsReceived': 2, 'totalResponsesGenerated': 1, 'responseRate': {'x': 1} if estragado[0] else 50}
+        return normal(method, path, body, query)
+    b.handle = handle
+    ctx, pg, erros = nova_pagina(browser, b)
+    registos = []
+    pg.on('request', lambda r: '/api/client-errors' in r.url and registos.append(r.post_data))
+    cartao = pg.get_by_role('heading', name='Não foi possível mostrar esta página')
+    abre_separador(pg, 'analytics'); expect(cartao).to_be_visible()
+    # O menu e os outros separadores continuam a funcionar.
+    pg.get_by_role('button', name='Caixa de entrada').first.click()
+    expect(pg.get_by_text('Rui Alves').first).to_be_visible(); expect(cartao).to_have_count(0)
+    abre_separador(pg, 'analytics'); expect(cartao).to_be_visible()
+    pg.get_by_role('button', name='Reportar o erro').click()
+    expect(pg.get_by_role('dialog')).to_be_visible(); pg.keyboard.press('Escape'); expect(pg.get_by_role('dialog')).to_have_count(0)
+    # Se nem a janela de reporte abrir, só ela se fecha.
+    ctx2, pg2, mais = nova_pagina(browser, b); erros += mais
+    pg2.route('**/assets/ReportIssueModal-*.js', lambda r: r.abort())
+    pg2.evaluate("sessionStorage.setItem('rj-stale-reload-at', String(Date.now()))")  # já recarregou há pouco: não volta a fazê-lo
+    abre_separador(pg2, 'analytics')
+    pg2.get_by_role('button', name='Reportar o erro').click()
+    expect(pg2.get_by_text('Não foi possível abrir. Escreva-nos para')).to_be_visible()
+    expect(pg2.get_by_role('heading', name='Não foi possível mostrar esta página')).to_be_visible()
+    erros[:] = [e for e in erros if 'dynamically imported module' not in e]
+    ctx2.close()
+    # «Tentar novamente»: com os dados certos, a página abre sem recarregar o site.
+    estragado[0] = False
+    pg.evaluate('window.__mesma = true')
+    pg.get_by_role('button', name='Tentar novamente').click()
+    expect(cartao).to_have_count(0); expect(pg.get_by_role('tab', name='Avaliações')).to_be_visible()
+    assert pg.evaluate('window.__mesma') is True, 'recarregou à primeira'
+    assert len(registos) == 1 and '"kind":"react"' in registos[0], registos  # uma vez por erro igual, para a Saúde técnica
+    ctx.close()
+    # Se voltar a falhar, à segunda recarrega o site.
+    estragado[0] = True
+    ctx, pg, mais = nova_pagina(browser, b); erros += mais
+    abre_separador(pg, 'analytics')
+    pg.evaluate('window.__mesma = true')
+    pg.get_by_role('button', name='Tentar novamente').click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Tentar novamente').click(); pg.wait_for_function('window.__mesma === undefined')
+    ctx.close()
+    # O site inteiro.
+    ctx, pg, mais = nova_pagina(browser, b, url=URL + '?app=completa&falha=site', caixa=False); erros += mais
+    expect(pg.get_by_role('heading', level=1, name='Algo correu mal')).to_be_visible()
+    expect(pg.get_by_role('link', name='geral@responderja.pt')).to_be_visible()
+    pg.get_by_role('link', name='Página inicial').click()
+    pg.wait_for_function("!location.search.includes('falha')")
+    expect(pg.get_by_role('heading', name='Algo correu mal')).to_have_count(0)
+    ctx.close()
+    return erros, b.unknown
+
+
 FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Google: publicar duas seguidas, desfazer e sair da página sem perder nenhuma', fluxo_publicar_sem_perder),
           ('Google: regresso da autorização → Plataformas → importa as avaliações', fluxo_ligar_google),
@@ -712,7 +769,8 @@ FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Social: gerar textos (com falha da IA), traduzir, imagem, contador e histórico', fluxo_social_gerar),
           ('Social: agendar um rascunho → Calendário → «Já publiquei»', fluxo_agenda),
           ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram),
-          ('«Voltar» do navegador: não perde o que se escreve e muda de página no site', fluxo_voltar)]
+          ('«Voltar» do navegador: não perde o que se escreve e muda de página no site', fluxo_voltar),
+          ('Ecrã de erro: numa página (o menu continua) e no site inteiro', fluxo_ecra_de_erro)]
 
 
 def main():

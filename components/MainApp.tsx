@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, Suspense, lazy, useMemo, useCallback, useRef } from 'react';
 import { useClerk, useAuth, useUser } from '@clerk/clerk-react';
+import { ErrorBoundary, PageErrorCard, ReportFailed } from './ErrorScreen';
 import { LangProvider, greetingName, pick } from '../utils/i18n';
 import { PLANS } from '../shared/plans';
 import { 
@@ -496,6 +497,7 @@ const MainApp: React.FC<MainAppProps> = ({
           )}
           <Suspense fallback={<TabSkeleton />}>
             <div key={activeTab} className="animate-fade-in">
+            <ErrorBoundary resetKey={selectedClientId} fallback={(retry) => <PageErrorCard onRetry={retry} onReport={() => setReportOpen(true)} />}>
 
               {activeTab === 'overview' && (
                 <div className="space-y-8">
@@ -591,6 +593,7 @@ const MainApp: React.FC<MainAppProps> = ({
               {activeTab === 'review-requests' && <ReviewRequestsPage establishmentId={selectedClientId} />}
               {activeTab === 'social' && <SocialPage key={`social-${selectedClientId ?? 'base'}`} establishmentId={isAgencyPlan ? selectedClientId : null} isAgency={isAgencyPlan} onGoToPlans={canSeeBilling ? () => setActiveTab('pricing') : undefined} />}
               {activeTab === 'extension' && <ExtensionPage />}
+            </ErrorBoundary>
             </div>
           </Suspense>
         </main>
@@ -605,10 +608,13 @@ const MainApp: React.FC<MainAppProps> = ({
           setIsMobileMenuOpen(false); // «Ver planos» a partir do menu do telemóvel: mostra a página (revisão do #182)
         }}
       />
+      {/* Se a janela falhar, fecha-se ela; o resto da área de cliente continua. */}
       {reportOpen && (
-        <Suspense fallback={null}>
-          <ReportIssueModal open={reportOpen} onClose={() => setReportOpen(false)} />
-        </Suspense>
+        <ErrorBoundary fallback={() => <ReportFailed onClose={() => setReportOpen(false)} />}>
+          <Suspense fallback={null}>
+            <ReportIssueModal open={reportOpen} onClose={() => setReportOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
     </LangProvider>
