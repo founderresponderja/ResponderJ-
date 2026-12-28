@@ -22,20 +22,21 @@ import DialogPanel from './components/ui/DialogPanel';
 import BlogPage, { blogArticles } from './components/BlogPage';
 import { PublicFooter } from './components/PublicChrome';
 import { pageMeta } from './utils/page-meta';
+import { lazyPage } from './utils/lazy-page';
 
 // Lazy loading components for performance
 const LoginPage = lazy(() => import('./components/LoginPage'));
 const RegisterPage = lazy(() => import('./components/RegisterPage'));
 const MainApp = lazy(() => import('./components/MainApp'));
-const AboutPage = lazy(() => import('./components/AboutPage'));
-const CookieManagementPage = lazy(() => import('./components/CookieManagementPage'));
-const AccessibilityStatementPage = lazy(() => import('./components/AccessibilityStatementPage'));
-const DeleteAccountInfoPage = lazy(() => import('./components/DeleteAccountInfoPage'));
+const AboutPage = lazyPage(() => import('./components/AboutPage'));
+const CookieManagementPage = lazyPage(() => import('./components/CookieManagementPage'));
+const AccessibilityStatementPage = lazyPage(() => import('./components/AccessibilityStatementPage'));
+const DeleteAccountInfoPage = lazyPage(() => import('./components/DeleteAccountInfoPage'));
 const NoPlanPrivacyView = lazy(() => import('./components/NoPlanPrivacyView'));
 const CONFIRMAR_PAGAMENTO_TENTATIVAS = 10;
 const CONFIRMAR_PAGAMENTO_INTERVALO_MS = 2000;
-const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'));
-const TermsAndConditionsPage = lazy(() => import('./components/TermsAndConditionsPage'));
+const PrivacyPolicyPage = lazyPage(() => import('./components/PrivacyPolicyPage'));
+const TermsAndConditionsPage = lazyPage(() => import('./components/TermsAndConditionsPage'));
 const Backoffice = lazy(() => import('./components/Backoffice'));
 const InvitePage = lazy(() => import('./components/InvitePage'));
 
@@ -45,6 +46,23 @@ export type Theme = 'light' | 'dark';
 
 /** Páginas públicas com o rodapé do site (a inicial tem o seu). */
 const COM_RODAPE: ViewState[] = ['about', 'blog', 'privacy', 'terms', 'cookies', 'accessibility', 'delete-account'];
+/** A página pública de um endereço (null = inicial, entrada, área de cliente…). */
+function paginaPublica(caminho: string): ViewState | null {
+  if (caminho === '/blog' || caminho.startsWith('/blog/')) return 'blog';
+  const vistas: Record<string, ViewState> = {
+    '/about': 'about', '/privacy': 'privacy', '/terms': 'terms', '/cookies': 'cookies', '/acessibilidade': 'accessibility', '/apagar-conta': 'delete-account',
+  };
+  return vistas[caminho] ?? null;
+}
+/** Antes de o React substituir o HTML da compilação (index.tsx): traz a página pedida, para não piscar. */
+export async function carregarPagina(caminho: string): Promise<void> {
+  const paginas: Partial<Record<ViewState, { load: () => Promise<void> }>> = {
+    about: AboutPage, privacy: PrivacyPolicyPage, terms: TermsAndConditionsPage, cookies: CookieManagementPage,
+    accessibility: AccessibilityStatementPage, 'delete-account': DeleteAccountInfoPage,
+  };
+  const vista = paginaPublica(caminho);
+  if (vista) await paginas[vista]?.load();
+}
 /** Páginas do site com endereço próprio, abertas por uma ligação. */
 const PAGINA_DO_SITE = /^\/(blog(\/[\w-]+)?|about|privacy|terms|cookies|acessibilidade|apagar-conta|login|register|pricing)?$/;
 
@@ -71,7 +89,7 @@ function App() {
   const { user } = useUser();
   const { signOut } = useClerk();
   const subscription = useSubscription();
-  const [currentView, setCurrentView] = useState<ViewState>('landing');
+  const [currentView, setCurrentView] = useState<ViewState>(() => paginaPublica(window.location.pathname) ?? 'landing');
   // Entre o blog e um artigo muda o endereço e não o ecrã.
   const [caminho, setCaminho] = useState(() => window.location.pathname);
   // Sem plano ativo: «Privacidade e dados» por cima do ecrã de planos (RJ-11.5, maqueta aprovada a 15/12/2026).
@@ -161,20 +179,8 @@ function App() {
         }
       } else if (path === '/agency' || path === '/reclamacoes') {
         setCurrentView('app');
-      } else if (path === '/blog' || path.startsWith('/blog/')) {
-        setCurrentView('blog');
-      } else if (path === '/about') {
-        setCurrentView('about');
-      } else if (path === '/privacy') {
-        setCurrentView('privacy');
-      } else if (path === '/terms') {
-        setCurrentView('terms');
-      } else if (path === '/cookies') {
-        setCurrentView('cookies');
-      } else if (path === '/acessibilidade') {
-        setCurrentView('accessibility');
-      } else if (path === '/apagar-conta') {
-        setCurrentView('delete-account');
+      } else if (paginaPublica(path)) {
+        setCurrentView(paginaPublica(path)!);
       } else if (path === '/pricing') {
         // Não há página de preços própria: abre a página inicial na secção «Preços».
         irPublica('landing');

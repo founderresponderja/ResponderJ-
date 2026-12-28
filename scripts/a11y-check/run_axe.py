@@ -202,6 +202,22 @@ def serve(directory, port):
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(H, directory=directory))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
+def teste_sem_piscar(ctx):
+    """Abrir uma página pública não mostra pelo meio a página inicial nem «A carregar…» (28/12/2026)."""
+    for path in PUBLIC:
+        if path in ('/', '/login', '/register', '/pricing'): continue
+        pg = ctx.new_page()
+        pg.add_init_script("""window.__visto = new Set();
+          new MutationObserver(() => {
+            if (document.querySelector('#root #livro-reclamacoes')) window.__visto.add('página inicial');
+            if (document.querySelector('#root .animate-spin')) window.__visto.add('A carregar');
+          }).observe(document, { childList: true, subtree: true });""")
+        pg.goto(f'http://127.0.0.1:4181{path}', wait_until='load'); pg.wait_for_timeout(1500)
+        if pg.locator('#conteudo h1').count() != 1: raise SystemExit(f'{path}: a página não abriu.')
+        visto = pg.evaluate('[...window.__visto]')
+        if visto: raise SystemExit(f'{path}: ao abrir, apareceu pelo meio: {visto}.')
+        pg.close()
+
 def check(pg, results, key):
     pg.add_script_tag(content=AXE); pg.add_script_tag(content=CONTRASTE)
     results[key] = pg.evaluate(RUN)
@@ -422,6 +438,7 @@ def main():
                 if dark: escuro_app(pg); pg.wait_for_timeout(300)
                 check(pg, results, f'app:{tab} ({sfx})'); pg.close()
             if not dark:
+                teste_sem_piscar(ctx)
                 teste_preferencias(ctx, w)
                 testes = [teste_setas, lambda p: teste_foco(p, False), teste_chave, teste_tablet] if w == 1280 else [lambda p: teste_foco(p, True)]
                 for f in testes: pg = ctx.new_page(); f(pg); pg.close()

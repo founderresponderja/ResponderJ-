@@ -16,7 +16,7 @@ const T = /t\(('(?:[^'\\]|\\.)*'), ('(?:[^'\\]|\\.)*'), ('(?:[^'\\]|\\.)*')\)/g;
 
 test("o endereço /apagar-conta abre a página, também a partir do rodapé", () => {
   const a = read("App.tsx");
-  assert.match(a, /path === '\/apagar-conta'\) \{\n\s+setCurrentView\('delete-account'\)/);
+  assert.match(a, /'\/apagar-conta': 'delete-account',/);
   assert.match(a, /'delete-account': '\/apagar-conta'/);
   assert.match(a, /currentView === 'delete-account' && <DeleteAccountInfoPage /);
   assert.match(read("components/PublicChrome.tsx"), /href="\/apagar-conta"/);
