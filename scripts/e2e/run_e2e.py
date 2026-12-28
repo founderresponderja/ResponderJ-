@@ -719,6 +719,16 @@ def fluxo_ecra_de_erro(browser):
     abre_separador(pg, 'analytics'); expect(cartao).to_be_visible()
     pg.get_by_role('button', name='Reportar o erro').click()
     expect(pg.get_by_role('dialog')).to_be_visible(); pg.keyboard.press('Escape'); expect(pg.get_by_role('dialog')).to_have_count(0)
+    # Se nem a janela de reporte abrir, só ela se fecha.
+    ctx2, pg2, mais = nova_pagina(browser, b); erros += mais
+    pg2.route('**/assets/ReportIssueModal-*.js', lambda r: r.abort())
+    pg2.evaluate("sessionStorage.setItem('rj-stale-reload-at', String(Date.now()))")  # já recarregou há pouco: não volta a fazê-lo
+    abre_separador(pg2, 'analytics')
+    pg2.get_by_role('button', name='Reportar o erro').click()
+    expect(pg2.get_by_text('Não foi possível abrir. Escreva-nos para')).to_be_visible()
+    expect(pg2.get_by_role('heading', name='Não foi possível mostrar esta página')).to_be_visible()
+    erros[:] = [e for e in erros if 'dynamically imported module' not in e]
+    ctx2.close()
     # «Tentar novamente»: com os dados certos, a página abre sem recarregar o site.
     estragado[0] = False
     pg.evaluate('window.__mesma = true')

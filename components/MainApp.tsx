@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, Suspense, lazy, useMemo, useCallback, useRef } from 'react';
 import { useClerk, useAuth, useUser } from '@clerk/clerk-react';
-import { ErrorBoundary, PageErrorCard } from './ErrorScreen';
+import { ErrorBoundary, PageErrorCard, ReportFailed } from './ErrorScreen';
 import { LangProvider, greetingName, pick } from '../utils/i18n';
 import { PLANS } from '../shared/plans';
 import { 
@@ -608,10 +608,13 @@ const MainApp: React.FC<MainAppProps> = ({
           setIsMobileMenuOpen(false); // «Ver planos» a partir do menu do telemóvel: mostra a página (revisão do #182)
         }}
       />
+      {/* Se a janela falhar, fecha-se ela; o resto da área de cliente continua. */}
       {reportOpen && (
-        <Suspense fallback={null}>
-          <ReportIssueModal open={reportOpen} onClose={() => setReportOpen(false)} />
-        </Suspense>
+        <ErrorBoundary fallback={() => <ReportFailed onClose={() => setReportOpen(false)} />}>
+          <Suspense fallback={null}>
+            <ReportIssueModal open={reportOpen} onClose={() => setReportOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
     </LangProvider>

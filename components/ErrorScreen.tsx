@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import { RJSymbol } from './Logo';
 import { useT, pick } from '../utils/i18n';
 import { getAppLang } from '../lib/ui-lang-store';
+import { notifyError } from '../utils/notify';
 import { reportReactError } from '../utils/clientErrors';
 import { isStaleVersionError, reloadIfStale, reloadingNow } from '../utils/staleVersion';
 
@@ -89,6 +90,16 @@ export function PageErrorCard({ onRetry, onReport }: { onRetry: () => void; onRe
       </ErrorCard>
     </div>
   );
+}
+
+/** Falhou a própria janela «Reportar um erro»: fecha-a e dá o email. */
+export function ReportFailed({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  React.useEffect(() => {
+    notifyError(t('Não foi possível abrir. Escreva-nos para geral@responderja.pt.', 'Could not open. Write to us at geral@responderja.pt.', 'No se pudo abrir. Escríbanos a geral@responderja.pt.'));
+    onClose();
+  }, []);
+  return null;
 }
 
 /** B. Falhou o site inteiro. Fica por cima de tudo, por isso não usa nada do App (nem a língua do contexto). */

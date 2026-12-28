@@ -807,7 +807,7 @@ const HealthTab = ({ api }: { api: Api }) => {
             {(data || []).map((e) => (
               <React.Fragment key={e.id}>
                 <tr className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="p-3 text-xs">{e.source === 'server' ? 'Servidor' : 'Navegador'}<div className="text-slate-500">{e.kind}</div></td>
+                  <td className="p-3 text-xs">{e.source === 'server' ? 'Servidor' : e.path?.startsWith('app ') ? 'App' : 'Navegador'}<div className="text-slate-500">{e.kind}</div></td>
                   <td className="p-3">
                     <button onClick={() => setOpen(open === e.id ? null : e.id)} className="text-left">
                       <div className="font-medium">{e.message}</div>

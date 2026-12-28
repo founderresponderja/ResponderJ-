@@ -2,7 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { clerkLocalizationFor } from './lib/clerk-localization';
-import { useAppLang } from './lib/ui-lang-store';
+import { setAppLang, useAppLang } from './lib/ui-lang-store';
+import { langFromLocales } from './utils/i18n-core';
 import { SiteErrorBoundary } from './components/ErrorScreen';
 import App, { carregarPagina } from './App';
 import { SubscriptionProvider } from './hooks/useSubscription';
@@ -48,6 +49,7 @@ const root = ReactDOM.createRoot(rootElement);
 const reviewPageMatch = window.location.pathname.match(/^\/avaliar\/([a-z0-9]{8,40})\/?$/i);
 
 if (reviewPageMatch) {
+  setAppLang(langFromLocales(navigator.languages)); // como a PublicReviewPage: o ecrã de erro sai na mesma língua
   const PublicReviewPage = React.lazy(() => import('./components/PublicReviewPage'));
   root.render(
     <React.StrictMode>
