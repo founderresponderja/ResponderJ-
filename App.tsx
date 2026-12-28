@@ -289,6 +289,7 @@ function App() {
       const nextPath = routeMap[view];
       if (nextPath && nextPath !== window.location.pathname && view !== 'invite') {
         window.history.pushState({}, '', nextPath);
+        setCaminho(nextPath); // senão, carregar a seguir no mesmo artigo não mudava nada
       }
       setCurrentView(view);
       setIsTransitioning(false);

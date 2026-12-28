@@ -232,7 +232,9 @@ test("reclamações por email: passado o teto, o Resend volta a tentar e os oper
   const antes = await quantas();
   const [ultima, aMais] = [await chegaEmail("ana@exemplo.com", "reclamacoes-codigonegocio100@suporte.responderja.pt", "pass"), await chegaEmail("rui@exemplo.com", "reclamacoes-codigonegocio100@suporte.responderja.pt", "pass")];
   assert.deepEqual([ultima.status, aMais.status, await quantas() - antes], [200, 503, 1]);
-  assert.deepEqual(app.emails.map((e) => e.subject), ["[Responder Já] Emails a mais: as reclamações de «Negócio 100»"]);
+  // O aviso de saúde sai em segundo plano por erros dos testes anteriores: pode chegar a meio deste.
+  const avisos = app.emails.map((e) => e.subject).filter((s) => !/problemas? na app/.test(s));
+  assert.deepEqual(avisos, ["[Responder Já] Emails a mais: as reclamações de «Negócio 100»"]);
   await app.sql("DELETE FROM daily_usage");
   const repetida = await app.pedir(null, "POST", "/api/incidents/inbound-email", ultimoAviso.corpo, ultimoAviso.cabecalhos);
   assert.deepEqual([repetida.status, await quantas() - antes], [200, 2], "a repetição entra quando há espaço");

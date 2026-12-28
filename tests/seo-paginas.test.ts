@@ -24,6 +24,22 @@ test("as páginas pré-geradas são exatamente as do sitemap", () => {
   assert.deepEqual([...pages.keys()].sort(), sitemap.sort());
 });
 
+test("o sitemap gravado no repositório tem as datas em vigor (é por elas que o IndexNow sabe o que mudou)", () => {
+  const dates = new Map([...read("public/sitemap.xml").matchAll(/<loc>https:\/\/www\.responderja\.pt([^<]*)<\/loc><lastmod>([^<]*)</g)].map((m) => [m[1], m[2]]));
+  for (const [p, page] of Object.entries<any>(JSON.parse(read("shared/public-pages.json")))) assert.equal(dates.get(p), page.updated, `${p}: correr «node scripts/generate-seo-assets.mjs»`);
+  for (const [p, html] of pages) {
+    const post = graph(html).find((n) => n["@type"] === "BlogPosting");
+    if (post) assert.equal(dates.get(p), post.dateModified, `${p}: correr «node scripts/generate-seo-assets.mjs»`);
+  }
+});
+
+test("a página inicial em HTML aponta para o artigo mais recente, como a verdadeira", () => {
+  const posts = [...pages].flatMap(([p, h]) => graph(h).filter((n) => n["@type"] === "BlogPosting").map((n) => ({ p, title: n.headline, date: n.datePublished })));
+  const newest = posts.map((a) => a.date).sort().at(-1);
+  const shown = posts.find((a) => body(pages.get("/")!).includes(`<a href="${a.p}">${a.title}</a>`));
+  assert.equal(shown?.date, newest);
+});
+
 test("cada página: título até 60, descrição de 110 a 160, únicos, canonical e um só h1", () => {
   const [titles, descriptions] = [new Set<string>(), new Set<string>()];
   for (const [p, html] of pages) {

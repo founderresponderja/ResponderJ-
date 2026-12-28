@@ -669,6 +669,14 @@ def fluxo_voltar(browser):
     ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)
     abre = lambda caminho: pg.evaluate("(c)=>{history.pushState({}, '', c); dispatchEvent(new PopStateEvent('popstate'))}", caminho)  # como utils/navegar.ts
     titulo = lambda nome: pg.get_by_role('heading', level=1, name=nome)
+    # Do artigo para os Termos pelo rodapé, «Voltar» (lista do blog) e outra vez o mesmo artigo: ficava na lista (revisão do #231).
+    artigo = 'Como responder a uma avaliação negativa no Google (com exemplos)'
+    abre('/blog/como-responder-reviews-negativas-google'); expect(titulo(artigo)).to_be_visible()
+    pg.locator('footer').get_by_role('button', name='Identificação legal').click()
+    expect(titulo('Termos e Condições')).to_be_visible()
+    pg.get_by_role('button', name='Voltar').first.click(); expect(titulo('Blog')).to_be_visible()
+    pg.locator('main a[href="/blog/como-responder-reviews-negativas-google"]').first.click()
+    expect(titulo(artigo)).to_be_visible()
     # Páginas públicas: a ligação abre sem recarregar e o «voltar» muda de página.
     abre('/terms'); expect(titulo('Termos e Condições')).to_be_visible()
     abre('/apagar-conta')
