@@ -47,7 +47,8 @@ export type Theme = 'light' | 'dark';
 /** Páginas públicas com o rodapé do site (a inicial tem o seu). */
 const COM_RODAPE: ViewState[] = ['about', 'blog', 'privacy', 'terms', 'cookies', 'accessibility', 'delete-account'];
 /** A página pública de um endereço (null = inicial, entrada, área de cliente…). */
-function paginaPublica(caminho: string): ViewState | null {
+function paginaPublica(endereco: string): ViewState | null {
+  const caminho = endereco.replace(/(.)\/+$/, '$1'); // «/terms/» é «/terms»
   if (caminho === '/blog' || caminho.startsWith('/blog/')) return 'blog';
   const vistas: Record<string, ViewState> = {
     '/about': 'about', '/privacy': 'privacy', '/terms': 'terms', '/cookies': 'cookies', '/acessibilidade': 'accessibility', '/apagar-conta': 'delete-account',
@@ -109,7 +110,7 @@ function App() {
 
   useEffect(() => {
     const path = window.location.pathname;
-    const canonicalUrl = `https://www.responderja.pt${path}`;
+    const canonicalUrl = `https://www.responderja.pt${path.replace(/(.)\/+$/, '$1')}`;
     const ogImage = 'https://www.responderja.pt/og-image-1200x630.png';
     const { title, description } = currentView === 'app'
       ? { title: 'Dashboard | Responder Já', description: 'Gestão de reviews, respostas IA e reputação online num só dashboard.' }

@@ -74,6 +74,7 @@ if (reviewPageMatch) {
       </LocalizedClerkProvider>
     </React.StrictMode>
   );
-  // Sem rede para a página (ou versão antiga aberta), mostra na mesma: o App volta a tentar e trata do erro.
-  void carregarPagina(window.location.pathname).catch(() => {}).then(mostrar);
+  // Se a página não chegar (rede), fica o HTML da compilação, com o texto e as ligações, em vez de um ecrã em branco.
+  // Se a causa for uma versão antiga, installStaleVersionReload já recarrega.
+  void carregarPagina(window.location.pathname).then(mostrar, () => {});
 }

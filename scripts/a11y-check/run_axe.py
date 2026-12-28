@@ -204,7 +204,7 @@ def serve(directory, port):
 
 def teste_sem_piscar(ctx):
     """Abrir uma página pública não mostra pelo meio a página inicial nem «A carregar…» (28/12/2026)."""
-    for path in PUBLIC:
+    for path in PUBLIC + ['/terms/']:
         if path in ('/', '/login', '/register', '/pricing'): continue
         pg = ctx.new_page()
         pg.add_init_script("""window.__visto = new Set();
@@ -217,6 +217,12 @@ def teste_sem_piscar(ctx):
         visto = pg.evaluate('[...window.__visto]')
         if visto: raise SystemExit(f'{path}: ao abrir, apareceu pelo meio: {visto}.')
         pg.close()
+    # Se o ficheiro da página não chegar, fica o HTML que já estava à vista (era um ecrã em branco).
+    pg = ctx.new_page()
+    pg.route('**/TermsAndConditionsPage-*.js', lambda r: r.abort())
+    pg.goto('http://127.0.0.1:4181/terms', wait_until='load'); pg.wait_for_timeout(2500)
+    if pg.locator('#root h1').count() != 1: raise SystemExit('/terms sem o ficheiro da página: o ecrã ficou em branco.')
+    pg.close()
 
 def check(pg, results, key):
     pg.add_script_tag(content=AXE); pg.add_script_tag(content=CONTRASTE)
