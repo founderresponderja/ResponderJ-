@@ -20,23 +20,24 @@ export function goToLegalId(onNavigate: (v: PublicTarget) => void, tries = 50) {
   window.setTimeout(() => go(tries), 50);
 }
 
+/** Rodapé das páginas públicas. Ligações a sério (<a href>): os motores de busca não carregam em botões. O App abre-as sem recarregar. */
 export function PublicFooter({ onNavigate }: { onNavigate: (v: PublicTarget) => void }) {
   const t = useT();
   const link = 'hover:text-white transition-colors';
   return (
     <footer className="bg-slate-950 text-slate-400 py-12 border-t border-slate-900">
       <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-6">
-        <div className="flex items-center gap-2">
+        <a href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Logo className="w-6 h-6 text-slate-500" />
           <span className="text-lg font-bold text-slate-200">Responder Já</span>
-        </div>
+        </a>
         <div className="text-sm">© {new Date().getFullYear()} Responder Já · Amplia Solutions</div>
         <nav aria-label={t('Rodapé', 'Footer', 'Pie de página')} className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
           <a href="/blog" className={link}>Blog</a>
-          <button type="button" onClick={() => onNavigate('about')} className={link}>{t('Sobre nós', 'About us', 'Sobre nosotros')}</button>
-          <button type="button" onClick={() => onNavigate('privacy')} className={link}>{t('Privacidade', 'Privacy', 'Privacidad')}</button>
-          <button type="button" onClick={() => onNavigate('terms')} className={link}>{t('Termos', 'Terms', 'Términos')}</button>
-          <button type="button" onClick={() => onNavigate('cookies')} className={link}>{t('Cookies', 'Cookies', 'Cookies')}</button>
+          <a href="/about" className={link}>{t('Sobre nós', 'About us', 'Sobre nosotros')}</a>
+          <a href="/privacy" className={link}>{t('Privacidade', 'Privacy', 'Privacidad')}</a>
+          <a href="/terms" className={link}>{t('Termos', 'Terms', 'Términos')}</a>
+          <a href="/cookies" className={link}>{t('Cookies', 'Cookies', 'Cookies')}</a>
           <button type="button" onClick={() => goToLegalId(onNavigate)} className={link}>{t('Identificação legal', 'Legal information', 'Información legal')}</button>
           <a href="/acessibilidade" className={link}>{t('Acessibilidade', 'Accessibility', 'Accesibilidad')}</a>
           <a href="/apagar-conta" className={link}>{t('Apagar a conta', 'Delete your account', 'Eliminar la cuenta')}</a>

@@ -1,0 +1,42 @@
+{
+  "/": {
+    "title": "Responder Já | Gestão de Reviews com IA para PME",
+    "description": "Responda às avaliações do Google, Booking e TripAdvisor em minutos, com a IA da Google e no tom do seu negócio. Grátis para sempre, sem cartão.",
+    "updated": "2026-12-28"
+  },
+  "/blog": {
+    "title": "Blog | Responder Já",
+    "description": "Guias práticos sobre avaliações no Google, Livro de Reclamações e reputação online, escritos para micro, pequenas e médias empresas.",
+    "updated": "2026-12-28"
+  },
+  "/about": {
+    "title": "Sobre o Responder Já | Amplia Solutions",
+    "description": "O Responder Já é um produto da Amplia Solutions para responder a avaliações, reclamações e manter as redes sociais com a ajuda da IA.",
+    "updated": "2026-12-28"
+  },
+  "/privacy": {
+    "title": "Política de Privacidade | Responder Já",
+    "description": "Que dados pessoais o Responder Já trata, para quê, durante quanto tempo e com que empresas os partilha, e como pode exercer os seus direitos do RGPD.",
+    "updated": "2026-12-23"
+  },
+  "/terms": {
+    "title": "Termos e Condições | Responder Já",
+    "description": "As regras de utilização do Responder Já: planos e preços, pagamento e cancelamento, uso da inteligência artificial, responsabilidades e lei aplicável.",
+    "updated": "2026-12-21"
+  },
+  "/cookies": {
+    "title": "Política de Cookies | Responder Já",
+    "description": "Que cookies e dados guardados no navegador o Responder Já usa, para que serve cada um e como aceitar, recusar ou mudar as suas escolhas a qualquer altura.",
+    "updated": "2026-04-10"
+  },
+  "/acessibilidade": {
+    "title": "Declaração de Acessibilidade | Responder Já",
+    "description": "O que o site e as apps do Responder Já cumprem das normas de acessibilidade WCAG 2.1 AA e EN 301 549, o que ainda falta e como nos avisar de um problema.",
+    "updated": "2026-11-30"
+  },
+  "/apagar-conta": {
+    "title": "Apagar a conta | Responder Já",
+    "description": "Como apagar a sua conta do Responder Já e os dados associados, na app, no site ou por email, e o que acontece às avaliações, respostas e faturas.",
+    "updated": "2026-12-15"
+  }
+}

@@ -14,8 +14,6 @@ import { Logo, RJSymbol } from './Logo';
 interface LandingPageProps {
   onNavigateToLogin: () => void;
   onNavigateToAbout?: () => void;
-  onNavigateToCookies?: () => void;
-  onNavigateToPrivacy?: () => void;
   onNavigateToTerms?: () => void;
   lang: Language;
   setLang: (l: Language) => void;
@@ -26,8 +24,6 @@ interface LandingPageProps {
 const LandingPage: React.FC<LandingPageProps> = ({ 
   onNavigateToLogin, 
   onNavigateToAbout, 
-  onNavigateToCookies, 
-  onNavigateToPrivacy,
   onNavigateToTerms,
   lang, 
   setLang, 
@@ -585,30 +581,11 @@ const LandingPage: React.FC<LandingPageProps> = ({
              <a href="/blog" className="hover:text-white transition-colors">
                Blog
              </a>
-             {onNavigateToAbout && (
-                <button onClick={onNavigateToAbout} className="hover:text-white transition-colors">
-                    {copy.aboutUs}
-                </button>
-             )}
-             {onNavigateToPrivacy ? (
-               <button onClick={onNavigateToPrivacy} className="hover:text-white transition-colors">
-                 {copy.privacy}
-               </button>
-             ) : (
-               <button className="hover:text-white transition-colors">{copy.privacy}</button>
-             )}
-             {onNavigateToTerms ? (
-               <button onClick={onNavigateToTerms} className="hover:text-white transition-colors">
-                 {copy.terms}
-               </button>
-             ) : (
-               <button className="hover:text-white transition-colors">{copy.terms}</button>
-             )}
-             {onNavigateToCookies && (
-               <button onClick={onNavigateToCookies} className="hover:text-white transition-colors">
-                 {copy.cookies}
-               </button>
-             )}
+             {/* Ligações a sério: os motores de busca não carregam em botões. O App abre-as sem recarregar. */}
+             <a href="/about" className="hover:text-white transition-colors">{copy.aboutUs}</a>
+             <a href="/privacy" className="hover:text-white transition-colors">{copy.privacy}</a>
+             <a href="/terms" className="hover:text-white transition-colors">{copy.terms}</a>
+             <a href="/cookies" className="hover:text-white transition-colors">{copy.cookies}</a>
              {/* 30/11/2026: identificação do prestador (DL 7/2004) nos Termos, acessibilidade e Livro de Reclamações. */}
              {onNavigateToTerms && (
                <button onClick={() => goToLegalId(() => onNavigateToTerms())} className="hover:text-white transition-colors">
