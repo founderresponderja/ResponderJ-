@@ -17,6 +17,9 @@ import { avaliacoesNovas, diaEHora, doNegocio, erroAoLigar, estadoDaLigacao, por
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
+
+export const ErrorBoundary = ecraDeErro('platforms');
 
 type Vista = 'avaliacoes' | 'redes';
 

@@ -19,6 +19,9 @@ import { linguaAtual, t } from '@/lib/i18n';
 import { canTurnIntoPost, cardLogo, cardSignature, customerDisplayName, REVIEW_POST_DEFAULT_NETWORKS, reviewQuote, type NameMode } from '@/lib/review-post';
 import { epocaAtual } from '@/lib/epoca-conta';
 import { guardarGeracao, linguaPorOmissao, ordenar, type Geracao } from '@/lib/social';
+import { ecraDeErro } from '@/components/ecra-de-erro';
+
+export const ErrorBoundary = ecraDeErro('review');
 
 type Resposta = { id: number; responseText?: string; generatedResponse?: string; approvalStatus?: string; attemptsCount?: number };
 

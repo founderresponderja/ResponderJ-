@@ -11,6 +11,9 @@ import { t } from '@/lib/i18n';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
+
+export const ErrorBoundary = ecraDeErro('bugs');
 
 type Filtro = 'active' | 'resolved';
 

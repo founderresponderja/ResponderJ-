@@ -11,6 +11,9 @@ import { tomDe, type PerfilNegocio } from '@/lib/passos';
 import { useAparencia } from '@/lib/preferencias';
 import { useErro } from '@/lib/use-erro';
 import { colors, espaco, fonte, raio } from '@/theme';
+import { ecraDeErro } from '@/components/ecra-de-erro';
+
+export const ErrorBoundary = ecraDeErro('negocio');
 
 /** Os mesmos valores do site (components/BusinessProfilePage.tsx). */
 const tipos = (): [string, string][] => [['restaurant', t('Restaurante', 'Restaurant', 'Restaurante')], ['hotel', t('Hotelaria', 'Hospitality', 'Hostelería')], ['retail', t('Retalho', 'Retail', 'Comercio')], ['service', t('Serviços', 'Services', 'Servicios')],
