@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { clerkLocalizationFor } from './lib/clerk-localization';
 import { useAppLang } from './lib/ui-lang-store';
+import { SiteErrorBoundary } from './components/ErrorScreen';
 import App, { carregarPagina } from './App';
 import { SubscriptionProvider } from './hooks/useSubscription';
 import './index.css';
@@ -50,9 +51,11 @@ if (reviewPageMatch) {
   const PublicReviewPage = React.lazy(() => import('./components/PublicReviewPage'));
   root.render(
     <React.StrictMode>
-      <React.Suspense fallback={null}>
-        <PublicReviewPage token={reviewPageMatch[1].toLowerCase()} />
-      </React.Suspense>
+      <SiteErrorBoundary>
+        <React.Suspense fallback={null}>
+          <PublicReviewPage token={reviewPageMatch[1].toLowerCase()} />
+        </React.Suspense>
+      </SiteErrorBoundary>
     </React.StrictMode>
   );
 } else if (!clerkPublishableKey) {
@@ -67,11 +70,13 @@ if (reviewPageMatch) {
 } else {
   const mostrar = () => root.render(
     <React.StrictMode>
-      <LocalizedClerkProvider publishableKey={clerkPublishableKey}>
-        <SubscriptionProvider>
-          <App />
-        </SubscriptionProvider>
-      </LocalizedClerkProvider>
+      <SiteErrorBoundary>
+        <LocalizedClerkProvider publishableKey={clerkPublishableKey}>
+          <SubscriptionProvider>
+            <App />
+          </SubscriptionProvider>
+        </LocalizedClerkProvider>
+      </SiteErrorBoundary>
     </React.StrictMode>
   );
   // Se a página não chegar (rede), fica o HTML da compilação, com o texto e as ligações, em vez de um ecrã em branco.
