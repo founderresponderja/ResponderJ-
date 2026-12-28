@@ -4,14 +4,11 @@ import path from 'path';
 // Domínio principal: responderja.pt redireciona para www (ver domínios do projeto na Vercel).
 const siteUrl = 'https://www.responderja.pt';
 const publicDir = path.join(process.cwd(), 'public');
-const blogSlugs = [
-  'como-responder-reviews-negativas-google',
-  'seo-local-restaurantes-portugal',
-  'automatizar-gestao-reputacao-online',
-];
-
-const publicPages = ['/', '/blog', '/about', '/privacy', '/terms', '/cookies', '/acessibilidade', '/apagar-conta'];
-const urls = [...publicPages, ...blogSlugs.map((slug) => `/blog/${slug}`)];
+const pages = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'shared/public-pages.json'), 'utf8'));
+const blog = fs.readFileSync(path.join(process.cwd(), 'components/BlogPage.tsx'), 'utf8');
+const articles = [...blog.matchAll(/^ {4}slug: "([^"]+)",\n {4}publishedAt: "[^"]+",\n {4}updatedAt: "([^"]+)"/gm)].map(([, slug, updated]) => [`/blog/${slug}`, updated]);
+if (!articles.length) throw new Error('Sitemap: não encontrei os artigos em components/BlogPage.tsx.');
+const urls = [...Object.entries(pages).map(([url, page]) => [url, page.updated]), ...articles];
 
 function ensurePublicDir() {
   if (!fs.existsSync(publicDir)) {
@@ -21,10 +18,10 @@ function ensurePublicDir() {
 
 function generateSitemap() {
   const urlEntries = urls
-    // Só <loc>: o Google ignora changefreq e priority, e uma lastmod igual em todas as páginas
-    // (a data da compilação) leva-o a desconfiar dela.
-    .map((url) => `
-  <url><loc>${siteUrl}${url}</loc></url>`)
+    // lastmod: a data em que o texto da página mudou, escrita à mão, nunca a da compilação (o Google deixa de confiar nela).
+    // É também por ela que scripts/indexnow.mjs sabe o que mudou.
+    .map(([url, updated]) => `
+  <url><loc>${siteUrl}${url}</loc><lastmod>${updated}</lastmod></url>`)
     .join('');
 
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

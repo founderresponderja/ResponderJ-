@@ -25,8 +25,8 @@ test("o endereço /apagar-conta abre a página, também a partir do rodapé", ()
 
 test("entra no sitemap, no pré-render e na verificação de acessibilidade", () => {
   assert.match(read("public/sitemap.xml"), /<loc>https:\/\/www\.responderja\.pt\/apagar-conta<\/loc>/);
-  assert.match(read("scripts/generate-seo-assets.mjs"), /'\/apagar-conta'/);
-  assert.match(read("scripts/prerender-static.mjs"), /path: '\/apagar-conta'/);
+  assert.match(read("shared/public-pages.json"), /"\/apagar-conta": \{\n\s+"title": "Apagar a conta \| Responder Já"/);
+  assert.match(read("scripts/prerender-entry.tsx"), /'\/apagar-conta': \{ page: <DeleteAccountInfoPage/);
   assert.match(read("scripts/a11y-check/run_axe.py"), /'\/apagar-conta'/);
 });
 
@@ -74,6 +74,6 @@ test("a frase de abertura não contradiz os 30 dias das fotos e vídeos", () => 
 test("com sessão iniciada, «Entrar» abre a app; o título da página é o do pré-render", () => {
   const a = read("App.tsx");
   assert.match(a, /onLogin=\{\(\) => handleNavigation\(isSignedIn \? 'app' : 'login'\)\}/);
-  assert.match(a, /path === '\/apagar-conta'\) \{\n\s+\/\/[^\n]*\n\s+title = 'Apagar a conta \| Responder Já';/);
-  assert.match(read("scripts/prerender-static.mjs"), /title: 'Apagar a conta \| Responder Já'/);
+  assert.match(a, /: pageMeta\(path, blogArticles\)/);
+  assert.match(read("scripts/prerender-static.mjs"), /const meta = pageMeta\(p, BLOG_ARTICLES\)/);
 });

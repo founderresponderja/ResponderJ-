@@ -9,6 +9,10 @@ import { PageHero, FOOTER_PAGE_BG, type PublicTarget } from './PublicChrome';
 export type BlogArticle = {
   slug: string;
   publishedAt: string; // AAAA-MM-DD
+  updatedAt: string; // AAAA-MM-DD, só quando o texto do artigo muda
+  /** Para o Google: título até 60 caracteres e descrição até 160. Na página ficam os completos. */
+  seoTitle: string;
+  seoDescription: string;
   title: string;
   description: string;
   coverImage: string;
@@ -20,6 +24,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   {
     slug: "automatizar-gestao-reputacao-online",
     publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    seoTitle: "Livro de Reclamações e avaliações: como responder a tudo",
+    seoDescription: "Reclamações no Livro Eletrónico, avaliações no Google e no Booking: um método simples para uma PME responder a tudo a tempo, com ajuda da IA.",
     title: "Livro de Reclamações e avaliações online: como não deixar nenhuma sem resposta",
     description: "Reclamações no Livro Eletrónico, avaliações no Google e no Booking, emails: um método simples para PME responderem a tudo a tempo, com ajuda da IA e sem perder a voz do negócio.",
     coverImage: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80",
@@ -47,6 +54,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   {
     slug: "como-responder-reviews-negativas-google",
     publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    seoTitle: "Como responder a uma avaliação negativa no Google",
+    seoDescription: "Um método em quatro passos para responder a críticas no Google sem discutir com o cliente, com exemplos para restaurantes, oficinas e clínicas.",
     title: "Como responder a uma avaliação negativa no Google (com exemplos)",
     description: "Um método em quatro passos para responder a críticas no Google sem discutir com o cliente, com exemplos para restaurantes, oficinas e clínicas.",
     coverImage: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1200&q=80",
@@ -83,6 +93,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   {
     slug: "seo-local-restaurantes-portugal",
     publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    seoTitle: "SEO local para restaurantes: aparecer no Google Maps",
+    seoDescription: "O Google ordena os resultados locais por relevância, distância e notoriedade. O que um restaurante pode melhorar em cada um, sem contratar uma agência.",
     title: "SEO local para restaurantes: o que conta para aparecer no Google Maps",
     description: "O Google ordena os resultados locais por relevância, distância e notoriedade. O que um restaurante pode melhorar em cada um, sem contratar uma agência.",
     coverImage: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80",
@@ -111,14 +124,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
 ];
 
 interface BlogPageProps {
+  /** O endereço, quando não há navegador (HTML para os motores de busca). */
+  path?: string;
   onBack: () => void;
   onNavigate: (v: PublicTarget) => void;
 }
 
 // Blog com o mesmo cabeçalho, rodapé e cartões da página inicial. Os artigos estão só em português.
-const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
+const BlogPage: React.FC<BlogPageProps> = ({ path: given, onBack, onNavigate }) => {
   const t = useT();
-  const path = typeof window !== 'undefined' ? window.location.pathname : '/blog';
+  const path = given ?? (typeof window !== 'undefined' ? window.location.pathname : '/blog');
   const slug = path.startsWith('/blog/') ? path.replace('/blog/', '') : null;
   const article = slug ? BLOG_ARTICLES.find((item) => item.slug === slug) : null;
   const ptOnly = t('', 'Articles are in Portuguese.', 'Los artículos están en portugués.');
@@ -144,6 +159,14 @@ const BlogPage: React.FC<BlogPageProps> = ({ onBack, onNavigate }) => {
                 ? <h2 key={idx} className="text-2xl font-bold text-slate-900 dark:text-white pt-4">{paragraph.slice(3)}</h2>
                 : <p key={idx}>{paragraph}</p>)}
             </div>
+            <nav aria-labelledby="outros-artigos" className="mt-14">
+              <h2 id="outros-artigos" className="text-2xl font-bold mb-4">{t('Outros artigos', 'Other articles', 'Otros artículos')}</h2>
+              <ul className="space-y-3 text-lg" lang="pt-PT">
+                {BLOG_ARTICLES.filter((item) => item.slug !== article.slug).map((item) => (
+                  <li key={item.slug}><a href={`/blog/${item.slug}`} className="font-semibold text-brand-700 underline underline-offset-4 hover:text-brand-800 dark:text-brand-300">{item.title}</a></li>
+                ))}
+              </ul>
+            </nav>
             <div className="mt-14 rounded-2xl bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 p-8 text-center">
               <h2 className="text-2xl font-bold mb-2">{t('Responda às avaliações com a ajuda da IA', 'Reply to reviews with help from AI', 'Responda a las reseñas con ayuda de la IA')}</h2>
               <p className="text-slate-600 dark:text-slate-300 mb-6">{t('Grátis para sempre, sem cartão.', 'Free forever, no card.', 'Gratis para siempre, sin tarjeta.')}</p>

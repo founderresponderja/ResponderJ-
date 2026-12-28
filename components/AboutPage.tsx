@@ -18,7 +18,6 @@ const AboutPage: React.FC<AboutPageProps> = ({ onBack, onNavigate }) => {
   ];
   const products = [
     { name: 'Responder Já', text: t('gestão de avaliações online', 'online review management', 'gestión de reseñas online') },
-    { name: 'Lia', text: t('agente de carreira', 'career agent', 'agente de carrera') },
     { name: 'Home Studio', text: t('decoração com IA', 'AI home decoration', 'decoración con IA') },
     { name: 'Avrio', text: t('acessibilidade de sites', 'website accessibility', 'accesibilidad de sitios web') },
     { name: 'Subly', text: t('subscrições e newsletters (em breve)', 'subscriptions and newsletters (coming soon)', 'suscripciones y newsletters (próximamente)') },

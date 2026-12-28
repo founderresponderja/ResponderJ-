@@ -1,46 +1,60 @@
-// Depois do «vite build»: cria um HTML próprio para cada página pública (título, descrição,
-// canonical e texto), para o Google e as IA lerem cada página sem JavaScript.
-// A Vercel serve estes ficheiros antes da regra que manda tudo para /index.html; o React
-// substitui o conteúdo de #root ao arrancar, como na página inicial.
+// Depois do «vite build»: um HTML próprio para cada página pública, com o texto todo, as ligações, o título, a descrição e os
+// dados estruturados, para os motores de busca e as IA lerem o site sem JavaScript. O texto sai dos componentes verdadeiros
+// (scripts/prerender-entry.tsx): até 28/12/2026 as páginas legais tinham aqui só o título, e nenhuma tinha ligações.
+// A Vercel serve estes ficheiros antes da regra que manda tudo para /index.html; o React substitui o conteúdo ao arrancar.
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
+import { createServer } from 'vite';
+import { structuredData } from './structured-data.mjs';
 
 const site = 'https://www.responderja.pt';
-const dist = path.join(process.cwd(), 'dist');
-const base = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+const pages = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'shared/public-pages.json'), 'utf8'));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// Artigos do blog: lidos de components/BlogPage.tsx para não haver duas cópias do texto.
-const blogSrc = fs.readFileSync(path.join(process.cwd(), 'components/BlogPage.tsx'), 'utf8');
-const arr = blogSrc.slice(blogSrc.indexOf('BLOG_ARTICLES: BlogArticle[] = [') + 'BLOG_ARTICLES: BlogArticle[] = '.length);
-const articles = new Function(`return ${arr.slice(0, arr.indexOf('\n];') + 3)}`)();
-
-const pages = [
-  { path: '/blog', title: 'Blog | Responder Já', description: 'Artigos sobre avaliações online, Livro de Reclamações e reputação para micro, pequenas e médias empresas.',
-    body: `<h1>Blog do Responder Já</h1><ul>${articles.map((a) => `<li><a href="/blog/${a.slug}">${esc(a.title)}</a>: ${esc(a.description)}</li>`).join('')}</ul>` },
-  ...articles.map((a) => ({ path: `/blog/${a.slug}`, title: `${a.title} | Responder Já`, description: a.description,
-    body: `<article><h1>${esc(a.title)}</h1>${a.content.map((p) => (p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : `<p>${esc(p)}</p>`)).join('')}</article>` })),
-  { path: '/about', title: 'Sobre o Responder Já | Amplia Solutions', description: 'O Responder Já é um produto da Amplia Solutions para responder a avaliações, reclamações e manter as redes sociais com a ajuda da IA.',
-    body: '<h1>Sobre o Responder Já</h1><p>O Responder Já é um produto da Amplia Solutions.</p>' },
-  { path: '/privacy', title: 'Política de Privacidade | Responder Já', description: 'Como o Responder Já trata os dados pessoais, de acordo com o RGPD.', body: '<h1>Política de Privacidade</h1>' },
-  { path: '/terms', title: 'Termos e Condições | Responder Já', description: 'Termos e condições de utilização do Responder Já.', body: '<h1>Termos e Condições</h1>' },
-  { path: '/cookies', title: 'Política de Cookies | Responder Já', description: 'Cookies usados no site do Responder Já.', body: '<h1>Política de Cookies</h1>' },
-  { path: '/acessibilidade', title: 'Declaração de Acessibilidade | Responder Já', description: 'Declaração de acessibilidade do Responder Já.', body: '<h1>Declaração de Acessibilidade</h1>' },
-  { path: '/apagar-conta', title: 'Apagar a conta | Responder Já', description: 'Como apagar a conta do Responder Já e os dados associados, na app, no site ou por email.', body: '<h1>Apagar a conta</h1>' },
-];
-
-for (const p of pages) {
-  const url = `${site}${p.path}`;
-  const html = base
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(p.title)}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${esc(p.description)}$2`)
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${url}$2`)
-    .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${url}$2`)
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(p.title)}$2`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(p.description)}$2`)
-    .replace(/<div id="root">(?:\s*<!--[\s\S]*?-->\s*<main[\s\S]*?<\/main>\s*)?<\/div>/, `<div id="root"><main class="max-w-4xl mx-auto px-4 pt-32 pb-16 text-slate-900 dark:text-white">${p.body}</main></div>`);
-  const out = path.join(dist, p.path, 'index.html');
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, html, 'utf8');
+/** Troca que tem de acontecer: se o index.html mudar de forma, a compilação pára em vez de publicar páginas trocadas. */
+function swap(html, pattern, value, what) {
+  if (!pattern.test(html)) throw new Error(`Pré-render: não encontrei ${what} no index.html.`);
+  return html.replace(pattern, () => value);
 }
-console.log(`Páginas pré-geradas: ${pages.length}`);
+
+/** O HTML de cada página pública, a partir do index.html dado. */
+export async function renderPages(base) {
+  const out = new Map();
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+  try {
+    const { render, PATHS, BLOG_ARTICLES, PLANS, pageMeta } = await vite.ssrLoadModule('/scripts/prerender-entry.tsx');
+    for (const p of ['/', ...PATHS]) {
+      const url = `${site}${p}`;
+      const meta = pageMeta(p, BLOG_ARTICLES);
+      const article = BLOG_ARTICLES.find((a) => p === `/blog/${a.slug}`);
+      const [title, description] = [esc(meta.title), esc(meta.description)];
+      let html = swap(base, /<title>[^<]*<\/title>/, `<title>${title}</title>`, 'o título');
+      const tag = (attr, key, value) => { html = swap(html, new RegExp(`<meta ${attr}="${key}" content="[^"]*"\\s*/?>`), `<meta ${attr}="${key}" content="${value}">`, key); };
+      tag('name', 'title', title); tag('name', 'description', description);
+      tag('property', 'og:title', title); tag('property', 'og:description', description); tag('property', 'og:url', url);
+      tag('name', 'twitter:title', title); tag('name', 'twitter:description', description);
+      if (article) tag('property', 'og:type', 'article');
+      html = swap(html, /<link rel="canonical" href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${url}">`, 'o canonical');
+      const data = structuredData(p, { meta, updated: pages[p]?.updated, article, articles: BLOG_ARTICLES, plans: PLANS });
+      html = swap(html, /<\/head>/, `  <script type="application/ld+json">${data}</script>\n</head>`, 'o fim do <head>');
+      // A página inicial fica com o texto escrito no index.html.
+      if (p !== '/') html = swap(html, /<div id="root">[\s\S]*<\/div>(?=\s*(?:<script[\s\S]*?<\/script>\s*)*<\/body>)/, `<div id="root">${render(p)}</div>`, 'o #root');
+      out.set(p, html);
+    }
+  } finally {
+    await vite.close();
+  }
+  return out;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const dist = path.join(process.cwd(), 'dist');
+  const pagesHtml = await renderPages(fs.readFileSync(path.join(dist, 'index.html'), 'utf8'));
+  for (const [p, html] of pagesHtml) {
+    const file = path.join(dist, p, 'index.html');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, html, 'utf8');
+  }
+  console.log(`Páginas pré-geradas: ${pagesHtml.size}`);
+}

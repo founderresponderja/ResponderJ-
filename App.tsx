@@ -20,6 +20,8 @@ import { notifyError } from './utils/notify';
 import { navegar } from './utils/navegar';
 import DialogPanel from './components/ui/DialogPanel';
 import BlogPage, { blogArticles } from './components/BlogPage';
+import { PublicFooter } from './components/PublicChrome';
+import { pageMeta } from './utils/page-meta';
 
 // Lazy loading components for performance
 const LoginPage = lazy(() => import('./components/LoginPage'));
@@ -41,8 +43,10 @@ const InvitePage = lazy(() => import('./components/InvitePage'));
 type ViewState = 'landing' | 'login' | 'register' | 'app' | 'pricing' | 'about' | 'admin' | 'cookies' | 'invite' | 'privacy' | 'terms' | 'blog' | 'accessibility' | 'delete-account';
 export type Theme = 'light' | 'dark';
 
+/** Páginas públicas com o rodapé do site (a inicial tem o seu). */
+const COM_RODAPE: ViewState[] = ['about', 'blog', 'privacy', 'terms', 'cookies', 'accessibility', 'delete-account'];
 /** Páginas do site com endereço próprio, abertas por uma ligação. */
-const PAGINA_DO_SITE = /^\/(blog(\/[\w-]+)?|about|privacy|terms|cookies|acessibilidade|apagar-conta|login|register|pricing)$/;
+const PAGINA_DO_SITE = /^\/(blog(\/[\w-]+)?|about|privacy|terms|cookies|acessibilidade|apagar-conta|login|register|pricing)?$/;
 
 /** Desliza até um elemento quando ele aparecer (as páginas carregam em diferido), até 5 s. */
 function scrollToWhenReady(id: string, tries = 50) {
@@ -88,33 +92,10 @@ function App() {
   useEffect(() => {
     const path = window.location.pathname;
     const canonicalUrl = `https://www.responderja.pt${path}`;
-    const defaultTitle = 'Responder Já | Gestão de Reviews com IA para PME';
-    const defaultDescription =
-      'Responder reviews Google com IA, gestão reputação online Portugal e automatizar respostas avaliações para PME.';
-    const defaultOgImage = 'https://www.responderja.pt/og-image-1200x630.svg';
-
-    let title = defaultTitle;
-    let description = defaultDescription;
-
-    if (path === '/blog') {
-      title = 'Blog | Responder Já';
-      description =
-        'Conteúdos sobre responder reviews Google, SEO local para PME em Portugal e gestão de reputação online.';
-    } else if (path.startsWith('/blog/')) {
-      const slug = path.replace('/blog/', '');
-      const article = blogArticles.find((item) => item.slug === slug);
-      if (article) {
-        title = `${article.title} | Blog Responder Já`;
-        description = article.description;
-      }
-    } else if (path === '/apagar-conta') {
-      // A página que a Google Play abre (link de exclusão de conta): título igual ao do pré-render.
-      title = 'Apagar a conta | Responder Já';
-      description = 'Como apagar a conta do Responder Já e os dados associados, na app, no site ou por email.';
-    } else if (currentView === 'app') {
-      title = 'Dashboard | Responder Já';
-      description = 'Gestão de reviews, respostas IA e reputação online num só dashboard.';
-    }
+    const ogImage = 'https://www.responderja.pt/og-image-1200x630.png';
+    const { title, description } = currentView === 'app'
+      ? { title: 'Dashboard | Responder Já', description: 'Gestão de reviews, respostas IA e reputação online num só dashboard.' }
+      : pageMeta(path, blogArticles);
 
     document.title = title;
 
@@ -142,10 +123,10 @@ function App() {
     setMeta('meta[property="og:title"]', 'property', 'og:title', title);
     setMeta('meta[property="og:description"]', 'property', 'og:description', description);
     setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
-    setMeta('meta[property="og:image"]', 'property', 'og:image', defaultOgImage);
+    setMeta('meta[property="og:image"]', 'property', 'og:image', ogImage);
     setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
     setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
-    setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', defaultOgImage);
+    setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', ogImage);
     setLink('canonical', canonicalUrl);
   }, [currentView, caminho]);
 
@@ -426,8 +407,6 @@ function App() {
             <LandingPage 
               onNavigateToLogin={() => handleNavigation('login')} 
               onNavigateToAbout={() => navigateToLeaf('about')}
-              onNavigateToCookies={() => navigateToLeaf('cookies')}
-              onNavigateToPrivacy={() => navigateToLeaf('privacy')}
               onNavigateToTerms={() => navigateToLeaf('terms')}
               lang={currentLang} 
               setLang={setCurrentLang}
@@ -569,6 +548,8 @@ function App() {
             />
           )}
         </ViewWrapper>
+        {/* Sem o rodapé, estas páginas não levavam a lado nenhum: nem as pessoas nem os motores de busca. */}
+        {COM_RODAPE.includes(currentView) && <PublicFooter onNavigate={navigateToLeaf} />}
       </Suspense>
 
       {/* RJ-7.2: aceitação dos Termos e da Política de Privacidade na versão em vigor. */}

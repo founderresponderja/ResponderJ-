@@ -20,9 +20,9 @@ test("sem promessas sem prova nem restos de texto gerado sem revisão", () => {
 });
 
 test("metadados sem avaliações inventadas e com preços sem IVA", () => {
-  const html = read("index.html");
-  assert.doesNotMatch(html, /aggregateRating|"review"\s*:/);
-  assert.equal((html.match(/"valueAddedTaxIncluded": false/g) || []).length, 3);
+  const html = read("index.html") + read("scripts/structured-data.mjs");
+  assert.doesNotMatch(html, /aggregateRating|\breview"?\s*:/);
+  assert.match(html, /valueAddedTaxIncluded: false/);
 });
 
 test("preços: «19,99 €/mês · IVA não aplicável (art. 53.º do CIVA)» (regime isento, 03/12/2026)", () => {

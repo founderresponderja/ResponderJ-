@@ -1,0 +1,18 @@
+# Depois de cada publicação em produção, avisa os motores de busca das páginas públicas que mudaram.
+name: IndexNow
+on: deployment_status
+permissions:
+  contents: read
+jobs:
+  avisar:
+    name: Avisar os motores de busca
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - run: node scripts/indexnow.mjs
