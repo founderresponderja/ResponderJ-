@@ -80,7 +80,6 @@ export function registerBillingRoutes(app: any) {
       const creditsRemaining = Number(user.credits ?? 0);
       const creditsUsedThisPeriod = Number(user.creditsUsedThisPeriod ?? 0);
 
-      // Trial detection: only "trial" plan with a future trialEndsAt counts as trialing
       const trialEndsAt = user.currentPeriodEnd || null;
       const now = new Date();
 
