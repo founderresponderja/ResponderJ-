@@ -3,7 +3,7 @@ import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 // mesmo estando a Amplia isenta como microempresa). Referência: WCAG 2.1 nível AA / EN 301 549.
 // Ao mudar o conteúdo, atualizar a data «Última revisão».
 import React from 'react';
-import { ArrowLeft, Accessibility } from 'lucide-react';
+import { Accessibility } from 'lucide-react';
 import { useT } from '../utils/i18n';
 
 const AccessibilityStatementPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {

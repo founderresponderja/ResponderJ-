@@ -1,6 +1,6 @@
 import React from 'react';
 import jsPDF from 'jspdf';
-import { useT, useLang, localeOf } from '../utils/i18n';
+import { useT } from '../utils/i18n';
 import { Building2, Clock3, Download, Star, MessageSquare } from 'lucide-react';
 
 type AgencyClientOverview = {

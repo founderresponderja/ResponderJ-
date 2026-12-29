@@ -1,8 +1,7 @@
 
 import React from 'react';
 import { useT } from '../utils/i18n';
-import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Info, Zap, Share2, MessageSquare, Globe, Smartphone, TrendingUp, Award, Bot, Megaphone, BookOpenCheck, Mail, CalendarClock } from 'lucide-react';
-import { AiMark as Sparkles } from './Logo';
+import { BarChart3, Clock, CheckCircle2, ArrowRight, ShieldCheck, Zap, Share2, TrendingUp, Award, Bot, Megaphone, BookOpenCheck } from 'lucide-react';
 import { translations, Language } from '../utils/translations';
 import { Theme } from '../App';
 import PricingSection from './PricingSection';

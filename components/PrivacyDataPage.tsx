@@ -1,6 +1,6 @@
 // RJ-7.1: os dados pessoais do titular (RGPD): exportar tudo e apagar a conta.
 import React, { useEffect, useState } from 'react';
-import { useT, useLang, localeOf } from '../utils/i18n';
+import { useT } from '../utils/i18n';
 import { Download, Trash2, ShieldCheck, Loader2, Mail } from 'lucide-react';
 import { useAuth, useClerk, useUser } from '@clerk/clerk-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';

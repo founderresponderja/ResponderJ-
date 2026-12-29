@@ -56,29 +56,6 @@ export interface ReviewData {
   attemptsCount?: number;
 }
 
-export type SocialPlatform = 'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'twitter' | 'youtube' | 'google' | 'tripadvisor' | 'booking' | 'thefork';
-export type PostStatus = 'draft' | 'scheduled' | 'published';
-export type ContentType = 'image' | 'video' | 'text' | 'carousel';
-
-export interface SocialPost {
-  id: string;
-  title: string;
-  platform: SocialPlatform;
-  status: PostStatus;
-  scheduledDate: Date;
-  contentType: ContentType;
-  engagement?: string;
-  sourceType?: 'manual' | 'review_response';
-  reviewId?: number;
-  responseId?: number;
-  content?: string;
-}
-
-export interface ChartData {
-  name: string;
-  value: number;
-}
-
 export type PlanId = 'trial' | 'starter' | 'regular' | 'pro' | 'agency';
 
 export interface Plan {
@@ -88,31 +65,4 @@ export interface Plan {
   users: number;
   nameKey: string; // Translation key
   highlight?: boolean;
-}
-
-export interface UserSubscription {
-  planId: PlanId;
-  creditsUsed: number;
-  startDate: Date;
-}
-
-export interface AutomationRule {
-  id: string;
-  userId: string;
-  name: string;
-  platform: string;
-  isActive: boolean;
-  trigger: {
-    type: 'keyword' | 'sentiment' | 'time' | 'rating';
-    value: string;
-    condition: 'contains' | 'equals' | 'greater_than' | 'less_than';
-  };
-  action: {
-    type: 'auto_respond' | 'schedule_response' | 'notify' | 'tag';
-    template: string;
-    delay?: number;
-  };
-  createdAt: string;
-  lastTriggered?: string;
-  triggerCount: number;
 }

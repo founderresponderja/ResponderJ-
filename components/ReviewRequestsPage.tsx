@@ -1,6 +1,6 @@
 // RJ-16.3: pedir avaliações por QR code e WhatsApp, a todos os clientes por igual.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useT, useLang, localeOf } from '../utils/i18n';
+import { useT } from '../utils/i18n';
 import { Copy, Download, ExternalLink, Loader2, MessageCircle, QrCode, Star } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import qrcode from 'qrcode-generator';

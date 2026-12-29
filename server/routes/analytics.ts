@@ -1,6 +1,5 @@
 
-import type { Express } from "express";
-import { requireAuth, requireFeature } from "../auth.js";
+import { requireAuth } from "../auth.js";
 import { storage } from "../storage.js";
 import { db } from "../db.js";
 import { and, desc, eq, inArray } from "drizzle-orm";

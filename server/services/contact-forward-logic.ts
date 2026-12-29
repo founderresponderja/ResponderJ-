@@ -4,7 +4,6 @@
  * para CONTACT_FORWARD_TO (por omissão founder.responderja@gmail.com), com «Responder a» o remetente.
  * Os endereços do subdomínio suporte.responderja.pt (erros, reclamações) não passam por aqui.
  */
-export const CONTACT_DOMAIN = "responderja.pt";
 export const DEFAULT_CONTACT_FORWARD_TO = "founder.responderja@gmail.com";
 export const MAX_FORWARD_ATTACHMENTS = 10;
 

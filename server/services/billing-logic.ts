@@ -284,9 +284,6 @@ export function decideWebhookReplay(
   return "retry";
 }
 
-/** Só se aceita (e se cobra) uma resposta que ainda está pendente ou editada. */
-export const ACCEPTABLE_STATUSES = ["pending", "edited"] as const;
-
 /** Campos a gravar ao aceitar uma resposta (com ou sem edição do texto). */
 export function buildAcceptUpdate(
   response: { responseText: string; originalResponseText?: string | null; editCount?: number | null },

@@ -19,5 +19,4 @@ export const PLAN_CAPABILITIES = {
 };
 
 export type PlanKey = Key;
-export type PlanFeatureKey = keyof (typeof PLAN_CAPABILITIES)["trial"];
 export const normalizePlan = normalize;
