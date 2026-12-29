@@ -14,20 +14,34 @@ export function untrusted(text: unknown, id = randomBytes(6).toString("hex")): s
   return `<<<${id}\n${String(text ?? "")}\n${id}>>>`;
 }
 
-const LINK = /https?:\/\/\S+|\bwww\.\S+|(?<![\w@.-])[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){1,4}\/\S*/gi;
+// Endereços: com https:// ou www.; com caminho («bit.ly/abc»); ou só o nome, se acabar numa terminação conhecida. A terminação
+// tem de ser letras, toda em minúsculas ou toda em maiúsculas: «9.5/10» é uma nota, e «Obrigado.De nada» é falta de um espaço.
+const ENDINGS = "pt|com|net|org|eu|es|br|fr|de|it|nl|be|ch|uk|us|ca|ru|cn|io|co|me|ly|gl|gg|to|tv|cc|ai|app|dev|shop|store|online|site|website|web|info|biz|xyz|top|link|click|live|club|vip|win|promo|gift|page|space|fun|pro|tk|ml|ga|cf|gq|ao|mz|cv";
+const LINK = new RegExp(
+  "[Hh][Tt][Tt][Pp][Ss]?://\\S+|(?<![\\p{L}\\d])[Ww]{3}\\.\\S+|(?<![\\p{L}\\d_@.-])(?:[\\p{L}\\d-]{1,63}\\.){1,4}" +
+  `(?:(?:[a-z]{2,24}|[A-Z]{2,24})(?::\\d+)?/\\S*|(?:${ENDINGS}|${ENDINGS.toUpperCase()})(?![\\p{L}\\d_-])(?:[?#:]\\S*)?)`, "gu");
 const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/g;
 const PHONE = /(?<!\d)\+?\d(?:[ ().-]{0,2}\d){8,14}(?!\d)/g;
+// Datas e números de reserva ou de encomenda têm tantos algarismos como um telefone.
+const NOT_A_PHONE = /(?<!\d)(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?!\d)|(?<![\p{L}\d])(?:encomenda|reserva|pedido|fatura|processo|refer[eê]ncia|order|booking|reservation|invoice|reference|factura|referencia|commande|bestellung|buchung)\s{1,3}(?:(?:n\.?[ºo°]|n[uú]mero|number|no\.|nr\.?|#)\s{0,3})?#?\d{6,15}(?!\d)/giu;
+// Os sites onde se escrevem avaliações: dizer o nome deles não é mandar o cliente para lá.
+const PLATFORMS = new Set(["booking.com", "tripadvisor.com", "tripadvisor.pt", "hotels.com", "trip.com", "airbnb.com", "airbnb.pt", "expedia.com", "thefork.com", "thefork.pt", "zomato.com", "google.com", "facebook.com", "instagram.com", "trustpilot.com"]);
 
 const digits = (s: string) => s.replace(/\D/g, "");
-const plain = (s: string) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\s.,;:!?)»"'\]]+$/, "").replace(/\/$/, "");
+const plain = (s: string) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\s.,;:!?)»"'”’…*_>\]]+$/, "").replace(/\/$/, "");
+const links = (s: string) => (s.match(LINK) ?? []).map(plain);
+const emails = (s: string) => (s.match(EMAIL) ?? []).map(plain);
 
 /** Os contactos (sites, emails e telefones) do texto que o negócio não indicou. */
 export function foreignContacts(text: string, trusted: string): string[] {
-  const known = trusted.toLowerCase();
-  const knownDigits = digits(trusted);
+  const sites = links(trusted), addresses = emails(trusted), numbers = digits(trusted);
+  const domains = addresses.map((a) => a.split("@")[1]);
+  // O site do negócio vale com qualquer página dele; de uma página (facebook.com/opatio) só vale essa.
+  const isOurs = (site: string) => PLATFORMS.has(site) || domains.includes(site) || sites.some((s) => site === s || site.startsWith(`${s}/`) || s.startsWith(`${site}/`));
   return [
-    ...[...(text.match(LINK) ?? []), ...(text.match(EMAIL) ?? [])].filter((c) => !known.includes(plain(c))),
-    ...(text.match(PHONE) ?? []).filter((c) => !knownDigits.includes(digits(c).slice(-9))),
+    ...links(text).filter((c) => !isOurs(c)),
+    ...emails(text).filter((c) => !addresses.includes(c)),
+    ...(text.replace(NOT_A_PHONE, "|").match(PHONE) ?? []).filter((c) => !numbers.includes(digits(c).slice(-9))),
   ];
 }
 

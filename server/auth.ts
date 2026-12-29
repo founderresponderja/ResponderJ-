@@ -4,8 +4,8 @@ import { aiAccountFor, runWithAiAccount } from "./services/ai-budget.js";
 import { storage } from "./storage.js";
 import { User } from "../shared/schema.js";
 import { PLAN_CAPABILITIES, normalizePlan } from "../shared/planCapabilities.js";
-import { isSessionFromOurSite } from "./middleware/origin-check.js";
 import { memberBlockedReason, memberKeepsOwnIdentity, rulePath } from "./middleware/member-rules.js";
+import { isSessionFromOurSite } from "./middleware/origin-check.js";
 
 // Estende a tipagem do Express para incluir o User na Request
 declare global {

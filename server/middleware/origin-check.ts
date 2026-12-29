@@ -25,7 +25,9 @@ const STATIC_ALLOWED_HOSTS = new Set([
 ]);
 
 function extraAllowedHosts(): Set<string> {
-  const raw = process.env.ALLOWED_ORIGINS || "";
+  // Nas pré-visualizações de um PR, o endereço é o que a Vercel deu a essa versão.
+  const preview = process.env.VERCEL_ENV === "preview" ? `,${process.env.VERCEL_URL || ""},${process.env.VERCEL_BRANCH_URL || ""}` : "";
+  const raw = (process.env.ALLOWED_ORIGINS || "") + preview;
   const hosts = raw
     .split(",")
     .map((value) => value.trim())

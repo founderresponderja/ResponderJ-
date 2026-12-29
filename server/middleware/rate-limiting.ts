@@ -19,10 +19,10 @@ interface Limit { name: string; windowMs: number; perServer: number; shared: num
 
 // O partilhado é mais folgado: a equipa inteira de um negócio pode sair para a internet pelo mesmo IP.
 const GENERAL: Limit = { name: "geral", windowMs: MINUTE, perServer: 100, shared: 300,
-  error: "Muitas requisições. Tente novamente em 1 minuto.", code: "API_RATE_LIMIT_EXCEEDED" };
+  error: "Demasiados pedidos seguidos. Aguarde um minuto.", code: "API_RATE_LIMIT_EXCEEDED" };
 // Um post leva até 10 fotos, e cada foto é um pedido. O teto de espaço é por dia (routes/social.ts).
 const UPLOADS: Limit = { name: "ficheiros", windowMs: 10 * MINUTE, perServer: 60, shared: 180,
-  error: "Muitos uploads. Tente novamente em 10 minutos.", code: "UPLOAD_RATE_LIMIT_EXCEEDED" };
+  error: "Demasiados ficheiros seguidos. Aguarde 10 minutos.", code: "UPLOAD_RATE_LIMIT_EXCEEDED" };
 
 const isLocal = (req: Request) => process.env.NODE_ENV === "development" && req.ip === "127.0.0.1";
 const refuse = (limit: Limit, res: Response) =>
