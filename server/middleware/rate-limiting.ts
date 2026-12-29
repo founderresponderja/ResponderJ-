@@ -1,154 +1,66 @@
 /**
- * Rate Limiting Middleware - Implementação Crítica de Segurança
- * Previne ataques de força bruta e abuso de APIs
+ * Limites de pedidos por endereço de internet (IP), com duas contagens:
+ *  - a de cada servidor da Vercel, em memória, que não custa nada;
+ *  - a de todos os servidores juntos, na base de dados. Um programa que pede muito depressa é atendido por vários
+ *    servidores ao mesmo tempo e, sem ela, em nenhum chegava ao limite. Grava-se de 10 em 10 pedidos: quem usa a app
+ *    normalmente quase nunca lá chega.
+ * O gasto com a IA, os emails e os ficheiros tem tetos próprios (services/daily-limits.ts).
  */
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import type { NextFunction, Request, Response } from "express";
+import { hashIp } from "../services/consent-logic.js";
+import { countInWindow } from "../services/daily-limits.js";
+import { withTimeout } from "../utils/timeout.js";
 
-import rateLimit from 'express-rate-limit';
-import { Request, Response, NextFunction } from 'express';
-import process from 'process';
+const STEP = 10;
+const MINUTE = 60_000;
 
-// Rate limiting para autenticação (mais restritivo)
-export const authRateLimit = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 20, // TEMPORÁRIO: Aumentado para 20 tentativas para resolução de problemas
-  message: {
-    error: 'Muitas tentativas de login. Tente novamente em 15 minutos.',
-    code: 'AUTH_RATE_LIMIT_EXCEEDED'
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req: any) => {
-    // Permitir em desenvolvimento local OU IPs internos do Replit
-    return process.env.NODE_ENV === 'development' || 
-           req.ip === '127.0.0.1' || 
-           (req.ip && req.ip.startsWith('10.')) ||
-           (req.ip && req.ip.startsWith('192.168.')) ||
-           (req.ip && req.ip.startsWith('172.'));
-  },
-  handler: (req: any, res: any) => {
-    console.log(`🚨 AUTH RATE LIMIT: IP ${req.ip} excedeu limite de login`);
-    res.status(429).json({
-      error: 'Muitas tentativas de login. Tente novamente em 15 minutos.',
-      code: 'AUTH_RATE_LIMIT_EXCEEDED',
-      retryAfter: Math.ceil(15 * 60) // segundos
-    });
-  }
+interface Limit { name: string; windowMs: number; perServer: number; shared: number; error: string; code: string }
+
+// O partilhado é mais folgado: a equipa inteira de um negócio pode sair para a internet pelo mesmo IP.
+const GENERAL: Limit = { name: "geral", windowMs: MINUTE, perServer: 100, shared: 300,
+  error: "Muitas requisições. Tente novamente em 1 minuto.", code: "API_RATE_LIMIT_EXCEEDED" };
+// Um post leva até 10 fotos, e cada foto é um pedido. O teto de espaço é por dia (routes/social.ts).
+const UPLOADS: Limit = { name: "ficheiros", windowMs: 10 * MINUTE, perServer: 60, shared: 180,
+  error: "Muitos uploads. Tente novamente em 10 minutos.", code: "UPLOAD_RATE_LIMIT_EXCEEDED" };
+
+const isLocal = (req: Request) => process.env.NODE_ENV === "development" && req.ip === "127.0.0.1";
+const refuse = (limit: Limit, res: Response) =>
+  res.status(429).json({ error: limit.error, code: limit.code, retryAfter: Math.ceil(limit.windowMs / 1000) });
+
+const perServer = (limit: Limit) => rateLimit({
+  windowMs: limit.windowMs, max: limit.perServer, standardHeaders: true, legacyHeaders: false, skip: isLocal,
+  handler: (_req: Request, res: Response) => refuse(limit, res),
 });
 
-// Rate limiting para APIs gerais
-export const apiRateLimit = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minuto  
-  max: 100, // Máximo 100 requisições por minuto
-  message: {
-    error: 'Muitas requisições. Tente novamente em 1 minuto.',
-    code: 'API_RATE_LIMIT_EXCEEDED'
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req: any) => {
-    // Permitir em desenvolvimento local
-    return process.env.NODE_ENV === 'development' && req.ip === '127.0.0.1';
-  },
-  handler: (req: any, res: any) => {
-    console.log(`⚠️ API RATE LIMIT: IP ${req.ip} excedeu limite geral`);
-    res.status(429).json({
-      error: 'Muitas requisições. Tente novamente em 1 minuto.',
-      code: 'API_RATE_LIMIT_EXCEEDED',
-      retryAfter: 60 // segundos
-    });
-  }
-});
+export function acrossServers(limit: Limit, count = countInWindow) {
+  const seen = new Map<string, { window: number; hits: number; over: boolean }>();
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (isLocal(req)) return next();
+    const who = hashIp(ipKeyGenerator(req.ip || ""));
+    if (!who) return next();
+    const window = Math.floor(Date.now() / limit.windowMs);
+    let mine = seen.get(who);
+    if (mine?.window !== window) {
+      if (seen.size > 5000) for (const [k, v] of seen) if (v.window !== window) seen.delete(k);
+      seen.set(who, mine = { window, hits: 0, over: false });
+    }
+    mine.hits++;
+    if (!mine.over && mine.hits % STEP === 0) {
+      // Sem base de dados, fica a contagem deste servidor: um limite nunca pode deitar a app abaixo.
+      const total = await withTimeout(count(limit.name, who, window, STEP), 1000, "limite de pedidos").catch(() => 0);
+      if (total > limit.shared) mine.over = true;
+    }
+    return mine.over ? refuse(limit, res) : next();
+  };
+}
 
-// Rate limiting para admin (muito restritivo)
-export const adminRateLimit = rateLimit({
-  windowMs: 5 * 60 * 1000, // 5 minutos
-  max: 20, // Máximo 20 requisições por 5 minutos
-  message: {
-    error: 'Muitas requisições admin. Tente novamente em 5 minutos.',
-    code: 'ADMIN_RATE_LIMIT_EXCEEDED'
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req: any) => {
-    // Permitir em desenvolvimento local
-    return process.env.NODE_ENV === 'development' && req.ip === '127.0.0.1';
-  },
-  handler: (req: any, res: any) => {
-    console.log(`🔥 ADMIN RATE LIMIT: IP ${req.ip} excedeu limite admin`);
-    res.status(429).json({
-      error: 'Muitas requisições admin. Tente novamente em 5 minutos.',
-      code: 'ADMIN_RATE_LIMIT_EXCEEDED',
-      retryAfter: Math.ceil(5 * 60) // segundos
-    });
-  }
-});
+const general = [perServer(GENERAL), acrossServers(GENERAL)] as const;
+const uploads = [perServer(UPLOADS), acrossServers(UPLOADS)] as const;
 
-// Rate limiting para contacto (previne spam)
-export const contactRateLimit = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hora
-  max: 3, // Máximo 3 mensagens por hora
-  message: {
-    error: 'Muitas mensagens de contacto. Tente novamente em 1 hora.',
-    code: 'CONTACT_RATE_LIMIT_EXCEEDED'
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req: any, res: any) => {
-    console.log(`📧 CONTACT RATE LIMIT: IP ${req.ip} excedeu limite de contacto`);
-    res.status(429).json({
-      error: 'Muitas mensagens de contacto. Tente novamente em 1 hora.',
-      code: 'CONTACT_RATE_LIMIT_EXCEEDED',
-      retryAfter: Math.ceil(60 * 60) // segundos
-    });
-  }
-});
-
-// Rate limiting específico para uploads (previne abuso de storage)
-export const uploadRateLimit = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutos
-  max: 60, // Um post leva até 10 fotos, e cada foto é um pedido: com 5, a sexta era recusada. O teto de espaço é por dia (social.ts).
-  message: {
-    error: 'Muitos uploads. Tente novamente em 10 minutos.',
-    code: 'UPLOAD_RATE_LIMIT_EXCEEDED'
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req: any, res: any) => {
-    console.log(`📤 UPLOAD RATE LIMIT: IP ${req.ip} excedeu limite de upload`);
-    res.status(429).json({
-      error: 'Muitos uploads. Tente novamente em 10 minutos.',
-      code: 'UPLOAD_RATE_LIMIT_EXCEEDED',
-      retryAfter: Math.ceil(10 * 60) // segundos
-    });
-  }
-});
-
-// Middleware inteligente que aplica diferentes rate limits baseado na rota
 export const smartRateLimit = (req: any, res: any, next: any) => {
   const path = req.path.toLowerCase();
-  
-  // Rate limits específicos por tipo de rota
-  if (path.includes('/auth') || path.includes('/login') || path.includes('/register')) {
-    return (authRateLimit as any)(req, res, next);
-  }
-  
-  if (path.includes('/admin')) {
-    return (adminRateLimit as any)(req, res, next);
-  }
-  
-  if (path.includes('/contact') || path.includes('/suggestions')) {
-    return (contactRateLimit as any)(req, res, next);
-  }
-  
-  if (path.includes('/upload') || path.includes('/files')) {
-    return (uploadRateLimit as any)(req, res, next);
-  }
-  
-  // Rate limit geral para outras APIs
-  if (path.startsWith('/api/')) {
-    return (apiRateLimit as any)(req, res, next);
-  }
-  
-  // Sem rate limit para recursos estáticos
-  next();
+  if (!path.startsWith("/api/")) return next();
+  const [server, shared] = path.includes("/upload") ? uploads : general;
+  return (server as any)(req, res, (error?: unknown) => (error ? next(error) : shared(req, res, next)));
 };

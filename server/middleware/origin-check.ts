@@ -45,18 +45,35 @@ function requestHost(req: Request): string {
   return (forwarded || String(req.headers.host || "")).toLowerCase();
 }
 
-export function isAllowedOrigin(origin: string, req: Request): boolean {
-  let host: string;
+const hostOf = (origin: string): string | null => {
   try {
-    host = new URL(origin).host.toLowerCase();
+    return new URL(origin).host.toLowerCase();
   } catch {
-    return false;
+    return null;
   }
-  if (host === requestHost(req)) return true;
-  if (STATIC_ALLOWED_HOSTS.has(host)) return true;
-  if (extraAllowedHosts().has(host)) return true;
-  if (process.env.NODE_ENV !== "production" && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return true;
-  return false;
+};
+
+/** Um endereço dos nossos sites, seja qual for o servidor a que o pedido chegou. */
+function isOurOrigin(origin: string): boolean {
+  const host = hostOf(origin);
+  if (!host) return false;
+  if (STATIC_ALLOWED_HOSTS.has(host) || extraAllowedHosts().has(host)) return true;
+  return process.env.NODE_ENV !== "production" && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+}
+
+export function isAllowedOrigin(origin: string, req: Request): boolean {
+  return hostOf(origin) === requestHost(req) || isOurOrigin(origin);
+}
+
+/**
+ * Em que site foi criada a sessão (campo «azp» do token do Clerk). Um token criado noutro site não serve aqui.
+ * As apps não são sites e o token delas não traz o campo: só se aceita sem ele no cabeçalho Authorization, porque o cookie
+ * vem sempre de um navegador. A regra está aqui, e não na opção `authorizedParties` do Clerk, porque a versão 3.11.1 do
+ * @clerk/backend passou a recusar com ela todos os tokens sem o campo: atualizar a biblioteca deixava as apps de fora.
+ */
+export function isSessionFromOurSite(azp: unknown, fromCookie: boolean): boolean {
+  if (typeof azp === "string" && azp) return isOurOrigin(azp);
+  return !fromCookie;
 }
 
 export function originCheck(req: Request, res: Response, next: NextFunction) {

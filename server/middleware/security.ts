@@ -7,19 +7,9 @@
 import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import process from 'process';
-import { Buffer } from 'buffer';
 
 // Rate limiting store
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
-
-// ✅ Função para limpar rate limiting durante desenvolvimento
-export const clearRateLimit = () => {
-  if (process.env.NODE_ENV === 'development') {
-    rateLimitStore.clear();
-    console.log('🔧 Rate limiting store cleared for development');
-  }
-};
-
 
 // Cabeçalhos das respostas da API: só dados e ficheiros, nunca páginas (as páginas têm os seus em vercel.json).
 export const securityHeaders = (_req: Request, res: Response, next: NextFunction) => {
@@ -36,7 +26,7 @@ export const securityHeaders = (_req: Request, res: Response, next: NextFunction
 };
 
 // Rate limiting middleware - HARDENED VERSION  
-export const createRateLimit = (
+const createRateLimit = (
   maxRequests: number, 
   windowMs: number, 
   skipSuccessful: boolean = false
@@ -117,7 +107,7 @@ const anonymizeIp = (ip: string): string => {
 };
 
 // Security logging middleware - SECURE VERSION
-export const securityLogger = (req: any, res: any, next: any) => {
+const securityLogger = (req: any, res: any, next: any) => {
   const startTime = Date.now();
   const requestId = crypto.randomUUID();
   
@@ -166,8 +156,4 @@ export const applySecurity = (req: any, res: any, next: any) => {
   });
 };
 
-// Endpoint specific rate limits
-export const authRateLimit = createRateLimit(5, 15 * 60 * 1000); // 5 attempts per 15 minutes
-export const apiRateLimit = createRateLimit(100, 60 * 1000); // 100 requests per minute
-export const adminRateLimit = createRateLimit(50, 60 * 1000); // 50 requests per minute for admin
-export const generateRateLimit = createRateLimit(30, 60 * 1000); // 30 generations per minute
+export const generateRateLimit = createRateLimit(30, 60 * 1000); // 30 gerações por minuto

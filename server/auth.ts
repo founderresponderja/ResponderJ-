@@ -1,12 +1,10 @@
 import { Express, Request, Response, NextFunction } from "express";
-import { scrypt, randomBytes, timingSafeEqual } from "crypto";
-import { promisify } from "util";
 import { createClerkClient, verifyToken } from "@clerk/backend";
 import { aiAccountFor, runWithAiAccount } from "./services/ai-budget.js";
 import { storage } from "./storage.js";
 import { User } from "../shared/schema.js";
 import { PLAN_CAPABILITIES, normalizePlan } from "../shared/planCapabilities.js";
-import { urlBuilder } from "./utils.js";
+import { isSessionFromOurSite } from "./middleware/origin-check.js";
 import { memberBlockedReason, memberKeepsOwnIdentity, rulePath } from "./middleware/member-rules.js";
 
 // Estende a tipagem do Express para incluir o User na Request
@@ -28,7 +26,6 @@ declare global {
   }
 }
 
-const scryptAsync = promisify(scrypt);
 const clerkSecretKey = process.env.CLERK_SECRET_KEY;
 const clerkClient = clerkSecretKey ? createClerkClient({ secretKey: clerkSecretKey }) : null;
 
@@ -68,6 +65,10 @@ export function requireAuth(req: any, res: any, next: NextFunction) {
       const claims = payload as Record<string, any>;
       const clerkUserId = typeof claims.sub === "string" ? claims.sub : "";
       if (!clerkUserId) {
+        return false;
+      }
+      if (!isSessionFromOurSite(claims.azp, !bearerToken)) {
+        console.warn(`[auth] session of ${clerkUserId} was created on another site (${String(claims.azp || "none").slice(0, 100)}); refusing.`);
         return false;
       }
       req.clerkUserId = clerkUserId;
@@ -296,37 +297,3 @@ export function requireFeature(feature: keyof (typeof PLAN_CAPABILITIES)["trial"
     next();
   };
 }
-
-/**
- * Middleware flexível para verificação de permissões.
- * Verifica tanto a role string quanto os flags booleanos de admin.
- */
-export function requireRole(allowedRoles: string[]) {
-  return (req: any, res: any, next: NextFunction) => {
-    if (!req.user) {
-      return res.status(401).json({ message: "Autenticação necessária" });
-    }
-
-    const user = req.user;
-
-    // Lógica Híbrida:
-    // 1. Verifica se a role do user está na lista permitida (ex: "agency_owner")
-    // 2. Verifica se o user é admin e se "admin" está na lista permitida
-    // 3. Verifica se o user é super_admin (acesso universal se "super_admin" estiver na lista ou implícito)
-    
-    const hasRoleAccess = allowedRoles.includes(user.role);
-    const hasAdminAccess = user.isAdmin && allowedRoles.includes("admin");
-    const hasSuperAdminAccess = user.isSuperAdmin; // Super admin tem acesso a quase tudo, mas podemos restringir se necessário
-
-    if (hasRoleAccess || hasAdminAccess || hasSuperAdminAccess) {
-      return next();
-    }
-
-    return res.status(403).json({ message: "Não tem permissão para aceder a este recurso." });
-  };
-}
-
-// Aliases para uso rápido
-export const requireAdmin = requireRole(["admin", "super_admin"]);
-export const requireSuperAdmin = requireRole(["super_admin"]);
-export const requireAgencyOwner = requireRole(["agency_owner", "admin", "super_admin"]);

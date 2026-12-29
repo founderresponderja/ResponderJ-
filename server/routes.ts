@@ -12,18 +12,11 @@ import { publicAccount } from "./services/account-logic.js";
 import { 
   applySecurity,
   securityHeaders,
-  authRateLimit, 
-  apiRateLimit, 
-  adminRateLimit, 
   generateRateLimit 
 } from "./middleware/security.js";
+import { smartRateLimit } from "./middleware/rate-limiting.js";
 import { trialRateLimit } from "./middleware/trial-rate-limiting.js";
 import { businessProfileValues } from "./services/business-profile-logic.js";
-import { 
-  isAdminMiddleware,
-  isSuperAdminMiddleware, 
-  isAgencyOwnerMiddleware
-} from './middleware/auth.js';
 
 // Route imports
 import { registerAnalyticsRoutes } from "./routes/analytics.js"; 
@@ -63,15 +56,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "your-stripe-secret-k
 export async function setupAuthRoutes(app: any): Promise<void> {
   console.log('🔐 Setting up auth routes BEFORE Vite...');
   
-  // Rate Limiting
-  try {
-    const { smartRateLimit } = await import('./middleware/rate-limiting.js');
-    app.use(smartRateLimit);
-  } catch (e) {
-    console.warn("Middleware rate-limiting não encontrado, ignorando.");
-  }
-  
-  // Auth middleware
+  app.use(smartRateLimit);
   setupAuth(app);
 
   app.get('/login', (req: any, res: any) => res.redirect(302, '/auth'));
