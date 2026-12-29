@@ -15,7 +15,7 @@ export function untrusted(text: unknown, id = randomBytes(6).toString("hex")): s
 }
 
 // O filtro dos contactos. Apagar uma frase boa também é um erro, por isso cada regra pede a forma de um site ou de um telefone.
-const ENDINGS = "pt|com|net|org|eu|es|br|fr|de|it|nl|be|ch|at|ie|lu|uk|us|ca|mx|ru|cn|io|co|me|ly|gl|gg|to|tv|cc|ai|app|dev|shop|store|online|site|website|web|info|biz|xyz|top|link|click|live|club|vip|win|promo|gift|page|space|fun|pro|cat|digital|help|support|hotel|travel|restaurant|menu|tk|ml|ga|cf|gq|ao|mz|cv";
+const ENDINGS = "pt|com|net|org|eu|es|br|fr|de|it|nl|be|ch|at|ie|lu|uk|us|ca|mx|ru|cn|io|co|me|ly|gl|gg|to|tv|cc|ai|app|dev|shop|store|online|site|website|web|info|biz|xyz|top|link|click|live|club|vip|win|promo|gift|page|space|fun|pro|cat|digital|help|support|hotel|travel|restaurant|menu|icu|today|life|cfd|sbs|bond|world|tk|ml|ga|cf|gq|ao|mz|cv";
 const capital = (list: string) => list.replace(/(^|\|)(\w)/g, (_m, bar, c) => bar + c.toUpperCase());
 // Com https:// ou www.; com caminho («bit.ly/abc»); ou só o nome, com uma terminação conhecida. Toda em maiúsculas ou toda em
 // minúsculas: em «Obrigado.Com os melhores cumprimentos» falta um espaço, não é um site.
@@ -26,13 +26,14 @@ const EMAIL = /(?<![\p{L}\d.+-])[\p{L}\d_.+-]{1,64}@[\p{L}\d-]{1,63}(?:\.[\p{L}\
 const NUMBER = /(?<!\d)\+?\(?\d(?:[ ()./-]{0,3}\d){8,14}(?!\d)/g;
 const DATE = /(?<!\d)(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?!\d)/g;
 // Em francês, «nos client.es» quer dizer «nos clientes e nas clientes».
-const FRENCH_PLURAL = /(?<!\p{L})(?:nos|vos|les|des|aux|leurs|chers?|nombreux|certains)\s\p{L}{2,30}\.es(?!\p{L})/giu;
+const FRENCH = /(?<!\p{L})(?:nous|vous|nos|vos|merci|votre|notre|les)(?!\p{L})/iu;
+const FRENCH_PLURAL = /(?<![\p{L}\d@.-])\p{L}{2,30}\.es(?![\p{L}/?])/giu;
 // Dizer o nome do site onde a avaliação foi escrita não é mandar o cliente para lá.
-const PLATFORM = /^(?:booking|tripadvisor|hotels|trip|airbnb|expedia|thefork|eltenedor|lafourchette|holidaycheck|zomato|google|facebook|instagram|trustpilot|yelp|ubereats|glovoapp)\.(?:com|pt|es|fr|de|it|nl|be|ch|at|ie|eu|co\.uk|com\.br)$/;
+const PLATFORM = /^(?:booking|tripadvisor|hotels|trip|airbnb|expedia|thefork|eltenedor|lafourchette|holidaycheck|zomato|google|facebook|instagram|trustpilot|yelp|ubereats|glovoapp|trivago|agoda|hostelworld|opentable|livroreclamacoes|portaldaqueixa)\.(?:com|pt|es|fr|de|it|nl|be|ch|at|ie|eu|co\.uk|com\.br)$/;
 const FREE_EMAIL = /^(?:gmail|googlemail|hotmail|outlook|live|msn|yahoo|icloud|me|aol|proton|protonmail|sapo|clix|iol|netcabo)\./;
 
 const digits = (s: string) => s.replace(/\D/g, "");
-const tidy = (s: string) => s.replace(/[\u00A0\u2000-\u200A\u202F]/g, " ").replace(/[\u2010-\u2015]/g, "-").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/\.{2,}/g, " ").replace(FRENCH_PLURAL, " ").replace(DATE, "|");
+const tidy = (s: string) => s.replace(/[\u00A0\u2000-\u200A\u202F]/g, " ").replace(/[\u2010-\u2015]/g, "-").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/\.{2,}/g, " ").replace(FRENCH_PLURAL, (w) => (FRENCH.test(s) ? " " : w)).replace(DATE, "|");
 const plain = (s: string) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\s.,;:!?)»"'”’…*_>\]]+$/, "").replace(/\/$/, "");
 const find = (s: string, what: RegExp) => (s.match(what) ?? []).map(plain);
 const hostOf = (site: string) => site.split(/[/?#:]/)[0];
