@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { db } from "../db.js";
 import { establishments, extensionKeys } from "../../shared/schema.js";
+import { parseAppClient } from "../../shared/security-updates.js";
 import { requireAuth } from "../auth.js";
 import { aiAccountFor, runWithAiAccount } from "../services/ai-budget.js";
 import { storage } from "../storage.js";
@@ -78,7 +79,8 @@ async function requireExtensionKey(req: any, res: any, next: any) {
   }
   req.user = user;
   req.extensionKeyId = row.id;
-  db.update(extensionKeys).set({ lastUsedAt: new Date() }).where(eq(extensionKeys.id, row.id)).catch(() => {});
+  const client = parseAppClient(req.headers["x-rj-app"]);
+  db.update(extensionKeys).set({ lastUsedAt: new Date(), appVersion: client?.product === "extension" ? client.version : null }).where(eq(extensionKeys.id, row.id)).catch(() => {});
   runWithAiAccount(aiAccountFor(user), next);
 }
 

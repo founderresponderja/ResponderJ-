@@ -372,7 +372,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
                 <Bell size={14} className="mt-0.5 shrink-0" />
                 <div className="flex-1">
                   <p>{n.text}</p>
-                  <button onClick={() => sofiaNavigate(navView, n.destination)} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline">Ver <ArrowRight size={12} /></button>
+                  <button onClick={() => (n.destination === 'update' ? window.location.reload() : sofiaNavigate(navView, n.destination))} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline">{n.destination === 'update' ? t('Recarregar a página', 'Reload the page', 'Recargar la página') : t('Ver', 'View', 'Ver')} <ArrowRight size={12} /></button>
                 </div>
                 <button onClick={() => dismissNudge(n.id)} className="opacity-60 hover:opacity-100" aria-label={t('Dispensar aviso', 'Dismiss notice', 'Descartar aviso')}><X size={14} /></button>
               </div>

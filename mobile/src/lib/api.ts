@@ -1,5 +1,7 @@
 import { useAuth } from '@clerk/expo';
+import Constants from 'expo-constants';
 import { useCallback } from 'react';
+import { Platform } from 'react-native';
 import { cabecalhoDemo } from './demo';
 import { ApiError, fraseDoServidor } from './errors';
 import { linguaAtual } from './i18n-core';
@@ -25,6 +27,8 @@ export function useApi() {
           Accept: 'application/json',
           // O servidor escreve as mensagens de erro na língua do telemóvel (server/i18n).
           'X-RJ-Lang': linguaAtual(),
+          // A versão instalada: se lhe faltar uma correção de segurança, a Sofia avisa.
+          'X-RJ-App': `${Platform.OS}/${Constants.expoConfig?.version ?? ''}`,
           ...demo,
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

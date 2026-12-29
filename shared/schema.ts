@@ -692,6 +692,8 @@ export const extensionKeys = pgTable("extension_keys", {
   lastFour: text("last_four").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  /** Versão da extensão no último pedido (as anteriores à 0.2.2 não a enviam). */
+  appVersion: text("app_version"),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
 
