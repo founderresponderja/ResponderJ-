@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { arrancarApp } from "./setup/app-inteira.ts";
 import { SECURITY_UPDATES as LISTA, needsSecurityUpdate, parseAppClient, type SecurityUpdate } from "../shared/security-updates.ts";
+import { APP_DESTINATIONS } from "../server/sofia/sofia-logic.ts";
 import { destinoDaSofia, rotuloDestino } from "../mobile/src/lib/sofia.ts";
 
 const ler = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -58,6 +59,10 @@ test("extensão de Chrome: a versão vem da chave de cada pessoa", async () => {
   await usar("extension/0.2.2");
   assert.deepEqual((await avisos(4)).map((a: any) => [a.id, a.destination]), [["security-update-extension", "extension"]]);
   assert.deepEqual(await avisos(5), [], "o membro da equipa não tem a extensão: o aviso é de quem a usa");
+  // A administração também usa a extensão. No backoffice não há essa página: vai sem botão.
+  await app.sql("INSERT INTO extension_keys (user_id, key_hash, last_four, last_used_at, app_version) VALUES (6, 'x', 'xxxx', now(), '0.2.2')");
+  assert.deepEqual((await avisos(6)).map((a: any) => [a.id, a.destination]), [["security-update-extension", ""]]);
+  for (const l of ["pt", "en", "es"]) assert.doesNotMatch((await avisos(4, undefined, l))[0].text, /chrome:\/\/|programador|developer|desarrollador/i, "nunca se manda ligar o modo de programador");
   await usar("extension/0.2.3");
   assert.deepEqual(await avisos(4), []);
   await usar(); // as versões antigas não dizem qual são
@@ -93,7 +98,10 @@ test("cada produto diz a sua versão, e o aviso leva a algum lado", () => {
   assert.equal(loja.url, `https://play.google.com/store/apps/details?id=${JSON.parse(ler("mobile/app.json")).expo.android.package}`);
   assert.equal(rotuloDestino(loja), "Abrir Play Store");
   assert.equal(destinoDaSofia("update", "ios"), null);
-  assert.equal(destinoDaSofia("extension", "ios")?.site, true);
+  assert.equal(destinoDaSofia("extension", "android"), null, "a extensão é do computador");
+  // Os separadores que a Sofia propõe no site têm de abrir.
+  const abre = ler("components/MainApp.tsx").match(/const allowed = new Set\((\[[^\]]+\])\)/)![1];
+  for (const tab of [...Object.keys(APP_DESTINATIONS), "extension"]) assert.ok(abre.includes(`'${tab}'`) || ["pricing", "agency", "team"].includes(tab), tab);
 });
 
 test("a lista publicada nunca anuncia uma versão que ainda não existe", () => {

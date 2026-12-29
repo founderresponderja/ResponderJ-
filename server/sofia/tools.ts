@@ -21,7 +21,7 @@ export interface SofiaContext {
 /** O que a pessoa usa e está sem uma correção de segurança que já saiu (shared/security-updates.ts). */
 async function pendingSecurityUpdates(ctx: SofiaContext): Promise<AppProduct[]> {
   const out: AppProduct[] = needsSecurityUpdate(ctx.client ?? null) ? [ctx.client!.product] : [];
-  if (isBackofficeAudience(ctx.audience) || !SECURITY_UPDATES.some((u) => u.product === "extension")) return out;
+  if (!SECURITY_UPDATES.some((u) => u.product === "extension")) return out;
   // Só as chaves dela, usadas há menos de 30 dias. As versões anteriores à 0.2.2 não diziam qual eram.
   const { rows } = await db.execute(sql`
     SELECT DISTINCT COALESCE(app_version, '0') AS version FROM extension_keys

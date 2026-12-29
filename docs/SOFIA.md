@@ -38,7 +38,7 @@ A ajuda passo a passo com os dois passos (`TWO_STEPS`) é dos planos pagos. No G
 2. Só depois de estar disponível, acrescentar uma linha a `SECURITY_UPDATES`, em `shared/security-updates.ts`.
 3. A partir da publicação dessa linha, quem tiver uma versão anterior vê o aviso, em todos os planos.
 
-O site, a app e a extensão dizem a sua versão no cabeçalho `X-RJ-App`. A da extensão fica guardada na chave de cada pessoa (`extension_keys.app_version`). Quem não abre o Responder Já não vê o aviso.
+O site, a app e a extensão dizem a sua versão no cabeçalho `X-RJ-App`. A da extensão fica guardada na chave de cada pessoa (`extension_keys.app_version`). Quem não abre o Responder Já não vê o aviso, e na app do telemóvel a administração também não (não tem a Sofia). O aviso da extensão só sai depois de a pessoa a abrir já atualizada: é aí que ela diz a versão.
 
 Os avisos aparecem num balão junto ao botão da Sofia e podem ser dispensados (ficam dispensados até ao dia seguinte).
 

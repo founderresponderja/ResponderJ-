@@ -58,7 +58,7 @@ REGRAS
 
 CONHECIMENTO
 ${knowledgeFor(ctx.audience, isPaid(ctx.user))}${appKnowledge(req.body?.client)}${needsSecurityUpdate(ctx.client ?? null)
-    ? `\n\nATUALIZAÇÃO DE SEGURANÇA EM FALTA\nA versão que esta pessoa está a usar não tem a última correção de segurança. Diz-lho no fim da primeira resposta: «${securityUpdateText(ctx.client!.product)}»` : ""}`;
+    ? `\n\nATUALIZAÇÃO DE SEGURANÇA EM FALTA\nA versão que esta pessoa está a usar não tem a última correção de segurança. Diz-lho no fim da primeira resposta: «${securityUpdateText(ctx.client!.product, lang as any)}»` : ""}`;
 }
 
 router.post("/chat", requireAuth, async (req: any, res) => {

@@ -51,7 +51,6 @@ export function destinoDaSofia(tab: string | undefined, sistema: string): Destin
     case 'team': return site(t('Equipa', 'Team', 'Equipo'));
     case 'agency': return site(t('Clientes da agência', 'Agency clients', 'Clientes de la agencia'));
     case 'analytics': return site(t('Análises', 'Analytics', 'Análisis'));
-    case 'extension': return site(t('Extensão de Chrome', 'Chrome extension', 'Extensión de Chrome'));
     // Atualização de segurança. No iPhone falta o número da app na App Store: o aviso diz onde carregar.
     case 'update': return sistema === 'android' ? { nome: 'Play Store', url: 'https://play.google.com/store/apps/details?id=pt.responderja.app' } : null;
     case 'complaints': return site(t('Reclamações', 'Complaints', 'Reclamaciones'));

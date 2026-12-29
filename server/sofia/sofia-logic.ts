@@ -177,9 +177,9 @@ export function securityUpdateText(product: AppProduct, lang: "pt" | "en" | "es"
     ios: ["Saiu uma atualização de segurança da app. Abra a App Store, toque na sua fotografia e atualize o Responder Já.",
       "A security update for the app is out. Open the App Store, tap your picture and update Responder Já.",
       "Ha salido una actualización de seguridad de la app. Abra App Store, toque su foto y actualice Responder Já."],
-    extension: ["Saiu uma atualização de segurança da extensão de Chrome. Feche o Chrome e volte a abri-lo. Se o aviso continuar amanhã, escreva chrome://extensions na barra de endereço, ligue o «Modo de programador» e carregue em «Atualizar».",
-      "A security update for the Chrome extension is out. Close Chrome and open it again. If this notice is still here tomorrow, type chrome://extensions in the address bar, turn on “Developer mode” and choose “Update”.",
-      "Ha salido una actualización de seguridad de la extensión de Chrome. Cierre Chrome y vuelva a abrirlo. Si el aviso sigue mañana, escriba chrome://extensions en la barra de direcciones, active el «Modo de desarrollador» y pulse «Actualizar»."],
+    extension: ["Saiu uma atualização de segurança da extensão de Chrome. No computador onde a usa, feche o Chrome, volte a abri-lo e abra a extensão uma vez. Se este aviso continuar amanhã, escreva para geral@responderja.pt.",
+      "A security update for the Chrome extension is out. On the computer where you use it, close Chrome, open it again and open the extension once. If this notice is still here tomorrow, write to geral@responderja.pt.",
+      "Ha salido una actualización de seguridad de la extensión de Chrome. En el ordenador donde la usa, cierre Chrome, vuelva a abrirlo y abra la extensión una vez. Si este aviso sigue mañana, escriba a geral@responderja.pt."],
     site: ["Saiu uma atualização de segurança do Responder Já. Guarde o que estiver a escrever e recarregue a página.",
       "A Responder Já security update is out. Save what you are writing and reload the page.",
       "Ha salido una actualización de seguridad de Responder Já. Guarde lo que esté escribiendo y recargue la página."],
@@ -195,7 +195,9 @@ export function computeNudges(audience: SofiaAudience, f: NudgeFacts, lang: "pt"
   const out: Nudge[] = [];
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   for (const p of f.securityUpdates || []) {
-    out.push({ id: `security-update-${p}`, level: "critical", destination: p === "extension" ? "extension" : "update", text: securityUpdateText(p, lang) });
+    out.push({ id: `security-update-${p}`, level: "critical", text: securityUpdateText(p, lang),
+      // A página da extensão só existe na área de cliente; no backoffice, o aviso vai sem botão.
+      destination: p !== "extension" ? "update" : isBackofficeAudience(audience) ? "" : "extension" });
   }
   if (isBackofficeAudience(audience)) {
     if (f.incidentsOverdue) out.push({ id: "incidents-overdue", level: "critical", destination: "incidents",
