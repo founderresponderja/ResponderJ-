@@ -14,41 +14,62 @@ export function untrusted(text: unknown, id = randomBytes(6).toString("hex")): s
   return `<<<${id}\n${String(text ?? "")}\n${id}>>>`;
 }
 
-// Endereços: com https:// ou www.; com caminho («bit.ly/abc»); ou só o nome, se acabar numa terminação conhecida. A terminação
-// tem de ser letras, toda em minúsculas ou toda em maiúsculas: «9.5/10» é uma nota, e «Obrigado.De nada» é falta de um espaço.
-const ENDINGS = "pt|com|net|org|eu|es|br|fr|de|it|nl|be|ch|uk|us|ca|ru|cn|io|co|me|ly|gl|gg|to|tv|cc|ai|app|dev|shop|store|online|site|website|web|info|biz|xyz|top|link|click|live|club|vip|win|promo|gift|page|space|fun|pro|tk|ml|ga|cf|gq|ao|mz|cv";
+// O filtro dos contactos. Apagar uma frase boa também é um erro, por isso cada regra pede a forma de um site ou de um telefone.
+const ENDINGS = "pt|com|net|org|eu|es|br|fr|de|it|nl|be|ch|at|ie|lu|uk|us|ca|mx|ru|cn|io|co|me|ly|gl|gg|to|tv|cc|ai|app|dev|shop|store|online|site|website|web|info|biz|xyz|top|link|click|live|club|vip|win|promo|gift|page|space|fun|pro|cat|digital|help|support|hotel|travel|restaurant|menu|tk|ml|ga|cf|gq|ao|mz|cv";
+const capital = (list: string) => list.replace(/(^|\|)(\w)/g, (_m, bar, c) => bar + c.toUpperCase());
+// Com https:// ou www.; com caminho («bit.ly/abc»); ou só o nome, com uma terminação conhecida. Toda em maiúsculas ou toda em
+// minúsculas: em «Obrigado.Com os melhores cumprimentos» falta um espaço, não é um site.
 const LINK = new RegExp(
-  "[Hh][Tt][Tt][Pp][Ss]?://\\S+|(?<![\\p{L}\\d])[Ww]{3}\\.\\S+|(?<![\\p{L}\\d_@.-])(?:[\\p{L}\\d-]{1,63}\\.){1,4}" +
-  `(?:(?:[a-z]{2,24}|[A-Z]{2,24})(?::\\d+)?/\\S*|(?:${ENDINGS}|${ENDINGS.toUpperCase()})(?![\\p{L}\\d_-])(?:[?#:]\\S*)?)`, "gu");
-const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/g;
-const PHONE = /(?<!\d)\+?\d(?:[ ().-]{0,2}\d){8,14}(?!\d)/g;
-// Datas e números de reserva ou de encomenda têm tantos algarismos como um telefone.
-const NOT_A_PHONE = /(?<!\d)(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?!\d)|(?<![\p{L}\d])(?:encomenda|reserva|pedido|fatura|processo|refer[eê]ncia|order|booking|reservation|invoice|reference|factura|referencia|commande|bestellung|buchung)\s{1,3}(?:(?:n\.?[ºo°]|n[uú]mero|number|no\.|nr\.?|#)\s{0,3})?#?\d{6,15}(?!\d)/giu;
-// Os sites onde se escrevem avaliações: dizer o nome deles não é mandar o cliente para lá.
-const PLATFORMS = new Set(["booking.com", "tripadvisor.com", "tripadvisor.pt", "hotels.com", "trip.com", "airbnb.com", "airbnb.pt", "expedia.com", "thefork.com", "thefork.pt", "zomato.com", "google.com", "facebook.com", "instagram.com", "trustpilot.com"]);
+  "[Hh][Tt][Tt][Pp][Ss]?://[^\\s)\\]>\"”»]+|(?<![\\p{L}\\d])[Ww]{3}\\.[^\\s)\\]>\"”»]+|(?<![\\p{L}\\d@.-])(?:[\\p{L}\\d-]{1,63}\\.){1,4}" +
+  `(?:(?:[a-z]{2,24}|[A-Z]{2,24}|${capital(ENDINGS)})(?::\\d+)?/[^\\s)\\]>"”»]*|(?:${ENDINGS}|${ENDINGS.toUpperCase()}|Pt|Net|Org|Br|Shop|Store|Xyz)(?![\\p{L}\\d-])(?:[?#:][^\\s)\\]>"”»]*)?)`, "gu");
+const EMAIL = /(?<![\p{L}\d.+-])[\p{L}\d_.+-]{1,64}@[\p{L}\d-]{1,63}(?:\.[\p{L}\d-]{1,63}){1,4}/gu;
+const NUMBER = /(?<!\d)\+?\(?\d(?:[ ()./-]{0,3}\d){8,14}(?!\d)/g;
+const DATE = /(?<!\d)(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?!\d)/g;
+// Em francês, «nos client.es» quer dizer «nos clientes e nas clientes».
+const FRENCH_PLURAL = /(?<!\p{L})(?:nos|vos|les|des|aux|leurs|chers?|nombreux|certains)\s\p{L}{2,30}\.es(?!\p{L})/giu;
+// Dizer o nome do site onde a avaliação foi escrita não é mandar o cliente para lá.
+const PLATFORM = /^(?:booking|tripadvisor|hotels|trip|airbnb|expedia|thefork|eltenedor|lafourchette|holidaycheck|zomato|google|facebook|instagram|trustpilot|yelp|ubereats|glovoapp)\.(?:com|pt|es|fr|de|it|nl|be|ch|at|ie|eu|co\.uk|com\.br)$/;
+const FREE_EMAIL = /^(?:gmail|googlemail|hotmail|outlook|live|msn|yahoo|icloud|me|aol|proton|protonmail|sapo|clix|iol|netcabo)\./;
 
 const digits = (s: string) => s.replace(/\D/g, "");
+const tidy = (s: string) => s.replace(/[\u00A0\u2000-\u200A\u202F]/g, " ").replace(/[\u2010-\u2015]/g, "-").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/\.{2,}/g, " ").replace(FRENCH_PLURAL, " ").replace(DATE, "|");
 const plain = (s: string) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\s.,;:!?)»"'”’…*_>\]]+$/, "").replace(/\/$/, "");
-const links = (s: string) => (s.match(LINK) ?? []).map(plain);
-const emails = (s: string) => (s.match(EMAIL) ?? []).map(plain);
+const find = (s: string, what: RegExp) => (s.match(what) ?? []).map(plain);
+const hostOf = (site: string) => site.split(/[/?#:]/)[0];
+
+/** Tem a forma de um telefone? Uma reserva ou encomenda é um número seguido, sem indicativo, com 10 algarismos ou mais. */
+function looksLikePhone(found: string): boolean {
+  const d = digits(found), groups = found.match(/\d+/g) ?? [];
+  if (found.startsWith("+") || d.startsWith("0")) return true;
+  if (groups.some((g) => g.length === 1) && /[./]/.test(found)) return false; // notas seguidas: «9.5/10 8.5/10»
+  if (d.length === 9) return /^(?:2|30|6|7|8|9)/.test(d);
+  if (/^(?:351[2379]\d{8}|34[6-9]\d{8}|33[1-9]\d{8}|55\d{10,11}|44\d{10})$/.test(d)) return true;
+  return groups.length > 1 && groups.some((g) => g.length >= 3) && !groups.every((g) => /^(?:19|20)\d\d$/.test(g));
+}
 
 /** Os contactos (sites, emails e telefones) do texto que o negócio não indicou. */
 export function foreignContacts(text: string, trusted: string): string[] {
-  const sites = links(trusted), addresses = emails(trusted), numbers = digits(trusted);
-  const domains = addresses.map((a) => a.split("@")[1]);
-  // O site do negócio vale com qualquer página dele; de uma página (facebook.com/opatio) só vale essa.
-  const isOurs = (site: string) => PLATFORMS.has(site) || domains.includes(site) || sites.some((s) => site === s || site.startsWith(`${s}/`) || s.startsWith(`${site}/`));
+  const [said, ours] = [tidy(text), tidy(trusted)];
+  const addresses = find(ours, EMAIL), sites = find(ours, LINK), numbers = digits(trusted);
+  // Um site indicado sem página (opatio.pt) vale todo; de uma página (facebook.com/opatio) só vale essa.
+  const domains = [...sites.filter((s) => !s.includes("/") && !PLATFORM.test(s)), ...addresses.map((a) => a.split("@")[1]).filter((d) => !FREE_EMAIL.test(d))].map(hostOf);
+  const isOurSite = (site: string) => PLATFORM.test(site) || domains.some((d) => hostOf(site) === d || hostOf(site).endsWith(`.${d}`))
+    || sites.some((s) => site === s || site.startsWith(`${s}/`) || site.startsWith(`${s}?`) || hostOf(s) === site);
+  // Pode vir com indicativo ou colado ao horário («213 456 789 (10h-19h)»): sobram no máximo cinco algarismos.
+  const isOurNumber = (d: string) => d.length <= 14 && Array.from({ length: d.length - 8 }, (_, i) => d.slice(i, i + 9)).some((n) => numbers.includes(n));
   return [
-    ...links(text).filter((c) => !isOurs(c)),
-    ...emails(text).filter((c) => !addresses.includes(c)),
-    ...(text.replace(NOT_A_PHONE, "|").match(PHONE) ?? []).filter((c) => !numbers.includes(digits(c).slice(-9))),
+    ...find(said, LINK).filter((s) => !isOurSite(s)),
+    ...find(said, EMAIL).filter((e) => !addresses.includes(e)),
+    ...(said.match(NUMBER) ?? []).filter((n) => looksLikePhone(n) && !isOurNumber(digits(n))),
   ];
 }
+
+const SENTENCE_END = /(?<=[.!?…])(?<!(?<!\p{L})(?:Sr|Sra|Dr|Dra|Eng|Prof|Av|R|Lda|Mr|Mrs|Ms|St|Mme|Hr|Fr|Nr|Tel|tel|nr|no|ex)\.)\s+/u;
 
 /** Tira as frases com contactos que não são do negócio; o resto da resposta fica como está. */
 export function withoutForeignContacts(text: string, trusted: string): string {
   if (!foreignContacts(text, trusted).length) return text;
   return text.split("\n")
-    .map((line) => line.split(/(?<=[.!?…])\s+/).filter((sentence) => !foreignContacts(sentence, trusted).length).join(" "))
+    .map((line) => line.split(SENTENCE_END).filter((sentence) => !foreignContacts(sentence, trusted).length).join(" "))
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }

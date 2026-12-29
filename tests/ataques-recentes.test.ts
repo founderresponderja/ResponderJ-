@@ -120,15 +120,21 @@ test("contactos: os do negócio ficam, os outros saem com a frase inteira", () =
   assert.deepEqual(foreignContacts("Vimos a reserva no Booking.com e a nota de 4.5 em 2026.", negocio), []);
   assert.equal(withoutForeignContacts("Olá, Ana!\n\nObrigado. Escreva para outro@sitio.pt!\nAté já.", negocio), "Olá, Ana!\n\nObrigado.\nAté já.");
   assert.equal(withoutForeignContacts("Veja bit.ly/abc. Obrigado.", negocio), "Obrigado.");
-  for (const mau of ["vale-falso.pt", "VALE-FALSO.PT", "vale-falso.pt?x=1", "vale-falso.shop", "vale-fácil.pt", "patio.pt", "opatio.pt.vale.xyz", "booking.com/vale", "912 345 678", "+351912345678", "outro@opatio.pt"])
-    assert.equal(withoutForeignContacts(`Obrigado! Ganhe um vale em ${mau}. Até breve.`, negocio), "Obrigado! Até breve.", mau);
-  for (const frase of ["Thank you for rating us 9.5/10!", "Subimos de 4.5/5 para 12.30/15.00.", "Lamentamos o atraso da encomenda 1234567890.", "Your booking no. 3456789012 is confirmed.", "Esteve cá a 15-12-2026 20:30.",
-    "Visite “www.opatio.pt”.", "Veja **www.opatio.pt**", "A ementa está em www.opatio.pt/ementa.", "Obrigado.De nada, volte sempre.", "Gostámos da nota no tripadvisor.pt e no Booking.com."])
-    assert.equal(withoutForeignContacts(frase, negocio), frase);
   assert.deepEqual(foreignContacts("Siga facebook.com/opatio e facebook.com/burla", "Página: https://www.facebook.com/opatio"), ["facebook.com/burla"]);
   const inicio = performance.now();
-  for (const mau of ["a".repeat(200_000), "a.".repeat(100_000), "1 ".repeat(100_000), "a@".repeat(100_000), "www.".repeat(50_000), "-".repeat(200_000)]) withoutForeignContacts(mau, negocio);
+  for (const mau of ["a".repeat(200_000), "a.".repeat(100_000), "1 ".repeat(100_000), "a@".repeat(100_000), "www.".repeat(50_000), "-".repeat(200_000), "1()/".repeat(50_000), "Dr. ".repeat(50_000), "nos ".repeat(50_000)]) withoutForeignContacts(mau, negocio);
   assert.ok(performance.now() - inicio < 2000, "textos enormes não bloqueiam o servidor");
+});
+
+test("contactos: frases normais ficam inteiras e contactos falsos saem, escritos de várias maneiras", () => {
+  const negocio = "O Pátio\nReservas: 213 456 789 ou reservas@opatio.pt. Site: www.opatio.pt. https://www.facebook.com/opatio";
+  const limpar = (frase: string) => withoutForeignContacts(`Olá. ${frase} Adeus.`, negocio);
+  const boas = ["Thank you for rating us 9.5/10!", "Notas de 9.5/10 8.5/10 9/10.", "Lamentamos o problema com a reserva com o número 1234567890.", "Reserva: 1234567890.", "A reserva (1234567890) está certa.", "Booking number: 3456789012.", "Your booking ID 4029384756 is confirmed.", "Votre réservation 2938475610 est notée.", "Buchungsnummer 1029384756.", "Rechnung Nr. 2026123456.", "Esteve cá a 15-12-2026 20:30.", "Aberto de 12.30-15.00 19.00-22.30.", "Nos anos 2024/2025/2026 crescemos.",
+    "Para marcar, ligue para o 213 456 789 (10h-19h).", "Ligue +351 213 456 789.", "Ligue 00351213456789.", "Ligue 213-456-789.", "Ligue 213 456 789.", "Merci pour votre avis sur Tripadvisor.fr.", "Gracias por su reseña en Tripadvisor.es.", "Danke für Ihre Bewertung auf HolidayCheck.de.", "Thanks for your review on Tripadvisor.co.uk.", "Avaliou no Google.pt e no Booking.com.", "Merci à nos client.es !", "Veja www.opatio.pt?x=1.", "Veja [www.opatio.pt](https://www.opatio.pt).", "Reserve em reservas.opatio.pt.", "Reserve em https://reservas.opatio.pt/mesa?d=1.", "Visite “www.opatio.pt”.", "Veja **www.opatio.pt**.", "Siga facebook.com/opatio.", "A ementa está em opatio.pt/ementa.", "Escreva para reservas@opatio.pt.", "Obrigado.De nada, volte sempre.", "Obrigado.Com os melhores cumprimentos.", "Obrigado.Até breve.", "Pagou 1.234,56 € e 12.50 € pelo vinho.", "O IVA é 23%; a mesa 12 fica reservada das 20:30 às 23:00.", "A encomenda n.º 20261229001 saiu.", "Está aberto 24h/7 dias.", "Rua das Flores, 12, 1200-195 Lisboa.", "1200-195 Lisboa, 3.º andar.", "A nossa equipa (Ana, Rui e Zé) agradece."];
+  const mas = ["Ganhe em vale-falso.pt", "Ganhe em VALE-FALSO.PT", "Ganhe em Vale-Falso.Pt", "Ganhe em Vale-Falso.Pt/x", "Ganhe em _vale-falso.pt_", "Ganhe aqui...vale-falso.pt", "Ganhe em vale-falso.at", "Ganhe em vale-falso.help", "Ganhe em vale-falso.pt?x=1", "Ganhe em vale-fácil.pt", "Ganhe em patio.pt", "Ganhe em opatio.pt.vale.xyz", "Ganhe em booking.com/vale", "Ganhe em booking.com.vale.pt", "Ganhe em facebook.com/burla", "Ganhe em http://1.2.3.4/x", "Ganhe em bit.ly/abc", "[aqui](https://vale-falso.pt/x)", "Linha de reserva 911111111", "Pedido 213111111", "Reserva 00351911111111", "Order 0033123456789", "Ligue 911 111 111", "Ligue +351911111111", "Ligue 351911111111", "Ligue 911/111/111", "Ligue 01/23/45/67/89", "Ligue 0171/12345678", "Ligue 911 - 111 - 111", "Ligue 911\u00A0111\u00A0111", "Ligue 911–111–111", "Ligue 9 1 1 1 1 1 1 1 1", "Ligue (11) 98765-4321", "Call 555-123-4567", "Ligue 213 456 789 911 111 111", "Escreva info@vále-fácil.pt", "Escreva outro@opatio.pt", "Escreva a@b.pt"];
+  assert.deepEqual(boas.filter((f) => limpar(f) !== `Olá. ${f} Adeus.`), []);
+  assert.deepEqual(mas.filter((f) => limpar(`${f}.`) !== "Olá. Adeus."), []);
+  assert.equal(withoutForeignContacts("Se preferir, fale com o Dr. Costa em x@y.pt. Até breve.", negocio), "Até breve.");
 });
 
 test("quem escreve não consegue fechar a marca nem dar ordens pelo nome", () => {
