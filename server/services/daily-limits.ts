@@ -53,5 +53,16 @@ export async function hasRoom(limits: DailyLimit[]): Promise<boolean> {
   return true;
 }
 
+/**
+ * Soma pedidos à contagem de uma janela curta (o minuto n.º `window`, por exemplo) e devolve o total de todos os servidores.
+ * A limpeza da noite apaga estas linhas ao fim de um dia (services/retention.ts).
+ */
+export async function countInWindow(name: string, who: string, window: number, amount: number): Promise<number> {
+  const { rows } = await pool.query(
+    `INSERT INTO daily_usage AS u (day, key, used) VALUES (${PERIOD_START.dia}, $1, $2::int)
+     ON CONFLICT (day, key) DO UPDATE SET used = u.used + $2::int RETURNING used`, [`janela:${name}:${window}:${who}`, amount]);
+  return Number(rows[0]?.used || 0);
+}
+
 /** Endereço de email num limite: só uma impressão, nunca o endereço. */
 export const limitKeyFor = (value: string) => createHash("sha256").update(value.trim().toLowerCase()).digest("hex").slice(0, 24);

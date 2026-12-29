@@ -67,7 +67,8 @@ export const automationService = {
                comment: input.text,
                platform: input.platform,
                tone: 'profissional', 
-               extraInstructions: `REGRA AUTOMÁTICA: O template base é "${action.template}". Usa este template para responder especificamente ao cliente ${input.author || ''}.`,
+               customerName: input.author,
+               extraInstructions: `REGRA AUTOMÁTICA: O template base é "${action.template}". Usa este template para responder especificamente a este cliente.`,
                responseType: 'auto_reply'
              });
              responseText = aiResult.response;

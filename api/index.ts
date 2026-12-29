@@ -6,7 +6,9 @@ import { retryOnce, withTimeout } from "../server/utils/timeout.js";
 import { lazyGenAI, isGenAIConfigured, genAIConfig, mainModel, thinkingConfigFor } from "../server/services/genai-client.js";
 import { requestLang, translateMessage } from "../server/i18n/messages.js";
 import { AiLimitError, aiBlockedMessage, publicAiAccount, runWithAiAccount } from "../server/services/ai-budget.js";
-import { SOFIA_DOWN, preparePublicChat, createPublicChatLimiter, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
+import { hashIp } from "../server/services/consent-logic.js";
+import { spendDaily } from "../server/services/daily-limits.js";
+import { SOFIA_DOWN, preparePublicChat, createPublicChatLimiter, PUBLIC_CHAT_LIMITS, limitedMessage, clientIp, normalizeLanguage, toPlainText } from "../server/services/sofia-public.js";
 
 // RJ-8.3: a app é montada de novo em cada tentativa de arranque. Antes, se o arranque falhasse
 // (ex.: base de dados a acordar), a promessa falhada ficava guardada e TODOS os pedidos seguintes
@@ -81,7 +83,6 @@ async function initApp() {
     // RJ-8.2: regista as respostas 5xx da API (agrupadas) para o backoffice → Saúde técnica.
     const { recordAppError } = await import("../server/services/error-tracking.js");
     const { shouldRecordStatus, sanitizeClientError } = await import("../server/services/error-tracking-logic.js");
-    const { spendDaily } = await import("../server/services/daily-limits.js");
     app.use((req: any, res: any, next: any) => {
       const originalJson = res.json.bind(res);
       res.json = (body: any) => {
@@ -117,7 +118,8 @@ async function initApp() {
       clientErrorHits.set(ip, hit && now - hit.t < 60000 ? { n: hit.n + 1, t: hit.t } : { n: 1, t: now });
       let body = req.body;
       if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
-      if (!(await spendDaily([{ key: "erros-navegador", max: 5000 }])).ok) return res.status(204).end();
+      // O teto por visitante evita que um só gaste o de todos e os erros dos outros deixem de ficar registados.
+      if (!(await spendDaily([{ key: `erros-navegador:${hashIp(ip)}`, max: 200 }, { key: "erros-navegador", max: 5000 }])).ok) return res.status(204).end();
       const e = sanitizeClientError(body || {});
       // Grava antes de responder: depois da resposta a Vercel congela a função.
       await recordAppError({ source: "client", kind: e.kind, message: e.message, path: e.path, sample: { stack: e.stack, userAgent: e.userAgent } });
@@ -195,12 +197,17 @@ export default async function handler(req: Request, res: Response) {
         const refused = prepared as { status: number; error: string };
         return res.status(refused.status).json({ error: refused.error });
       }
-      if (!allowPublicChat(clientIp(req.headers as any, (req.socket as any)?.remoteAddress || ""))) {
+      const ip = clientIp(req.headers as any, (req.socket as any)?.remoteAddress || "");
+      if (!allowPublicChat(ip)) {
         res.setHeader("Retry-After", "60");
         return res.status(429).json({ error: limitedMessage(normalizeLanguage(body?.language)) });
       }
       if (!isGenAIConfigured()) {
         return res.status(503).json({ error: said(SOFIA_DOWN), message: said(SOFIA_DOWN) });
+      }
+      // A contagem acima é de cada servidor. Esta é a de todos: um visitante não gasta sozinho as perguntas do dia.
+      if (!(await spendDaily([{ key: `sofia-visitante:${hashIp(ip)}`, max: PUBLIC_CHAT_LIMITS.perIpPerDay }])).ok) {
+        return res.status(429).json({ error: said(SOFIA_DOWN), message: said(SOFIA_DOWN) });
       }
 
       const response = await withTimeout(runWithAiAccount(publicAiAccount(), () => ai.models.generateContent({

@@ -21,6 +21,7 @@ export const PUBLIC_CHAT_LIMITS = {
   maxHistoryItemChars: 600,
   perIpPerMinute: 6,
   perIpPerHour: 30,
+  perIpPerDay: 60,          // contado na base de dados, para todos os servidores (api/index.ts)
   perInstancePerMinute: 60, // teto da instância, para um ataque com muitos IP
 };
 

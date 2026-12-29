@@ -9,6 +9,7 @@ import { normalizeGeneration } from "./ai-normalize.js";
 import { withTimeout } from "../utils/timeout.js";
 import { customerNameInstruction } from "./customer-name.js";
 import { getGenAI, mainModel, fallbackModel, thinkingConfigFor } from "./genai-client.js";
+import { UNTRUSTED_RULE, untrusted, withoutForeignContacts } from "./untrusted-text.js";
 
 // RJ-0.4 (decisão de 17/11/2026): o Gemini é o único fornecedor de IA.
 // Modelo de reserva: gemini-1.5-flash já foi descontinuado pela Google; passa a gemini-2.5-flash-lite
@@ -93,12 +94,13 @@ export const aiResponseService = {
       throw new Error("IA não configurada (credenciais da Agent Platform na Vercel).");
     }
 
-    const systemMessage = messages.find((m) => m.role === "system")?.content || "";
-    const userMessages = messages.filter((m) => m.role === "user").map((m) => m.content).join("\n\n");
-    const prompt = `${systemMessage}\n\n${userMessages}`.trim();
+    // As nossas instruções seguem à parte: juntas no mesmo texto, o modelo não distinguia as nossas das do cliente.
+    const systemInstruction = messages.find((m) => m.role === "system")?.content;
+    const prompt = messages.filter((m) => m.role === "user").map((m) => m.content).join("\n\n").trim();
 
     const config = asJson
       ? {
+          systemInstruction,
           temperature,
           ...thinkingConfigFor(GEMINI_MODEL),
           responseMimeType: "application/json",
@@ -120,6 +122,7 @@ export const aiResponseService = {
           },
         }
       : {
+          systemInstruction,
           temperature,
           ...thinkingConfigFor(GEMINI_MODEL),
         };
@@ -174,11 +177,11 @@ export const aiResponseService = {
           {
             role: "system",
             content:
-              "You are a sentiment classifier for customer reviews. Reply with exactly one word: positive, negative, or neutral.",
+              "You are a sentiment classifier for customer reviews. Reply with exactly one word: positive, negative, or neutral. " + UNTRUSTED_RULE,
           },
           {
             role: "user",
-            content: reviewText,
+            content: untrusted(reviewText),
           },
         ],
         0.1,
@@ -207,9 +210,9 @@ export const aiResponseService = {
           {
             role: "system",
             content:
-              "Detect the review language. Reply with exactly one code: pt, en, es, fr or de. If it is another language, reply en. If unsure, reply pt.",
+              "Detect the review language. Reply with exactly one code: pt, en, es, fr or de. If it is another language, reply en. If unsure, reply pt. " + UNTRUSTED_RULE,
           },
-          { role: "user", content: reviewText },
+          { role: "user", content: untrusted(reviewText) },
         ],
         0.1,
       );
@@ -391,6 +394,9 @@ export const aiResponseService = {
 
       For negative reviews, be apologetic and solution-oriented.
       For positive reviews, be grateful and inviting.
+
+      ${UNTRUSTED_RULE}
+      Never include websites, email addresses or phone numbers that are not in the Business Context above, and never promise refunds, discounts or offers that are not there.
     `;
 
     const schema = {
@@ -418,7 +424,7 @@ export const aiResponseService = {
       const raw = await this.generateWithFallback(
         [
           { role: "system", content: systemInstruction },
-          { role: "user", content: `Customer Review: "${reviewText}"` },
+          { role: "user", content: `Customer Review:\n${untrusted(reviewText)}` },
         ],
         0.7,
         schema,
@@ -430,8 +436,10 @@ export const aiResponseService = {
         variations: Array<{ text: string; type: string }>;
       };
       const parsed = this.normalizeGeneration(json, knownLanguage);
+      const business = [establishmentContext?.name, establishmentContext?.location, establishmentContext?.responseGuidelines, extraInstructions, ...seoKeywords].filter(Boolean).join("\n");
+      const variations = parsed.variations.map((v) => ({ ...v, text: withoutForeignContacts(v.text, business) })).filter((v) => v.text);
 
-      return parsed.variations.map((v, index) => ({
+      return variations.map((v, index) => ({
         variationNumber: index + 1,
         responseText: v.text,
         tone: tone,

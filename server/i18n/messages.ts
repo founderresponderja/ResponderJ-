@@ -31,6 +31,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "A Sofia não está disponível neste momento. Tente outra vez daqui a pouco.": ["Sofia is not available right now. Please try again shortly.", "Sofia no está disponible en este momento. Inténtelo de nuevo en un rato."],
   "Ocorreu um erro. Tente outra vez.": ["Something went wrong. Please try again.", "Se ha producido un error. Inténtelo de nuevo."],
   "Demasiados pedidos seguidos. Aguarde um minuto.": ["Too many requests in a row. Please wait a minute.", "Demasiadas solicitudes seguidas. Espere un minuto."],
+  "Demasiados ficheiros seguidos. Aguarde 10 minutos.": ["Too many files in a row. Please wait 10 minutes.", "Demasiados archivos seguidos. Espere 10 minutos."],
   "Token inválido.": ["Invalid token.", "Token no válido."],
 
   // Pagamentos

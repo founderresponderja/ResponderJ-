@@ -52,7 +52,7 @@ router.post("/cookies", optionalAuth, async (req: any, res) => {
   const anonId = userId ? null : String(req.body?.anonId || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) || null;
   if (!userId && !anonId) return res.status(400).json({ message: "Identificador em falta." });
   // Sem sessão, qualquer programa podia encher a tabela: há um teto por dia. A escolha fica sempre no navegador.
-  if (!userId && !(await spendDaily([{ key: "consentimentos-anonimos", max: 5000 }])).ok) {
+  if (!userId && !(await spendDaily([{ key: `consentimentos-anonimos:${hashIp(clientIp(req))}`, max: 100 }, { key: "consentimentos-anonimos", max: 5000 }])).ok) {
     return res.status(429).json({ message: "Muitos pedidos. Tente mais tarde." });
   }
   const choices = cookieChoices(req.body);

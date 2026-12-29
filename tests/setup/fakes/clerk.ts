@@ -1,8 +1,9 @@
-// Em vez de @clerk/backend: a sessão de teste é «sessao:ck<id da conta>».
+// Em vez de @clerk/backend: a sessão de teste é «sessao:ck<id da conta>», ou «sessao:ck<id>|<site onde foi criada>».
 export const clerkFalso = { apagados: [] as string[], utilizadores: new Map<string, { email: string }>() };
 export async function verifyToken(token: string) {
   if (!String(token).startsWith("sessao:")) throw new Error("sessão inválida");
-  return { sub: String(token).slice(7) };
+  const [sub, azp] = String(token).slice(7).split("|");
+  return { sub, ...(azp ? { azp } : {}) };
 }
 export function createClerkClient() {
   return { users: {
