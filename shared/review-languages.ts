@@ -5,15 +5,6 @@
 export const REVIEW_LANGUAGES = ["pt", "en", "es", "fr", "de"] as const;
 export type ReviewLanguage = (typeof REVIEW_LANGUAGES)[number];
 
-/** Nomes em português europeu, para a interface. */
-export const REVIEW_LANGUAGE_NAMES: Record<ReviewLanguage, string> = {
-  pt: "Português (Portugal)",
-  en: "Inglês",
-  es: "Espanhol",
-  fr: "Francês",
-  de: "Alemão",
-};
-
 /**
  * Como a IA deve escrever em cada língua. O português é sempre o de Portugal:
  * sem isto, os modelos tendem a escrever em português do Brasil.

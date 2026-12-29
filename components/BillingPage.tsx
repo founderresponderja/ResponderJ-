@@ -1,23 +1,19 @@
 
 import React, { useState, useEffect } from 'react';
-import { useT, useLang, localeOf } from '../utils/i18n';
-import { 
-  Package, 
-  Euro, 
-  Download, 
-  Zap, 
-  Briefcase, 
-  Shield, 
+import { useT, localeOf } from '../utils/i18n';
+import {
+  Package,
+  Euro,
+  Download,
+  Zap,
+  Briefcase,
+  Shield,
   Activity,
   FileText,
-  Clock,
-  CreditCard,
-  Plus,
-  Trash2,
   Loader2,
   AlertCircle,
   CheckCircle2,
-  X
+  X,
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/Tabs';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';

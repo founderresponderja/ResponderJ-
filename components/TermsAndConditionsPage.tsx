@@ -1,7 +1,7 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 import { useT } from '../utils/i18n';
 import React from 'react';
-import { ArrowLeft, FileText, Scale } from 'lucide-react';
+import { FileText, Scale } from 'lucide-react';
 
 interface TermsAndConditionsPageProps {
   onBack: () => void;

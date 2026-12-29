@@ -1,5 +1,4 @@
 
-import type { Express } from "express";
 import { BillingService } from "../services/billing-service.js";
 import { requireAuth } from "../auth.js";
 import { refuseMember } from "../middleware/member-rules.js";
@@ -84,11 +83,6 @@ export function registerBillingRoutes(app: any) {
       // Trial detection: only "trial" plan with a future trialEndsAt counts as trialing
       const trialEndsAt = user.currentPeriodEnd || null;
       const now = new Date();
-      const isTrialing =
-        planId === "trial" &&
-        trialEndsAt instanceof Date
-          ? trialEndsAt.getTime() > now.getTime()
-          : planId === "trial" && trialEndsAt && new Date(trialEndsAt).getTime() > now.getTime();
 
       // Status: derive from the plan and Stripe subscription presence
       let status: "active" | "trial" | "expired" | "canceled" = "trial";

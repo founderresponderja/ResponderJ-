@@ -1,9 +1,8 @@
 
-import { createCipheriv, createDecipheriv, randomBytes, scrypt, pbkdf2 } from 'crypto';
+import { createCipheriv, createDecipheriv, randomBytes, pbkdf2 } from 'crypto';
 import { promisify } from 'util';
 import { Buffer } from 'buffer';
 
-const scryptAsync = promisify(scrypt);
 const pbkdf2Async = promisify(pbkdf2);
 
 // ==========================================
@@ -51,17 +50,6 @@ async function deriveKeyPBKDF2(salt: Buffer): Promise<Buffer> {
   );
 }
 
-/**
- * Deriva uma chave usando scrypt (Legado/Compatibilidade v1)
- */
-async function deriveKeyScrypt(salt: Buffer): Promise<Buffer> {
-  return (await scryptAsync(
-    MASTER_SECRET, 
-    salt, 
-    SECURITY_CONFIG.keyLength
-  )) as Buffer;
-}
-
 // ==========================================
 // API DE ENCRIPTAÇÃO
 // ==========================================
@@ -95,7 +83,7 @@ export async function encryptSensitiveData(plaintext: string): Promise<string> {
 }
 
 /**
- * Desencripta dados (Suporta v2 GCM e v1 CBC legado).
+ * Desencripta dados no formato v2 (AES-256-GCM). O antigo, em CBC, saiu a 29/12/2026: já não havia nada guardado nele.
  */
 export async function decryptSensitiveData(encryptedData: string): Promise<string> {
   if (!encryptedData) return '';
@@ -120,160 +108,10 @@ export async function decryptSensitiveData(encryptedData: string): Promise<strin
       decrypted += decipher.final('utf8');
       
       return decrypted;
-    } 
-    
-    // === FORMATO V1 (AES-CBC Legado) ===
-    else if (encryptedData.startsWith('v1:')) {
-      const parts = encryptedData.split(':');
-      if (parts.length !== 4) throw new Error('Formato v1 corrompido');
-      
-      const [, saltHex, ivHex, encrypted] = parts;
-      
-      const salt = Buffer.from(saltHex, 'hex');
-      const iv = Buffer.from(ivHex, 'hex');
-      const key = await deriveKeyScrypt(salt);
-      
-      const decipher = createDecipheriv('aes-256-cbc', key, iv);
-      
-      let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-      decrypted += decipher.final('utf8');
-      
-      return decrypted;
     }
-    
-    // === FORMATO DESCONHECIDO ===
-    else {
-        // Tenta processar como legado simples se tiver estrutura de 3 partes
-        if (encryptedData.split(':').length === 3) {
-            return await decryptLegacyFormat(encryptedData);
-        }
-        return ''; // Retorna vazio se não reconhecer formato (fail-safe)
-    }
+    return ''; // Formato desconhecido
   } catch (error) {
     console.warn(`🔒 Falha na desencriptação (Dados corrompidos ou chave inválida).`);
     return ''; // Falha silenciosa segura
   }
-}
-
-// Helper para formato antigo sem prefixo
-async function decryptLegacyFormat(data: string): Promise<string> {
-    try {
-        const [saltHex, ivHex, encrypted] = data.split(':');
-        const salt = Buffer.from(saltHex, 'hex');
-        const iv = Buffer.from(ivHex, 'hex');
-        const key = await deriveKeyScrypt(salt);
-        const decipher = createDecipheriv('aes-256-cbc', key, iv);
-        let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-        decrypted += decipher.final('utf8');
-        return decrypted;
-    } catch { 
-        return ''; 
-    }
-}
-
-// ==========================================
-// PROCESSAMENTO EM LOTE (CREDENCIAIS)
-// ==========================================
-
-const SENSITIVE_FIELDS = [
-  // Social
-  'googleAccessToken', 'googleRefreshToken', 'facebookAccessToken', 'instagramAccessToken', 
-  'linkedinAccessToken', 'twitterAccessToken', 'googlePassword', 'facebookPassword',
-  // Financeiro
-  'iban', 'creditCardNumber', 'stripeSecretKey',
-  // Identificação
-  'nif', 'passportNumber', 'taxId',
-  // API Keys
-  'openaiApiKey', 'geminiApiKey', 'sendgridApiKey', 'apiSecret'
-];
-
-/**
- * Encripta automaticamente campos sensíveis num objeto de utilizador.
- */
-export async function encryptUserCredentials(userData: Record<string, any>): Promise<Record<string, any>> {
-  const result = { ...userData };
-  const tasks = [];
-
-  for (const field of SENSITIVE_FIELDS) {
-    if (userData[field] && typeof userData[field] === 'string' && userData[field].trim() !== '') {
-      // Adiciona à fila de processamento
-      tasks.push(
-        encryptSensitiveData(userData[field]).then(enc => {
-          result[field] = enc;
-        })
-      );
-    }
-  }
-
-  if (tasks.length > 0) {
-    await Promise.all(tasks);
-    console.log(`🔒 Encriptados ${tasks.length} campos sensíveis.`);
-  }
-
-  return result;
-}
-
-/**
- * Desencripta automaticamente campos sensíveis.
- */
-export async function decryptUserCredentials(userData: Record<string, any>): Promise<Record<string, any>> {
-  const result = { ...userData };
-  const tasks = [];
-
-  for (const field of SENSITIVE_FIELDS) {
-    if (userData[field] && typeof userData[field] === 'string') {
-      const val = userData[field] as string;
-      if (val.startsWith('v1:') || val.startsWith('v2:')) {
-        tasks.push(
-            decryptSensitiveData(val).then(dec => {
-                if (dec) result[field] = dec;
-            })
-        );
-      }
-    }
-  }
-
-  if (tasks.length > 0) {
-    await Promise.all(tasks);
-  }
-
-  return result;
-}
-
-// ==========================================
-// ALIASES & UTILITÁRIOS (COMPATIBILIDADE)
-// ==========================================
-
-export const encryptQuick = encryptSensitiveData;
-export const decryptQuick = decryptSensitiveData;
-
-// Wrappers seguros para substituir funções legadas inseguras
-export function encrypt(data: string): Promise<string> {
-    return encryptSensitiveData(data);
-}
-
-export function decrypt(data: string): Promise<string> {
-    return decryptSensitiveData(data);
-}
-
-export function isEncrypted(data: string): boolean {
-  if (!data || typeof data !== 'string') return false;
-  return data.startsWith('v2:') || data.startsWith('v1:');
-}
-
-/**
- * Obtém informações sobre o método de encriptação usado.
- */
-export function getEncryptionInfo(encryptedData: string): { version: string; algorithm: string; secure: boolean } {
-  if (!encryptedData || typeof encryptedData !== 'string') {
-    return { version: 'none', algorithm: 'none', secure: false };
-  }
-  
-  if (encryptedData.startsWith('v2:')) {
-    return { version: 'v2', algorithm: 'aes-256-gcm', secure: true };
-  } else if (encryptedData.startsWith('v1:')) {
-    return { version: 'v1', algorithm: 'aes-256-cbc', secure: false };
-  }
-  
-  return { version: 'unknown', algorithm: 'unknown', secure: false };
 }

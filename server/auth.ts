@@ -6,7 +6,6 @@ import { aiAccountFor, runWithAiAccount } from "./services/ai-budget.js";
 import { storage } from "./storage.js";
 import { User } from "../shared/schema.js";
 import { PLAN_CAPABILITIES, normalizePlan } from "../shared/planCapabilities.js";
-import { urlBuilder } from "./utils.js";
 import { memberBlockedReason, memberKeepsOwnIdentity, rulePath } from "./middleware/member-rules.js";
 
 // Estende a tipagem do Express para incluir o User na Request

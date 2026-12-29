@@ -1,4 +1,3 @@
-import { Request, Response, NextFunction } from 'express';
 
 // Cache para rate limiting de trial (1 crédito/30s)
 const trialRateCache = new Map<string, number>();

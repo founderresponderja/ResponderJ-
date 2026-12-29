@@ -7,7 +7,7 @@
 // nestas rotas, ver server/middleware/member-rules.ts).
 
 import { Router } from "express";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { requireAuth } from "../auth.js";
 import { refuseMember } from "../middleware/member-rules.js";

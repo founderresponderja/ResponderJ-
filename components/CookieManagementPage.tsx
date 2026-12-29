@@ -1,17 +1,16 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 import { usePrefs } from './Preferencias';
 import React, { useState, useEffect } from 'react';
-import { 
-  ArrowLeft, 
-  Shield, 
-  BarChart, 
-  Eye, 
-  Megaphone, 
-  Save, 
-  RotateCcw, 
-  Cookie, 
+import {
+  Shield,
+  BarChart,
+  Eye,
+  Megaphone,
+  Save,
+  RotateCcw,
+  Cookie,
   Info,
-  CheckCircle2
+  CheckCircle2,
 } from 'lucide-react';
 import { Switch } from './ui/Switch';
 import { useT, useLang, localeOf } from '../utils/i18n';

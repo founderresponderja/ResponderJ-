@@ -18,8 +18,6 @@ export interface LifecycleUser {
   currentPeriodEnd?: Date | string | null;
 }
 
-const DAY = 24 * 3600 * 1000;
-
 /** Limite de "poucos créditos": 10% das respostas do plano, no mínimo 5. */
 export function lowCreditsThreshold(plan: string): number {
   const monthly = PLANS[normalizePlan(plan)].monthlyResponses;

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, Suspense, lazy, useMemo, useCallback, useRef } from 'react';
-import { useClerk, useAuth, useUser } from '@clerk/clerk-react';
+import { useClerk, useUser } from '@clerk/clerk-react';
 import { ErrorBoundary, PageErrorCard, ReportFailed } from './ErrorScreen';
 import { LangProvider, greetingName, pick } from '../utils/i18n';
 import { PLANS } from '../shared/plans';
@@ -109,7 +109,6 @@ const MainApp: React.FC<MainAppProps> = ({
   const { user: clerkUser } = useUser();
   const accountEmail = clerkUser?.primaryEmailAddress?.emailAddress || '';
   const helloName = greetingName(clerkUser?.firstName, clerkUser?.fullName, accountEmail);
-  const { getToken } = useAuth();
   const [statsTab, setStatsTab] = useState<'reviews' | 'ai'>('reviews');
   // Avaliação que Plataformas pede para abrir na Caixa de entrada.
   const [inboxReviewId, setInboxReviewId] = useState<number | null>(null);

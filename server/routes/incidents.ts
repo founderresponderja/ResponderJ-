@@ -4,7 +4,7 @@
 // POST /api/incidents/inbound-email   -> webhook do Resend (email.received)
 
 import { Router } from "express";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "../db.js";
 import { establishments, incidents } from "../../shared/schema.js";
 import { requireAuth } from "../auth.js";

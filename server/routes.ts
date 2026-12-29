@@ -19,11 +19,6 @@ import {
 } from "./middleware/security.js";
 import { trialRateLimit } from "./middleware/trial-rate-limiting.js";
 import { businessProfileValues } from "./services/business-profile-logic.js";
-import { 
-  isAdminMiddleware,
-  isSuperAdminMiddleware, 
-  isAgencyOwnerMiddleware
-} from './middleware/auth.js';
 
 // Route imports
 import { registerAnalyticsRoutes } from "./routes/analytics.js"; 

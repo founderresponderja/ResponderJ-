@@ -1,7 +1,7 @@
 import { PageHero, FOOTER_PAGE_BG } from './PublicChrome';
 import { useT } from '../utils/i18n';
 import React from 'react';
-import { ArrowLeft, ShieldCheck, UserCheck, Scale } from 'lucide-react';
+import { ShieldCheck, UserCheck, Scale } from 'lucide-react';
 
 interface PrivacyPolicyPageProps {
   onBack: () => void;

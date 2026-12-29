@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useT } from '../utils/i18n';
 import { Logo } from './Logo';
-import { Loader2, CheckCircle, AlertTriangle, ArrowRight, Mail, Building } from 'lucide-react';
+import { Loader2, AlertTriangle, ArrowRight, Mail, Building } from 'lucide-react';
 import { Theme } from '../App';
 import { useAuth, useClerk } from '@clerk/clerk-react';
 import { buildAuthHeaders } from '../utils/api';

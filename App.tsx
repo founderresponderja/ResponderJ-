@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Toaster } from 'sonner';
 import { AlertTriangle } from 'lucide-react';
-import { useAuth, useUser, useClerk } from '@clerk/clerk-react';
+import { useAuth, useClerk } from '@clerk/clerk-react';
 import { setAppLang, linguaGuardada, lembrarLingua, temaGuardado, lembrarTema } from './lib/ui-lang-store';
 import LandingPage from './components/LandingPage';
 import SofiaChat from './components/SofiaChat';
@@ -88,7 +88,6 @@ const PageLoader = () => {
 
 function App() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
-  const { user } = useUser();
   const { signOut } = useClerk();
   const subscription = useSubscription();
   const [currentView, setCurrentView] = useState<ViewState>(() => paginaPublica(window.location.pathname) ?? 'landing');

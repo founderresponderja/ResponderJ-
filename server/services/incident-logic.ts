@@ -28,7 +28,6 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 export const STATUSES = ["open", "in_progress", "resolved"] as const;
-export type IncidentStatus = (typeof STATUSES)[number];
 
 export const MAX_ATTACHMENTS = 2;
 export const MAX_ATTACHMENT_BYTES = 1024 * 1024; // 1 MB por imagem (a app reduz antes de enviar)

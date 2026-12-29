@@ -89,8 +89,3 @@ export const useGenerateResponse = () => {
     return generateResponse(review, context, token, reviewId);
   };
 };
-
-export const analyzeSentiment = async (reviews: string[]): Promise<{ positive: number, neutral: number, negative: number }> => {
-    // Placeholder for sentiment analysis logic
-    return { positive: 0, neutral: 0, negative: 0 };
-};

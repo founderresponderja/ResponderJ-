@@ -14,7 +14,6 @@ export const translations = {
       filter: "Filtrar",
       status: "Estado",
       date: "Data",
-      loading: "A carregar...",
       success: "Sucesso",
       error: "Erro",
       back: "Voltar",
@@ -70,7 +69,6 @@ export const translations = {
       welcome: "Gestão inteligente de avaliações",
       subtitle: "Aceda ao painel de controlo da sua reputação online",
       email: "Email profissional",
-      loading: "A autenticar...",
       noAccount: "Ainda não gere a sua reputação?",
       create: "Criar conta grátis"
     },
@@ -193,7 +191,6 @@ export const translations = {
         title: "Descoberta de negócios IA",
         subtitle: "Encontre novos negócios na sua região usando Inteligência Artificial.",
         businessType: "Tipo de negócio",
-        region: "Região",
         rating: "Avaliação",
         frames: {
           month: "Último mês",
@@ -233,7 +230,6 @@ export const translations = {
       filter: "Filter",
       status: "Status",
       date: "Date",
-      loading: "Loading...",
       success: "Success",
       error: "Error",
       back: "Back",
@@ -289,7 +285,6 @@ export const translations = {
       welcome: "Welcome Back",
       subtitle: "Access your reputation management dashboard",
       email: "Business Email",
-      loading: "Signing in...",
       noAccount: "Don't have an account?",
       create: "Create Free Account"
     },
@@ -412,7 +407,6 @@ export const translations = {
         title: "AI Business Discovery",
         subtitle: "Find new businesses in your region using Artificial Intelligence.",
         businessType: "Business Type",
-        region: "Region",
         rating: "Rating",
         frames: {
           month: "Last Month",
@@ -452,7 +446,6 @@ export const translations = {
       filter: "Filtrar",
       status: "Estado",
       date: "Fecha",
-      loading: "Cargando...",
       success: "Éxito",
       error: "Error",
       back: "Volver",
@@ -508,7 +501,6 @@ export const translations = {
       welcome: "Bienvenido de nuevo",
       subtitle: "Acceda a su panel de reputación online",
       email: "Correo profesional",
-      loading: "Entrando...",
       noAccount: "¿No tiene una cuenta?",
       create: "Crear Cuenta Gratis"
     },
@@ -631,7 +623,6 @@ export const translations = {
         title: "Descubrimiento de Negocios IA",
         subtitle: "Encuentre nuevos negocios en su región usando Inteligencia Artificial.",
         businessType: "Tipo de Negocio",
-        region: "Región",
         rating: "Valoración",
         frames: {
           month: "Último Mes",

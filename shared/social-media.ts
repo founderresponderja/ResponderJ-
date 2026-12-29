@@ -215,7 +215,3 @@ export function isOwnedObject(userId: number, objectName: unknown): boolean {
   return !!m && Number(m[1]) === userId;
 }
 
-export function typeFromObjectName(objectName: string): string {
-  const ext = objectName.split(".").pop() || "";
-  return EXT_TO_TYPE[ext] || "";
-}
