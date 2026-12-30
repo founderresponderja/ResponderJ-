@@ -117,7 +117,7 @@ export const automationService = {
   async processNewReviewsBatch(options: { deadline?: number; limit?: number } = {}) {
     const deadline = options.deadline ?? Date.now() + 20000;
     const limit = options.limit ?? 50;
-    const stats = { checked: 0, generated: 0, skippedPlan: 0, failed: 0, stoppedForTime: false };
+    const stats = { checked: 0, generated: 0, skippedPlan: 0, skippedTexts: 0, failed: 0, stoppedForTime: false };
     const { sql } = await import("drizzle-orm");
     const { PLAN_CAPABILITIES, normalizePlan } = await import("../../shared/planCapabilities.js");
     const { sendMail } = await import("./mailer.js");
@@ -152,7 +152,8 @@ export const automationService = {
         // Conta como um texto do mês, como os pedidos à mão; devolve-se se nenhuma regra gerar uma resposta.
         text = await spendText(user);
         if (!text.ok) {
-          stats.skippedPlan++;
+          // Como sem créditos, a avaliação fica vista e por responder na Caixa de entrada: por marcar, enchia o lote e parava as dos outros.
+          stats.skippedTexts++;
           await markChecked();
           continue;
         }

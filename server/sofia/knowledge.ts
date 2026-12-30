@@ -34,7 +34,7 @@ O QUE É O RESPONDER JÁ
 RESPOSTAS E CRÉDITOS
 - Na Caixa de entrada escolhe-se uma review e gera-se uma resposta (a IA escreve no idioma da review e trata a pessoa pelo primeiro nome).
 - "Refazer" pede outra versão (até 3 tentativas por review); "Editar" permite mudar o texto; "Descartar" apaga a proposta.
-- Gerar e refazer não gastam créditos. Só "Aceitar" gasta 1 crédito. Os textos gerados num mês, com os refeitos, vão até ${TEXTS_PER_RESPONSE} por cada resposta do plano; depois disso, aceita-se um dos já criados ou espera-se pela renovação. Depois de aceite, a resposta pode ser publicada no Google (ou no Facebook, quando ligado); nas outras plataformas, copia-se e cola-se na própria plataforma.
+- Gerar e refazer não gastam créditos. Só "Aceitar" gasta 1 crédito. Os textos gerados num mês, com os refeitos e os da extensão, vão até ${TEXTS_PER_RESPONSE} por cada resposta do plano; depois disso, aceita-se um dos já criados ou espera-se pela renovação. Depois de aceite, a resposta pode ser publicada no Google (ou no Facebook, quando ligado); nas outras plataformas, copia-se e cola-se na própria plataforma.
 - Os créditos são mensais, de acordo com o plano, e renovam no início de cada período.
 - A app não responde sozinha: cada resposta é pedida por uma pessoa e só sai depois de aceite.
 

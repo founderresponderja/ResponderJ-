@@ -16,12 +16,12 @@ beforeEach(async () => { await app.sql("DELETE FROM daily_usage"); app.ia.pedido
 let n = 0;
 const ip = () => ({ "X-Forwarded-For": `198.51.${100 + Math.floor(++n / 250)}.${(n % 250) + 1}` });
 const gerar = (conta: number, c: Record<string, string> = {}) => app.pedir(conta, "POST", "/api/generate-response", { originalMessage: "Muito bom", platform: "google" }, { ...ip(), ...c });
-const usados = async (conta: number) => Number((await app.sql("SELECT used FROM daily_usage WHERE key = $1", [`ciclo:textos:${conta}`]))[0]?.used || 0);
+const usados = async (conta: number) => Number((await app.sql("SELECT sum(used) AS used FROM daily_usage WHERE key LIKE $1", [`ciclo:textos:${conta}:%`]))[0]?.used || 0);
 /** Como se a conta já tivesse gerado `total` textos neste mês. */
 const jaGerou = async (conta: number, total: number) => {
   const [u] = await app.sql(`SELECT id, credits, credits_used_this_period AS "creditsUsedThisPeriod", current_period_start AS "currentPeriodStart", subscription_plan AS "subscriptionPlan" FROM users WHERE id = $1`, [conta]);
   const limite = textLimit(u as any);
-  await app.sql("INSERT INTO daily_usage (day, key, used) VALUES ($1::date, $2, $3) ON CONFLICT (day, key) DO UPDATE SET used = $3", [limite.since, `ciclo:textos:${conta}`, total]);
+  await app.sql("INSERT INTO daily_usage (day, key, used) VALUES ($1::date, $2, $3) ON CONFLICT (day, key) DO UPDATE SET used = $3", [limite.since, `ciclo:${limite.key}`, total]);
   return limite.max;
 };
 const MES = { current_period_start: new Date(Date.now() - 5 * 86_400_000), current_period_end: new Date(Date.now() + 20 * 86_400_000), credits_used_this_period: 0 };
@@ -70,14 +70,43 @@ test("textos: passado o máximo não se gera nem se refaz, mas aceita-se o que j
 });
 
 test("textos: um texto que a IA não chegou a escrever não conta, e as outras contas não são afetadas", async () => {
-  await app.conta(2, "starter", { ...MES, credits: 50 }); await app.conta(3, "starter", { ...MES, credits: 50 });
+  await app.conta(2, "starter", { ...MES, credits: 50 }); await app.conta(3, "starter", { ...MES, credits: 50 }); await app.conta(6, "trial", { ...MES, credits: 15, is_admin: true });
+  const { corpo } = await gerar(2);
+  await jaGerou(2, 0);
   app.ia.responder = () => { throw Object.assign(new Error("avaria"), { status: 400 }); };
   assert.equal((await gerar(2)).status, 500);
+  assert.equal((await app.pedir(2, "POST", `/api/responses/${corpo.id}/regenerate`, {}, ip())).status, 500);
   assert.equal(await usados(2), 0);
   app.ia.responder = null;
   await jaGerou(2, 150);
   assert.equal((await gerar(2)).status, 429);
   assert.equal((await gerar(3)).status, 200);
+  await jaGerou(6, 45);
+  assert.equal((await gerar(6)).status, 200, "a administração não tem máximo");
+});
+
+test("textos: a extensão gasta do mesmo máximo, três de cada vez", async () => {
+  await app.conta(5, "starter", { ...MES, credits: 50 });
+  const { corpo } = await app.pedir(5, "POST", "/api/extension/keys", {}, ip());
+  const extensao = () => app.pedir(null, "POST", "/api/extension/generate", { reviewText: "Muito bom", platform: "google_maps" }, { Authorization: `Bearer ${corpo.key}`, ...ip() });
+  app.ia.responder = () => { throw Object.assign(new Error("avaria"), { status: 400 }); };
+  assert.ok((await extensao()).status >= 500);
+  assert.equal(await usados(5), 0, "sem textos, não conta");
+  app.ia.responder = null;
+  const r = await extensao();
+  assert.deepEqual([r.status, r.corpo.variations?.length, r.corpo.creditsRemaining], [200, 3, 49]);
+  assert.equal(await usados(5), 3);
+  await jaGerou(5, 148);
+  const cheio = await extensao();
+  assert.deepEqual([cheio.status, cheio.corpo.code], [429, "text_limit"], "só cabiam mais dois");
+  assert.equal(Number((await app.sql("SELECT credits FROM users WHERE id = 5"))[0].credits), 49, "a recusa não gasta crédito");
+});
+
+test("textos: quem desce de plano a meio do mês continua a poder usar as respostas que lhe restam", async () => {
+  await app.conta(7, "agency", { ...MES, credits: 380, credits_used_this_period: 120 });
+  await jaGerou(7, 460);
+  await app.sql("UPDATE users SET subscription_plan = 'pro', selected_plan = 'pro', credits = 30 WHERE id = 7");
+  assert.equal((await gerar(7)).status, 200);
 });
 
 test("textos: as respostas automáticas contam, e param no mesmo máximo", async () => {
@@ -88,9 +117,16 @@ test("textos: as respostas automáticas contam, e param no mesmo máximo", async
   await avaliacao(401, 5); await avaliacao(402, 2);
   assert.equal((await automationService.processNewReviewsBatch()).generated, 1);
   assert.equal(await usados(4), 1, "a avaliação sem regra não conta");
+  const { storage } = await import("../server/storage.ts");
+  const gravar = storage.createAiResponse;
+  storage.createAiResponse = async () => { throw new Error("base em baixo"); };
+  await avaliacao(404, 5);
+  assert.equal((await automationService.processNewReviewsBatch()).failed, 1);
+  storage.createAiResponse = gravar;
+  assert.equal(await usados(4), 1, "um erro devolve o texto");
   await jaGerou(4, 450);
-  await avaliacao(403, 5);
-  assert.equal((await automationService.processNewReviewsBatch()).generated, 0);
+  const lote = await automationService.processNewReviewsBatch();
+  assert.deepEqual([lote.generated, lote.skippedTexts], [0, 1]);
 });
 
 // ---- Contas apagadas -------------------------------------------------------
@@ -117,8 +153,11 @@ test("apagar e voltar a criar: continua com as respostas que restavam, até ao d
   const [marca] = await marcas();
   assert.equal(marca.used, 4);
   assert.doesNotMatch(marca.key, /repetente|exemplo|@/, "o email não fica guardado");
+  await runRetention();
+  assert.equal((await marcas()).length, 1, "a limpeza não apaga uma marca que ainda serve");
   const b = await entrar();
   assert.notEqual(b.id, a.id);
+  assert.deepEqual([b.eu.creditsUsedThisPeriod, b.eu.creditsTotal], [11, 15], "o menu diz «11 de 15», não «0 de 15»");
   assert.deepEqual([b.creditos, b.eu.creditsRemaining, dia(b.renova)], [4, 4, dia(new Date(Date.now() + 12 * 86_400_000))]);
   // Outra vez, agora sem nenhuma, e com o mesmo correio escrito de outra maneira.
   await app.sql("UPDATE users SET credits = 0, credits_used_this_period = 4 WHERE id = $1", [b.id]);
@@ -153,6 +192,14 @@ test("a marca só existe quando é precisa e nunca passa dos 30 dias", async () 
   await app.sql("UPDATE users SET subscription_plan = 'pro', selected_plan = 'pro', credits = 0 WHERE id = $1", [paga.id]);
   await paga.apagar();
   assert.equal((await marcas()).length, 0, "quem pagava volta ao Gratuito como quem cancela");
+  const gasta = await entrar();
+  await app.sql("UPDATE users SET credits = 0 WHERE id = $1", [gasta.id]);
+  await gasta.apagar();
+  const agoraPaga = await entrar();
+  assert.equal(agoraPaga.creditos, 0);
+  await app.sql("UPDATE users SET subscription_plan = 'starter', selected_plan = 'starter' WHERE id = $1", [agoraPaga.id]);
+  await agoraPaga.apagar();
+  assert.equal((await marcas()).length, 0, "a marca antiga não castiga quem entretanto pagou");
   const longa = await entrar();
   await app.sql("UPDATE users SET credits = 1, current_period_end = now() + interval '90 days' WHERE id = $1", [longa.id]);
   await longa.apagar();

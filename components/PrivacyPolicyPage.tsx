@@ -82,7 +82,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             <h2>6. Prazos de conservação</h2>
             <ul>
               <li><strong>Conta, avaliações e respostas:</strong> enquanto a conta existir. Ao apagar a conta, são apagados de imediato, salvo o que a lei obriga a guardar.</li>
-              <li><strong>Contas gratuitas apagadas a meio do mês:</strong> até 30 dias, só uma impressão digital do email (que não permite recuperá-lo), o número de respostas que restavam e o dia em que renovavam. Serve para uma conta nova com o mesmo email continuar esse mês, em vez de recomeçar (interesse legítimo em prevenir abusos).</li>
+              <li><strong>Contas gratuitas apagadas a meio do mês:</strong> até ao dia em que as respostas renovavam, 30 dias no máximo. Guardamos só esse dia, o número de respostas que restam (a contar com os textos já gerados) e uma impressão digital do email, que não permite recuperá-lo. Serve para uma conta nova com o mesmo email continuar esse mês, em vez de recomeçar (interesse legítimo em prevenir abusos).</li>
               <li><strong>Contas gratuitas sem acesso há 12 meses:</strong> apagadas, com aviso por email 30 dias antes.</li>
               <li><strong>Imagens criadas no módulo Redes sociais:</strong> 12 meses. <strong>Testes de Visibilidade na IA:</strong> 24 meses.</li>
               <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo, também quando a conta é apagada antes disso (até lá, deixam de estar acessíveis pela conta e pelo Serviço).</li>

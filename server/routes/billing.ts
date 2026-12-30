@@ -78,7 +78,9 @@ export function registerBillingRoutes(app: any) {
 
       const creditsTotal = caps.maxResponses === -1 ? -1 : caps.maxResponses;
       const creditsRemaining = Number(user.credits ?? 0);
-      const creditsUsedThisPeriod = Number(user.creditsUsedThisPeriod ?? 0);
+      // Conta recriada a meio do mês: já nasce com respostas gastas (deleted-accounts.ts), e o menu não pode dizer «0 de 15».
+      const used = Number(user.creditsUsedThisPeriod ?? 0);
+      const creditsUsedThisPeriod = planId === "trial" ? Math.max(used, creditsTotal - creditsRemaining) : used;
 
       const trialEndsAt = user.currentPeriodEnd || null;
       const now = new Date();

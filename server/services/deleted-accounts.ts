@@ -31,8 +31,10 @@ export async function rememberFreeUse(tx: Pick<typeof db, "execute">, userId: nu
       FROM users WHERE id = ${userId} FOR UPDATE`);
   const user = rows[0] as any;
   const key = user?.email ? markOf(String(user.email)) : null;
-  // Quem paga e apaga a conta fica como quem cancela: passa ao Gratuito com as respostas do mês.
-  if (!key || normalizePlan(user.subscriptionPlan || user.selectedPlan) !== "trial" || !user.currentPeriodEnd) return;
+  if (!key) return;
+  // Quem paga e apaga a conta fica como quem cancela: passa ao Gratuito com as respostas do mês, mesmo que antes tivesse uma marca.
+  if (normalizePlan(user.subscriptionPlan || user.selectedPlan) !== "trial") { await tx.execute(sql`DELETE FROM daily_usage WHERE key = ${key}`); return; }
+  if (!user.currentPeriodEnd) return;
   const until = new Date(Math.min(new Date(user.currentPeriodEnd).getTime(), now.getTime() + DELETED_ACCOUNT_DAYS * 86_400_000));
   if (until <= now) return; // o mês já acabou: ia renovar
 

@@ -22,15 +22,17 @@ export interface TextUser {
 export function textLimit(user: TextUser, now = new Date()): DailyLimit {
   const replies = Number(user.credits || 0) + Number(user.creditsUsedThisPeriod || 0);
   // O Gratuito só recomeça quando as respostas renovam mesmo; os outros podem ter um período maior do que um mês (anual).
-  const free = normalizePlan(user.subscriptionPlan || user.selectedPlan) === "trial";
+  const plan = normalizePlan(user.subscriptionPlan || user.selectedPlan);
+  const free = plan === "trial";
   const start = free && user.currentPeriodStart ? new Date(user.currentPeriodStart) : monthlyCycleStart(user.currentPeriodStart, now);
-  return { key: `textos:${Number(user.id)}`, max: TEXTS_PER_RESPONSE * Math.max(1, replies), period: "ciclo", since: start.toISOString().slice(0, 10) };
+  // Um contador por plano: quem desce a meio do mês não fica com respostas por usar e sem poder gerar.
+  return { key: `textos:${Number(user.id)}:${plan}`, max: TEXTS_PER_RESPONSE * Math.max(1, replies), period: "ciclo", since: start.toISOString().slice(0, 10) };
 }
 
-/** Conta um texto antes de o pedir à IA. `undo` devolve-o se a IA não o chegar a escrever. */
-export async function spendText(user: TextUser): Promise<{ ok: boolean; undo: () => Promise<void> }> {
+/** Conta os textos antes de os pedir à IA (a extensão pede 3 de cada vez). `undo` devolve-os se a IA não os chegar a escrever. */
+export async function spendText(user: TextUser, amount = 1): Promise<{ ok: boolean; undo: () => Promise<void> }> {
   if (user.isAdmin || user.isSuperAdmin) return { ok: true, undo: async () => {} };
-  const limit = textLimit(user);
+  const limit = { ...textLimit(user), amount };
   const { ok } = await spendDaily([limit]);
   return { ok, undo: async () => { if (ok) await giveBack([limit]).catch((e: any) => console.warn("[textos] não devolvido:", e?.message)); } };
 }
