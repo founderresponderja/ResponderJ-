@@ -336,10 +336,12 @@ export function stripeLocale(lang: unknown): StripeLocale {
   return lang === "en" ? "en" : lang === "es" ? "es" : "auto";
 }
 
-/** Já paga (ou tem um pagamento em atraso): muda de plano no portal da Stripe, não compra outra vez. */
-export function hasSubscription(user: { stripeSubscriptionId?: string | null; stripeCustomerId?: string | null; subscriptionStatus?: string | null } | undefined): boolean {
-  return !!user?.stripeSubscriptionId && !!user.stripeCustomerId && !["canceled", "incomplete_expired"].includes(user.subscriptionStatus || "");
-}
+/**
+ * Uma subscrição que ainda existe na Stripe, mesmo parada, por pagar ou com o primeiro pagamento por confirmar.
+ * Quem a tem trata dela no portal: outra compra por cima dava dois pagamentos por mês.
+ */
+export const isLiveSubscription = (sub: { status: string; metadata?: Record<string, string> | null }): boolean =>
+  !isOtherApp(sub.metadata) && !["canceled", "incomplete_expired"].includes(sub.status);
 
 /**
  * RJ-13.7 (revisão do #193): um evento de cancelamento só passa a conta ao Gratuito se for a subscrição atual.

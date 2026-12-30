@@ -10,7 +10,8 @@ import {
   isPaidPlan,
   checkoutTaxParams,
   envFlag,
-  hasSubscription,
+  isOtherApp,
+  isLiveSubscription,
   stripeLocale,
   STRIPE_APP,
 } from "../services/billing-logic.js";
@@ -399,12 +400,23 @@ export function registerBillingRoutes(app: any) {
         return res.status(400).json({ error: "Plano inválido para checkout." });
       }
 
-      // Quem já paga não compra segunda subscrição: vai para o portal, onde muda de plano. O ecrã também o faz, mas
-      // só quando a Stripe responde a tempo; sem isto, uma falha da Stripe ou dois separadores davam dois pagamentos.
+      // Uma conta, uma subscrição. Quem decide é a Stripe e não a nossa base de dados, que pode ter perdido um aviso.
+      // Para isso, a conta tem de ter um cliente na Stripe antes de pagar. A chave evita dois clientes para dois cliques.
       const buyer = await storage.getUser(req.user?.id);
-      if (hasSubscription(buyer)) {
-        const portal = await openPortal(req, String(buyer?.stripeCustomerId));
-        return res.json({ url: portal.url });
+      let customer = buyer?.stripeCustomerId || "";
+      if (!customer) {
+        const created = await stripe.customers.create(
+          { email, metadata: { app: STRIPE_APP, userId: String(req.user?.id || "") } },
+          { idempotencyKey: `${STRIPE_APP}-cliente-${req.user?.id}` },
+        );
+        customer = created.id;
+        await storage.updateUser(req.user.id, { stripeCustomerId: customer } as any);
+      } else {
+        const { data } = await stripe.subscriptions.list({ customer, status: "all", limit: 100 });
+        if (data.some(isLiveSubscription)) {
+          const portal = await openPortal(req, customer);
+          return res.json({ url: portal.url });
+        }
       }
 
       const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
@@ -436,19 +448,17 @@ export function registerBillingRoutes(app: any) {
         baseUrl,
       });
 
-      // RJ-6.3: quem já é cliente Stripe (ex.: voltou a subscrever) usa o mesmo cliente,
-      // para o pagamento chegar à conta certa e não se criarem clientes duplicados.
-      const existingCustomerId = buyer?.stripeCustomerId || null;
       // IVA automático, morada e NIF / número de IVA europeu: só com STRIPE_TAX_CHECKOUT=true.
       // Códigos promocionais (PILOTO50): também com STRIPE_PROMO_CODES=true. Sem as variáveis, o live fica igual.
       const taxParams = checkoutTaxParams({
         enabled: envFlag(process.env.STRIPE_TAX_CHECKOUT),
-        existingCustomer: !!existingCustomerId,
+        existingCustomer: true,
       });
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
         locale: stripeLocale(requestLang(req.headers)),
-        ...(existingCustomerId ? { customer: existingCustomerId } : { customer_email: email }),
+        // RJ-6.3: sempre o mesmo cliente, para o pagamento chegar à conta certa.
+        customer,
         ...taxParams,
         ...(envFlag(process.env.STRIPE_PROMO_CODES) ? { allow_promotion_codes: true } : {}),
         // RJ-6.3: identificam o utilizador quando o Stripe avisa do pagamento (webhook).
@@ -490,6 +500,12 @@ export function registerBillingRoutes(app: any) {
         success_url: `${baseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${baseUrl}/?checkout=cancelled`,
       });
+
+      // Um pagamento aberto noutro separador deixa de servir: só o último se pode pagar.
+      const open = await stripe.checkout.sessions.list({ customer, status: "open", limit: 100 });
+      for (const other of open.data) {
+        if (other.id !== session.id && other.created <= session.created && !isOtherApp(other.metadata)) await stripe.checkout.sessions.expire(other.id);
+      }
 
       res.json({ sessionId: session.id, url: session.url });
     } catch (error: any) {

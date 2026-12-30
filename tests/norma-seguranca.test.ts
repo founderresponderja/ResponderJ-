@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { impressoes, problemasDaPolitica, problemasDoContacto, problemasDosFluxos, procurarChaves } from '../scripts/seguranca.mjs'
+import { impressoes, problemasDaPolitica, problemasDoContacto, problemasDosFluxos, procurarChaves, resumir } from '../scripts/seguranca.mjs'
 
 const junta = (...p) => p.join('')
 test('apanha chaves verdadeiras e deixa passar os exemplos', () => {
@@ -28,4 +28,10 @@ test('o contacto para falhas não pode estar fora do prazo', () => {
   assert.deepEqual(problemasDoContacto('Contact: mailto:a@b.pt\nExpires: 2027-12-20T00:00:00Z', Date.parse('2026-12-30')), [])
   assert.equal(problemasDoContacto('Contact: mailto:a@b.pt\nExpires: 2027-01-10T00:00:00Z', Date.parse('2026-12-30')).length, 1)
   assert.equal(problemasDoContacto('').length, 1)
+})
+test('uma exceção só perdoa a falta que lá está escrita', () => {
+  const r = { 'Cabeçalhos (F8)': ['falta a CSP', 'falta nosniff'] }
+  assert.equal(resumir(r, { 'falta a CSP': 'até ao lançamento' }).falhou, true)
+  assert.equal(resumir(r, { 'falta a CSP': 'até ao lançamento', 'falta nosniff': 'outro motivo' }).falhou, false)
+  assert.equal(resumir(r, { 'Cabeçalhos (F8)': 'a regra toda' }).falhou, true)
 })

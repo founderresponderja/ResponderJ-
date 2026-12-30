@@ -95,7 +95,7 @@ function percorrer(pasta) {
 
 export function verificar({ publicado, historico } = {}) {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 30 })
-  const ficheiros = git('ls-files').split('\n').filter((f) => f && existsSync(f))
+  const ficheiros = git('ls-files', '-z').split('\0').filter((f) => f && existsSync(f))
   const resultado = {}
   const juntar = (regra, faltas) => (resultado[regra] = [...(resultado[regra] ?? []), ...faltas])
 
@@ -116,7 +116,9 @@ export function verificar({ publicado, historico } = {}) {
     juntar('Chaves no que se publica (F3)', textos.flatMap((f) => procurarChaves(ler(f)).map((a) => `${f} traz uma chave (${a.regra})`)))
     juntar('Chaves no que se publica (F3)', textos.filter((f) => SO_NO_SERVIDOR.test(ler(f))).map((f) => `${f} fala de uma variável que é só do servidor`))
     juntar('Chaves no que se publica (F3)', saida.filter((f) => f.endsWith('.map')).map((f) => `${f}: o código original não se publica`))
-    const csp = cabecalhos['content-security-policy'] ?? ''
+    // Enquanto a lista de origens só observa, os guiões conferem-se contra a que está em observação.
+    const firme = cabecalhos['content-security-policy'] ?? ''
+    const csp = firme.includes('default-src') ? firme : (cabecalhos['content-security-policy-report-only'] ?? firme)
     const paginas = textos.filter((f) => f.endsWith('.html'))
     juntar('Cabeçalhos e lista de origens (F8)', [...new Set(paginas.flatMap((f) => impressoes(ler(f)).filter((h) => !csp.includes(h)).map((h) => `guião dentro da página sem autorização na CSP: ${h}`)))])
     juntar('Letras e ferramentas de fora (F12)', textos.filter((f) => /\.(html|css)$/.test(f) && /fonts\.(googleapis|gstatic)\.com/.test(ler(f))).map((f) => `${f} pede letras à Google`))
@@ -135,18 +137,23 @@ export function verificar({ publicado, historico } = {}) {
   return resultado
 }
 
+/** Uma exceção vale só para aquela falta, escrita tal e qual em seguranca.json com o motivo. Aparece sempre no resultado. */
+export function resumir(resultado, excecoes = {}) {
+  const linhas = []
+  let falhou = false
+  for (const [regra, faltas] of Object.entries(resultado)) {
+    const graves = faltas.filter((f) => !excecoes[f])
+    if (graves.length) falhou = true
+    linhas.push(`${graves.length ? 'FALHA  ' : faltas.length ? 'exceção' : 'passa  '} ${regra}`)
+    for (const f of faltas) linhas.push(`          ${f}${excecoes[f] ? ` · ${excecoes[f]}` : ''}`)
+  }
+  return { linhas, falhou }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const i = process.argv.indexOf('--publicado')
   const resultado = verificar({ publicado: i > 0 ? process.argv[i + 1] : undefined, historico: process.argv.includes('--historico') })
-  // Uma exceção tem de estar escrita, com o motivo, em seguranca.json. Aparece sempre no resultado.
-  const excecoes = JSON.parse(ler('seguranca.json') || '{}').excecoes ?? {}
-  let falhou = false
-  for (const [regra, faltas] of Object.entries(resultado)) {
-    const motivo = excecoes[regra]
-    const estado = faltas.length === 0 ? 'passa  ' : motivo ? 'exceção' : 'FALHA  '
-    console.log(`${estado} ${regra}${faltas.length && motivo ? ` · ${motivo}` : ''}`)
-    for (const f of faltas) console.log(`          ${f}`)
-    if (faltas.length && !motivo) falhou = true
-  }
+  const { linhas, falhou } = resumir(resultado, JSON.parse(ler('seguranca.json') || '{}').excecoes)
+  console.log(linhas.join('\n'))
   process.exit(falhou ? 1 : 0)
 }

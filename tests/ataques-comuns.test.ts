@@ -8,7 +8,7 @@ const app = await arrancarApp();
 after(app.fechar);
 await app.conta(1, "trial", { credits: 3 });
 await app.conta(2, "pro");
-await app.conta(3, "pro", { stripe_customer_id: "cus_3", stripe_subscription_id: "sub_3", subscription_status: "active" });
+await app.conta(3, "pro", { stripe_customer_id: "cus_3" });
 await app.sql("INSERT INTO establishments (id, user_id, name) VALUES (1, 1, 'O Pátio'), (2, 2, 'A Outra')");
 await app.sql("INSERT INTO reviews (id, establishment_id, platform, author_name, review_text, rating) VALUES (20, 2, 'google', 'Ana', 'Muito bom', 5)");
 await app.sql("INSERT INTO responses (id, review_id, user_id, response_text) VALUES (200, 20, 2, 'Obrigado')");
@@ -53,13 +53,28 @@ test("fingir que pagou: um aviso sem a assinatura da Stripe não dá plano nenhu
   assert.equal((await eu()).subscription_plan, "trial");
 });
 
-test("comprar duas vezes: quem já paga vai para o portal, mesmo com o ecrã enganado", async () => {
-  const r = await app.pedir(3, "POST", "/api/billing/create-checkout-session", { planId: "agency" });
-  assert.equal(r.corpo.url, "https://billing.stripe.com/p/session/x");
+test("comprar duas vezes: uma conta só tem uma subscrição e um pagamento aberto", async () => {
+  const comprar = (conta: number) => app.pedir(conta, "POST", "/api/billing/create-checkout-session", { planId: "pro" });
+  const portal = "https://billing.stripe.com/p/session/x";
+  // Quem manda é a Stripe: mesmo sem nada gravado na nossa base, uma subscrição viva, parada ou por pagar vai para o portal.
+  await app.sql("UPDATE users SET stripe_subscription_id = NULL, subscription_status = NULL WHERE id = 3");
+  for (const status of ["active", "past_due", "incomplete", "unpaid", "paused"]) {
+    app.stripe.subscricoes.set("sub_3", { id: "sub_3", customer: "cus_3", status, metadata: { app: "responderja" } });
+    assert.equal((await comprar(3)).corpo.url, portal, status);
+  }
   assert.equal(app.stripe.chamadas.some((c) => c.nome === "checkout.sessions.create"), false);
-  // Depois de cancelar, volta a poder comprar.
-  await app.sql("UPDATE users SET subscription_status = 'canceled' WHERE id = 3");
-  assert.equal((await app.pedir(3, "POST", "/api/billing/create-checkout-session", { planId: "pro" })).corpo.url, "https://checkout.stripe.com/x");
+  // Uma subscrição acabada, ou de outro produto da mesma conta Stripe, não impede a compra, mesmo com um número antigo na base.
+  await app.sql("UPDATE users SET stripe_subscription_id = 'sub_antiga' WHERE id = 3");
+  app.stripe.subscricoes.set("sub_3", { id: "sub_3", customer: "cus_3", status: "canceled", metadata: { app: "responderja" } });
+  app.stripe.subscricoes.set("sub_x", { id: "sub_x", customer: "cus_3", status: "active", metadata: { app: "outra" } });
+  assert.equal((await comprar(3)).corpo.url, "https://checkout.stripe.com/x");
+  // Cliente novo com dois separadores: o mesmo cliente na Stripe, e só o último pagamento fica por pagar.
+  app.stripe.pagamentos.length = 0;
+  await app.sql("UPDATE users SET stripe_customer_id = NULL WHERE id = 1");
+  await comprar(1); await comprar(1);
+  assert.equal((await eu()).stripe_customer_id, "cus_novo");
+  assert.deepEqual(app.stripe.pagamentos.map((s) => s.status), ["expired", "open"]);
+  assert.equal(app.stripe.chamadas.filter((c) => c.nome === "customers.create").length, 1);
 });
 
 test("fazer-se administrador ou dar-se créditos: os campos a mais são ignorados", async () => {
