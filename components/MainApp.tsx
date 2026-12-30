@@ -177,6 +177,7 @@ const MainApp: React.FC<MainAppProps> = ({
   const normalizedPlan = normalizePlan(subscription.planId);
   const planCapabilities = PLAN_CAPABILITIES[normalizedPlan];
   const isAgencyPlan = planCapabilities.hasClientManagement;
+  const planKnown = !subscription.isInitialLoading && !subscription.error;
   // RJ-5.5: membro da equipa a trabalhar na conta da agência. Pagamentos são do dono;
   // a gestão da equipa é do dono e dos administradores. O servidor já bloqueava; o ecrã também.
   const teamMember = subscription.teamMember || null;
@@ -188,7 +189,8 @@ const MainApp: React.FC<MainAppProps> = ({
       const d = e?.detail || {};
       if (d.view !== 'app') return;
       // Igual ao botão do menu: sem estatísticas no plano, mostra os planos em vez de abrir um separador que o servidor recusa.
-      if (d.tab === 'analytics' && !planCapabilities.hasAnalytics) {
+      // Só com o plano já conhecido: enquanto carrega (ou se falhar), quem paga não pode ouvir que não tem.
+      if (d.tab === 'analytics' && planKnown && !planCapabilities.hasAnalytics) {
         setIsMobileMenuOpen(false);
         navState.current.openUpgradeModal(navState.current.lockedMessage);
         return;
@@ -201,7 +203,7 @@ const MainApp: React.FC<MainAppProps> = ({
     };
     window.addEventListener('sofia:navigate', onNav);
     return () => window.removeEventListener('sofia:navigate', onNav);
-  }, [teamMember, planCapabilities.hasClientManagement, planCapabilities.hasAnalytics]);
+  }, [teamMember, planCapabilities.hasClientManagement, planCapabilities.hasAnalytics, planKnown]);
   const canSeeBilling = !teamMember;
   const canManageTeam = !teamMember || teamMember.role === 'admin';
 
