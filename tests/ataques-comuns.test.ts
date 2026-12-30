@@ -95,6 +95,15 @@ test("perguntas à base de dados escondidas nos filtros, e código num nome", as
   assert.equal(r.cabecalhos.get("x-content-type-options"), "nosniff");
 });
 
+test("uma «fotografia» que não é fotografia fica à porta", async () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString("base64");
+  const falsa = Buffer.from("<svg onload=alert(1)>").toString("base64");
+  const reporte = (contentType: string, dataBase64: string) => app.pedir(2, "POST", "/api/incidents", { description: "O botão não responde.", attachments: [{ filename: "ecra.png", contentType, dataBase64 }] });
+  for (const [tipo, dados] of [["image/png", falsa], ["image/jpeg", png], ["image/svg+xml", falsa], ["text/html", falsa]]) assert.equal((await reporte(tipo, dados)).status, 400, tipo);
+  assert.equal((await reporte("image/png", png)).status, 200);
+  assert.equal((await app.pedir(2, "POST", "/api/complaints/paper/read", { image: falsa, mimeType: "image/png" })).status, 400);
+});
+
 test("um erro da Stripe não mostra pormenores internos", async () => {
   app.stripe.emBaixo = true;
   const r = await app.pedir(1, "POST", "/api/billing/create-checkout-session", { planId: "pro" });

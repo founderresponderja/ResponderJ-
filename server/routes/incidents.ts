@@ -17,7 +17,7 @@ import { emailAddress } from "../services/complaint-logic.js";
 import { hasRoom, limitKeyFor, spendDaily, type DailyLimit } from "../services/daily-limits.js";
 import { alertOperators } from "../services/operator-alert.js";
 import {
-  ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, validateAttachments, verifySvixSignature,
+  ALLOWED_IMAGE_TYPES, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, base64Bytes, isImage, validateAttachments, verifySvixSignature,
 } from "../services/incident-logic.js";
 
 const router = Router();
@@ -38,6 +38,7 @@ router.post("/", requireAuth, async (req: any, res) => {
     });
     const invalid = validateAttachments(attachments.map((a: any) => ({ contentType: a.contentType, size: a.sizeBytes })));
     if (invalid) return res.status(400).json({ message: invalid });
+    if (!attachments.every((a: any) => isImage(a.contentType, a.dataBase64))) return res.status(400).json({ message: "Fotografia inválida. Use JPG, PNG ou WebP." });
     if (!(await spendDaily([{ key: `reportes:${Number(reporter.id)}`, max: 20 }])).ok) {
       return res.status(429).json({ message: "Já recebemos muitos reportes seus hoje. Volte a tentar amanhã." });
     }
@@ -205,8 +206,9 @@ router.post("/inbound-email", async (req: any, res) => {
       const file = await fetch(a.download_url);
       if (!file.ok) { skipped++; continue; }
       const buf = Buffer.from(await file.arrayBuffer());
-      if (buf.length > MAX_ATTACHMENT_BYTES) { skipped++; continue; }
-      attachments.push({ filename: String(a?.filename || "") || null, contentType: type, sizeBytes: buf.length, dataBase64: buf.toString("base64") });
+      const dataBase64 = buf.toString("base64");
+      if (buf.length > MAX_ATTACHMENT_BYTES || !isImage(type, dataBase64)) { skipped++; continue; }
+      attachments.push({ filename: String(a?.filename || "") || null, contentType: type, sizeBytes: buf.length, dataBase64 });
     }
 
     // O remetente de um email escreve-se à mão: só conta como cliente se a assinatura do domínio dele bater certo.
