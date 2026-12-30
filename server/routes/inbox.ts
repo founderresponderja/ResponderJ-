@@ -170,6 +170,14 @@ router.get("/", requireAuth, async (req: any, res) => {
       ${statusCond}
       ${reviewCond}`;
 
+    // Só o filtro por estado precisa da resposta para escolher as avaliações. Sem ele, escolhe-se primeiro a página e só
+    // depois se vai buscar a resposta de cada uma: com 5 000 avaliações eram 10 000 procuras por cada abertura do ecrã.
+    const byStatus = statusFilter === "responded" || statusFilter === "pending";
+    const pageOf = sql`ORDER BY r.review_date DESC NULLS LAST, r.id DESC LIMIT ${pageSize} OFFSET ${offset}`;
+    const source = byStatus
+      ? sql`FROM reviews r ${lateralJoin} ${whereCond} ${pageOf}`
+      : sql`FROM (SELECT * FROM reviews r ${whereCond} ${pageOf}) r ${lateralJoin} ORDER BY r.review_date DESC NULLS LAST, r.id DESC`;
+
     const { rows } = await db.execute(sql`
       SELECT
         r.id, r.platform, r.external_id, r.author_name, r.rating,
@@ -186,16 +194,12 @@ router.get("/", requireAuth, async (req: any, res) => {
         resp.language        AS response_language,
         r.establishment_id   AS establishment_id,
         (SELECT name FROM establishments e WHERE e.id = r.establishment_id) AS establishment_name
-      FROM reviews r
-      ${lateralJoin}
-      ${whereCond}
-      ORDER BY r.review_date DESC NULLS LAST, r.id DESC
-      LIMIT ${pageSize} OFFSET ${offset}`);
+      ${source}`);
 
     const { rows: countRows } = await db.execute(sql`
       SELECT COUNT(*)::int AS total
       FROM reviews r
-      ${lateralJoin}
+      ${byStatus ? lateralJoin : sql``}
       ${whereCond}`);
 
     res.json({

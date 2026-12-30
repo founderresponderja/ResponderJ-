@@ -512,7 +512,7 @@ const OperatorsTab = ({ api, meId }: { api: Api; meId: number }) => {
 
   return (
     <div className="space-y-6">
-      {!data.mailer && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">O envio de email não está configurado (RESEND_API_KEY / EMAIL_FROM). A transferência fica indisponível.</div>}
+      {!data.mailer && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">O envio de email não está configurado no servidor. A transferência fica indisponível.</div>}
       {msg && <div className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</div>}
 
       <div className={`${card} overflow-x-auto`}>

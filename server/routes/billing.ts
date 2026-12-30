@@ -10,6 +10,7 @@ import {
   isPaidPlan,
   checkoutTaxParams,
   envFlag,
+  hasSubscription,
   stripeLocale,
   STRIPE_APP,
 } from "../services/billing-logic.js";
@@ -175,7 +176,7 @@ export function registerBillingRoutes(app: any) {
       res.json(req.member ? { ...billingInfo, invoices: [] } : billingInfo);
     } catch (error: any) {
       console.error("Erro ao obter informações de billing:", error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: "Não foi possível carregar a subscrição." });
     }
   });
 
@@ -350,12 +351,7 @@ export function registerBillingRoutes(app: any) {
       if (!user?.stripeCustomerId) {
         return res.status(400).json({ error: "Ainda não tem subscrição. Escolha um plano primeiro." });
       }
-      const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
-      const session = await stripe.billingPortal.sessions.create({
-        customer: user.stripeCustomerId,
-        return_url: `${baseUrl}/?portal=return`,
-        locale: stripeLocale(requestLang(req.headers)),
-      });
+      const session = await openPortal(req, user.stripeCustomerId);
       res.json({ url: session.url });
     } catch (error: any) {
       console.error("[stripe] portal error:", error?.message);
@@ -363,6 +359,14 @@ export function registerBillingRoutes(app: any) {
       res.status(500).json({ error: "Não foi possível abrir a gestão da subscrição." });
     }
   });
+  const openPortal = (req: any, customer: string) => {
+    const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
+    return stripe.billingPortal.sessions.create({
+      customer,
+      return_url: `${baseUrl}/?portal=return`,
+      locale: stripeLocale(requestLang(req.headers)),
+    });
+  };
 
   // Listar planos disponíveis
   app.get("/api/billing/plans", async (req: any, res: any) => {
@@ -393,6 +397,14 @@ export function registerBillingRoutes(app: any) {
       }
       if (!planId || !CHECKOUT_PLANS[planId]) {
         return res.status(400).json({ error: "Plano inválido para checkout." });
+      }
+
+      // Quem já paga não compra segunda subscrição: vai para o portal, onde muda de plano. O ecrã também o faz, mas
+      // só quando a Stripe responde a tempo; sem isto, uma falha da Stripe ou dois separadores davam dois pagamentos.
+      const buyer = await storage.getUser(req.user?.id);
+      if (hasSubscription(buyer)) {
+        const portal = await openPortal(req, String(buyer?.stripeCustomerId));
+        return res.json({ url: portal.url });
       }
 
       const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
@@ -426,7 +438,7 @@ export function registerBillingRoutes(app: any) {
 
       // RJ-6.3: quem já é cliente Stripe (ex.: voltou a subscrever) usa o mesmo cliente,
       // para o pagamento chegar à conta certa e não se criarem clientes duplicados.
-      const existingCustomerId = (await storage.getUser(req.user?.id).catch(() => undefined))?.stripeCustomerId || null;
+      const existingCustomerId = buyer?.stripeCustomerId || null;
       // IVA automático, morada e NIF / número de IVA europeu: só com STRIPE_TAX_CHECKOUT=true.
       // Códigos promocionais (PILOTO50): também com STRIPE_PROMO_CODES=true. Sem as variáveis, o live fica igual.
       const taxParams = checkoutTaxParams({

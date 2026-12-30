@@ -336,6 +336,11 @@ export function stripeLocale(lang: unknown): StripeLocale {
   return lang === "en" ? "en" : lang === "es" ? "es" : "auto";
 }
 
+/** Já paga (ou tem um pagamento em atraso): muda de plano no portal da Stripe, não compra outra vez. */
+export function hasSubscription(user: { stripeSubscriptionId?: string | null; stripeCustomerId?: string | null; subscriptionStatus?: string | null } | undefined): boolean {
+  return !!user?.stripeSubscriptionId && !!user.stripeCustomerId && !["canceled", "incomplete_expired"].includes(user.subscriptionStatus || "");
+}
+
 /**
  * RJ-13.7 (revisão do #193): um evento de cancelamento só passa a conta ao Gratuito se for a subscrição atual.
  * Sem subscrição gravada e já no Gratuito, um evento repetido ou fora de ordem não pode voltar a dar
