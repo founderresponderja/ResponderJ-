@@ -2,6 +2,7 @@
 // As contas gratuitas inativas são contadas aqui; o aviso e o apagamento estão em inactive-accounts.ts.
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
+import { DELETED_ACCOUNT_PREFIX } from "./deleted-accounts.js";
 import { cutoffs } from "./retention-logic.js";
 
 const count = (r: any) => Number(r?.rowCount ?? r?.rows?.length ?? 0);
@@ -25,6 +26,8 @@ export async function runRetention(now = new Date()) {
   await run("auditLog", sql`DELETE FROM admin_audit_log WHERE created_at < ${c.auditLog}`);
   await run("socialImages", sql`DELETE FROM social_images WHERE created_at < ${c.socialImages}`);
   await run("dailyUsage", sql`DELETE FROM daily_usage WHERE day < ${c.dailyUsage}::date`);
+  // Marca de uma conta Gratuita apagada: só serve até ao dia em que as respostas renovavam (deleted-accounts.ts).
+  await run("deletedAccounts", sql`DELETE FROM daily_usage WHERE key LIKE ${`${DELETED_ACCOUNT_PREFIX}%`} AND day <= ${now}::date`);
   await run("rateWindows", sql`DELETE FROM daily_usage WHERE key LIKE 'janela:%' AND day < ${new Date(now.getTime() - 86_400_000)}::date`);
   await run("aiVisibilityRuns", sql`DELETE FROM ai_visibility_runs WHERE created_at < ${c.aiVisibilityRuns}`);
 

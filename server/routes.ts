@@ -46,6 +46,7 @@ import Stripe from "stripe";
 import crypto from "crypto";
 import process from "process";
 import { COMMENT_INSTRUCTION } from "./services/facebook-logic.js";
+import { TEXT_LIMIT, spendText } from "./services/text-quota.js";
 
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "your-stripe-secret-key", {
@@ -492,6 +493,7 @@ export async function registerRoutes(app: any): Promise<void> {
 
   // Generate Response
   app.post('/api/generate-response', requireAuth, trialRateLimit, generateRateLimit, async (req: any, res: any) => {
+    let text: Awaited<ReturnType<typeof spendText>> | undefined;
     try {
       const userId = req.user?.id;
       const { platform, businessProfileId, responseType, language } = req.body;
@@ -565,6 +567,8 @@ export async function registerRoutes(app: any): Promise<void> {
         localSeoKeywords: Array.isArray(businessProfile?.keywords) ? businessProfile!.keywords : [],
       };
 
+      text = await spendText(user);
+      if (!text.ok) return res.status(429).json(TEXT_LIMIT);
       const aiResult = await aiResponseService.generateResponse({
         comment: originalMessage,
         platform: platform as any,
@@ -651,6 +655,7 @@ export async function registerRoutes(app: any): Promise<void> {
         creditsRemaining: user.credits,
       });
     } catch (error: any) {
+      await text?.undo();
       console.error("Erro na geração:", {
         message: error?.message,
         stack: error?.stack,
@@ -770,6 +775,7 @@ export async function registerRoutes(app: any): Promise<void> {
   // Gera nova versão da resposta. Limite de 3 tentativas (1 inicial + 2 refazeres).
   // Não desconta crédito — só substitui responseText e incrementa attemptsCount.
   app.post('/api/responses/:id/regenerate', requireAuth, async (req: any, res: any) => {
+    let text: Awaited<ReturnType<typeof spendText>> | undefined;
     try {
       const responseId = Number(req.params.id);
       const userId = req.user?.id || req.user?.claims?.sub;
@@ -822,6 +828,8 @@ export async function registerRoutes(app: any): Promise<void> {
         regenAuthorName = rv?.authorName || null;
       }
 
+      text = await spendText(user);
+      if (!text.ok) return res.status(429).json(TEXT_LIMIT);
       const aiResult = await aiResponseService.generateResponse({
         customerName: regenAuthorName,
         comment: response.originalMessage,
@@ -848,6 +856,7 @@ export async function registerRoutes(app: any): Promise<void> {
         creditsRemaining: user.credits,
       });
     } catch (error: any) {
+      await text?.undo();
       console.error('[/responses/:id/regenerate] error:', error);
       return res.status(500).json({ message: "Falha ao regenerar resposta" });
     }

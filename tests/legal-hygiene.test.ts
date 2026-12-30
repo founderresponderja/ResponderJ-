@@ -57,10 +57,10 @@ test("Privacidade: subcontratantes nomeados e IA sem treino", () => {
 });
 
 test("versões dos documentos iguais às datas mostradas (obriga a nova aceitação)", () => {
-  assert.equal(LEGAL_VERSIONS.terms, "2026-12-21"); // RJ-13.7: plano Gratuito para sempre (21/12/2026)
-  assert.equal(LEGAL_VERSIONS.privacy, "2026-12-23"); // quem entrega as notificações (23/12/2026)
-  assert.match(read("components/TermsAndConditionsPage.tsx"), /versão 2026-12-21/);
-  assert.match(read("components/PrivacyPolicyPage.tsx"), /versão 2026-12-23/);
+  assert.equal(LEGAL_VERSIONS.terms, "2026-12-30"); // até 3 textos por cada resposta do plano
+  assert.equal(LEGAL_VERSIONS.privacy, "2026-12-30"); // impressão digital das contas Gratuitas apagadas
+  assert.match(read("components/TermsAndConditionsPage.tsx"), /versão 2026-12-30/);
+  assert.match(read("components/PrivacyPolicyPage.tsx"), /versão 2026-12-30/);
 });
 
 test("Sofia diz que é uma IA logo na primeira mensagem (art. 50.º, n.º 1)", () => {

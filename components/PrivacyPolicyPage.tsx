@@ -11,7 +11,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
   const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={ShieldCheck} titleLang="pt-PT" title="Política de Privacidade" subtitle={t('Última atualização: 23 de dezembro de 2026 (versão 2026-12-23)', 'Last updated: 23 December 2026 (version 2026-12-23). This document is in Portuguese.', 'Última actualización: 23 de diciembre de 2026 (versión 2026-12-23). Este documento está en portugués.')} />
+      <PageHero onBack={onBack} icon={ShieldCheck} titleLang="pt-PT" title="Política de Privacidade" subtitle={t('Última atualização: 30 de dezembro de 2026 (versão 2026-12-30)', 'Last updated: 30 December 2026 (version 2026-12-30). This document is in Portuguese.', 'Última actualización: 30 de diciembre de 2026 (versión 2026-12-30). Este documento está en portugués.')} />
 
       <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
@@ -82,6 +82,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onBack }) => {
             <h2>6. Prazos de conservação</h2>
             <ul>
               <li><strong>Conta, avaliações e respostas:</strong> enquanto a conta existir. Ao apagar a conta, são apagados de imediato, salvo o que a lei obriga a guardar.</li>
+              <li><strong>Contas gratuitas apagadas a meio do mês:</strong> até 30 dias, só uma impressão digital do email (que não permite recuperá-lo), o número de respostas que restavam e o dia em que renovavam. Serve para uma conta nova com o mesmo email continuar esse mês, em vez de recomeçar (interesse legítimo em prevenir abusos).</li>
               <li><strong>Contas gratuitas sem acesso há 12 meses:</strong> apagadas, com aviso por email 30 dias antes.</li>
               <li><strong>Imagens criadas no módulo Redes sociais:</strong> 12 meses. <strong>Testes de Visibilidade na IA:</strong> 24 meses.</li>
               <li><strong>Fotos e vídeos enviados e vídeos criados por IA no módulo Redes sociais:</strong> 30 dias. São apagados automaticamente pelo armazenamento ao fim desse prazo, também quando a conta é apagada antes disso (até lá, deixam de estar acessíveis pela conta e pelo Serviço).</li>

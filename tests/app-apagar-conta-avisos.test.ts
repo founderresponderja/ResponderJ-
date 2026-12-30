@@ -15,8 +15,8 @@ function avisosDaWeb(): string[][] {
   return [...seg.matchAll(/t\(('(?:[^'\\]|\\.)*'), ('(?:[^'\\]|\\.)*'), ('(?:[^'\\]|\\.)*')\)/g)].map((m) => m.slice(1, 4));
 }
 
-test("a web tem 5 textos (frase de abertura e 4 avisos)", () => {
-  assert.equal(avisosDaWeb().length, 5);
+test("a web tem 6 textos (frase de abertura e 5 avisos)", () => {
+  assert.equal(avisosDaWeb().length, 6);
 });
 
 test("a app mostra os mesmos textos, nas 3 línguas", () => {

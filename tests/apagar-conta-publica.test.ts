@@ -30,11 +30,11 @@ test("entra no sitemap, no pré-render e na verificação de acessibilidade", ()
   assert.match(read("scripts/a11y-check/run_axe.py"), /'\/apagar-conta'/);
 });
 
-test("os 4 avisos são iguais aos de Privacidade e dados (e da app), nas 3 línguas", () => {
+test("os 5 avisos são iguais aos de Privacidade e dados (e da app), nas 3 línguas", () => {
   const i = web.indexOf("Isto apaga de forma definitiva");
   assert.ok(i >= 0, "frase de abertura não encontrada");
   const avisos = [...web.slice(i - 10, web.indexOf("</ul>", i)).matchAll(T)].slice(1).map((m) => `t(${m[1]}, ${m[2]}, ${m[3]})`);
-  assert.equal(avisos.length, 4);
+  assert.equal(avisos.length, 5);
   const p = pagina();
   for (const a of avisos) {
     assert.ok(p.includes(a), `falta na página: ${a.slice(0, 70)}`);

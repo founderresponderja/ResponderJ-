@@ -17,12 +17,12 @@
   "/privacy": {
     "title": "Política de Privacidade | Responder Já",
     "description": "Que dados pessoais o Responder Já trata, para quê, durante quanto tempo e com que empresas os partilha, e como pode exercer os seus direitos do RGPD.",
-    "updated": "2026-12-23"
+    "updated": "2026-12-30"
   },
   "/terms": {
     "title": "Termos e Condições | Responder Já",
     "description": "As regras de utilização do Responder Já: planos e preços, pagamento e cancelamento, uso da inteligência artificial, responsabilidades e lei aplicável.",
-    "updated": "2026-12-21"
+    "updated": "2026-12-30"
   },
   "/cookies": {
     "title": "Política de Cookies | Responder Já",
@@ -37,6 +37,6 @@
   "/apagar-conta": {
     "title": "Apagar a conta | Responder Já",
     "description": "Como apagar a sua conta do Responder Já e os dados associados, na app, no site ou por email, e o que acontece às avaliações, respostas e faturas.",
-    "updated": "2026-12-15"
+    "updated": "2026-12-30"
   }
 }

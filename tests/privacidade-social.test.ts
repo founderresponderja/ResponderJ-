@@ -30,8 +30,8 @@ test("a política descreve fotos, vídeos, o Veo nos EUA e os 30 dias", () => {
 
 test("Termos (desde 2026-12-10): fotos com autorização de quem aparece e 30 dias mesmo ao apagar a conta", () => {
   const terms = readFileSync(new URL("../components/TermsAndConditionsPage.tsx", import.meta.url), "utf8");
-  assert.equal(LEGAL_VERSIONS.terms, "2026-12-21"); // RJ-13.7 mudou os Termos depois
-  assert.match(terms, /versão 2026-12-21/);
+  assert.equal(LEGAL_VERSIONS.terms, "2026-12-30"); // o máximo de textos por mês mudou os Termos depois
+  assert.match(terms, /versão 2026-12-30/);
   assert.match(terms, /Só enviar fotos e vídeos que pode usar, com autorização das pessoas que lá aparecem/);
   assert.match(terms, /apagados automaticamente ao fim de 30 dias, mesmo que a conta seja apagada antes/);
 });
