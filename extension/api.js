@@ -13,7 +13,9 @@ async function api(path, { key, ...init } = {}) {
   try {
     res = await fetch(`${API}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key || (await getKey())}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key || (await getKey())}`,
+        // A versão instalada: se lhe faltar uma correção de segurança, a Sofia avisa na app.
+        "X-RJ-App": `extension/${chrome.runtime.getManifest().version}` },
     });
   } catch {
     throw new Error("Sem ligação ao Responder Já. Verifique a internet e tente outra vez.");

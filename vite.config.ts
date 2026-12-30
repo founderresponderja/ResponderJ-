@@ -9,6 +9,7 @@ export default defineConfig(() => {
         host: '0.0.0.0',
       },
       plugins: [react()],
+      define: { __BUILD_AT__: JSON.stringify(new Date().toISOString()) },
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),

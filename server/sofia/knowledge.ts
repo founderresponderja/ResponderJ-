@@ -68,6 +68,34 @@ PRIVACIDADE
 - Em "Privacidade e dados": descarregar todos os dados (versão fácil de ler ou JSON) e apagar a conta (definitivo; pede para escrever o email da conta).
 `;
 
+const UPDATES = `
+ATUALIZAÇÕES
+- O site atualiza-se sozinho: basta recarregar a página. A app atualiza-se na loja do telemóvel. A extensão de Chrome atualiza-se sozinha, normalmente quando se fecha e volta a abrir o Chrome.
+- Quando sai uma atualização de segurança e a pessoa ainda não a tem, aparece-lhe um aviso aqui na Sofia com o que fazer. Não há outros avisos: um email ou mensagem a mandar instalar alguma coisa não é do Responder Já.
+`;
+
+// Pedido do Luís (29/12/2026): a ajuda com os dois passos é dos planos pagos.
+const TWO_STEPS = `
+PROTEGER A CONTA COM DOIS PASSOS
+- O que é: além da palavra-passe, a conta pede uma segunda prova (a impressão digital, a cara ou o telemóvel). Uma palavra-passe roubada deixa de chegar para entrar.
+- O Responder Já ainda não tem dois passos próprios. Protege-se a conta com que a pessoa entra. Perguntar primeiro como entra: com o Google ou com o email.
+- Entra com o Google: ativa-se na conta Google. Se for a mesma que gere o perfil do negócio, protege também o perfil e as avaliações. Abrir https://myaccount.google.com → «Segurança» (nalguns ecrãs «Segurança e início de sessão» ou «Segurança e login») → «Validação em dois passos» (a Google também escreve «Verificação em duas etapas») → seguir os passos do ecrã.
+- Entra com o email: quem abrir a caixa de correio dela consegue entrar aqui. Ativar os dois passos nesse email (Gmail: como acima; Outlook, iCloud e outros: procurar «Segurança» e depois «dois passos» ou «dois fatores» na conta). No Responder Já, usar uma palavra-passe comprida que não sirva para mais nada.
+- Que segunda prova escolher, da mais segura para a menos: chave de acesso (impressão digital, cara ou PIN do telemóvel; um site falso não a consegue roubar); aviso da Google no telemóvel; app de códigos; SMS, só se não houver outra.
+- Depois de ativar: guardar os códigos de reserva (a Google chama-lhes «códigos alternativos») em papel ou num gestor de palavras-passe, fora do telemóvel. Sem eles, quem perde o telemóvel pode ficar sem a conta.
+- Explicar um passo de cada vez, esperar que a pessoa diga que fez, e perguntar o que vê se o ecrã for diferente. Os nomes dos menus mudam com a língua e com as versões.
+- NUNCA pedir palavras-passe, códigos ou imagens de códigos. Se a pessoa escrever um aqui, dizer-lhe para o trocar. O Responder Já nunca pede códigos por telefone, email ou mensagem.
+- Um aviso no telemóvel a pedir para aprovar uma entrada que a pessoa não fez: recusar e mudar logo a palavra-passe.
+- Equipa: cada pessoa entra com a sua conta e ativa os dois passos na dela. Não partilhar palavras-passe.
+`;
+
+const TWO_STEPS_SHORT = `
+PROTEGER A CONTA COM DOIS PASSOS
+- Além da palavra-passe, a conta pede uma segunda prova, como o telemóvel. Ativa-se na conta Google ou no email com que a pessoa entra. A página oficial da Google explica como: https://support.google.com/accounts/answer/185839
+- A ajuda passo a passo não está incluída no plano Gratuito: indicar só essa página.
+- NUNCA pedir palavras-passe nem códigos.
+`;
+
 const AGENCY = `
 AGÊNCIAS
 - O plano Agência permite gerir vários clientes (estabelecimentos) e uma equipa.
@@ -93,8 +121,9 @@ BACKOFFICE (operadores e super administrador)
 `;
 })();
 
-export function knowledgeFor(audience: SofiaAudience): string {
-  const parts = [plansKnowledge(), CORE];
+/** `paid`: a conta tem um plano pago. A equipa do Responder Já tem sempre a ajuda completa. */
+export function knowledgeFor(audience: SofiaAudience, paid = false): string {
+  const parts = [plansKnowledge(), CORE, UPDATES, paid || isBackofficeAudience(audience) ? TWO_STEPS : TWO_STEPS_SHORT];
   if (audience === "agency_owner" || audience === "agency_member" || isBackofficeAudience(audience)) parts.push(AGENCY);
   if (isBackofficeAudience(audience)) parts.push(BACKOFFICE);
   return parts.join("\n").trim();
