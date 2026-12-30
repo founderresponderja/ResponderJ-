@@ -27,11 +27,17 @@ export const pool = new Pool({
   ssl: true // Forçar SSL para segurança
 });
 
-// Prevenir crash da aplicação em erros inesperados de conexão
-pool.on('error', (err) => {
-  console.error('💥 Erro inesperado no cliente da base de dados:', err);
+/**
+ * O pg prende ao erro a ligação inteira, com a palavra-passe da base de dados. Tira-se antes de alguém escrever o erro.
+ */
+export function cleanPoolError(err: any): void {
+  delete err.client;
+  console.error('💥 Erro inesperado no cliente da base de dados:', err.code || '', err.message);
   // Não sair do processo, permitir que o pool tente reconectar
-});
+}
+
+// Prevenir crash da aplicação em erros inesperados de conexão
+pool.on('error', cleanPoolError);
 
 // Inicialização do ORM com logging apenas em desenvolvimento para evitar IO overhead em produção
 export const db = drizzle(pool, { 
@@ -49,7 +55,7 @@ export async function ensureDatabaseConnection(): Promise<void> {
       client.release();
     }
   } catch (err) {
-    console.error("❌ Falha crítica ao conectar à base de dados:", err);
+    console.error("❌ Falha crítica ao conectar à base de dados:", (err as any)?.code || "", (err as any)?.message);
     throw err;
   }
 }
