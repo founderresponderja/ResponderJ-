@@ -140,6 +140,24 @@ export function nextMonthlyRenewal(from: Date): Date {
   return d;
 }
 
+/** Textos que se podem gerar (e refazer) num mês por cada resposta incluída: gerar não gasta créditos, mas tem um máximo (30/12/2026). */
+export const TEXTS_PER_RESPONSE = 3;
+
+/** Início do mês de respostas em que `now` está: o mesmo dia do início do período, também nos planos anuais. */
+export function monthlyCycleStart(start: Date | string | null | undefined, now = new Date()): Date {
+  const first = start ? new Date(start) : null;
+  if (!first || Number.isNaN(first.getTime()) || first > now) return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const plus = (months: number) => {
+    const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + months + 1, 0)).getUTCDate();
+    const d = new Date(first.getTime());
+    d.setUTCFullYear(first.getUTCFullYear(), first.getUTCMonth() + months, Math.min(first.getUTCDate(), last));
+    return d;
+  };
+  const months = (now.getUTCFullYear() - first.getUTCFullYear()) * 12 + now.getUTCMonth() - first.getUTCMonth();
+  const cycle = plus(months);
+  return cycle > now ? plus(months - 1) : cycle;
+}
+
 /**
  * Renovação do plano Gratuito (agendamento diário). Devolve as mudanças a gravar, ou null.
  * - Gratuito com o mês acabado (ou sem data, contas antigas do teste de 7 dias): 15 respostas novas.

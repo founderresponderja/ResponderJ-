@@ -8,6 +8,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { users, agencyInvitations, adminAuditLog, incidents } from "../../shared/schema.js";
 import { isStripeMissing } from "./account-logic.js";
+import { rememberFreeUse } from "./deleted-accounts.js";
 
 export interface DeletableUser {
   id: number;
@@ -83,6 +84,7 @@ export async function deleteUserAccount(user: DeletableUser, reason: "self" | "i
     for (const t of ["invoice_items", "invoices", "invoice_settings"]) {
       if (has(t, "user_id")) await tx.execute(sql`DELETE FROM ${sql.identifier(t)} WHERE user_id = ${userId}`);
     }
+    await rememberFreeUse(tx, userId);
     await tx.delete(users).where(eq(users.id, userId));
     await tx.insert(adminAuditLog).values({
       actorUserId: null, action: "account_deleted", targetUserId: null,

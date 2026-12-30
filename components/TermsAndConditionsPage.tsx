@@ -11,7 +11,7 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
   const t = useT();
   return (
     <div className={FOOTER_PAGE_BG}>
-      <PageHero onBack={onBack} icon={FileText} titleLang="pt-PT" title="Termos e Condições" subtitle={t('Última atualização: 21 de dezembro de 2026 (versão 2026-12-21)', 'Last updated: 21 December 2026 (version 2026-12-21). This document is in Portuguese.', 'Última actualización: 21 de diciembre de 2026 (versión 2026-12-21). Este documento está en portugués.')} />
+      <PageHero onBack={onBack} icon={FileText} titleLang="pt-PT" title="Termos e Condições" subtitle={t('Última atualização: 30 de dezembro de 2026 (versão 2026-12-30)', 'Last updated: 30 December 2026 (version 2026-12-30). This document is in Portuguese.', 'Última actualización: 30 de diciembre de 2026 (versión 2026-12-30). Este documento está en portugués.')} />
 
       <div className="max-w-4xl mx-auto px-4 py-8" lang="pt-PT">
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 md:p-12">
@@ -63,8 +63,8 @@ const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ onBack 
             <h2>5. Planos, preços, créditos e renovação</h2>
             <ul>
               <li>Os planos, preços e limites em vigor constam da página de preços. O prestador está isento de IVA ao abrigo do artigo 53.º do Código do IVA: o preço indicado é o preço final e não acresce IVA. Se o regime de IVA mudar, os clientes são avisados antes de qualquer alteração ao preço.</li>
-              <li>Cada resposta aprovada gasta 1 crédito do plano. Gerar, refazer (até 3 versões por avaliação) e editar não gastam créditos.</li>
-              <li>O plano Gratuito não tem fim, inclui 15 respostas IA por mês e não pede cartão de crédito. Não inclui o Livro de Reclamações nem as redes sociais.</li>
+              <li>Cada resposta aprovada gasta 1 crédito do plano. Gerar, refazer (até 3 versões por avaliação) e editar não gastam créditos, mas os textos gerados num mês para responder a avaliações, incluindo os refeitos e os da extensão, vão até 3 vezes as respostas do plano.</li>
+              <li>O plano Gratuito não tem fim, inclui 15 respostas IA por mês e não pede cartão de crédito. Não inclui o Livro de Reclamações nem as redes sociais. Apagar a conta e criar outra com o mesmo email não renova as respostas do mês.</li>
               <li>A subscrição é mensal e renova-se automaticamente, sem fidelização. O cancelamento produz efeitos no fim do período pago.</li>
               <li>Em caso de falta de pagamento, o acesso pode ser suspenso até à regularização.</li>
             </ul>

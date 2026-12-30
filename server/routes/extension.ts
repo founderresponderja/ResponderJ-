@@ -17,6 +17,7 @@ import { requireAuth } from "../auth.js";
 import { aiAccountFor, runWithAiAccount } from "../services/ai-budget.js";
 import { storage } from "../storage.js";
 import { isActiveMember } from "../services/agency-membership.js";
+import { TEXT_LIMIT, spendText } from "../services/text-quota.js";
 import { generateRateLimit } from "../middleware/security.js";
 import {
   MAX_ACTIVE_KEYS, extensionKeyFromHeader, hashExtensionKey, newExtensionKey,
@@ -103,6 +104,8 @@ router.post("/generate", requireExtensionKey, generateRateLimit, async (req: any
   if (requested && !est) return res.status(403).json({ message: "Negócio inválido." });
   const platform = ["google_maps", "booking", "tripadvisor", "facebook"].includes(String(req.body?.platform)) ? String(req.body.platform) : "google_maps";
 
+  const texts = await spendText(req.user, 3); // são três versões por pedido
+  if (!texts.ok) return res.status(429).json(TEXT_LIMIT);
   try {
     const { aiResponseService } = await import("../services/ai-response-service.js");
     const variations = await aiResponseService.generateReviewResponses({
@@ -114,7 +117,10 @@ router.post("/generate", requireExtensionKey, generateRateLimit, async (req: any
       localSeoKeywords: [est?.name, est?.type].filter(Boolean) as string[],
       establishmentContext: est ? { name: est.name, type: est.type ?? undefined, responseGuidelines: est.responseGuidelines ?? undefined } : undefined,
     });
-    if (!variations?.length) return res.status(502).json({ message: "A IA não devolveu respostas. Tente novamente." });
+    if (!variations?.length) {
+      await texts.undo();
+      return res.status(502).json({ message: "A IA não devolveu respostas. Tente novamente." });
+    }
     // Na extensão não se sabe se a resposta é publicada: cobra-se 1 crédito por geração.
     const charge = await storage.deductUserCreditsAtomic(userId, 1);
     if (!charge.ok) return res.status(400).json({ message: "Créditos insuficientes" });
@@ -124,6 +130,7 @@ router.post("/generate", requireExtensionKey, generateRateLimit, async (req: any
       creditsRemaining: charge.creditsRemaining,
     });
   } catch (error: any) {
+    await texts.undo();
     console.error("[extension] generate failed:", error?.message);
     res.status(500).json({ message: "Não foi possível gerar. Tente novamente." });
   }

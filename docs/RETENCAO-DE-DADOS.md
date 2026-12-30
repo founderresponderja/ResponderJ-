@@ -24,6 +24,7 @@ Proposta de 24/11/2026, aceite por Luís Pereira para implementar. **Rever com o
 | Imagens geradas no módulo Social | 12 meses | Limpeza diária automática | Biblioteca «Imagens»; quem quiser guardar descarrega-as |
 | Fotos e vídeos enviados no módulo Social (Social PR 1) | 30 dias | Regra automática do bucket no Google Cloud Storage (aplicada pela app) | Servem para a IA escrever o texto e para descarregar os cortes; os textos ficam em «Gerações anteriores» (decidido a 07/12/2026) |
 | Contadores dos tetos diários (pedidos à IA, emails, envios) | 40 dias | Limpeza diária automática | Travar abusos; só guarda números, com o número da conta ou uma impressão do remetente |
+| Marca de uma conta Gratuita apagada a meio do mês | Até ao dia em que as respostas renovavam, no máximo 30 dias | Limpeza diária automática | Uma conta nova com o mesmo email continua o mês em vez de recomeçar. Só a impressão digital do email (HMAC com a chave do servidor), as respostas que restavam e o dia (decidido a 30/12/2026) |
 | Testes da Visibilidade na IA (RJ-16.4) | 24 meses | Limpeza diária automática | Comparar o mesmo mês de um ano para o outro (decidido a 01/12/2026) |
 | Contas gratuitas sem acesso há 12 meses | 12 meses sem acesso | Aviso por email 30 dias antes; se a pessoa não voltar a entrar, a conta e os dados são apagados como no botão "Apagar a minha conta". Nunca se apaga sem aviso enviado há pelo menos 30 dias | Minimização: contas abandonadas não ficam guardadas para sempre (decidido por Luís a 24/11/2026) |
 | Registos da Vercel | 1 hora | Plano Hobby | Fornecedor |
@@ -34,6 +35,7 @@ Proposta de 24/11/2026, aceite por Luís Pereira para implementar. **Rever com o
 - `server/services/retention.ts`: limpeza; corre no agendamento diário (`api/cron/sync-reviews.ts`, 03:00 UTC) antes da sincronização. O resultado fica no registo do agendamento (backoffice → Sincronizações).
 - `server/services/inactive-accounts.ts`: contas gratuitas inativas (aviso e apagamento), logo a seguir à limpeza. Ficam de fora: contas com subscrição, da equipa (operadores e super administrador), de teste (sandbox), donas de uma agência e membros ativos de uma agência. Máximo de 100 avisos e 10 apagamentos por dia; o resultado fica no registo do agendamento (`inactiveAccounts`).
 - `server/services/account-deletion.ts`: o apagamento de uma conta (Stripe, base de dados e Clerk), partilhado pelo botão "Apagar a minha conta" e pelas contas inativas.
+- `server/services/deleted-accounts.ts`: a marca das contas Gratuitas apagadas a meio do mês.
 
 ## Pendente
 - Confirmar prazos com o advogado (GATE-3) e publicar na Política de Privacidade.

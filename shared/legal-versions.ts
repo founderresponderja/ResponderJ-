@@ -2,8 +2,8 @@
 // contas a aceitar de novo na entrada seguinte (o registo guarda a versão aceite).
 // Usar a data da "Última atualização" que aparece na página do documento.
 export const LEGAL_VERSIONS = {
-  terms: "2026-12-21", // RJ-13.7: plano Gratuito para sempre (15 respostas/mês, sem Livro de Reclamações)
-  privacy: "2026-12-23",
+  terms: "2026-12-30", // textos gerados por mês: até 3 por cada resposta do plano
+  privacy: "2026-12-30", // impressão digital do email das contas Gratuitas apagadas, até 30 dias
   cookies: "2026-04-10",
 } as const;
 

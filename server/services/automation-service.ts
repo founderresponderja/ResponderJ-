@@ -2,6 +2,7 @@ import { db } from "../db.js";
 import { mainModel } from "./genai-client.js";
 import { storage } from "../storage.js";
 import { aiResponseService } from "./ai-response-service.js";
+import { spendText } from "./text-quota.js";
 
 export const automationService = {
   /**
@@ -116,7 +117,7 @@ export const automationService = {
   async processNewReviewsBatch(options: { deadline?: number; limit?: number } = {}) {
     const deadline = options.deadline ?? Date.now() + 20000;
     const limit = options.limit ?? 50;
-    const stats = { checked: 0, generated: 0, skippedPlan: 0, failed: 0, stoppedForTime: false };
+    const stats = { checked: 0, generated: 0, skippedPlan: 0, skippedTexts: 0, failed: 0, stoppedForTime: false };
     const { sql } = await import("drizzle-orm");
     const { PLAN_CAPABILITIES, normalizePlan } = await import("../../shared/planCapabilities.js");
     const { sendMail } = await import("./mailer.js");
@@ -138,12 +139,21 @@ export const automationService = {
     for (const row of rows as any[]) {
       if (Date.now() > deadline) { stats.stoppedForTime = true; break; }
       const userId = Number(row.user_id);
+      let text: Awaited<ReturnType<typeof spendText>> | undefined;
       const markChecked = () => db.execute(sql`UPDATE reviews SET automation_checked_at = now() WHERE id = ${row.id}`);
       try {
         const user = await storage.getUser(userId);
         const plan = normalizePlan(user?.subscriptionPlan || user?.selectedPlan);
         if (!user || !PLAN_CAPABILITIES[plan].hasAutoResponse || Number(user.credits || 0) < 1) {
           stats.skippedPlan++;
+          await markChecked();
+          continue;
+        }
+        // Conta como um texto do mês, como os pedidos à mão; devolve-se se nenhuma regra gerar uma resposta.
+        text = await spendText(user);
+        if (!text.ok) {
+          // Como sem créditos, a avaliação fica vista e por responder na Caixa de entrada: por marcar, enchia o lote e parava as dos outros.
+          stats.skippedTexts++;
           await markChecked();
           continue;
         }
@@ -174,11 +184,12 @@ export const automationService = {
           } as any);
           stats.generated++;
           perUser.set(userId, (perUser.get(userId) || 0) + 1);
-        }
+        } else await text.undo();
         stats.checked++;
         await markChecked();
       } catch (error: any) {
         stats.failed++;
+        await text?.undo();
         console.error(`[automation] review ${row.id} failed:`, error?.message);
         // Fica por marcar: volta a ser tentada no próximo dia.
       }

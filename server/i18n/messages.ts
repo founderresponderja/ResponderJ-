@@ -253,6 +253,7 @@ export const MESSAGES: Record<string, [string, string]> = {
   "Esta chave já não é válida. Crie uma nova na app.": ["This key is no longer valid. Create a new one in the app.", "Esta clave ya no es válida. Cree una nueva en la aplicación."],
   "Conta indisponível.": ["Account unavailable.", "Cuenta no disponible."],
   "Selecione o texto da avaliação.": ["Select the review text.", "Seleccione el texto de la reseña."],
+  "Já usou todos os textos deste mês: 3 por cada resposta do plano. Aceite um dos que já criou, ou espere pela renovação das respostas.": ["You have used all of this month's texts: 3 for each reply in your plan. Accept one you have already created, or wait for your replies to renew.", "Ya ha usado todos los textos de este mes: 3 por cada respuesta del plan. Acepte uno de los que ya ha creado o espere a que se renueven las respuestas."],
   "Chegou ao limite diário de pedidos à IA. Volte a tentar amanhã.": ["You have reached today's limit of AI requests. Please try again tomorrow.", "Ha llegado al límite diario de solicitudes a la IA. Vuelva a intentarlo mañana."],
   "A IA está em pausa por hoje. Volte a tentar amanhã.": ["The AI is paused for today. Please try again tomorrow.", "La IA está en pausa por hoy. Vuelva a intentarlo mañana."],
   "As imagens e os vídeos com IA estão em pausa por hoje. Volte a tentar amanhã.": ["AI images and videos are paused for today. Please try again tomorrow.", "Las imágenes y los vídeos con IA están en pausa por hoy. Vuelva a intentarlo mañana."],

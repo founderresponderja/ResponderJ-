@@ -109,7 +109,10 @@ export function requireAuth(req: any, res: any, next: NextFunction) {
           // renovadas no mesmo dia do mês seguinte). Créditos vêm de shared/plans.ts (RJ-2.1).
           const { PLANS, nextMonthlyRenewal } = await import("../shared/plans.js");
           const now = new Date();
-          const trialEnd = nextMonthlyRenewal(now);
+          // Conta Gratuita apagada há pouco com o mesmo email: continua o mês, em vez de começar outro.
+          const { freeUseLeft } = await import("./services/deleted-accounts.js");
+          const kept = await freeUseLeft(email).catch((e: any) => { console.warn("[auth] deleted-account lookup failed:", e?.message); return null; });
+          const trialEnd = kept?.renewsAt ?? nextMonthlyRenewal(now);
 
           // O primeiro carregamento faz vários pedidos ao mesmo tempo e todos tentavam criar a conta:
           // o segundo falhava (email repetido) e esse pedido dava erro. Agora quem perde a corrida
@@ -123,7 +126,7 @@ export function requireAuth(req: any, res: any, next: NextFunction) {
             lastName: clerkUser.lastName || "",
             role: "user",
             isActive: true,
-            credits: PLANS.trial.monthlyResponses,
+            credits: kept?.credits ?? PLANS.trial.monthlyResponses,
             selectedPlan: "trial",
             subscriptionPlan: "trial",
             currentPeriodStart: now,
