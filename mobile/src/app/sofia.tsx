@@ -2,7 +2,7 @@ import { useAuth } from '@clerk/expo';
 import { Redirect, router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FotoSofia } from '@/components/sofia';
@@ -57,6 +57,7 @@ export default function Sofia() {
   };
   const abrir = (d: Destino) => {
     if (d.rota) { if (router.canDismiss()) router.dismissAll(); router.navigate(d.rota as Href); }
+    else if (d.url) Linking.openURL(d.url).catch(() => undefined);
     else WebBrowser.openBrowserAsync(SITE_URL);
   };
 

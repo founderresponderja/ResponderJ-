@@ -30,5 +30,5 @@ test("o que fica no navegador, o que é enviado e o que «Desligar» apaga estã
   const guardados = [...(popup + background).matchAll(/storage\.local\.set\(\{ (\w+)/g)].map((m) => m[1]).sort();
   assert.deepEqual(guardados, ["establishmentId", "extensionKey"], "no disco só ficam a chave e o negócio");
   assert.match(page, /«Desligar esta chave», na extensão, apaga deste navegador a chave, o negócio escolhido e a última geração/);
-  assert.match(page, /só a chave, para mostrar os créditos e os negócios da conta/);
+  assert.match(page, /só a chave e a versão da extensão, para mostrar os créditos e os negócios da conta/);
 });

@@ -6,11 +6,12 @@ import { requireAuth } from "../auth.js";
 import { requestLang } from "../i18n/messages.js";
 import { platformRole } from "../middleware/roles.js";
 import { PLANS, normalizePlan } from "../../shared/plans.js";
+import { needsSecurityUpdate, parseAppClient } from "../../shared/security-updates.js";
 import { getGenAI, mainModel, thinkingConfigFor } from "../services/genai-client.js";
 import { AiLimitError } from "../services/ai-budget.js";
 import { withTimeout, remainingMs } from "../utils/timeout.js";
 import { recordAppError } from "../services/error-tracking.js";
-import { AUDIENCE_LABEL, audienceFor, buildProposal, computeNudges, firstNameOf, isAllowedProposalPath, type SofiaProposal } from "../sofia/sofia-logic.js";
+import { AUDIENCE_LABEL, audienceFor, buildProposal, computeNudges, firstNameOf, isAllowedProposalPath, securityUpdateText, type SofiaProposal } from "../sofia/sofia-logic.js";
 import { appKnowledge, knowledgeFor } from "../sofia/knowledge.js";
 import { toPlainText } from "../services/sofia-public.js";
 import { isReadTool, nudgeFacts, runReadTool, toolsFor, type SofiaContext } from "../sofia/tools.js";
@@ -27,8 +28,12 @@ function contextFor(req: any): SofiaContext {
       isMember: Boolean(req.member),
       hasClientManagement: plan.features.hasClientManagement,
     }),
+    memberId: req.member ? Number(req.member.id) : null,
+    client: parseAppClient(req.headers["x-rj-app"]),
   };
 }
+
+const isPaid = (user: any) => PLANS[normalizePlan(user?.subscriptionPlan || user?.selectedPlan)].priceEur > 0;
 
 const LANG_NAME: Record<string, string> = { pt: "português de Portugal (nunca do Brasil)", en: "inglês", es: "espanhol" };
 
@@ -52,7 +57,8 @@ REGRAS
 7. Trata a pessoa por «você» em português (por exemplo «carregue», «pode», «o seu negócio»), nunca por «tu»; em espanhol, por «usted».
 
 CONHECIMENTO
-${knowledgeFor(ctx.audience)}${appKnowledge(req.body?.client)}`;
+${knowledgeFor(ctx.audience, isPaid(ctx.user))}${appKnowledge(req.body?.client)}${needsSecurityUpdate(ctx.client ?? null)
+    ? `\n\nATUALIZAÇÃO DE SEGURANÇA EM FALTA\nA versão que esta pessoa está a usar não tem a última correção de segurança. Diz-lho no fim da primeira resposta: «${securityUpdateText(ctx.client!.product, lang as any)}»` : ""}`;
 }
 
 router.post("/chat", requireAuth, async (req: any, res) => {

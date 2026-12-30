@@ -38,7 +38,7 @@ export function limparSofia(): void { conversa = []; aPensar = false; avisos = [
 /** O que segue com a pergunta: as últimas falas, sem as que falharam. */
 export const historico = (c: Fala[]) => c.filter((f) => !f.erro).slice(-8).map((f) => ({ role: f.de === 'pessoa' ? 'user' : 'assistant', content: f.texto }));
 
-export type Destino = { nome: string; rota?: string; site?: boolean };
+export type Destino = { nome: string; rota?: string; site?: boolean; url?: string };
 /** Para onde leva cada separador do site. O que a app não tem abre no site; no iPhone, os planos só se consultam (regra 3.1.1 da Apple). */
 export function destinoDaSofia(tab: string | undefined, sistema: string): Destino | null {
   const site = (nome: string): Destino => ({ nome, site: true });
@@ -51,6 +51,8 @@ export function destinoDaSofia(tab: string | undefined, sistema: string): Destin
     case 'team': return site(t('Equipa', 'Team', 'Equipo'));
     case 'agency': return site(t('Clientes da agência', 'Agency clients', 'Clientes de la agencia'));
     case 'analytics': return site(t('Análises', 'Analytics', 'Análisis'));
+    // Atualização de segurança. No iPhone falta o número da app na App Store: o aviso diz onde carregar.
+    case 'update': return sistema === 'android' ? { nome: 'Play Store', url: 'https://play.google.com/store/apps/details?id=pt.responderja.app' } : null;
     case 'complaints': return site(t('Reclamações', 'Complaints', 'Reclamaciones'));
     default: return null;
   }

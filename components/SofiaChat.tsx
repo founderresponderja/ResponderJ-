@@ -52,9 +52,10 @@ const quickPrompts = (t: T): Record<string, string[]> => {
   };
 };
 
-const DISMISS_KEY = `sofia-nudges-dismissed-${new Date().toISOString().slice(0, 10)}`;
-const readDismissed = (): string[] => { try { return JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]'); } catch { return []; } };
-const writeDismissed = (ids: string[]) => { try { localStorage.setItem(DISMISS_KEY, JSON.stringify(ids)); } catch { /* sem armazenamento */ } };
+// O dia conta-se quando se lê e se grava: há quem deixe a página aberta uma semana.
+const dismissKey = () => `sofia-nudges-dismissed-${new Date().toISOString().slice(0, 10)}`;
+const readDismissed = (): string[] => { try { return JSON.parse(localStorage.getItem(dismissKey()) || '[]'); } catch { return []; } };
+const writeDismissed = (ids: string[]) => { try { localStorage.setItem(dismissKey(), JSON.stringify(ids)); } catch { /* sem armazenamento */ } };
 
 interface SofiaChatProps {
   lang?: Language;
@@ -105,6 +106,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
   const [nudges, setNudges] = useState<Nudge[]>([]);
   const [dismissed, setDismissed] = useState<string[]>(() => readDismissed());
   const [teaserClosed, setTeaserClosed] = useState(false);
+  const securityShown = useRef('');
   const [proposalState, setProposalState] = useState<Record<string, ProposalState>>({});
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
@@ -152,7 +154,13 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
         const res = await fetch('/api/sofia/nudges', { headers: await buildAuthHeaders({ getToken }) });
         if (!res.ok) return;
         const data = await res.json();
-        if (alive) { setNudges(Array.isArray(data.nudges) ? data.nudges : []); setAudience(data.audience || null); }
+        if (!alive) return;
+        const next: Nudge[] = Array.isArray(data.nudges) ? data.nudges : [];
+        // Uma atualização de segurança nova volta a abrir o balão, mesmo que se tenha fechado outro aviso.
+        const security = next.filter((n) => n.id.startsWith('security-update')).map((n) => n.id).join();
+        if (security && security !== securityShown.current) setTeaserClosed(false);
+        securityShown.current = security;
+        setNudges(next); setDismissed(readDismissed()); setAudience(data.audience || null);
       } catch { /* sem avisos */ }
     };
     load();
@@ -372,7 +380,7 @@ const SofiaChat: React.FC<SofiaChatProps> = ({ lang = 'pt' }) => {
                 <Bell size={14} className="mt-0.5 shrink-0" />
                 <div className="flex-1">
                   <p>{n.text}</p>
-                  <button onClick={() => sofiaNavigate(navView, n.destination)} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline">Ver <ArrowRight size={12} /></button>
+                  {n.destination && <button onClick={() => (n.destination === 'update' ? window.location.reload() : sofiaNavigate(navView, n.destination))} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold underline">{n.destination === 'update' ? t('Recarregar a página', 'Reload the page', 'Recargar la página') : t('Ver', 'View', 'Ver')} <ArrowRight size={12} /></button>}
                 </div>
                 <button onClick={() => dismissNudge(n.id)} className="opacity-60 hover:opacity-100" aria-label={t('Dispensar aviso', 'Dismiss notice', 'Descartar aviso')}><X size={14} /></button>
               </div>

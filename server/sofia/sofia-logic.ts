@@ -6,6 +6,7 @@
 //  - Alterar dados: a Sofia NUNCA executa. Cria uma "proposta" (ação + botão "Confirmar"); é o clique
 //    da pessoa que chama o mesmo endereço da app que já existe, com as mesmas permissões e auditoria.
 //  - Texto de reviews, reportes e clientes é escrito por terceiros: é tratado como dados, nunca como ordens.
+import type { AppProduct } from "../../shared/security-updates.js";
 import { CATEGORIES, SEVERITIES, CATEGORY_LABEL, SEVERITY_LABEL, type Category, type Severity } from "../services/incident-logic.js";
 
 export type SofiaAudience = "super_admin" | "operator" | "agency_owner" | "agency_member" | "customer";
@@ -154,6 +155,7 @@ export function isAllowedProposalPath(path: string): boolean {
 // Avisos proativos (fase 3): calculados pela app, sem IA.
 
 export interface NudgeFacts {
+  securityUpdates?: AppProduct[];   // o que a pessoa usa e está sem uma correção de segurança que já saiu
   unansweredNegativeOld?: number;   // reviews 1-2 estrelas sem resposta há mais de 3 dias
   unansweredTotal?: number;
   expiredConnections?: string[];    // plataformas com a ligação expirada (as desligadas pela pessoa não dão aviso)
@@ -166,6 +168,25 @@ export interface NudgeFacts {
   technicalErrorsNew?: number;      // erros técnicos por ver
 }
 
+/** Como atualizar cada produto. Vale para todos os planos e perfis. */
+export function securityUpdateText(product: AppProduct, lang: "pt" | "en" | "es" = "pt"): string {
+  const text: Record<AppProduct, [string, string, string]> = {
+    android: ["Saiu uma atualização de segurança da app. Abra a Play Store e atualize o Responder Já.",
+      "A security update for the app is out. Open the Play Store and update Responder Já.",
+      "Ha salido una actualización de seguridad de la app. Abra Play Store y actualice Responder Já."],
+    ios: ["Saiu uma atualização de segurança da app. Abra a App Store, toque na sua fotografia e atualize o Responder Já.",
+      "A security update for the app is out. Open the App Store, tap your picture and update Responder Já.",
+      "Ha salido una actualización de seguridad de la app. Abra App Store, toque su foto y actualice Responder Já."],
+    extension: ["Saiu uma atualização de segurança da extensão de Chrome. No computador onde a usa, feche o Chrome, volte a abri-lo e abra a extensão uma vez. Se este aviso continuar amanhã, escreva para geral@responderja.pt.",
+      "A security update for the Chrome extension is out. On the computer where you use it, close Chrome, open it again and open the extension once. If this notice is still here tomorrow, write to geral@responderja.pt.",
+      "Ha salido una actualización de seguridad de la extensión de Chrome. En el ordenador donde la usa, cierre Chrome, vuelva a abrirlo y abra la extensión una vez. Si este aviso sigue mañana, escriba a geral@responderja.pt."],
+    site: ["Saiu uma atualização de segurança do Responder Já. Guarde o que estiver a escrever e recarregue a página.",
+      "A Responder Já security update is out. Save what you are writing and reload the page.",
+      "Ha salido una actualización de seguridad de Responder Já. Guarde lo que esté escribiendo y recargue la página."],
+  };
+  return text[product][lang === "en" ? 1 : lang === "es" ? 2 : 0];
+}
+
 export interface Nudge { id: string; level: "info" | "warning" | "critical"; text: string; destination: string }
 
 /** Os avisos do backoffice são só para a equipa: ficam em português. */
@@ -173,6 +194,11 @@ export function computeNudges(audience: SofiaAudience, f: NudgeFacts, lang: "pt"
   const t = (pt: string, en: string, es: string) => (lang === "en" ? en : lang === "es" ? es : pt);
   const out: Nudge[] = [];
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  for (const p of f.securityUpdates || []) {
+    out.push({ id: `security-update-${p}`, level: "critical", text: securityUpdateText(p, lang),
+      // A página da extensão só existe na área de cliente; no backoffice, o aviso vai sem botão.
+      destination: p !== "extension" ? "update" : isBackofficeAudience(audience) ? "" : "extension" });
+  }
   if (isBackofficeAudience(audience)) {
     if (f.incidentsOverdue) out.push({ id: "incidents-overdue", level: "critical", destination: "incidents",
       text: `${plural(f.incidentsOverdue, "erro reportado já passou", "erros reportados já passaram")} do prazo.` });
