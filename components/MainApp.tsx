@@ -187,6 +187,12 @@ const MainApp: React.FC<MainAppProps> = ({
     const onNav = (e: any) => {
       const d = e?.detail || {};
       if (d.view !== 'app') return;
+      // Igual ao botão do menu: sem estatísticas no plano, mostra os planos em vez de abrir um separador que o servidor recusa.
+      if (d.tab === 'analytics' && !planCapabilities.hasAnalytics) {
+        setIsMobileMenuOpen(false);
+        navState.current.openUpgradeModal(navState.current.lockedMessage);
+        return;
+      }
       const ok = allowed.has(d.tab)
         || (d.tab === 'pricing' && !teamMember)
         || ((d.tab === 'agency') && planCapabilities.hasClientManagement)
@@ -195,7 +201,7 @@ const MainApp: React.FC<MainAppProps> = ({
     };
     window.addEventListener('sofia:navigate', onNav);
     return () => window.removeEventListener('sofia:navigate', onNav);
-  }, [teamMember, planCapabilities.hasClientManagement]);
+  }, [teamMember, planCapabilities.hasClientManagement, planCapabilities.hasAnalytics]);
   const canSeeBilling = !teamMember;
   const canManageTeam = !teamMember || teamMember.role === 'admin';
 
