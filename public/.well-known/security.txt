@@ -1,0 +1,5 @@
+Contact: mailto:seguranca@ampliasolutions.pt
+Expires: 2027-12-20T23:59:00.000Z
+Preferred-Languages: pt, en, es
+Canonical: https://www.responderja.pt/.well-known/security.txt
+Policy: https://www.ampliasolutions.pt/seguranca

@@ -40,6 +40,7 @@ import { normalizePlan } from "../../shared/plans.js";
 import { businessDaysLeft } from "../../shared/business-days.js";
 import { REVIEW_LANGUAGE_PROMPT, detectReviewLanguage } from "../../shared/review-languages.js";
 import { looksLikePdf, pdfToText } from "../services/pdf-text.js";
+import { isImage } from "../services/incident-logic.js";
 
 const router = Router();
 
@@ -310,7 +311,7 @@ router.post("/paper/read", requireAuth, requireComplaintsPlan, async (req: any, 
   if (!id || !owned.includes(id)) return res.status(404).json({ message: "Negócio não encontrado." });
   const mimeType = String(req.body?.mimeType || "");
   const data = String(req.body?.image || "");
-  if (!PAPER_TYPES.includes(mimeType) || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 3_000_000) {
+  if (!PAPER_TYPES.includes(mimeType) || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 3_000_000 || !isImage(mimeType, data)) {
     return res.status(400).json({ message: "Fotografia inválida. Use JPG, PNG ou WebP." });
   }
   // A foto não é guardada: a folha original fica com o negócio.

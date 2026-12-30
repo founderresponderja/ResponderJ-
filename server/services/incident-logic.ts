@@ -143,6 +143,15 @@ export function validateAttachments(list: Array<{ contentType?: string; size?: n
   return null;
 }
 
+/** Os primeiros bytes têm de ser os do tipo que o ficheiro diz ter: um programa com nome de fotografia não entra. */
+export function isImage(type: string, base64: string): boolean {
+  const start = Buffer.from(String(base64 || "").replace(/^data:[^,]+,/, "").slice(0, 32), "base64");
+  if (type === "image/jpeg") return start.subarray(0, 3).toString("hex") === "ffd8ff";
+  if (type === "image/png") return start.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+  if (type === "image/webp") return start.subarray(0, 4).toString("latin1") === "RIFF" && start.subarray(8, 12).toString("latin1") === "WEBP";
+  return false;
+}
+
 /** Bytes reais de um texto base64 (sem cabeçalho data:). */
 export function base64Bytes(b64: string): number {
   const clean = String(b64 || "").replace(/^data:[^,]+,/, "").replace(/\s/g, "");

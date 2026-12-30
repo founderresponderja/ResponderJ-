@@ -337,6 +337,13 @@ export function stripeLocale(lang: unknown): StripeLocale {
 }
 
 /**
+ * Uma subscrição que ainda existe na Stripe, mesmo parada, por pagar ou com o primeiro pagamento por confirmar.
+ * Quem a tem trata dela no portal: outra compra por cima dava dois pagamentos por mês.
+ */
+export const isLiveSubscription = (sub: { status: string; metadata?: Record<string, string> | null }): boolean =>
+  !isOtherApp(sub.metadata) && !["canceled", "incomplete_expired"].includes(sub.status);
+
+/**
  * RJ-13.7 (revisão do #193): um evento de cancelamento só passa a conta ao Gratuito se for a subscrição atual.
  * Sem subscrição gravada e já no Gratuito, um evento repetido ou fora de ordem não pode voltar a dar
  * as 15 respostas (antes dava 0, e repetir não fazia mal).

@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -51,6 +54,19 @@ jobs:
         # RJ-6.1: com 0 erros, qualquer erro novo bloqueia a alteração.
         run: npm run typecheck
 
+      - name: Norma de segurança
+        # A mesma em todas as apps da Amplia, também sobre o que se publica e o histórico do Git.
+        run: npm run seguranca -- --historico
+
+      - name: Lista de bibliotecas desta versão
+        run: npm run --silent sbom > responder-ja.cdx.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ResponderJa-CycloneDX-${{ github.sha }}
+          path: responder-ja.cdx.json
+          if-no-files-found: error
+
   a11y-axe:
     # RJ-A11Y.1: corre o axe (WCAG 2.2 A e AA) nas páginas públicas e nos ecrãs da área de cliente,
     # com dados fictícios. Trabalho à parte, em paralelo, porque demora vários minutos.
@@ -59,6 +75,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -88,6 +106,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

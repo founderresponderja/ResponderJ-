@@ -1,0 +1,5 @@
+{
+  "excecoes": {
+    "a lista de origens (CSP) não está a bloquear: falta default-src": "está em observação e passa a bloquear antes do lançamento"
+  }
+}
