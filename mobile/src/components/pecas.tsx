@@ -36,9 +36,10 @@ export function Folhas({ folhas, atual, onMudar, proporcao, onErro }: { folhas: 
       </View>
       {n > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.sm, flexGrow: 1, justifyContent: 'center' }}>
+          {/* Altura fixa: com minHeight, os 100 % da imagem são os do ecrã inteiro e a miniatura estica até ao fundo (30/12/2026). */}
           {folhas.map((x, i) => (
             <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: i === atual }} accessibilityLabel={t(`Ver a imagem ${i + 1}`, `See image ${i + 1}`, `Ver la imagen ${i + 1}`)} onPress={() => onMudar(i)}
-              style={{ minHeight: 58, width: 46, borderRadius: 8, overflow: 'hidden', borderWidth: 2, borderColor: i === atual ? colors.bordaMarca : 'transparent', backgroundColor: colors.linha, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ height: 58, width: 46, borderRadius: 8, overflow: 'hidden', borderWidth: 2, borderColor: i === atual ? colors.bordaMarca : 'transparent', backgroundColor: colors.linha, alignItems: 'center', justifyContent: 'center' }}>
               {x.url ? <Image source={{ uri: x.url }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ fontSize: 13, color: colors.textoSecundario }}>{x.estado === 'erro' ? '!' : i + 1}</Text>}
             </Pressable>
           ))}

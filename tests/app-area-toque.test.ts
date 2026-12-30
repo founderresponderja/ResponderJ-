@@ -39,7 +39,7 @@ const tocaveis = (ficheiro: string): Tocavel[] => {
   return out;
 };
 
-const alturaMinima = /minHeight: (4[4-9]|[5-9]\d|alturaControlo)\b|\bheight: alturaControlo\b/;
+const alturaMinima = /\b(minHeight|height): (4[4-9]|[5-9]\d|alturaControlo)\b/;
 // Cartões: raio.cartao + padding 14 (28 de margem) + pelo menos duas linhas de texto (> 44).
 const eCartao = (t: Tocavel) => /borderRadius: raio\.cartao[^}]*padding: 14/.test(t.abertura) && t.textos >= 2;
 
@@ -66,4 +66,19 @@ test("todos os elementos tocáveis da app têm pelo menos 44 de altura (ou são 
 test("um cartão com uma só linha de texto não conta como exceção", () => {
   const umaLinha: Tocavel = { abertura: "<Pressable style={{ borderRadius: raio.cartao, padding: 14 }}>", textos: 1, codigo: "" };
   assert.equal(eCartao(umaLinha), false);
+});
+
+test("uma imagem a 100 % de altura está num elemento com altura própria, não mínima (miniaturas do carrossel esticadas, 30/12/2026)", () => {
+  // Com minHeight, os 100 % são os do ecrã inteiro: a miniatura ia até ao fundo.
+  const mal: string[] = [];
+  for (const f of files(root)) {
+    const sf = ts.createSourceFile(f, readFileSync(f, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const visitar = (n: ts.Node, pai: string) => {
+      const abertura = ts.isJsxElement(n) ? n.openingElement.getText(sf) : pai;
+      if (ts.isJsxSelfClosingElement(n) && n.tagName.getText(sf) === "Image" && /\bheight: '100%'/.test(n.getText(sf)) && !/\b(height|aspectRatio): /.test(pai)) mal.push(`${relative(root, f)}: ${pai.slice(0, 80)}`);
+      ts.forEachChild(n, (c) => visitar(c, abertura));
+    };
+    visitar(sf, "");
+  }
+  assert.deepEqual(mal, []);
 });
