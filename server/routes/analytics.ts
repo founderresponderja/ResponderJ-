@@ -1,5 +1,5 @@
 
-import { requireAuth } from "../auth.js";
+import { requireAuth, requireFeature } from "../auth.js";
 import { storage } from "../storage.js";
 import { db } from "../db.js";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -13,7 +13,7 @@ export function registerAnalyticsRoutes(app: any) {
   };
 
   // Dashboard analytics
-  app.get("/api/analytics/dashboard", requireAuth, async (req: any, res: any) => {
+  app.get("/api/analytics/dashboard", requireAuth, requireFeature("hasAnalytics"), async (req: any, res: any) => {
     try {
       const userId = resolveUserId(req);
 

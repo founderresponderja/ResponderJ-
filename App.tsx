@@ -204,13 +204,15 @@ function App() {
   // Depois de pagar: volta a pedir o plano de 2 em 2 s (até 10 vezes) enquanto não estiver ativo.
   const [confirmarPagamento, setConfirmarPagamento] = useState(0);
   const planoAtivo = subscription.status === 'active' || subscription.isTrialing;
+  // Quem vem do Gratuito já está «ativo»: só o plano pago diz que o pagamento chegou.
+  const pagamentoVisto = planoAtivo && subscription.planId !== 'trial';
   const refreshPlano = subscription.refresh;
   useEffect(() => {
     if (!confirmarPagamento) return;
-    if (planoAtivo) { setConfirmarPagamento(0); return; }
+    if (pagamentoVisto) { setConfirmarPagamento(0); return; }
     const t = setTimeout(() => { void refreshPlano(); setConfirmarPagamento((n) => n - 1); }, CONFIRMAR_PAGAMENTO_INTERVALO_MS);
     return () => clearTimeout(t);
-  }, [confirmarPagamento, planoAtivo, refreshPlano]);
+  }, [confirmarPagamento, pagamentoVisto, refreshPlano]);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
