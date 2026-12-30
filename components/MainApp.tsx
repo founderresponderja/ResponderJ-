@@ -177,7 +177,7 @@ const MainApp: React.FC<MainAppProps> = ({
   const normalizedPlan = normalizePlan(subscription.planId);
   const planCapabilities = PLAN_CAPABILITIES[normalizedPlan];
   const isAgencyPlan = planCapabilities.hasClientManagement;
-  const planKnown = !subscription.isInitialLoading && !subscription.error;
+  const planKnown = !subscription.isInitialLoading;
   // RJ-5.5: membro da equipa a trabalhar na conta da agência. Pagamentos são do dono;
   // a gestão da equipa é do dono e dos administradores. O servidor já bloqueava; o ecrã também.
   const teamMember = subscription.teamMember || null;
@@ -189,7 +189,7 @@ const MainApp: React.FC<MainAppProps> = ({
       const d = e?.detail || {};
       if (d.view !== 'app') return;
       // Igual ao botão do menu: sem estatísticas no plano, mostra os planos em vez de abrir um separador que o servidor recusa.
-      // Só com o plano já conhecido: enquanto carrega (ou se falhar), quem paga não pode ouvir que não tem.
+      // Só com o plano já lido: enquanto carrega, quem paga não pode ouvir que não tem.
       if (d.tab === 'analytics' && planKnown && !planCapabilities.hasAnalytics) {
         setIsMobileMenuOpen(false);
         navState.current.openUpgradeModal(navState.current.lockedMessage);

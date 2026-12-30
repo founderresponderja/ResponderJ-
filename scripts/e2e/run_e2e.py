@@ -756,15 +756,36 @@ def fluxo_ecra_de_erro(browser):
     return erros, b.unknown
 
 
+GRATUITO = dict(PLANO_ATIVO, planId='trial', creditsRemaining=10, creditsTotal=15, stripeSubscriptionId=None, capabilities={})
+
+
 def fluxo_estatisticas_no_gratuito(browser):
     """A Sofia propõe abrir as estatísticas: no Gratuito aparecem os planos, como no botão do menu, e o separador não abre."""
-    b = FakeBackend([], billing=dict(PLANO_ATIVO, planId='trial', creditsRemaining=10, creditsTotal=15, stripeSubscriptionId=None, capabilities={}))
-    ctx, pg, erros = nova_pagina(browser, b)
-    expect(pg.get_by_role('button', name='Estatísticas & SEO').locator('svg')).to_have_count(2)  # ícone e cadeado: o plano já se conhece
+    b = FakeBackend([], billing=GRATUITO)
+    ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa', caixa=False)  # a app completa só mostra o menu com o plano já lido
+    pedidos = []
+    pg.on('request', lambda r: '/api/analytics/' in r.url and pedidos.append(r.url))
+    expect(pg.get_by_role('button', name='Estatísticas & SEO')).to_be_visible()
     abre_separador(pg, 'analytics')
     expect(pg.get_by_text('O seu plano não inclui esta funcionalidade.')).to_be_visible()
     expect(pg.get_by_role('tablist', name='Estatísticas')).to_have_count(0)
-    assert not [c for c in b.calls if c[1] == '/api/analytics/dashboard'], 'pediu as estatísticas'
+    assert not pedidos, pedidos
+    ctx.close()
+    return erros, b.unknown
+
+
+def fluxo_do_gratuito_ao_pago(browser):
+    """Volta do Stripe antes de o pagamento chegar ao servidor: a app continua a perguntar e mostra o plano pago sozinha."""
+    b = FakeBackend([], billing=GRATUITO)
+    ctx, pg, erros = nova_pagina(browser, b, url=URL + '?app=completa&checkout=success&session_id=cs_test_e2e', caixa=False)
+    botao = pg.get_by_role('button', name='Estatísticas & SEO')
+    expect(botao.locator('svg')).to_have_count(2)  # ícone e cadeado
+    pg.wait_for_timeout(500)
+    b.billing = dict(PLANO_ATIVO)  # só agora chega o aviso do Stripe
+    for _ in range(3): pg.clock.fast_forward(2_100); pg.wait_for_timeout(200)
+    expect(botao.locator('svg')).to_have_count(1)
+    abre_separador(pg, 'analytics')
+    expect(pg.get_by_role('tablist', name='Estatísticas')).to_be_visible()
     ctx.close()
     return erros, b.unknown
 
@@ -784,7 +805,8 @@ FLUXOS = [('Google: gerar, editar, aceitar e publicar', fluxo_google),
           ('Comentário do Instagram: filtro, publicação, IA e «Responder no Instagram»', fluxo_comentario_instagram),
           ('«Voltar» do navegador: não perde o que se escreve e muda de página no site', fluxo_voltar),
           ('Ecrã de erro: numa página (o menu continua) e no site inteiro', fluxo_ecra_de_erro),
-          ('Estatísticas no Gratuito: a Sofia mostra os planos, como o menu', fluxo_estatisticas_no_gratuito)]
+          ('Estatísticas no Gratuito: a Sofia mostra os planos, como o menu', fluxo_estatisticas_no_gratuito),
+          ('Do Gratuito ao pago: o plano aparece sem recarregar a página', fluxo_do_gratuito_ao_pago)]
 
 
 def main():
