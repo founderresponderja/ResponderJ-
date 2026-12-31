@@ -54,5 +54,10 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "viem": {
+      "ws": "^8.23.4"
+    }
+  }
 }
